@@ -276,9 +276,38 @@
     }
   }
 
+  function resolveActiveSessionToken() {
+    if (global.PBSupabaseBackend && typeof global.PBSupabaseBackend.getActiveSessionToken === 'function') {
+      var bTok = String(global.PBSupabaseBackend.getActiveSessionToken() || '').trim();
+      if (bTok) return bTok;
+    }
+    if (global.__PB_SESSION_TOKEN__) {
+      return String(global.__PB_SESSION_TOKEN__).trim();
+    }
+    try {
+      if (global.sessionStorage) {
+        var sTok = global.sessionStorage.getItem('pb_portal_session_token_v1');
+        if (sTok) return String(sTok).trim();
+      }
+    } catch (_eSs) {}
+    try {
+      if (global.localStorage) {
+        var lTok = global.localStorage.getItem('pb_portal_session_token_v1');
+        if (lTok) return String(lTok).trim();
+      }
+    } catch (_eLs) {}
+    return '';
+  }
+
+  function clearTokenCache() {
+    cachedOAuthToken = '';
+    cachedTokenExpiresAtMs = 0;
+    inFlightTokenPromise = null;
+  }
+
   /**
-   * Fetches a short-lived Google OAuth access token via HTTP GET from the standalone
-   * `gas-token-provider` Google Apps Script Web App.
+   * Fetches a short-lived Google OAuth access token via the session-verified
+   * Supabase Edge Function (`mint-drive-token`) so no GAS secret is exposed in frontend code.
    */
   async function fetchDriveOAuthToken(opt_forceRefresh) {
     if (!opt_forceRefresh && cachedOAuthToken && Date.now() < cachedTokenExpiresAtMs) {
@@ -289,44 +318,60 @@
     }
 
     var cfg = getCfg();
-    var tokenUrl = String(cfg.GAS_TOKEN_WEBAPP_URL || '').trim();
-    var secretKey = String(cfg.GAS_SECRET_KEY || '').trim();
-    if (!isConfiguredValue(tokenUrl)) {
-      throw new Error('GAS_TOKEN_WEBAPP_URL is not configured in docs/js/config.js.');
-    }
-    if (!isConfiguredValue(secretKey)) {
-      throw new Error('GAS_SECRET_KEY is not configured in docs/js/config.js.');
+    var sbBase = String(cfg.SUPABASE_URL || '')
+      .trim()
+      .replace(/\/rest\/v1\/?$/i, '')
+      .replace(/\/+$/, '');
+    var anonKey = String(cfg.SUPABASE_ANON_KEY || '').trim();
+    var fnSlug = String(cfg.DRIVE_TOKEN_EDGE_FUNCTION || 'mint-drive-token').trim();
+    if (!isConfiguredValue(sbBase) || !isConfiguredValue(anonKey)) {
+      throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY must be configured in docs/js/config.js.');
     }
 
-    var sep = tokenUrl.indexOf('?') === -1 ? '?' : '&';
-    var fullUrl = tokenUrl + sep + 'secret=' + encodeURIComponent(secretKey);
+    var sessionToken = resolveActiveSessionToken();
+    if (!sessionToken) {
+      throw new Error('An active portal session is required to access Google Drive storage.');
+    }
+
+    var endpointUrl = sbBase + '/functions/v1/' + encodeURIComponent(fnSlug);
 
     inFlightTokenPromise = fetchWithTimeout(
-      fullUrl,
+      endpointUrl,
       {
-        method: 'GET',
+        method: 'POST',
         mode: 'cors',
         credentials: 'omit',
         cache: 'no-store',
-        redirect: 'follow'
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: anonKey,
+          'x-pb-session': sessionToken
+        },
+        body: JSON.stringify({
+          sessionToken: sessionToken,
+          forceRefresh: Boolean(opt_forceRefresh)
+        })
       },
       25000
     )
       .then(function (res) {
-        if (!res.ok) {
-          throw new Error('Token provider responded with HTTP ' + res.status + '.');
-        }
-        return res.json();
+        return res.json().catch(function () { return null; }).then(function (json) {
+          if (!res.ok || !json || json.ok === false) {
+            var errMsg = (json && json.error && json.error.message) || ('Drive token proxy responded with HTTP ' + res.status + '.');
+            throw new Error(errMsg);
+          }
+          return json.data || json;
+        });
       })
-      .then(function (json) {
+      .then(function (data) {
         inFlightTokenPromise = null;
-        if (!json || !json.token) {
+        if (!data || !data.token) {
           throw new Error(
-            (json && json.error) || 'Token provider did not return an OAuth token.'
+            (data && data.error) || 'Drive token proxy did not return an OAuth token.'
           );
         }
-        cachedOAuthToken = String(json.token).trim();
-        var ttlSec = Math.max(300, Math.min(3300, Number(json.expiresInSeconds || 2400)));
+        cachedOAuthToken = String(data.token).trim();
+        var ttlSec = Math.max(120, Math.min(3300, Number(data.expiresInSeconds || 2400)));
         cachedTokenExpiresAtMs = Date.now() + ttlSec * 1000;
         return cachedOAuthToken;
       })
@@ -513,13 +558,14 @@
     peekPendingBlob: peekPendingBlob,
     consumePendingBlob: consumePendingBlob,
     fetchDriveOAuthToken: fetchDriveOAuthToken,
+    clearTokenCache: clearTokenCache,
     uploadFileDirectToDrive: uploadFileDirectToDrive,
     downloadDriveFileBlobAuthorized: downloadDriveFileBlobAuthorized,
     isConfigured: function () {
       var c = getCfg();
       return (
-        isConfiguredValue(c.GAS_TOKEN_WEBAPP_URL) &&
-        isConfiguredValue(c.GAS_SECRET_KEY) &&
+        isConfiguredValue(c.SUPABASE_URL) &&
+        isConfiguredValue(c.SUPABASE_ANON_KEY) &&
         isConfiguredValue(c.GOOGLE_DRIVE_FOLDER_ID)
       );
     }

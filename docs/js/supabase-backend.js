@@ -15,7 +15,41 @@
   'use strict';
 
   var cachedSupabaseClient = null;
+  var activeClientSessionToken = '';
   var DOMAIN_EXAM_ACTIONS_PREFIX = /^(admin\.(stimuli|questions|exams|attempts|grading|results|integrity)\.|exams\.)/;
+
+  function setActiveSessionToken(tok) {
+    activeClientSessionToken = tok ? String(tok).trim() : '';
+  }
+
+  function getActiveSessionToken() {
+    if (activeClientSessionToken) return activeClientSessionToken;
+    if (global.__PB_SESSION_TOKEN__) return String(global.__PB_SESSION_TOKEN__).trim();
+    try {
+      if (global.sessionStorage) {
+        var sTok = global.sessionStorage.getItem('pb_portal_session_token_v1');
+        if (sTok) return String(sTok).trim();
+      }
+    } catch (_eSs) {}
+    try {
+      if (global.localStorage) {
+        var lTok = global.localStorage.getItem('pb_portal_session_token_v1');
+        if (lTok) return String(lTok).trim();
+      }
+    } catch (_eLs) {}
+    return '';
+  }
+
+  function pbAuthenticatedFetch(input, init) {
+    var tok = getActiveSessionToken();
+    var opts = Object.assign({}, init || {});
+    if (tok && /^[0-9a-f]{64}$/i.test(tok)) {
+      var hdrs = new Headers(opts.headers || (typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined));
+      hdrs.set('x-pb-session', tok);
+      opts.headers = hdrs;
+    }
+    return fetch(input, opts);
+  }
 
   function getCfg() {
     return global.PB_CONFIG && typeof global.PB_CONFIG === 'object' ? global.PB_CONFIG : {};
@@ -51,6 +85,9 @@
         persistSession: false,
         autoRefreshToken: false,
         detectSessionInUrl: false
+      },
+      global: {
+        fetch: pbAuthenticatedFetch
       }
     });
     return cachedSupabaseClient;
@@ -1067,7 +1104,8 @@
       sb.from('cards').select('*').eq('course_id', courseId).order('sort_order', { ascending: true }),
       sb.from('assessments').select('*'),
       sb.from('files').select('*').eq('status', 'ACTIVE'),
-      sb.from('enrollments').select('*').eq('course_id', courseId).eq('status', 'ACTIVE')
+      sb.from('enrollments').select('*').eq('course_id', courseId).eq('status', 'ACTIVE'),
+      sb.rpc('pb_admin_list_users', { p_session_token: sessionToken, p_limit: 500 })
     ]);
     var cRow = throwIfPgErr(all[0], 'Load course detail');
     if (!cRow) throw pbError('ERR_NOT_FOUND', 'Course not found.');
@@ -1076,6 +1114,11 @@
     var asms = throwIfPgErr(all[3]) || [];
     var files = throwIfPgErr(all[4]) || [];
     var enrs = throwIfPgErr(all[5]) || [];
+    var usersData = unwrapRpcResult(all[6]) || {};
+    var usersById = {};
+    (Array.isArray(usersData.users) ? usersData.users : []).forEach(function (u) {
+      if (u && u.userId) usersById[u.userId] = u;
+    });
 
     var asmMap = {};
     asms.forEach(function (a) { asmMap[a.assessment_id] = a; });
@@ -1103,13 +1146,34 @@
       };
     });
 
+    var enrolledStudents = enrs
+      .map(function (e) {
+        var u = usersById[e.user_id];
+        return {
+          userId: e.user_id,
+          username: u ? u.username : e.user_id,
+          userStatus: u ? u.status || 'ACTIVE' : 'ACTIVE',
+          fullName: u ? u.fullName || u.username : e.user_id,
+          email: u ? u.email || '' : '',
+          assignedAtUtc: e.created_at_utc || e.updated_at_utc || '',
+          assignedAtBangkok: (e.created_at_utc || e.updated_at_utc)
+            ? formatBangkokTimestamp(e.created_at_utc || e.updated_at_utc)
+            : ''
+        };
+      })
+      .filter(function (st) {
+        var u = usersById[st.userId];
+        return !u || u.role === 'STUDENT';
+      });
+
     var asmDtos = asms.map(mapAssessmentRowToDto);
     return {
-      course: mapCourseRowToDto(cRow, secs.length, cards.length, enrs.length),
+      course: mapCourseRowToDto(cRow, secs.length, cards.length, enrolledStudents.length || enrs.length),
       sections: sectionDtos,
       assessments: asmDtos,
       assessmentsLibrary: asmDtos,
-      enrolledUserIds: enrs.map(function (e) { return e.user_id; })
+      enrolledUserIds: enrs.map(function (e) { return e.user_id; }),
+      enrolledStudents: enrolledStudents
     };
   }
 
@@ -2307,6 +2371,9 @@
     var action = String((envelope && envelope.action) || '').trim();
     var payload = (envelope && envelope.payload) || {};
     var token = (envelope && (envelope.sessionToken || envelope.authToken)) || payload.sessionToken || '';
+    if (token) {
+      setActiveSessionToken(token);
+    }
 
     try {
       var data = null;
@@ -2323,8 +2390,21 @@
           p_password: payload.password || '',
           p_remember_me: Boolean(payload.rememberMe)
         }));
+        if (data && (data.sessionToken || data.authToken)) {
+          setActiveSessionToken(data.sessionToken || data.authToken);
+        }
       } else if (action === 'auth.logout') {
         data = unwrapRpcResult(await getSupabase().rpc('pb_auth_logout', { p_session_token: token }));
+        setActiveSessionToken('');
+        if (global.PB_DRIVE && typeof global.PB_DRIVE.clearTokenCache === 'function') {
+          global.PB_DRIVE.clearTokenCache();
+        }
+      } else if (action === 'auth.changeOwnPassword' || action === 'user.changeOwnPassword') {
+        data = unwrapRpcResult(await getSupabase().rpc('pb_user_change_own_password', {
+          p_session_token: token,
+          p_current_password: payload.currentPassword || '',
+          p_new_password: payload.newPassword || ''
+        }));
       } else if (action === 'auth.getSessionStatus') {
         data = unwrapRpcResult(await getSupabase().rpc('pb_auth_get_session_status', { p_session_token: token }));
       } else if (action === 'auth.getIntegrityLockStatus') {
@@ -2361,13 +2441,30 @@
               : 'Configured LOGO_FILE_ID (' + dashSetMap.LOGO_FILE_ID + ') could not be resolved.'
           };
         }
+        var totalUsersNum = Number(
+          dashCounts.usersTotal !== undefined ? dashCounts.usersTotal : (dashCounts.totalUsers || dashRaw.totalUsersCount || 0)
+        );
+        var studentUsersNum = Number(
+          dashCounts.studentsTotal !== undefined ? dashCounts.studentsTotal : (dashCounts.studentUsers || dashRaw.studentUsersCount || 0)
+        );
+        var adminUsersNum = Number(
+          dashCounts.adminsTotal !== undefined
+            ? dashCounts.adminsTotal
+            : (dashCounts.adminUsers !== undefined ? dashCounts.adminUsers : Math.max(0, totalUsersNum - studentUsersNum))
+        );
+        var privacyChoicesNum = Number(
+          dashCounts.privacyChoicesTotal !== undefined ? dashCounts.privacyChoicesTotal : (dashCounts.privacyChoices || dashRaw.privacyChoicesCount || 0)
+        );
         data = Object.assign({}, dashRaw, {
           adminUser: dashRaw.currentUser || dashRaw.adminUser || null,
-          totalUsersCount: Number(dashCounts.totalUsers || dashRaw.totalUsersCount || 0),
-          studentUsersCount: Number(dashCounts.studentUsers || dashRaw.studentUsersCount || 0),
-          adminUsersCount: Number(dashCounts.adminUsers || dashRaw.adminUsersCount || 0),
+          totalUsersCount: totalUsersNum,
+          studentUsersCount: studentUsersNum,
+          adminUsersCount: adminUsersNum,
           activeSessionsCount: Number(dashCounts.activeSessions || dashRaw.activeSessionsCount || 0),
-          privacyChoicesCount: Number(dashCounts.privacyChoices || dashRaw.privacyChoicesCount || 0),
+          privacyChoicesCount: privacyChoicesNum,
+          coursesCount: Number(dashCounts.coursesTotal || 0),
+          pendingPaymentsCount: Number(dashCounts.pendingPaymentsTotal || 0),
+          unavailabilityCount: Number(dashCounts.unavailabilityTotal || 0),
           currentPrivacyNoticeVersion: dashSetMap.CURRENT_PRIVACY_NOTICE_VERSION || '2026-10-v1',
           logoDiagnostics: logoDiag
         });
@@ -2780,6 +2877,8 @@
 
   global.PBSupabaseBackend = {
     getSupabase: getSupabase,
+    setActiveSessionToken: setActiveSessionToken,
+    getActiveSessionToken: getActiveSessionToken,
     requireSession: requireSession,
     unwrapRpcResult: unwrapRpcResult,
     pbError: pbError,

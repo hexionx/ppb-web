@@ -44,6 +44,7 @@
   };
 
   var fontLoadCache = Object.create(null);
+  var availableFontFilesPromise = null;
   var signedAssetCache = Object.create(null);
   var driveImageUrlCache = Object.create(null);
 
@@ -287,7 +288,31 @@
       return result;
     }
 
+    // List available objects in `private-fonts` once so missing optional .woff2 files
+    // fall back cleanly to local/Google Thai fonts without firing 8x HTTP 400 sign requests.
+    if (!availableFontFilesPromise) {
+      availableFontFilesPromise = sb.storage
+        .from(FONT_BUCKET)
+        .list('', { limit: 60 })
+        .then(function (listRes) {
+          var set = Object.create(null);
+          if (listRes && Array.isArray(listRes.data)) {
+            listRes.data.forEach(function (obj) {
+              if (obj && obj.name) set[String(obj.name)] = true;
+            });
+          }
+          return set;
+        })
+        .catch(function () {
+          return Object.create(null);
+        });
+    }
+    var existingFontsMap = await availableFontFilesPromise;
+
     var tasks = spec.files.map(async function (f) {
+      if (!existingFontsMap[f.path]) {
+        return false;
+      }
       try {
         var signed = await sb.storage.from(FONT_BUCKET).createSignedUrl(f.path, 3600);
         if (signed.error || !signed.data || !signed.data.signedUrl) {

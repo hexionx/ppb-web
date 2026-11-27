@@ -21357,3 +21357,175 @@
       white-space: nowrap !important;
     }
   }
+
+  /* ==========================================================================
+     POST-AUDIT UX/UI, RESPONSIVE VIEWPORT, FOCUS RING & FLUIDITY REMEDIATION
+     ========================================================================== */
+
+  /* 1. Eliminate Mobile Horizontal Viewport Blow-Up (390px must never stretch to 986px) */
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .main-container,
+  #view-landing,
+  #view-contact,
+  #view-profile,
+  #view-course-detail,
+  #view-payments,
+  #view-calendar,
+  #view-admin,
+  #view-admin-exams-studio,
+  #view-exam-workspace,
+  .card {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  #view-admin .table-responsive,
+  #view-admin-exams-studio .table-responsive,
+  #view-payments .table-responsive,
+  #admin-panel-users .card,
+  #view-admin-exams-studio .card,
+  #view-payments .card {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 2. Fix Active Navbar Pill Clipped Double-Border Artifact & Admin Header Logout Clipping */
+  .site-header .header-inner {
+    width: 100%;
+    max-width: 1400px !important;
+    margin: 0 auto;
+    box-sizing: border-box;
+  }
+
+  .site-header .desktop-nav {
+    overflow: visible !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 5px 6px !important;
+    padding: 4px 2px !important;
+    min-width: 0;
+  }
+
+  .site-header .desktop-nav .nav-link {
+    border-radius: 9999px !important;
+    border: 1.5px solid transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    font-size: 0.87rem !important;
+    padding: 6px 12px !important;
+    min-height: 36px !important;
+    white-space: nowrap;
+  }
+
+  .site-header .desktop-nav .nav-link.is-active,
+  .site-header .desktop-nav .nav-link[aria-current="page"] {
+    background-color: #ECFDF5 !important;
+    color: #047857 !important;
+    border-color: #6EE7B7 !important;
+    box-shadow: 0 1px 2px rgba(5, 150, 105, 0.08) !important;
+    font-weight: 700 !important;
+  }
+
+  .site-header .desktop-nav .nav-link:focus {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  .site-header .desktop-nav .nav-link.is-active:focus {
+    box-shadow: 0 1px 2px rgba(5, 150, 105, 0.08) !important;
+  }
+
+  .site-header .desktop-nav .nav-link:focus-visible {
+    outline: 2px solid #10B981 !important;
+    outline-offset: 2px !important;
+    box-shadow: none !important;
+  }
+
+  .site-header .desktop-nav #btn-header-logout {
+    margin-left: 4px !important;
+    flex-shrink: 0;
+  }
+
+  /* Remove dark shadow smudge behind header Login pill on Landing/Contact */
+  .site-header .pb-btn-pill-gradient {
+    box-shadow: 0 4px 12px -2px rgba(16, 185, 129, 0.28) !important;
+  }
+
+  /* 3. Prevent Floating Contents Pill from Occluding Bottom-Right Action Buttons */
+  .main-container {
+    padding-bottom: 96px !important;
+  }
+
+  .pb-floating-toc-dock,
+  #pb-floating-toc-dock {
+    z-index: 160 !important;
+    bottom: 14px !important;
+    right: 14px !important;
+  }
+
+  /* 4. Prevent Toast Notifications from Blocking Modal Footer Primary CTAs (e.g. What's New) */
+  .pb-toast-container,
+  #pb-toast-container {
+    top: 76px !important;
+    bottom: auto !important;
+    right: 16px !important;
+    z-index: 11200 !important;
+    pointer-events: none;
+  }
+
+  .pb-toast-container > *,
+  #pb-toast-container > * {
+    pointer-events: auto;
+  }
+
+  /* 5. Fix Login Input Underscore (_) Clipping & 390px Mobile Placeholder Truncation */
+  #input-login-username,
+  #input-login-password,
+  #input-login-recovery-identifier,
+  .pb-auth-ref-input {
+    line-height: 1.45 !important;
+    padding-top: 10px !important;
+    padding-bottom: 11px !important;
+    font-size: 0.95rem !important;
+  }
+
+  @media (max-width: 420px) {
+    #input-login-username,
+    #input-login-password {
+      font-size: 0.9rem !important;
+      padding-left: 38px !important;
+      padding-right: 38px !important;
+    }
+  }
+
+  /* 6. Sticky Header Scroll Offset so Section Jumps & Notices Land Cleanly in View */
+  section[id],
+  .card[id],
+  div[id^="landing-section-"] {
+    scroll-margin-top: 86px;
+  }
+
+  /* 7. Keep Exam PDF Export Modal Side-by-Side at Desktop 1440x900 */
+  @media (min-width: 980px) {
+    .pb-pdf-modal-body {
+      grid-template-columns: 390px minmax(0, 1fr) !important;
+      overflow: hidden !important;
+    }
+  }
+
+  /* 8. Improve Landing Footer Muted Copy Contrast on Dark Navy */
+  .site-footer p,
+  .site-footer .footer-copy,
+  .site-footer .pb-footer-desc,
+  .site-footer small {
+    color: #CBD5E1 !important;
+  }

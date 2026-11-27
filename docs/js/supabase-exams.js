@@ -596,41 +596,24 @@
     return { stimulus: projectStimulusDto(saved), stimuli: (await handleAdminListStimuli({}, token)).stimuli };
   }
 
-  async function loadQuestionBankBundle(opt_qvIds) {
-    var qbRows, qvRows, qoRows, stRows;
-    if (Array.isArray(opt_qvIds)) {
-      if (opt_qvIds.length === 0) {
-        return { qbRows: [], qbById: {}, qvRows: [], qvById: {}, qoByQvId: {}, stRows: [], stById: {} };
-      }
-      var verAndOpt = await Promise.all([
-        fetchRowsByInChunks('question_versions', '*', 'question_version_id', opt_qvIds),
-        fetchRowsByInChunks('question_options', '*', 'question_version_id', opt_qvIds)
-      ]);
-      qvRows = verAndOpt[0];
-      qoRows = verAndOpt[1];
-      var qIds = [], stimIds = [];
-      qvRows.forEach(function (v) {
-        if (v.question_id) qIds.push(v.question_id);
-        if (v.stimulus_id) stimIds.push(v.stimulus_id);
-      });
-      var qbAndSt = await Promise.all([
-        fetchRowsByInChunks('question_bank', '*', 'question_id', qIds),
-        stimIds.length > 0 ? fetchRowsByInChunks('shared_stimuli', '*', 'stimulus_id', stimIds) : Promise.resolve([])
-      ]);
-      qbRows = qbAndSt[0];
-      stRows = qbAndSt[1];
-    } else {
-      var all = await Promise.all([
-        fetchAllRowsPaged('question_bank', '*'),
-        fetchAllRowsPaged('question_versions', '*'),
-        fetchAllRowsPaged('question_options', '*'),
-        fetchAllRowsPaged('shared_stimuli', '*')
-      ]);
-      qbRows = all[0];
-      qvRows = all[1];
-      qoRows = all[2];
-      stRows = all[3];
+  async function loadQuestionBankBundle(opt_qvIds, opt_sessionToken, opt_attemptId, opt_includePrivate) {
+    var qbRows = [], qvRows = [], qoRows = [], stRows = [];
+    if (Array.isArray(opt_qvIds) && opt_qvIds.length === 0) {
+      return { qbRows: [], qbById: {}, qvRows: [], qvById: {}, qoByQvId: {}, stRows: [], stById: {} };
     }
+    var activeTok = opt_sessionToken || (B().getActiveSessionToken ? B().getActiveSessionToken() : '');
+    var rpcRes = await sb().rpc('pb_exam_load_questions_secure', {
+      p_session_token: activeTok || '',
+      p_question_version_ids: Array.isArray(opt_qvIds) ? opt_qvIds : null,
+      p_attempt_id: opt_attemptId || null,
+      p_include_private: opt_includePrivate !== undefined ? Boolean(opt_includePrivate) : true
+    });
+    var bundleData = B().unwrapRpcResult(rpcRes) || {};
+    qbRows = Array.isArray(bundleData.qbRows) ? bundleData.qbRows : [];
+    qvRows = Array.isArray(bundleData.qvRows) ? bundleData.qvRows : [];
+    qoRows = Array.isArray(bundleData.qoRows) ? bundleData.qoRows : [];
+    stRows = Array.isArray(bundleData.stRows) ? bundleData.stRows : [];
+
     var qbById = {}, qvById = {}, qoByQvId = {}, stById = {};
     qbRows.forEach(function (r) { qbById[r.question_id] = r; });
     qvRows.forEach(function (r) { qvById[r.question_version_id] = r; });
@@ -1380,6 +1363,7 @@
         closeAtBangkok: ex.close_at_utc ? fmtBkk(ex.close_at_utc) : '',
         durationMinutes: Number(ex.duration_minutes) || 0,
         durationLabel: fmtDurationMin(ex.duration_minutes),
+        durationDisplay: Number(ex.duration_minutes) > 0 ? fmtDurationMin(ex.duration_minutes) : 'Untimed',
         graceSeconds: Number(ex.grace_seconds) || 15,
         maxAttempts: Number(ex.max_attempts) || 0,
         retakeCooldownMinutes: Number(ex.retake_cooldown_minutes) || 0,
@@ -1396,8 +1380,9 @@
         copyPolicyEnabled: Boolean(ex.copy_policy_enabled),
         status: ex.status,
         totalQuestionsCount: verBundle.totalQuestionsCount,
+        totalQuestionsDisplay: verBundle.totalQuestionsCount,
         maxPointsBp: verBundle.maxPointsBp,
-        maxPointsDisplay: verBundle.maxPointsDisplay,
+        maxPointsDisplay: String(verBundle.maxPointsDisplay || '0') + (/pts$/i.test(String(verBundle.maxPointsDisplay || '')) ? '' : ' pts'),
         sectionCount: verBundle.sections.length,
         sections: verBundle.sections,
         questionTypeBreakdown: verBundle.questionTypeBreakdown,
@@ -2093,7 +2078,7 @@
       sb().from('courses').select('*'),
       sb().from('cards').select('*').eq('card_type', 'ASSESSMENT_LINK_CARD').eq('status', 'PUBLISHED'),
       sb().from('assessments').select('*').eq('status', 'ACTIVE'),
-      loadQuestionBankBundle()
+      loadQuestionBankBundle(null, token, null, false)
     ]);
 
     var exsRows = okPg(all[0], 'List student exams') || [];
@@ -2347,7 +2332,8 @@
     else okPg(await sb().from('assessment_scores').insert(Object.assign({ score_id: genId('scr_'), created_at_utc: now, version: 1 }, fields)));
   }
 
-  async function gradeSubmittedAttempt(att, exRow, triggerType, actorUserId) {
+  async function gradeSubmittedAttempt(att, exRow, triggerType, actorUserId, opt_token) {
+    var activeTok = opt_token || (B().getActiveSessionToken ? B().getActiveSessionToken() : '');
     var all = await Promise.all([
       sb().from('attempt_items').select('*').eq('attempt_id', att.attempt_id),
       sb().from('attempt_responses').select('*').eq('attempt_id', att.attempt_id),
@@ -2355,12 +2341,13 @@
     ]);
     var attItems = okPg(all[0]) || [], attResps = okPg(all[1]) || [], revs = okPg(all[2]) || [];
     var qvIds = attItems.map(function (i) { return i.question_version_id; }).filter(Boolean);
-    var qvs = await fetchRowsByInChunks('question_versions', '*', 'question_version_id', qvIds);
-    var qvById = {}; qvs.forEach(function (q) { qvById[q.question_version_id] = q; });
+    var qbB = await loadQuestionBankBundle(qvIds, activeTok, att.attempt_id, true);
+    var qvById = qbB.qvById || {};
     var respByItem = {}; attResps.forEach(function (r) { respByItem[r.attempt_item_id] = r; });
 
     var autoBp = 0, manualBp = 0, maxBp = 0, pendingManual = false, ansCnt = 0, flagCnt = 0;
     var now = nowIso();
+    var responseMutations = [];
 
     for (var i = 0; i < attItems.length; i++) {
       var ati = attItems[i];
@@ -2381,34 +2368,29 @@
       else autoBp += Number(ev.awardedPointsBp) || 0;
 
       if (resp) {
-        okPg(await sb().from('attempt_responses').update({
+        responseMutations.push({
+          mode: 'UPDATE',
+          response_id: resp.response_id,
           grading_source: triggerType === 'ADMIN_REGRADE' ? 'REGRADE_ENGINE' : ev.gradingSource,
           awarded_points_bp: ev.awardedPointsBp,
           max_points_bp: ev.maxPointsBp,
           correctness_state: ev.correctnessState,
-          graded_by_user_id: actorUserId || 'SYSTEM',
-          graded_at_utc: now,
-          updated_at_utc: now
-        }).eq('response_id', resp.response_id));
+          graded_by_user_id: actorUserId || 'SYSTEM'
+        });
       } else {
-        okPg(await sb().from('attempt_responses').insert({
+        responseMutations.push({
+          mode: 'INSERT',
           response_id: genId('atr_'),
-          attempt_id: att.attempt_id,
           attempt_item_id: ati.attempt_item_id,
           question_version_id: ati.question_version_id,
-          student_user_id: att.student_user_id,
           response_payload_json: {},
           is_answered: false,
           grading_source: 'AUTO_ENGINE',
           awarded_points_bp: 0,
           max_points_bp: iMax,
           correctness_state: 'UNANSWERED',
-          graded_by_user_id: actorUserId || 'SYSTEM',
-          graded_at_utc: now,
-          created_at_utc: now,
-          updated_at_utc: now,
-          version: 1
-        }));
+          graded_by_user_id: actorUserId || 'SYSTEM'
+        });
       }
     }
 
@@ -2427,12 +2409,8 @@
 
     var nextRevNo = revs.reduce(function (m, r) { return Math.max(m, Number(r.revision_no) || 0); }, 0) + 1;
     var revId = genId('rrv_');
-    okPg(await sb().from('result_revisions').insert({
+    var revPayload = {
       result_revision_id: revId,
-      attempt_id: att.attempt_id,
-      exam_set_id: att.exam_set_id,
-      exam_version_id: att.exam_version_id,
-      student_user_id: att.student_user_id,
       revision_no: nextRevNo,
       revision_type: triggerType === 'ADMIN_REGRADE' ? 'ADMIN_REGRADE' : 'INITIAL_AUTO_GRADE',
       auto_score_bp: autoBp,
@@ -2445,11 +2423,10 @@
       publication_status: pubStatus,
       explanation_status: expStatus,
       reason: triggerType === 'ADMIN_REGRADE' ? 'Regraded against answer keys' : 'Initial server auto-grading on submission',
-      actor_user_id: actorUserId || 'SYSTEM',
-      created_at_utc: now
-    }));
+      actor_user_id: actorUserId || 'SYSTEM'
+    };
 
-    var updatedAtt = okPg(await sb().from('exam_attempts').update({
+    var attemptPatch = {
       grading_status: gradStatus,
       publication_status: pubStatus,
       explanation_status: expStatus,
@@ -2461,17 +2438,52 @@
       max_score_bp: maxBp,
       percentage_bp: pctBp,
       passed_flag: passed,
-      current_result_revision_id: revId,
-      updated_at_utc: now
-    }).eq('attempt_id', att.attempt_id).select('*').single());
+      current_result_revision_id: revId
+    };
 
-    if (pubStatus === 'PUBLISHED' && (gradStatus === 'GRADED' || gradStatus === 'REGRADED')) {
-      await syncPublishedExamScoreToAssessmentScores(exRow, att.student_user_id, actorUserId);
+    var syncScorePayload = null;
+    if (pubStatus === 'PUBLISHED' && (gradStatus === 'GRADED' || gradStatus === 'REGRADED') && exRow && exRow.assessment_id) {
+      var prevPubAtts = (okPg(await sb().from('exam_attempts').select('*').eq('exam_set_id', exRow.exam_set_id).eq('student_user_id', att.student_user_id)) || [])
+        .map(function (a) {
+          return a.attempt_id === att.attempt_id ? Object.assign({}, a, attemptPatch) : a;
+        })
+        .filter(function (a) {
+          return (a.attempt_status === 'SUBMITTED' || a.attempt_status === 'EXPIRED_SUBMITTED') &&
+            (a.grading_status === 'GRADED' || a.grading_status === 'REGRADED') &&
+            resolveEffectiveReleaseState(a, exRow, Date.now()).effectivePublicationStatus === 'PUBLISHED';
+        });
+      if (prevPubAtts.length > 0) {
+        prevPubAtts.sort(function (a, b) { return (Number(a.attempt_number) || 0) - (Number(b.attempt_number) || 0); });
+        var chosen = prevPubAtts[0];
+        if (exRow.aggregation_rule === 'LATEST_PUBLISHED') chosen = prevPubAtts[prevPubAtts.length - 1];
+        else if (exRow.aggregation_rule !== 'FIRST_PUBLISHED') {
+          prevPubAtts.forEach(function (a) { if ((Number(a.total_score_bp) || 0) > (Number(chosen.total_score_bp) || 0)) chosen = a; });
+        }
+        syncScorePayload = {
+          score_id: genId('scr_'),
+          assessment_id: exRow.assessment_id,
+          course_id: exRow.course_id || '',
+          score_points: Math.round(((Number(chosen.total_score_bp) || 0) / 100) * 100) / 100,
+          max_points: Math.max(1, Math.round(((Number(chosen.max_score_bp) || 100) / 100) * 100) / 100),
+          feedback_text: 'Auto-synced from Native Exam (' + exRow.exam_code + ', Attempt #' + chosen.attempt_number + ')',
+          updated_by_user_id: actorUserId || 'SYSTEM'
+        };
+      }
     }
-    return updatedAtt;
+
+    var persisted = B().unwrapRpcResult(await sb().rpc('pb_student_persist_auto_grade', {
+      p_session_token: activeTok || '',
+      p_attempt_id: att.attempt_id,
+      p_responses: responseMutations,
+      p_revision: revPayload,
+      p_attempt_patch: attemptPatch,
+      p_sync_score: syncScorePayload
+    })) || {};
+
+    return persisted.attempt || Object.assign({}, att, attemptPatch, { updated_at_utc: now });
   }
 
-  async function finalizeExpiredAttemptIfNeeded(att, exRow, actorUserId) {
+  async function finalizeExpiredAttemptIfNeeded(att, exRow, actorUserId, opt_token) {
     if (!att || att.attempt_status !== 'IN_PROGRESS' || !att.grace_deadline_utc) return att;
     if (Date.now() <= Date.parse(att.grace_deadline_utc)) return att;
     var now = nowIso();
@@ -2484,7 +2496,7 @@
       active_lease_token: '',
       updated_at_utc: now
     }).eq('attempt_id', att.attempt_id).select('*').single());
-    return await gradeSubmittedAttempt(upd, exRow, 'EXPIRE_FINALIZE', actorUserId);
+    return await gradeSubmittedAttempt(upd, exRow, 'EXPIRE_FINALIZE', actorUserId, opt_token);
   }
 
   async function buildStudentWorkspaceBundle(att, exRow, verRow, qbB) {
@@ -2610,7 +2622,7 @@
     var gSt = att.grading_status, pSt = rel.effectivePublicationStatus, eSt = rel.effectiveExplanationStatus;
     var notice = gSt === 'AUTO_GRADED_PENDING_MANUAL'
       ? 'Objective answers auto-graded; written/short answers queued for manual rubric grading.'
-      : (pSt === 'PUBLISHED' ? 'Your official examination score has been published below.' : 'Your attempt has been recorded. Official scores will appear once released.');
+      : (pSt === 'PUBLISHED' ? 'Your official examination score has been published on this receipt.' : 'Your attempt has been recorded. Official scores will appear once released.');
     var pubScore = null;
     if (pSt === 'PUBLISHED' && (gSt === 'GRADED' || gSt === 'REGRADED')) {
       var totBp = Number(att.total_score_bp) || 0, maxBp = Number(att.max_score_bp) || 100;
@@ -2668,11 +2680,13 @@
 
     var ex = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', examSetId).single());
     var ver = okPg(await sb().from('exam_versions').select('*').eq('exam_version_id', ex.active_exam_version_id).single());
-    var qbB = await loadQuestionBankBundle();
+    var rawVerItems = okPg(await sb().from('exam_items').select('question_version_id').eq('exam_version_id', ver.exam_version_id)) || [];
+    var verQvIds = rawVerItems.map(function (x) { return x.question_version_id; }).filter(Boolean);
+    var qbB = await loadQuestionBankBundle(verQvIds, token, null, false);
 
     var inProg = okPg(await sb().from('exam_attempts').select('*').eq('exam_set_id', examSetId).eq('student_user_id', ses.userId).eq('attempt_status', 'IN_PROGRESS').maybeSingle());
     if (inProg) {
-      inProg = await finalizeExpiredAttemptIfNeeded(inProg, ex, ses.userId);
+      inProg = await finalizeExpiredAttemptIfNeeded(inProg, ex, ses.userId, token);
       if (inProg.attempt_status === 'IN_PROGRESS') {
         var newLease = genId('lse_');
         inProg = okPg(await sb().from('exam_attempts').update({ active_lease_token: newLease, updated_at_utc: nowIso() }).eq('attempt_id', inProg.attempt_id).select('*').single());
@@ -2782,13 +2796,14 @@
     var ses = await B().requireSession(token, ['STUDENT', 'ADMIN']);
     var attemptId = clean(payload && payload.attemptId, 64);
     var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId);
-    var att = await finalizeExpiredAttemptIfNeeded(res.att, res.ex, ses.userId);
+    var att = await finalizeExpiredAttemptIfNeeded(res.att, res.ex, ses.userId, token);
     if (att.attempt_status !== 'IN_PROGRESS') {
       var cnt = okPg(await sb().from('attempt_items').select('attempt_item_id').eq('attempt_id', attemptId)) || [];
       return { attemptFinalized: true, receipt: buildReceiptBundle(att, res.ex, cnt.length) };
     }
     var ver = okPg(await sb().from('exam_versions').select('*').eq('exam_version_id', att.exam_version_id).single());
-    var qbB = await loadQuestionBankBundle();
+    var atiQvRows = okPg(await sb().from('attempt_items').select('question_version_id').eq('attempt_id', attemptId)) || [];
+    var qbB = await loadQuestionBankBundle(atiQvRows.map(function (i) { return i.question_version_id; }).filter(Boolean), token, attemptId, false);
     return await buildStudentWorkspaceBundle(att, res.ex, ver, qbB);
   }
 
@@ -2810,26 +2825,32 @@
     var req = payload || {};
     var attemptId = clean(req.attemptId, 64);
     var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId);
-    var att = await finalizeExpiredAttemptIfNeeded(res.att, res.ex, ses.userId);
+    var att = await finalizeExpiredAttemptIfNeeded(res.att, res.ex, ses.userId, token);
     if (att.attempt_status !== 'IN_PROGRESS') {
       throw err('ERR_CONFLICT_VERSION', 'Attempt is no longer IN_PROGRESS (' + att.attempt_status + ').');
     }
     var iState = buildAttemptIntegrityStateDto(att, res.ex);
     if (iState.isCurrentlySuspended) throw err('ERR_FORBIDDEN_RESOURCE', 'Interaction temporarily suspended under copy-restriction policy.');
 
-    var itemsInput = Array.isArray(req.items) ? req.items : (req.attemptItemId ? [{ attemptItemId: req.attemptItemId, responsePayload: req.responsePayload, clientRevisionNo: req.clientRevisionNo }] : []);
+    var itemsInput = Array.isArray(req.responses)
+      ? req.responses
+      : (Array.isArray(req.items)
+          ? req.items
+          : (req.attemptItemId ? [{ attemptItemId: req.attemptItemId, responsePayload: req.responsePayload, clientRevisionNo: req.clientRevisionNo }] : []));
+
     var all = await Promise.all([
       sb().from('attempt_items').select('*').eq('attempt_id', attemptId),
       sb().from('attempt_responses').select('*').eq('attempt_id', attemptId)
     ]);
     var atiList = okPg(all[0]) || [];
-    var qvs = await fetchRowsByInChunks('question_versions', '*', 'question_version_id', atiList.map(function (i) { return i.question_version_id; }));
+    var qbB = await loadQuestionBankBundle(atiList.map(function (i) { return i.question_version_id; }).filter(Boolean), token, attemptId, false);
     var atiById = {}; atiList.forEach(function (i) { atiById[i.attempt_item_id] = i; });
     var respByItemId = {}; (okPg(all[1]) || []).forEach(function (r) { respByItemId[r.attempt_item_id] = r; });
-    var qvById = {}; qvs.forEach(function (q) { qvById[q.question_version_id] = q; });
+    var qvById = qbB.qvById || {};
 
-    var now = nowIso(), nextRev = (Number(att.latest_revision_no) || 0) + 1;
+    var now = nowIso(), bkkNow = fmtBkk(now), nextRev = (Number(att.latest_revision_no) || 0) + 1;
     var savedByItemId = {};
+    var itemSaveStatuses = [];
 
     for (var i = 0; i < itemsInput.length; i++) {
       var itIn = itemsInput[i] || {};
@@ -2840,19 +2861,23 @@
       var rPay = itIn.responsePayload && typeof itIn.responsePayload === 'object' ? itIn.responsePayload : {};
       var isAns = hasResponseValue(qv, rPay);
       var curResp = respByItemId[aid];
-      var cliRev = Number(itIn.clientRevisionNo) || nextRev;
+      var cliRev = Number(itIn.clientRevisionNo) || Number(req.clientRevisionNo) || nextRev;
 
       if (curResp) {
-        if (cliRev < (Number(curResp.client_revision_no) || 0)) continue;
-        okPg(await sb().from('attempt_responses').update({
-          response_payload_json: rPay,
-          is_answered: isAns,
-          client_revision_no: cliRev,
-          server_revision_no: nextRev,
-          saved_at_utc: now,
-          updated_at_utc: now,
-          version: (Number(curResp.version) || 1) + 1
-        }).eq('response_id', curResp.response_id));
+        if (cliRev >= (Number(curResp.client_revision_no) || 0)) {
+          okPg(await sb().from('attempt_responses').update({
+            response_payload_json: rPay,
+            is_answered: isAns,
+            client_revision_no: cliRev,
+            server_revision_no: nextRev,
+            grading_source: 'UNGRADED',
+            awarded_points_bp: 0,
+            saved_at_utc: now,
+            updated_at_utc: now,
+            version: (Number(curResp.version) || 1) + 1
+          }).eq('response_id', curResp.response_id));
+          respByItemId[aid] = Object.assign({}, curResp, { is_answered: isAns, client_revision_no: cliRev });
+        }
       } else {
         okPg(await sb().from('attempt_responses').insert({
           response_id: genId('atr_'),
@@ -2873,14 +2898,35 @@
           updated_at_utc: now,
           version: 1
         }));
+        respByItemId[aid] = { is_answered: isAns, client_revision_no: cliRev };
       }
-      respByItemId[aid] = Object.assign({}, curResp || {}, { is_answered: isAns });
-      savedByItemId[aid] = { isAnswered: isAns, serverRevisionNo: nextRev, savedAtUtc: now, savedAtBangkok: fmtBkk(now) };
+      var statusEntry = {
+        attemptItemId: aid,
+        clientRevisionNo: cliRev,
+        serverRevisionNo: nextRev,
+        isAnswered: Boolean(respByItemId[aid] && respByItemId[aid].is_answered),
+        savedAtUtc: now,
+        savedAtBangkok: bkkNow
+      };
+      savedByItemId[aid] = statusEntry;
+      itemSaveStatuses.push(statusEntry);
     }
 
     var ansCnt = Object.keys(respByItemId).filter(function (k) { return Boolean(respByItemId[k].is_answered); }).length;
     okPg(await sb().from('exam_attempts').update({ latest_revision_no: nextRev, last_saved_at_utc: now, answered_count: ansCnt, updated_at_utc: now }).eq('attempt_id', attemptId));
-    return { saved: true, attemptId: attemptId, serverRevisionNo: nextRev, answeredCount: ansCnt, savedAtUtc: now, savedAtBangkok: fmtBkk(now), savedItems: savedByItemId };
+    return {
+      saved: true,
+      attemptId: attemptId,
+      leaseToken: att.active_lease_token || '',
+      serverRevisionNo: nextRev,
+      answeredCount: ansCnt,
+      serverNowUtc: now,
+      savedAtUtc: now,
+      savedAtBangkok: bkkNow,
+      lastSavedAtBangkok: bkkNow,
+      savedItems: savedByItemId,
+      itemSaveStatuses: itemSaveStatuses
+    };
   }
 
   async function handleStudentSaveFlags(payload, token) {
@@ -2912,7 +2958,9 @@
       await handleStudentSaveResponses({ attemptId: attemptId, items: [{ attemptItemId: itemId, responsePayload: req.responsePayload }] }, token);
     }
     var ati = okPg(await sb().from('attempt_items').select('*').eq('attempt_item_id', itemId).eq('attempt_id', attemptId).single());
-    var qv = okPg(await sb().from('question_versions').select('*').eq('question_version_id', ati.question_version_id).single());
+    var pracQb = await loadQuestionBankBundle([ati.question_version_id], token, attemptId, true);
+    var qv = pracQb.qvById[ati.question_version_id];
+    if (!qv) throw err('ERR_NOT_FOUND', 'Question version not found.');
     var resp = okPg(await sb().from('attempt_responses').select('*').eq('attempt_item_id', itemId).maybeSingle());
     var ev = await evaluateSingleItemScore(qv, resp ? asJsonObj(resp.response_payload_json, {}) : {}, ati.points_bp, ati.negative_points_bp);
     var expDoc = qv.explanation_richtext_json ? asRichDoc(qv.explanation_richtext_json) : B().normalizeRichTextDoc('', false).doc;
@@ -2949,7 +2997,7 @@
         active_lease_token: '',
         updated_at_utc: now
       }).eq('attempt_id', attemptId).select('*').single());
-      att = await gradeSubmittedAttempt(att, ex, 'SUBMIT_ATTEMPT', ses.userId);
+      att = await gradeSubmittedAttempt(att, ex, 'SUBMIT_ATTEMPT', ses.userId, token);
     }
     var cnt = (okPg(await sb().from('attempt_items').select('attempt_item_id').eq('attempt_id', attemptId)) || []).length;
     return { submitted: true, receipt: buildReceiptBundle(att, ex, cnt) };
@@ -3276,7 +3324,7 @@
     var regraded = 0;
     for (var i = 0; i < atts.length; i++) {
       if (atts[i].attempt_status === 'SUBMITTED' || atts[i].attempt_status === 'EXPIRED_SUBMITTED') {
-        await gradeSubmittedAttempt(atts[i], ex, 'ADMIN_REGRADE', admin.userId);
+        await gradeSubmittedAttempt(atts[i], ex, 'ADMIN_REGRADE', admin.userId, token);
         regraded += 1;
       }
     }
@@ -3325,7 +3373,7 @@
       sb().from('attempt_responses').select('*').eq('attempt_id', att.attempt_id),
       sb().from('result_revisions').select('*').eq('attempt_id', att.attempt_id),
       sb().from('exam_attempts').select('*').eq('exam_set_id', ex.exam_set_id).eq('student_user_id', att.student_user_id),
-      loadQuestionBankBundle()
+      loadQuestionBankBundle(null, token, att.attempt_id, includeExp)
     ]);
     var secs = okPg(all[0]) || [], atiRows = (okPg(all[1]) || []).sort(function (a, b) { return (Number(a.display_number) || 0) - (Number(b.display_number) || 0); });
     var resps = okPg(all[2]) || [], revs = okPg(all[3]) || [], hist = okPg(all[4]) || [], qbB = all[5];

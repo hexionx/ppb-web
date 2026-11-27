@@ -3103,6 +3103,9 @@
       var cleanTok = typeof rawToken === 'string' ? rawToken.trim() : '';
       inMemorySessionToken = cleanTok || null;
       window.__PB_SESSION_TOKEN__ = inMemorySessionToken;
+      if (window.PBSupabaseBackend && typeof window.PBSupabaseBackend.setActiveSessionToken === 'function') {
+        window.PBSupabaseBackend.setActiveSessionToken(inMemorySessionToken || '');
+      }
       var warningBanner = document.getElementById('remember-me-storage-warning');
 
       if (!rememberMe) {
@@ -3200,11 +3203,34 @@
       if (typeof currentQBankQuestionsPhase2 !== 'undefined') currentQBankQuestionsPhase2 = [];
       if (typeof currentQBankStimuliCachePhase2 !== 'undefined') currentQBankStimuliCachePhase2 = [];
       if (typeof currentAdminCoursesList !== 'undefined') currentAdminCoursesList = [];
+      if (typeof currentAdminUsersCache !== 'undefined') currentAdminUsersCache = [];
+      if (typeof currentCalendarBundleStep13 !== 'undefined') currentCalendarBundleStep13 = null;
+      if (typeof currentCalendarMonthKeyStep13 !== 'undefined') currentCalendarMonthKeyStep13 = '';
+      if (typeof currentCalendarSelectedDayFilterStep13 !== 'undefined') currentCalendarSelectedDayFilterStep13 = '';
       currentStudentCourseDetailBundle = null;
       currentStudentCourseId = '';
       currentSelectedCourseDetail = null;
       currentSelectedInstructionExamPhase3 = null;
       currentExamWorkspaceQuestionIndexPhase5 = 0;
+
+      var calAdminBar = document.getElementById('calendar-admin-controls-bar');
+      if (calAdminBar) calAdminBar.classList.add('hidden');
+      var calMarkersBox = document.getElementById('calendar-admin-course-markers-box');
+      if (calMarkersBox) calMarkersBox.classList.add('hidden');
+      var calPreviewSel = document.getElementById('select-calendar-admin-preview-user');
+      if (calPreviewSel) {
+        while (calPreviewSel.options.length > 1) {
+          calPreviewSel.remove(1);
+        }
+        calPreviewSel.value = 'ADMIN_ALL';
+      }
+      setText('calendar-summary-enrolled-courses', '-');
+      if (opt_reason === 'CREDENTIAL_CLEARED' || opt_reason === 'SESSION_ENDED') {
+        var loginUserInp = document.getElementById('input-login-username');
+        var loginPwInp = document.getElementById('input-login-password');
+        if (loginUserInp) loginUserInp.value = '';
+        if (loginPwInp) loginPwInp.value = '';
+      }
       if (typeof formsBuilderQuestionCards !== 'undefined') formsBuilderQuestionCards = [];
       if (typeof window !== 'undefined') {
         window.__PB_ACTIVE_RICH_EDITOR__ = null;
@@ -3262,6 +3288,12 @@
     function clearClientSessionCredential() {
       inMemorySessionToken = null;
       window.__PB_SESSION_TOKEN__ = null;
+      if (window.PBSupabaseBackend && typeof window.PBSupabaseBackend.setActiveSessionToken === 'function') {
+        window.PBSupabaseBackend.setActiveSessionToken('');
+      }
+      if (window.PB_DRIVE && typeof window.PB_DRIVE.clearTokenCache === 'function') {
+        window.PB_DRIVE.clearTokenCache();
+      }
       currentSessionMeta = null;
       currentStorageMode = 'NONE';
       if (isLocalStorageAvailable()) {
@@ -3679,6 +3711,9 @@
         el.classList.add('pb-admin-modal-target');
         el.classList.remove('hidden');
         el.classList.add('is-modal-open');
+        el.setAttribute('role', 'dialog');
+        el.setAttribute('aria-modal', 'true');
+        el.setAttribute('aria-label', opt_title || 'Admin Editor');
         var backdrop = document.getElementById('pb-admin-action-modal-backdrop');
         if (backdrop) {
           backdrop.classList.remove('hidden');
@@ -3703,6 +3738,8 @@
               unloadEmbeddedPdfFramesInElement(el);
             }
             el.classList.remove('is-modal-open');
+            el.removeAttribute('role');
+            el.removeAttribute('aria-modal');
             if (activeModalId === 'admin-unavail-detail-drawer') {
               el.classList.add('hidden');
             }
@@ -6628,6 +6665,9 @@
           candidateToken = persisted;
           inMemorySessionToken = persisted;
           window.__PB_SESSION_TOKEN__ = persisted;
+          if (window.PBSupabaseBackend && typeof window.PBSupabaseBackend.setActiveSessionToken === 'function') {
+            window.PBSupabaseBackend.setActiveSessionToken(persisted);
+          }
           hadPersistedToken = true;
           var hasLsTok = false;
           try {
@@ -6906,6 +6946,9 @@
       if (evt && typeof evt.preventDefault === 'function') {
         evt.preventDefault();
       }
+      if (handleLoginFormSubmit._inFlight) {
+        return Promise.resolve();
+      }
       hideUiErrorBanner();
 
       var usernameInput = document.getElementById('input-login-username');
@@ -6962,6 +7005,7 @@
       );
       setLoginInlineAlert('hidden');
 
+      handleLoginFormSubmit._inFlight = true;
       return rpcCallEnvelope(
         'auth.login',
         {
@@ -6972,6 +7016,7 @@
         { suppressErrorBanner: true }
       )
         .then(function (envelope) {
+          handleLoginFormSubmit._inFlight = false;
           if (username) {
             clientLoginFailureCountsByUsername[username.toLowerCase()] = 0;
           }
@@ -7015,6 +7060,7 @@
                   closeModalDialog('modal-login');
                 }
                 resetAllPortalSessionState('FRESH_LOGIN_SWITCH');
+                syncHeaderNavigation(sessionSummary.user);
                 var roleTitle =
                   loginData.user && String(loginData.user.role || '').toUpperCase() === 'ADMIN'
                     ? 'Administrator'
@@ -7050,6 +7096,7 @@
           });
         })
         .catch(function (err) {
+          handleLoginFormSubmit._inFlight = false;
           var dlg = document.querySelector('#modal-login .pb-login-modal-dialog');
           if (dlg) {
             dlg.classList.remove('is-login-error-shake');
@@ -7553,7 +7600,7 @@
       var queueCard = document.getElementById('admin-payment-verification-card');
       var invCard = document.getElementById('admin-invoices-management-card');
       if (finCard) {
-        finCard.classList.toggle('hidden', mode === 'invoices');
+        finCard.classList.toggle('hidden', mode !== 'analytics' && mode !== 'all');
       }
       if (mode === 'analytics') {
         setAdminFinDashboardCollapsedState(false);
@@ -22997,6 +23044,11 @@ var qrcode = (function() {
         if (previewSel && previewSel.value) {
           reqPayload.previewAsUserId = previewSel.value;
         }
+      } else {
+        var nonAdmBar = document.getElementById('calendar-admin-controls-bar');
+        var nonAdmMarkers = document.getElementById('calendar-admin-course-markers-box');
+        if (nonAdmBar) nonAdmBar.classList.add('hidden');
+        if (nonAdmMarkers) nonAdmMarkers.classList.add('hidden');
       }
 
       return rpcCallEnvelope('calendar.getEvents', reqPayload, {
@@ -23047,7 +23099,12 @@ var qrcode = (function() {
               ' School-Wide'
           );
 
-          if (enrList.length === 0) {
+          if (d.effectiveViewerMode === 'ADMIN_ALL_COURSES') {
+            setText(
+              'calendar-summary-enrolled-courses',
+              'All Courses + School-Wide (Administrator)'
+            );
+          } else if (enrList.length === 0) {
             setText(
               'calendar-summary-enrolled-courses',
               '0 Enrolled Courses (School-Wide Only)'
@@ -28939,11 +28996,15 @@ var qrcode = (function() {
           schedBox.className = 'pb-exam-set-schedule-box';
 
           var openLabel =
-            !exam.openAtBangkok || exam.openAtBangkok === 'Immediate'
-              ? 'Open Anytime'
+            !exam.openAtBangkok ||
+            exam.openAtBangkok === 'Immediate' ||
+            exam.openAtBangkok === 'Immediately Available'
+              ? 'Available Anytime'
               : 'Opens ' + exam.openAtBangkok;
           var closeLabel =
-            !exam.closeAtBangkok || exam.closeAtBangkok === 'No Deadline'
+            !exam.closeAtBangkok ||
+            exam.closeAtBangkok === 'No Deadline' ||
+            exam.closeAtBangkok === 'No Closing Deadline'
               ? 'No Closing Deadline'
               : 'Closes ' + exam.closeAtBangkok;
           var winLine = document.createElement('div');
@@ -33889,9 +33950,9 @@ var qrcode = (function() {
         var isPreviewRun = Boolean(snap.attempt && snap.attempt._isAdminPreview) || /preview/i.test(String(snap.lastSavedAtBangkok || ''));
         var bkkTimeTail = '';
         if (!isPreviewRun && snap.lastSavedAtBangkok) {
-          var tailToken = String(snap.lastSavedAtBangkok).split(' ').pop();
-          if (/\d{2}:\d{2}/.test(tailToken)) {
-            bkkTimeTail = ' (' + tailToken + ')';
+          var tmMatch = String(snap.lastSavedAtBangkok).match(/\b(\d{2}:\d{2}(?::\d{2})?)\b/);
+          if (tmMatch && tmMatch[1]) {
+            bkkTimeTail = ' (' + tmMatch[1] + ' ICT)';
           }
         }
         setText(
@@ -34537,6 +34598,9 @@ var qrcode = (function() {
       var snap = window.PBExamAutosaveEngine.getSnapshot();
       if (!snap || !snap.attempt) return;
 
+      // Render current workspace readiness counts immediately so the modal never opens with placeholder zeros
+      populateExamSubmitReadinessModalDomPhase5();
+
       // Flush any pending saves as we open the readiness summary
       if (snap.pendingDirtyCount > 0) {
         window.PBExamAutosaveEngine.flushPendingSaves(false)
@@ -34546,8 +34610,6 @@ var qrcode = (function() {
           .catch(function () {
             populateExamSubmitReadinessModalDomPhase5();
           });
-      } else {
-        populateExamSubmitReadinessModalDomPhase5();
       }
 
       var modal = document.getElementById('modal-exam-submit-readiness');
@@ -35160,6 +35222,9 @@ var qrcode = (function() {
         finalResponses: bundledResponses
       })
         .then(function (env) {
+          if (typeof clearRpcReadCache === 'function') {
+            clearRpcReadCache();
+          }
           if (confirmBtn) {
             confirmBtn.disabled = false;
             confirmBtn.textContent = 'Confirm & Submit Examination';
@@ -37771,8 +37836,65 @@ var qrcode = (function() {
         handleSaveProfileMarketingPref
       );
       bindActionButton('btn-profile-refresh', function () {
+        if (typeof clearRpcReadCache === 'function') {
+          clearRpcReadCache();
+        }
         return initializeShell();
       });
+
+      var profilePwForm = document.getElementById('form-profile-change-password');
+      if (profilePwForm) {
+        profilePwForm.addEventListener('submit', function (evt) {
+          if (evt && typeof evt.preventDefault === 'function') evt.preventDefault();
+          var curInp = document.getElementById('input-profile-current-password');
+          var newInp = document.getElementById('input-profile-new-password');
+          var cfmInp = document.getElementById('input-profile-confirm-password');
+          var subBtn = document.getElementById('btn-profile-change-password-submit');
+          var stSpan = document.getElementById('profile-password-change-status');
+          var curVal = curInp ? curInp.value : '';
+          var newVal = newInp ? newInp.value : '';
+          var cfmVal = cfmInp ? cfmInp.value : '';
+
+          if (!curVal) {
+            if (stSpan) { stSpan.style.color = '#B91C1C'; stSpan.textContent = 'Please enter your current password.'; }
+            if (curInp) curInp.focus();
+            return;
+          }
+          if (!newVal || newVal.length < 8) {
+            if (stSpan) { stSpan.style.color = '#B91C1C'; stSpan.textContent = 'New password must be at least 8 characters.'; }
+            if (newInp) newInp.focus();
+            return;
+          }
+          if (newVal !== cfmVal) {
+            if (stSpan) { stSpan.style.color = '#B91C1C'; stSpan.textContent = 'New password and confirmation do not match.'; }
+            if (cfmInp) cfmInp.focus();
+            return;
+          }
+
+          if (subBtn) subBtn.disabled = true;
+          if (stSpan) { stSpan.style.color = 'var(--color-brand-primary)'; stSpan.textContent = 'Updating password...'; }
+
+          rpcCallEnvelope('auth.changeOwnPassword', {
+            currentPassword: curVal,
+            newPassword: newVal
+          }, { suppressErrorBanner: true })
+            .then(function () {
+              if (curInp) curInp.value = '';
+              if (newInp) newInp.value = '';
+              if (cfmInp) cfmInp.value = '';
+              if (subBtn) subBtn.disabled = false;
+              if (stSpan) { stSpan.style.color = '#0D6832'; stSpan.textContent = 'Password updated! Other active sessions were signed out.'; }
+              if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                PBNotify.toast('success', 'Password Updated', 'Your account password has been changed.');
+              }
+            })
+            .catch(function (err) {
+              if (subBtn) subBtn.disabled = false;
+              var msg = (err && err.message) || 'Could not update password.';
+              if (stSpan) { stSpan.style.color = '#B91C1C'; stSpan.textContent = msg; }
+            });
+        });
+      }
 
       /* Admin Dashboard Refresh & Forms */
       bindActionButton('btn-admin-refresh', function () {

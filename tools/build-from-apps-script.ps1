@@ -160,6 +160,7 @@ $verSourceFiles = @(
   'js\drive-storage.js',
   'js\supabase-backend.js',
   'js\supabase-exams.js',
+  'js\exam-pdf-export.js',
   'js\api.js',
   'js\app.js',
   'index.html'

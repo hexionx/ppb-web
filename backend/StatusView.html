@@ -1349,6 +1349,69 @@
       </table>
     </div>
   </div>
+
+  <!-- Self-Service Password Change Card (#profile-password-change-card) -->
+  <div class="card" id="profile-password-change-card">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;">
+      <div>
+        <span class="badge badge-ok">Account Security</span>
+        <h2 style="margin: 8px 0 4px 0; font-size: 1.22rem; color: var(--color-brand-deep);">
+          Change Account Password
+        </h2>
+      </div>
+    </div>
+    <p style="margin: 0 0 14px 0; font-size: 0.92rem; color: var(--color-text-secondary);">
+      Update your personal sign-in password at any time. Passwords must be at least 8 characters long; any other active sessions on other devices will be signed out automatically.
+    </p>
+    <form id="form-profile-change-password" novalidate style="max-width: 680px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 12px;">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="input-profile-current-password">Current Password *</label>
+          <input
+            type="password"
+            class="form-input"
+            id="input-profile-current-password"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+            placeholder="Enter current password"
+          />
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="input-profile-new-password">New Password (min 8 chars) *</label>
+          <input
+            type="password"
+            class="form-input"
+            id="input-profile-new-password"
+            autocomplete="new-password"
+            required
+            minlength="8"
+            maxlength="128"
+            placeholder="At least 8 characters"
+          />
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="input-profile-confirm-password">Confirm New Password *</label>
+          <input
+            type="password"
+            class="form-input"
+            id="input-profile-confirm-password"
+            autocomplete="new-password"
+            required
+            minlength="8"
+            maxlength="128"
+            placeholder="Re-enter new password"
+          />
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <button type="submit" class="btn btn-primary btn-sm" id="btn-profile-change-password-submit">
+          Update Password
+        </button>
+        <span id="profile-password-change-status" role="status" aria-live="polite" style="font-size: 0.88rem; font-weight: 600;"></span>
+      </div>
+    </form>
+  </div>
 </section>
 
 <!-- 5B. Student Course Detail View (#view-course-detail — Protected by Backend Enrollment Verification) -->
@@ -5800,7 +5863,7 @@
             System Reset — Full Reset or Selective Data Deletion
           </h2>
           <p style="margin: 0; font-size: 0.92rem; color: #7F1D1D;">
-            Clears all data rows across all 16 Google Sheets tabs while preserving the row-1 schema headers. To prevent accidental data loss, this action requires a <strong>6-digit One-Time Passcode (OTP)</strong> sent to your designated email address, your current <strong>Administrator Password</strong>, and typing the exact phrase <code>FACTORY RESET</code>.
+            Clears selected or all portal records across Supabase PostgreSQL tables while preserving database schema and row-level security policies. To prevent accidental data loss, this action requires a <strong>6-digit One-Time Passcode (OTP)</strong> sent to your designated email address, your current <strong>Administrator Password</strong>, and typing the exact phrase <code>FACTORY RESET</code>.
           </p>
         </div>
       </div>
