@@ -35178,6 +35178,9 @@ var qrcode = (function() {
       if (typeof clearRpcReadCache === 'function') {
         clearRpcReadCache();
       }
+      if (currentStudentCourseId && studentCourseDetailCacheById) {
+        delete studentCourseDetailCacheById[currentStudentCourseId];
+      }
       if (currentStudentCourseId) {
         showSectionView('courseDetail');
         openStudentCourseDetailView(

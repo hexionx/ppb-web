@@ -21389,9 +21389,8 @@
   #view-admin .table-responsive,
   #view-admin-exams-studio .table-responsive,
   #view-payments .table-responsive,
-  #admin-panel-users .card,
-  #view-admin-exams-studio .card,
-  #view-payments .card {
+  .pb-table-wrap,
+  .pb-scores-table-wrap {
     max-width: 100%;
     min-width: 0;
     overflow-x: auto;
@@ -21473,19 +21472,27 @@
     right: 14px !important;
   }
 
-  /* 4. Prevent Toast Notifications from Blocking Modal Footer Primary CTAs (e.g. What's New) */
+  /* 4. Top-Center Non-Blocking Toast Region (Never Occludes Right-Hand Buttons or Modal Footers) */
+  .pb-toast-region,
+  #pb-toast-region,
   .pb-toast-container,
   #pb-toast-container {
-    top: 76px !important;
+    position: fixed !important;
+    top: 72px !important;
     bottom: auto !important;
-    right: 16px !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    width: min(400px, calc(100vw - 28px)) !important;
     z-index: 11200 !important;
-    pointer-events: none;
+    pointer-events: none !important;
   }
 
+  .pb-toast-region > *,
+  #pb-toast-region > *,
   .pb-toast-container > *,
   #pb-toast-container > * {
-    pointer-events: auto;
+    pointer-events: auto !important;
   }
 
   /* 5. Fix Login Input Underscore (_) Clipping & 390px Mobile Placeholder Truncation */
