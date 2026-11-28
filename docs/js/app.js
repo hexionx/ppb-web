@@ -4455,8 +4455,33 @@
         }
       }
       currentActiveViewName = viewName;
-      if (document.body && typeof document.body.setAttribute === 'function') {
-        document.body.setAttribute('data-active-view', viewName);
+      var isExamWorkspaceActive = viewName === 'examWorkspace';
+      if (document.body) {
+        if (typeof document.body.setAttribute === 'function') {
+          document.body.setAttribute('data-active-view', viewName);
+        }
+        if (document.body.classList) {
+          document.body.classList.toggle('pb-exam-lockdown-active', isExamWorkspaceActive);
+        }
+      }
+      var globalNavChromeEls = [
+        document.getElementById('site-header-navbar') || document.querySelector('header.site-header'),
+        document.getElementById('site-footer-bar') || document.querySelector('footer.site-footer')
+      ];
+      for (var nc = 0; nc < globalNavChromeEls.length; nc++) {
+        var chromeEl = globalNavChromeEls[nc];
+        if (chromeEl) {
+          chromeEl.classList.toggle('hidden', isExamWorkspaceActive);
+          if (isExamWorkspaceActive) {
+            chromeEl.setAttribute('aria-hidden', 'true');
+            chromeEl.setAttribute('inert', '');
+            try { chromeEl.inert = true; } catch (_) {}
+          } else {
+            chromeEl.removeAttribute('aria-hidden');
+            chromeEl.removeAttribute('inert');
+            try { chromeEl.inert = false; } catch (_) {}
+          }
+        }
       }
       var keys = Object.keys(ALL_SECTION_VIEW_IDS);
       for (var i = 0; i < keys.length; i++) {
@@ -4795,10 +4820,13 @@
               window.PBExamAutosaveEngine.flushPendingSaves(false).catch(function () {});
               syncHashForCurrentState(true);
               if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                var canExitPractice = Boolean(snap.exam && snap.exam.examMode === 'PRACTICE');
                 PBNotify.toast(
                   'warning',
                   'Active Examination Protected',
-                  'Your progress is protected. Use "Exit to Course" or "Review & Submit Exam" to leave cleanly.'
+                  canExitPractice
+                    ? 'Your progress is protected. Use "Exit to Course" or "Review & Submit Exam" to leave cleanly.'
+                    : 'Navigation is locked while taking an exam. Use "Review & Submit Exam" when you are ready to finish.'
                 );
               }
               return;
@@ -7693,6 +7721,29 @@
      * Enforces client-side role and privacy-gate checks in addition to mandatory backend guards.
      */
     function handleNavigateToView(targetView) {
+      if (currentActiveViewName === 'examWorkspace') {
+        var activeExamSnap =
+          typeof window !== 'undefined' &&
+          window.PBExamAutosaveEngine &&
+          typeof window.PBExamAutosaveEngine.getSnapshot === 'function'
+            ? window.PBExamAutosaveEngine.getSnapshot()
+            : null;
+        var isLiveStudentExam = Boolean(
+          activeExamSnap &&
+            activeExamSnap.attempt &&
+            !(activeExamSnap.attempt._isAdminPreview && isCurrentSessionAdminUser())
+        );
+        if (isLiveStudentExam) {
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast(
+              'warning',
+              'Navigation Disabled During Exam',
+              'Global navigation is disabled while taking an examination. Submit your attempt to leave.'
+            );
+          }
+          return;
+        }
+      }
       if (!confirmDiscardUnsavedChangesIfNeeded('navigating to "' + targetView + '"')) {
         return;
       }
@@ -36346,8 +36397,11 @@ var qrcode = (function() {
       setText('exam-ws-title', snap.exam.title || 'Online Examination');
       setText('exam-ws-attempt-ref-badge', 'Ref: ' + (snap.attempt.attemptId || '-'));
       var isAdmPrevWs = Boolean(snap.attempt._isAdminPreview) && isCurrentSessionAdminUser();
+      var isPracticeWs = snap.exam && snap.exam.examMode === 'PRACTICE';
+      var allowWorkspaceExitBtn = Boolean(isAdmPrevWs || isPracticeWs);
       var exitCourseBtn = document.getElementById('btn-exam-ws-exit-course');
       if (exitCourseBtn) {
+        exitCourseBtn.classList.toggle('hidden', !allowWorkspaceExitBtn);
         exitCourseBtn.textContent = isAdmPrevWs
           ? 'Exit Preview to Exam Studio'
           : 'Exit to Course';
@@ -36718,6 +36772,17 @@ var qrcode = (function() {
         exitBtn.addEventListener('click', function () {
           var snap = window.PBExamAutosaveEngine.getSnapshot();
           var isPreview = Boolean(snap && snap.attempt && snap.attempt._isAdminPreview) && isCurrentSessionAdminUser();
+          var isPractice = Boolean(snap && snap.exam && snap.exam.examMode === 'PRACTICE');
+          if (!isPreview && !isPractice) {
+            if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+              PBNotify.toast(
+                'warning',
+                'Exit Disabled During Exam',
+                'Please use "Review & Submit Exam" to complete and exit this examination.'
+              );
+            }
+            return;
+          }
           if (currentExamCountdownIntervalPhase5) {
             clearInterval(currentExamCountdownIntervalPhase5);
             currentExamCountdownIntervalPhase5 = null;

@@ -23875,6 +23875,40 @@
   /* ========================================================================
    * EXAMINATION SECURITY & PROCTORING SUITE (WATERMARK, BLUR, SELECTION LOCK)
    * ======================================================================== */
+  /* Hide global navigation bar (header + mobile drawer + skip-link + TOC + footer) completely while taking an exam */
+  body[data-active-view="examWorkspace"] #site-header-navbar,
+  body[data-active-view="examWorkspace"] header.site-header,
+  body[data-active-view="examWorkspace"] #site-footer-bar,
+  body[data-active-view="examWorkspace"] footer.site-footer,
+  body[data-active-view="examWorkspace"] #mobile-nav-drawer,
+  body[data-active-view="examWorkspace"] #mobile-nav-backdrop,
+  body[data-active-view="examWorkspace"] #pb-floating-toc-dock,
+  body[data-active-view="examWorkspace"] .skip-link,
+  body.pb-exam-lockdown-active #site-header-navbar,
+  body.pb-exam-lockdown-active header.site-header,
+  body.pb-exam-lockdown-active #site-footer-bar,
+  body.pb-exam-lockdown-active footer.site-footer,
+  body.pb-exam-lockdown-active #mobile-nav-drawer,
+  body.pb-exam-lockdown-active #mobile-nav-backdrop,
+  body.pb-exam-lockdown-active #pb-floating-toc-dock,
+  body.pb-exam-lockdown-active .skip-link {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  body[data-active-view="examWorkspace"] .pb-exam-ws-header-card,
+  body.pb-exam-lockdown-active .pb-exam-ws-header-card {
+    top: 10px;
+  }
+
+  @media (min-width: 961px) {
+    body[data-active-view="examWorkspace"] .pb-exam-navigator-card,
+    body.pb-exam-lockdown-active .pb-exam-navigator-card {
+      top: 96px;
+    }
+  }
+
   #view-exam-workspace[data-proctoring-active="true"],
   #view-exam-workspace[data-proctoring-active="true"] .pb-exam-question-stage-card,
   #view-exam-workspace[data-proctoring-active="true"] .pb-exam-navigator-card,
