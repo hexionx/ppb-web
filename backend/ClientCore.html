@@ -4492,9 +4492,7 @@
           btn.classList.contains('mobile-nav-link') ||
           btn.classList.contains('mobile-contact-btn')
         ) {
-          var shouldActivate =
-            targetView === effectiveNavView &&
-            !(targetView === 'admin' && isAdminNoticesActive);
+          var shouldActivate = targetView === effectiveNavView;
           if (shouldActivate) {
             btn.classList.add('is-active');
             btn.setAttribute('aria-current', 'page');
@@ -4507,8 +4505,9 @@
       var annDeskNav = document.getElementById('btn-header-announcements');
       var annMobNav = document.getElementById('nav-mobile-announcements');
       if (annDeskNav) {
-        annDeskNav.classList.toggle('is-active', isAdminNoticesActive);
-        if (isAdminNoticesActive) annDeskNav.setAttribute('aria-current', 'page');
+        annDeskNav.classList.remove('is-active');
+        annDeskNav.classList.toggle('is-notices-viewing', isAdminNoticesActive);
+        if (isAdminNoticesActive) annDeskNav.setAttribute('aria-current', 'true');
         else annDeskNav.removeAttribute('aria-current');
       }
       if (annMobNav) {
@@ -4522,6 +4521,9 @@
         typeof updateNavbarActiveForExamStudio === 'function'
       ) {
         updateNavbarActiveForExamStudio(true);
+      }
+      if (typeof window !== 'undefined' && window.PBUiUpgradeEngine && typeof window.PBUiUpgradeEngine.syncNavSlider === 'function') {
+        window.PBUiUpgradeEngine.syncNavSlider();
       }
       var pubSecBtns = document.querySelectorAll('[data-public-section-nav="true"]');
       for (var p = 0; p < pubSecBtns.length; p++) {
@@ -8086,6 +8088,17 @@
         handleNavigateToView('payments');
         return true;
       }
+      if (targetTab === 'calendar') {
+        handleNavigateToView('calendar');
+        return true;
+      }
+      if (targetTab === 'exams') {
+        enterAdminExamsStudioMode('builder');
+        return true;
+      }
+      if (targetTab === 'audit') {
+        targetTab = 'overview';
+      }
       currentAdminTab = targetTab;
       var tabs = [
         { key: 'settings', btnId: 'btn-admin-tab-settings', panelId: 'admin-panel-settings' },
@@ -8154,9 +8167,8 @@
         var annDeskNav2 = document.getElementById('btn-header-announcements');
         var annMobNav2 = document.getElementById('nav-mobile-announcements');
         if (admDeskNav) {
-          admDeskNav.classList.toggle('is-active', !isAnnTab);
-          if (!isAnnTab) admDeskNav.setAttribute('aria-current', 'page');
-          else admDeskNav.removeAttribute('aria-current');
+          admDeskNav.classList.add('is-active');
+          admDeskNav.setAttribute('aria-current', 'page');
         }
         if (admMobNav) {
           admMobNav.classList.toggle('is-active', !isAnnTab);
@@ -8164,14 +8176,18 @@
           else admMobNav.removeAttribute('aria-current');
         }
         if (annDeskNav2) {
-          annDeskNav2.classList.toggle('is-active', isAnnTab);
-          if (isAnnTab) annDeskNav2.setAttribute('aria-current', 'page');
+          annDeskNav2.classList.remove('is-active');
+          annDeskNav2.classList.toggle('is-notices-viewing', isAnnTab);
+          if (isAnnTab) annDeskNav2.setAttribute('aria-current', 'true');
           else annDeskNav2.removeAttribute('aria-current');
         }
         if (annMobNav2) {
           annMobNav2.classList.toggle('is-active', isAnnTab);
           if (isAnnTab) annMobNav2.setAttribute('aria-current', 'page');
           else annMobNav2.removeAttribute('aria-current');
+        }
+        if (typeof window !== 'undefined' && window.PBUiUpgradeEngine && typeof window.PBUiUpgradeEngine.syncNavSlider === 'function') {
+          window.PBUiUpgradeEngine.syncNavSlider();
         }
       }
       if (typeof PBFloatingToc === 'object' && PBFloatingToc) {
@@ -23831,6 +23847,15 @@ var qrcode = (function() {
         aBtn.classList.toggle('is-active', nextMode === 'AGENDA');
         aBtn.setAttribute('aria-pressed', nextMode === 'AGENDA' ? 'true' : 'false');
       }
+      var segSlider = document.getElementById('pb-mcal-seg-slider');
+      var activeSegBtn = nextMode === 'AGENDA' ? aBtn : mBtn;
+      if (segSlider && activeSegBtn && activeSegBtn.offsetWidth > 0) {
+        segSlider.style.width = String(activeSegBtn.offsetWidth) + 'px';
+        segSlider.style.height = String(activeSegBtn.offsetHeight) + 'px';
+        segSlider.style.top = String(activeSegBtn.offsetTop) + 'px';
+        segSlider.style.left = '0px';
+        segSlider.style.transform = 'translate3d(' + String(activeSegBtn.offsetLeft) + 'px, 0, 0)';
+      }
       if (gridWrap) {
         gridWrap.classList.toggle('hidden', nextMode === 'AGENDA');
       }
@@ -25401,7 +25426,7 @@ var qrcode = (function() {
         );
         setText(
           'admin-preview-popup-kpi-updated',
-          a.updatedAtBangkok || a.updatedAtUtc || '-'
+          formatExplicitBangkokLabel(a.updatedAtBangkok || '', a.updatedAtUtc || '') || a.updatedAtBangkok || '-'
         );
         setText('admin-preview-popup-assessments-badge', '1 Assigned Assessment');
         if (openFullLbl) {
@@ -31681,7 +31706,7 @@ var qrcode = (function() {
     var formsBuilderCardSeq = 1;
 
     function updateNavbarActiveForExamStudio(inExamStudio) {
-      var navBtns = document.querySelectorAll('[data-nav-view]');
+      var navBtns = document.querySelectorAll('.nav-link[data-nav-view], .mobile-nav-link[data-nav-view]');
       for (var j = 0; j < navBtns.length; j++) {
         var btn = navBtns[j];
         var tv = btn.getAttribute('data-nav-view');
@@ -31694,6 +31719,21 @@ var qrcode = (function() {
           if (!inExamStudio) btn.setAttribute('aria-current', 'page');
           else btn.removeAttribute('aria-current');
         }
+      }
+      if (inExamStudio) {
+        var annD = document.getElementById('btn-header-announcements');
+        var annM = document.getElementById('nav-mobile-announcements');
+        if (annD) {
+          annD.classList.remove('is-active', 'is-notices-viewing');
+          annD.removeAttribute('aria-current');
+        }
+        if (annM) {
+          annM.classList.remove('is-active');
+          annM.removeAttribute('aria-current');
+        }
+      }
+      if (typeof window !== 'undefined' && window.PBUiUpgradeEngine && typeof window.PBUiUpgradeEngine.syncNavSlider === 'function') {
+        window.PBUiUpgradeEngine.syncNavSlider();
       }
     }
 
@@ -32316,7 +32356,7 @@ var qrcode = (function() {
           var dupBtn = document.createElement('button');
           dupBtn.type = 'button';
           dupBtn.className = 'btn btn-outline btn-sm';
-          dupBtn.textContent = 'Duplicate';
+          setBtnVectorIcon(dupBtn, 'copy', 'Duplicate', 'Duplicate question card');
           dupBtn.addEventListener('click', function () {
             var copyOpts = card.options.map(function (o) {
               return {
@@ -41148,23 +41188,34 @@ var qrcode = (function() {
 
       bindActionButton('btn-admin-orphan-dry-run', function () {
         setText('admin-step8-orphan-status', 'Scanning Files table for unreferenced orphans (24h grace)...');
-        return rpcCallEnvelope('admin.cleanupOrphanFiles', {
-          mode: 'DRY_RUN',
-          minAgeMinutes: 1440
-        }).then(function (env) {
+        var minDelay = new Promise(function (r) { setTimeout(r, 340); });
+        return Promise.all([
+          rpcCallEnvelope('admin.cleanupOrphanFiles', {
+            mode: 'DRY_RUN',
+            minAgeMinutes: 1440
+          }),
+          minDelay
+        ]).then(function (arr) {
+          var env = arr[0] || {};
           var d = env.data || {};
-          setText(
-            'admin-step8-orphan-status',
+          var activeCnt = d.activeFileCount !== undefined ? d.activeFileCount : 0;
+          var refCnt = d.referencedCount !== undefined ? d.referencedCount : activeCnt;
+          var graceCnt = d.graceProtectedCount !== undefined ? d.graceProtectedCount : 0;
+          var eligCnt = d.eligibleOrphanCount !== undefined ? d.eligibleOrphanCount : 0;
+          var msg =
             'Dry-Run Scan Complete: ' +
-              d.activeFileCount +
-              ' active files (' +
-              d.referencedCount +
-              ' referenced, ' +
-              d.graceProtectedCount +
-              ' protected by 24h grace window, ' +
-              d.eligibleOrphanCount +
-              ' eligible orphans).'
-          );
+            activeCnt +
+            ' active files (' +
+            refCnt +
+            ' referenced, ' +
+            graceCnt +
+            ' protected by 24h grace window, ' +
+            eligCnt +
+            ' eligible orphans).';
+          setText('admin-step8-orphan-status', msg);
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast('success', 'Unused File Scan Complete', msg);
+          }
           renderDiagnosticResult('PASS: Conservative orphan file dry-run scan', d);
         });
       });
@@ -43575,11 +43626,11 @@ var qrcode = (function() {
       }
 
       function openModal(roleStr, opt_recordDisplayed) {
-        var ver = getCurrentVersionTag();
+        var ver = getCurrentVersionTag() || getDeclaredBuildVersion() || 'latest';
         pendingModalVersion = ver;
         renderForRole(roleStr, ver);
         openModalDialog('modal-release-notes', 'btn-release-notes-ack');
-        if (opt_recordDisplayed && ver && ver !== 'dev') {
+        if (opt_recordDisplayed && ver && ver !== 'dev' && ver !== 'latest') {
           recordSeenOnServer(ver);
         }
       }
@@ -44753,6 +44804,7 @@ var qrcode = (function() {
 
       var STANDOUT_BTN_BY_ID = {
         'btn-admin-upload-logo-file': { busy: 'Uploading...', done: 'Logo Applied!', icon: 'upload-logo' },
+        'btn-admin-upload-instructor-portrait': { busy: 'Uploading...', done: 'Portrait Applied!', icon: 'upload-logo' },
         'btn-save-admin-settings': { busy: 'Saving...', done: 'Saved!', icon: 'save-settings' },
         'btn-admin-cms-save-draft': { busy: 'Saving...', done: 'Saved!', icon: 'save-draft' },
         'btn-forms-save-draft': { busy: 'Saving...', done: 'Saved!', icon: 'save-draft' },
@@ -44764,25 +44816,56 @@ var qrcode = (function() {
       var EXACT_ID_ICON_MAP = {
         'nav-mobile-landing': { icon: 'home', pos: 'left' },
         'nav-mobile-sec-benefits': { icon: 'whats-new', pos: 'left' },
+        'nav-mobile-sec-login-steps': { icon: 'open-examination', pos: 'left' },
         'nav-mobile-sec-about': { icon: 'about-us', pos: 'left' },
         'nav-mobile-sec-instructor': { icon: 'instructor', pos: 'left' },
         'nav-mobile-contact': { icon: 'contact', pos: 'left' },
         'nav-mobile-admin': { icon: 'admin-dashboard', pos: 'left' },
         'nav-mobile-exams': { icon: 'open-examination', pos: 'left' },
+        'nav-mobile-profile': { icon: 'instructor', pos: 'left' },
+        'nav-mobile-payments': { icon: 'save-settings', pos: 'left' },
+        'nav-mobile-calendar': { icon: 'go-to-month', pos: 'left' },
+        'nav-mobile-announcements': { icon: 'remind-later', pos: 'left' },
+        'btn-mobile-device-tip-dismiss': { icon: 'got-it-continue', pos: 'left' },
+        'btn-dismiss-rpc-error': { icon: 'apply', pos: 'left' },
+        'btn-fatal-retry': { icon: 'refresh-list', pos: 'left' },
+        'btn-landing-scroll-instructor': { icon: 'instructor', pos: 'left' },
+        'btn-landing-scroll-login-guide': { icon: 'open-examination', pos: 'left' },
+        'btn-landing-open-contact': { icon: 'contact', pos: 'left' },
         'btn-profile-open-change-password': { icon: 'change-password', pos: 'left' },
         'btn-profile-open-release-notes': { icon: 'whats-new', pos: 'left' },
         'btn-admin-open-release-notes': { icon: 'whats-new', pos: 'left' },
+        'btn-footer-release-notes': { icon: 'whats-new', pos: 'left' },
         'btn-profile-open-admin-dashboard': { icon: 'admin-dashboard', pos: 'left' },
         'btn-profile-refresh': { icon: 'refresh-profile', pos: 'left' },
+        'btn-profile-admin-jump-settings': { icon: 'homepage-cms', pos: 'left' },
+        'btn-profile-admin-jump-users': { icon: 'assign', pos: 'left' },
+        'btn-profile-admin-jump-courses': { icon: 'reading-material', pos: 'left' },
+        'btn-profile-admin-jump-assessments': { icon: 'inspect-grade', pos: 'left' },
+        'btn-profile-admin-jump-exam-creation': { icon: 'open-examination', pos: 'left' },
+        'btn-profile-admin-jump-exam-integrity': { icon: 'scan-files', pos: 'left' },
+        'btn-profile-admin-jump-invoices': { icon: 'save-settings', pos: 'left' },
+        'btn-profile-admin-jump-calendar': { icon: 'go-to-month', pos: 'left' },
+        'btn-profile-admin-jump-unavailability': { icon: 'report-absence', pos: 'left' },
+        'btn-profile-admin-jump-announcements': { icon: 'contact', pos: 'left' },
+        'btn-modal-change-password-submit': { icon: 'change-password', pos: 'left' },
+        'btn-modal-change-password-cancel': { icon: 'revert-to-draft', pos: 'left' },
+        'btn-admin-open-exam-studio': { icon: 'open-course', pos: 'right' },
         'btn-student-unavail-refresh': { icon: 'refresh-requests', pos: 'left' },
         'btn-student-unavail-open-modal-secondary': { icon: 'report-absence', pos: 'left' },
         'btn-calendar-open-unavailability-modal': { icon: 'report-absence', pos: 'left' },
         'btn-calendar-inspector-report-unavail': { icon: 'report-absence', pos: 'left' },
+        'btn-calendar-admin-open-add-event': { icon: 'new-question', pos: 'left' },
         'btn-calendar-load-month': { icon: 'go-to-month', pos: 'left' },
         'btn-calendar-refresh': { icon: 'refresh-list', pos: 'left' },
+        'btn-gcal-header-today': { icon: 'go-to-month', pos: 'left' },
         'btn-course-detail-refresh': { icon: 'refresh-list', pos: 'left' },
         'btn-admin-refresh': { icon: 'refresh-list', pos: 'left' },
         'btn-admin-upload-logo-file': { icon: 'upload-logo', pos: 'left' },
+        'btn-admin-use-default-logo': { icon: 'reset-default', pos: 'left' },
+        'btn-admin-remove-logo-ref': { icon: 'remove-files', pos: 'left' },
+        'btn-admin-upload-instructor-portrait': { icon: 'upload-logo', pos: 'left' },
+        'btn-admin-remove-instructor-portrait': { icon: 'remove-files', pos: 'left' },
         'btn-save-admin-settings': { icon: 'save-settings', pos: 'left' },
         'btn-admin-cms-save-draft': { icon: 'save-draft', pos: 'left' },
         'btn-admin-cms-reset-default': { icon: 'reset-default', pos: 'left' },
@@ -44790,60 +44873,74 @@ var qrcode = (function() {
         'btn-admin-orphan-execute': { icon: 'remove-files', pos: 'left' },
         'btn-admin-config-prompt-dismiss': { icon: 'remind-later', pos: 'left' },
         'btn-admin-security-alerts-mark-all': { icon: 'mark-all-read', pos: 'left' },
+        'btn-admin-security-alerts-view-all': { icon: 'remind-later', pos: 'left' },
         'btn-student-mark-all-ann-read': { icon: 'mark-all-read', pos: 'left' },
+        'btn-admin-batch-publish-scores': { icon: 'apply', pos: 'left' },
+        'btn-admin-batch-withhold-scores': { icon: 'revert-to-draft', pos: 'left' },
+        'btn-admin-batch-release-explanations': { icon: 'open-examination', pos: 'left' },
+        'btn-admin-batch-withhold-explanations': { icon: 'revert-to-draft', pos: 'left' },
+        'btn-admin-refresh-integrity-dashboard': { icon: 'refresh-list', pos: 'left' },
+        'btn-admin-open-integrity-review-modal': { icon: 'inspect-grade', pos: 'left' },
         'btn-pdf-export-print': { icon: 'export-pdf', pos: 'left' }
       };
 
       function resolveIconSpecByLabel(rawText, btnEl) {
         var txt = String(rawText || '').replace(/\s+/g, ' ').trim();
-        if (!txt || txt.length > 52) return null;
+        if (!txt || txt.length > 56) return null;
         if (btnEl && btnEl.classList && (btnEl.classList.contains('student-course-cta') || /^Open Course$/i.test(txt))) {
           return { icon: 'open-course', pos: 'right' };
         }
-        if (/^(Open Examination|Start Exam|Continue Exam|Start Practice Quiz|Resume Practice Quiz|Retake Practice Quiz|View Instructions & Start)$/i.test(txt)) {
+        if (/^Open Exams\s*&\s*Quizzes Studio/i.test(txt)) {
+          return { icon: 'open-course', pos: 'right' };
+        }
+        if (/^(Open Examination|Start Exam|Start Examination|Continue Exam|Resume Active Attempt|Start Retake Attempt|Start Practice Quiz|Resume Practice Quiz|Start Practice Retake|Retake Practice Quiz|View Instructions & Start|Open Exam Builder)$/i.test(txt)) {
           return { icon: 'open-examination', pos: 'left' };
         }
         if (/^View Past Result$/i.test(txt)) return { icon: 'view-past-result', pos: 'left' };
-        if (/^\+?\s*New Question$/i.test(txt)) return { icon: 'new-question', pos: 'left' };
+        if (/^\+?\s*(New Question|New Exam\s*\/\s*Quiz|Create New Course|Add Event|Add Card)/i.test(txt)) return { icon: 'new-question', pos: 'left' };
+        if (/^\+?\s*New User Account$/i.test(txt)) return { icon: 'assign', pos: 'left' };
         if (/^\+?\s*Shared Passage\s*\/\s*Diagram$/i.test(txt)) return { icon: 'shared-passage', pos: 'left' };
-        if (/^\+?\s*Report Absence/i.test(txt)) return { icon: 'report-absence', pos: 'left' };
-        if (/^Load Sample Questions$/i.test(txt)) return { icon: 'load-samples', pos: 'left' };
+        if (/^\+?\s*(Report Absence|Absence Queue)/i.test(txt)) return { icon: 'report-absence', pos: 'left' };
+        if (/^(Load Sample Questions|Samples)$/i.test(txt)) return { icon: 'load-samples', pos: 'left' };
         if (/^Choose File$/i.test(txt)) return { icon: 'choose-file', pos: 'left' };
-        if (/^Upload\s*&\s*Apply School Logo$/i.test(txt)) return { icon: 'upload-logo', pos: 'left' };
-        if (/^Edit$/i.test(txt)) return { icon: 'edit', pos: 'left' };
-        if (/^Preview$/i.test(txt)) return { icon: 'preview', pos: 'left' };
-        if (/^(Copy|Make a Copy)$/i.test(txt)) return { icon: 'copy', pos: 'left' };
-        if (/^Assign\s*\(/i.test(txt)) return { icon: 'assign', pos: 'left' };
-        if (/^Revert to Draft$/i.test(txt)) return { icon: 'revert-to-draft', pos: 'left' };
+        if (/^Upload\s*&\s*Apply/i.test(txt)) return { icon: 'upload-logo', pos: 'left' };
+        if (/^(Edit|Finish Section [A-Z]|Complete Section [A-Z])$/i.test(txt)) return { icon: 'edit', pos: 'left' };
+        if (/^(Preview|Preview Draft on Home Page)$/i.test(txt)) return { icon: 'preview', pos: 'left' };
+        if (/^(Copy|Make a Copy|Duplicate)$/i.test(txt)) return { icon: 'copy', pos: 'left' };
+        if (/^(Assign\s*\(|Assignments|Manage Users)/i.test(txt)) return { icon: 'assign', pos: 'left' };
+        if (/^(Revert to Draft|Cancel|Close Pop-up|Close Preview|Close|Withhold Scores|Withhold Explanations)$/i.test(txt)) return { icon: 'revert-to-draft', pos: 'left' };
         if (/^(Export PDF|Export \/ Save as PDF)$/i.test(txt)) return { icon: 'export-pdf', pos: 'left' };
-        if (/^Save All School Settings$/i.test(txt)) return { icon: 'save-settings', pos: 'left' };
-        if (/^Save as Draft$/i.test(txt)) return { icon: 'save-draft', pos: 'left' };
-        if (/^Scan Unused Files/i.test(txt)) return { icon: 'scan-files', pos: 'left' };
-        if (/^Remove Unused Files$/i.test(txt)) return { icon: 'remove-files', pos: 'left' };
-        if (/^Delete$/i.test(txt)) return { icon: 'delete', pos: 'left' };
-        if (/^(Republish|Publish)$/i.test(txt)) return { icon: 'republish', pos: 'left' };
+        if (/^(Save All School Settings|Review Payments)$/i.test(txt)) return { icon: 'save-settings', pos: 'left' };
+        if (/^(Save as Draft|Save Draft)$/i.test(txt)) return { icon: 'save-draft', pos: 'left' };
+        if (/^(Scan Unused Files|Review Integrity)/i.test(txt)) return { icon: 'scan-files', pos: 'left' };
+        if (/^(Remove Unused Files|Remove Active Logo|Remove Portrait)/i.test(txt)) return { icon: 'remove-files', pos: 'left' };
+        if (/^(Delete|System Reset)$/i.test(txt)) return { icon: 'delete', pos: 'left' };
+        if (/^(Republish|Publish|Publish to Live Website|Publish Announcement)$/i.test(txt)) return { icon: 'republish', pos: 'left' };
         if (/^Refresh Profile$/i.test(txt)) return { icon: 'refresh-profile', pos: 'left' };
-        if (/^Refresh My Requests$/i.test(txt)) return { icon: 'refresh-requests', pos: 'left' };
-        if (/^(Refresh List|Refresh)$/i.test(txt)) return { icon: 'refresh-list', pos: 'left' };
+        if (/^(Refresh My Requests|Refresh Unavailability Queue)$/i.test(txt)) return { icon: 'refresh-requests', pos: 'left' };
+        if (/^(Refresh List|Refresh|Reload Courses|Refresh Recipients & History|Refresh Integrity Dashboard)$/i.test(txt)) return { icon: 'refresh-list', pos: 'left' };
         if (/^Reload Question Bank$/i.test(txt)) return { icon: 'reload-question-bank', pos: 'left' };
         if (/^Refresh Attempts Queue$/i.test(txt)) return { icon: 'refresh-queue', pos: 'left' };
-        if (/^Reload Settings$/i.test(txt)) return { icon: 'reload-settings', pos: 'left' };
-        if (/^Reset to Default Owner Copy$/i.test(txt)) return { icon: 'reset-default', pos: 'left' };
-        if (/^(Reset|Reset Form)$/i.test(txt)) return { icon: 'reset', pos: 'left' };
-        if (/^(Inspect\s*\/\s*Grade|Grade Written Items)$/i.test(txt)) return { icon: 'inspect-grade', pos: 'left' };
+        if (/^(Reload Settings|Reload)$/i.test(txt)) return { icon: 'reload-settings', pos: 'left' };
+        if (/^(Reset to Default Owner Copy|Use Default School Logo)$/i.test(txt)) return { icon: 'reset-default', pos: 'left' };
+        if (/^(Reset|Reset Form|Reset Filters|Reset Selected Card to Default|Clear)$/i.test(txt)) return { icon: 'reset', pos: 'left' };
+        if (/^(Inspect\s*\/\s*Grade|Grade Written Items|Manage Assessments)$/i.test(txt)) return { icon: 'inspect-grade', pos: 'left' };
         if (/^Publication,\s*Regrade\s*&\s*Analytics$/i.test(txt)) return { icon: 'publication-analytics', pos: 'left' };
         if (/^Analytics$/i.test(txt)) return { icon: 'analytics', pos: 'left' };
-        if (/^Filter$/i.test(txt)) return { icon: 'filter', pos: 'left' };
-        if (/^Apply$/i.test(txt)) return { icon: 'apply', pos: 'left' };
-        if (/^Go to Month$/i.test(txt)) return { icon: 'go-to-month', pos: 'left' };
+        if (/^(Filter|Search\s*\/\s*Filter|Apply Filter|Apply Filter\s*\/\s*Search)$/i.test(txt)) return { icon: 'filter', pos: 'left' };
+        if (/^(Apply|Publish All Graded Scores)$/i.test(txt)) return { icon: 'apply', pos: 'left' };
+        if (/^(Go to Month|Class Calendar|Today)$/i.test(txt)) return { icon: 'go-to-month', pos: 'left' };
         if (/^Run Timer\s*&\s*Scheduled Release Sweep$/i.test(txt)) return { icon: 'timer-sweep', pos: 'left' };
-        if (/^Open Admin Dashboard$/i.test(txt)) return { icon: 'admin-dashboard', pos: 'left' };
-        if (/^Change Password/i.test(txt)) return { icon: 'change-password', pos: 'left' };
-        if (/^What['’]s New$/i.test(txt)) return { icon: 'whats-new', pos: 'left' };
-        if (/^Mark All Read$/i.test(txt)) return { icon: 'mark-all-read', pos: 'left' };
-        if (/^Homepage\s*&\s*Hero CMS$/i.test(txt)) return { icon: 'homepage-cms', pos: 'left' };
-        if (/^Remind Me Later$/i.test(txt)) return { icon: 'remind-later', pos: 'left' };
-        if (/^Got it\s*[—–-]\s*Continue$/i.test(txt)) return { icon: 'got-it-continue', pos: 'left' };
+        if (/^(Open Admin Dashboard|Go to Control Panel)$/i.test(txt)) return { icon: 'admin-dashboard', pos: 'left' };
+        if (/^(Change Password|Update Password|Reset User Password)/i.test(txt)) return { icon: 'change-password', pos: 'left' };
+        if (/^(What['’]s New|View Release Notes & Tradeoffs|Release Notes & What['’]s New)$/i.test(txt)) return { icon: 'whats-new', pos: 'left' };
+        if (/^(Mark All Read|All Active Students|Select Visible|Approve Selected)$/i.test(txt)) return { icon: 'mark-all-read', pos: 'left' };
+        if (/^(Homepage\s*&\s*Hero CMS|Open Settings\s*&\s*CMS)$/i.test(txt)) return { icon: 'homepage-cms', pos: 'left' };
+        if (/^(Remind Me Later)$/i.test(txt)) return { icon: 'remind-later', pos: 'left' };
+        if (/^(Got it\s*[—–-]\s*Continue|Continue on Phone)$/i.test(txt)) return { icon: 'got-it-continue', pos: 'left' };
+        if (/^(Contact School|Contact School Support|Open Contact Page|Send Announcements)$/i.test(txt)) return { icon: 'contact', pos: 'left' };
+        if (/^(Manage Courses|Release Explanations & Keys)$/i.test(txt)) return { icon: 'reading-material', pos: 'left' };
+        if (/^Instructor Profile$/i.test(txt)) return { icon: 'instructor', pos: 'left' };
         return null;
       }
 

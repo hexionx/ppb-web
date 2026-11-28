@@ -21942,30 +21942,58 @@
      SLIDING GREEN NAVBAR PILL, 4-COL SECTION CARDS & 2-COL MODERN CALENDAR
      ========================================================================== */
 
-  /* Fix Screenshot 1: Profile & Admin Header Brand Row vs Action Buttons Collision */
-  .portal-header-brand-row,
+  /* Fix Screenshot 1: Profile Header Brand Row vs Action Buttons Collision (Scoped Away from Login Modal!) */
+  #view-profile .portal-header-brand-row,
   .pb-profile-brand-row-v2 {
     display: flex !important;
     align-items: center !important;
     gap: 16px !important;
-    flex: 1 1 460px !important;
-    min-width: min(100%, 320px) !important;
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+    width: 100% !important;
   }
 
-  .portal-header-brand-row > div:last-child,
+  #modal-login .pb-auth-ref-brand-pill {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: calc(100% - 104px) !important;
+    width: auto !important;
+  }
+
+  #modal-login .pb-auth-ref-topbar {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  #view-profile .portal-header-brand-row > div:last-child,
   .pb-portal-header-copy-col {
-    flex: 1 1 240px !important;
+    flex: 1 1 260px !important;
     min-width: 0 !important;
     overflow-wrap: break-word !important;
     word-break: normal !important;
   }
 
+  #profile-overview-card .pb-card-header-bar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+  }
+
   .pb-profile-header-actions {
     display: flex !important;
     align-items: center !important;
+    justify-content: flex-start !important;
     flex-wrap: wrap !important;
     gap: 8px !important;
-    flex: 0 1 auto !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    padding-top: 12px !important;
+    border-top: 1px solid #F1F5F9 !important;
   }
 
   /* Fix Screenshot 2: Prevent Flex-Shrink Vertical Clipping Inside Scrollable Modals */
@@ -22345,13 +22373,19 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 2px;
     background: #F1F5F9;
     border: 1px solid #E2E8F0;
     border-radius: 9999px;
     padding: 4px;
     max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .pb-nav-pill-track::-webkit-scrollbar {
+    display: none;
   }
 
   .pb-nav-sliding-pill {
@@ -22374,7 +22408,14 @@
       opacity 180ms ease;
   }
 
+  .site-header .desktop-nav {
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+  }
+
   .site-header .desktop-nav .pb-nav-pill-track .nav-link,
+  .site-header .desktop-nav .pb-nav-pill-track .nav-link:hover,
+  .site-header .desktop-nav .pb-nav-pill-track .nav-link:active,
   .site-header .desktop-nav .pb-nav-pill-track .nav-link:focus,
   .site-header .desktop-nav .pb-nav-pill-track .nav-link.is-active,
   .site-header .desktop-nav .pb-nav-pill-track .nav-link[aria-current="page"] {
@@ -22384,11 +22425,21 @@
     border: 1.5px solid transparent !important;
     box-shadow: none !important;
     outline: none !important;
-    padding: 6px 12px !important;
-    min-height: 34px !important;
-    font-size: 0.85rem !important;
+    transform: none !important;
+    padding: 5px 10px !important;
+    min-height: 33px !important;
+    font-size: 0.82rem !important;
     color: #334155 !important;
-    gap: 7px !important;
+    gap: 6px !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  .site-header .desktop-nav .pb-header-ann-btn.is-notices-viewing {
+    background: #ECFDF5 !important;
+    border: 1.5px solid #34D399 !important;
+    color: #047857 !important;
+    font-weight: 700 !important;
   }
 
   .site-header .desktop-nav .pb-nav-pill-track .nav-link:hover {
@@ -22413,15 +22464,16 @@
     border-color: #34D399 !important;
   }
 
-  /* 4. Course Section Cards — Single-Row 4-Column Layout & Per-Card Active Gradients */
+  /* 4. Course Section Cards — 2x2 Mobile/Tablet (<960px), 1x4 Desktop (>=960px) & Equal Row Heights */
   #student-course-section-cards-nav.section-selector-grid {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-rows: 1fr !important;
     gap: 8px !important;
     margin-top: 10px !important;
   }
 
-  @media (min-width: 640px) {
+  @media (min-width: 960px) {
     #student-course-section-cards-nav.section-selector-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
       gap: 10px !important;
@@ -23196,6 +23248,145 @@
       padding-left: 14px;
       padding-right: 14px;
     }
+  }
+
+  /* ==========================================================================
+     FULL-SITE AUDIT POLISH: HIT TARGETS, MOBILE DRAWER, CALENDAR CONTROLS,
+     MODAL ROUNDED SCROLLBARS, 4-COL KPI GRID & NON-OVERLAPPING TOC FAB
+     ========================================================================== */
+
+  /* 1. Child SVG/Label Hit-Target Safety (Guarantees clicks hit <button>) */
+  .btn > svg.pb-icon,
+  .btn > .pb-btn-label,
+  .nav-link > svg.pb-icon,
+  .nav-link > span:not(.pb-header-unread-pill),
+  .mobile-nav-link > svg.pb-icon,
+  .mobile-nav-link > span {
+    pointer-events: none;
+  }
+
+  /* 2. Course Section Top Pill SVG Visibility */
+  #student-course-section-cards-nav .section-selector-card > .badge > svg.pb-icon {
+    display: inline-block !important;
+    width: 14px !important;
+    height: 14px !important;
+    min-width: 14px !important;
+    min-height: 14px !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* 3. Mobile Hamburger Drawer Uniform Left Icon + Left Text Alignment */
+  .mobile-nav-drawer .mobile-nav-link {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+
+  /* 4. Calendar Month-Jump Controls, Segmented Slider & Slim Empty Bar */
+  .pb-mcal-jump-form {
+    display: inline-flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  #select-calendar-month,
+  #select-calendar-year,
+  .pb-mcal-jump-form .pb-select-wrap {
+    min-width: 84px !important;
+    width: auto !important;
+    flex-shrink: 0 !important;
+  }
+
+  #btn-calendar-load-month {
+    white-space: nowrap !important;
+    min-width: max-content !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 34px !important;
+    padding: 6px 13px !important;
+    flex-shrink: 0 !important;
+  }
+
+  #pb-mcal-seg-track .pb-cal-view-switch-btn,
+  #pb-mcal-seg-track .pb-cal-view-switch-btn.is-active {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  #view-calendar #calendar-empty-state.pb-mcal-slim-empty-bar {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    padding: 7px 12px !important;
+    min-height: 0 !important;
+    gap: 8px !important;
+  }
+
+  /* 5. Contact Cards Equal Inner-Box Baseline */
+  .pb-contact-channel-card {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .pb-contact-channel-card .pb-contact-handle-box {
+    margin-top: auto !important;
+  }
+
+  /* 6. Analytics Modal 4-Column KPI Grid & Modal Rounded Scrollbar Clipping */
+  .pb-exam-summary-kpi-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  @media (min-width: 768px) {
+    .pb-exam-summary-kpi-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+  }
+
+  .modal-dialog,
+  .pb-modal-dialog {
+    overflow: hidden !important;
+  }
+
+  .pb-admin-modal-close-btn {
+    padding: 5px 12px !important;
+    border-radius: 999px !important;
+  }
+
+  .status-value {
+    overflow-wrap: anywhere;
+  }
+
+  /* 7. Exam Integrity Panel Visibility & Non-Overlapping Floating TOC FAB */
+  #admin-panel-exam-integrity:not(.hidden),
+  #admin-panel-exam-integrity:not(.hidden) #admin-exam-integrity-card {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+
+  @media (max-width: 1180px) {
+    #pb-floating-toc-dock {
+      display: none !important;
+    }
+  }
+
+  body:has(#admin-exams-studio-header-card:not(.hidden)) #pb-floating-toc-dock {
+    display: none !important;
+  }
+
+  .site-footer {
+    padding-bottom: 68px !important;
   }
 
   @media (prefers-reduced-motion: reduce) {

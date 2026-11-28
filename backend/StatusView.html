@@ -4551,7 +4551,7 @@
         </span>
       </div>
       <button type="button" class="btn btn-primary btn-sm" id="btn-admin-open-exam-studio" data-nav-view="admin-exams">
-        Open Exams &amp; Quizzes Studio &rarr;
+        Open Exams &amp; Quizzes Studio
       </button>
     </div>
 
@@ -5064,7 +5064,7 @@
               </button>
               <button
                 type="button"
-                class="btn btn-outline btn-sm"
+                class="btn btn-outline btn-sm pb-btn-danger-outline"
                 id="btn-admin-remove-logo-ref"
               >
                 Remove Active Logo
@@ -5282,7 +5282,7 @@
                 </button>
                 <button
                   type="button"
-                  class="btn btn-outline btn-sm"
+                  class="btn btn-outline btn-sm pb-btn-danger-outline"
                   id="btn-admin-remove-instructor-portrait"
                 >
                   Remove Portrait (Use Academic Crest)
@@ -8034,8 +8034,8 @@
               <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
               <span>Preview</span>
             </button>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-export-pdf" title="Export Exam as Printable A4 PDF (A-Level / POSN Templates)">
-              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+            <button type="button" class="btn btn-outline btn-sm pb-btn-export-pdf-row" id="btn-forms-export-pdf" title="Export Exam as Printable A4 PDF (A-Level / POSN Templates)">
+              <svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
               <span>Export PDF</span>
             </button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-forms-save-draft" title="Save Draft">
@@ -8200,8 +8200,9 @@
 
         <!-- Collapsible Advanced Exam Policies Drawer -->
         <details class="pb-forms-advanced-drawer" id="pb-forms-exam-policies-drawer">
-          <summary class="pb-forms-advanced-summary">
-            &#9881; Advanced Exam Policies, Schedule &amp; Section Pool Settings (Optional)
+          <summary class="pb-forms-advanced-summary" style="display: inline-flex; align-items: center; gap: 8px;">
+            <svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Advanced Exam Policies, Schedule &amp; Section Pool Settings (Optional)</span>
           </summary>
           <div class="pb-forms-advanced-body">
             <div class="form-grid-2col">
@@ -9570,7 +9571,7 @@
           <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-orphan-dry-run">
             Scan Unused Files (Preview)
           </button>
-          <button type="button" class="btn btn-outline btn-sm" id="btn-admin-orphan-execute">
+          <button type="button" class="btn btn-outline btn-sm pb-btn-danger-outline" id="btn-admin-orphan-execute">
             Remove Unused Files
           </button>
           <button type="button" class="btn btn-primary btn-sm" id="btn-admin-run-step8-security-tests" style="display: none !important;" aria-hidden="true">

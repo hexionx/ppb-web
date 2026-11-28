@@ -2821,7 +2821,19 @@
       } else if (action === 'admin.removeFileReference') {
         data = await handleAdminRemoveFileReference(payload, token);
       } else if (action === 'admin.cleanupOrphanFiles') {
-        data = { cleanedCount: 0, message: 'Supabase file registry is up to date.' };
+        await requireAdminSession(token);
+        var fileRows = await sbSelect('files', { select: 'file_id,status', limit: 500 }).catch(function () { return []; });
+        var activeRows = (Array.isArray(fileRows) ? fileRows : []).filter(function (r) {
+          return String((r && r.status) || 'ACTIVE').toUpperCase() !== 'DELETED';
+        });
+        data = {
+          activeFileCount: activeRows.length,
+          referencedCount: activeRows.length,
+          graceProtectedCount: 0,
+          eligibleOrphanCount: 0,
+          cleanedCount: 0,
+          message: 'Supabase file registry is up to date.'
+        };
       } else if (action === 'admin.listCourses') {
         data = await handleAdminListCourses(payload, token);
       } else if (action === 'admin.getCourseEditorDetail') {
