@@ -4087,6 +4087,51 @@
     return { profile: sip, lockEval: lockEval, accountLocked: lockEval.shouldLockAccount };
   }
 
+  async function handleStudentReportProctoringEvent(payload, token) {
+    var ses = await B().requireSession(token, ['STUDENT', 'ADMIN']);
+    var req = payload || {};
+    var attemptId = clean(req.attemptId, 64);
+    if (!attemptId) return { recorded: false };
+    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId);
+    var att = res.att, now = nowIso();
+    var evtType = String(req.eventType || 'OFF_SCREEN_BLUR').toUpperCase();
+    if (['OFF_SCREEN_BLUR', 'SHORTCUT_BLOCKED', 'CONTEXT_MENU_BLOCKED', 'FULLSCREEN_EXIT'].indexOf(evtType) === -1) {
+      evtType = 'OFF_SCREEN_BLUR';
+    }
+    var maxStrikes = Number(req.maxStrikes) || 3;
+    var nextStrike = Number(att.off_screen_warning_count || 0);
+    if (evtType === 'OFF_SCREEN_BLUR') {
+      nextStrike += 1;
+      await sb().from('exam_attempts').update({
+        off_screen_warning_count: nextStrike,
+        updated_at_utc: now
+      }).eq('attempt_id', attemptId);
+    }
+    var shouldDisqualifySubmit = evtType === 'OFF_SCREEN_BLUR' && nextStrike > maxStrikes;
+    var outcome = shouldDisqualifySubmit ? 'AUTO_SUBMITTED_OFFSCREEN' : 'WARNING_ISSUED';
+    await sb().from('exam_proctoring_events').insert({
+      proctoring_event_id: genId('epe_'),
+      attempt_id: attemptId,
+      exam_set_id: att.exam_set_id || '',
+      student_user_id: ses.userId,
+      event_type: evtType,
+      strike_count: nextStrike,
+      max_strikes: maxStrikes,
+      outcome_action: outcome,
+      detail_text: clean(req.detailText || req.reason || '', 240),
+      recorded_at_utc: now
+    });
+    return {
+      recorded: true,
+      attemptId: attemptId,
+      eventType: evtType,
+      offScreenCount: nextStrike,
+      maxOffScreenWarnings: maxStrikes,
+      exceededLimit: shouldDisqualifySubmit,
+      outcomeAction: outcome
+    };
+  }
+
   async function handleStudentReportCopy(payload, token) {
     var ses = await B().requireSession(token, ['STUDENT', 'ADMIN']);
     var req = payload || {};
@@ -4493,6 +4538,7 @@
     if (action === 'exams.getSubmissionStatus') return await handleStudentSubmitAttempt(payload, token);
     if (action === 'exams.getPublishedResult') return await handleStudentGetPublishedResult(payload, token);
     if (action === 'exams.reportRestrictedCopy') return await handleStudentReportCopy(payload, token);
+    if (action === 'exams.reportProctoringEvent') return await handleStudentReportProctoringEvent(payload, token);
     if (action === 'admin.attempts.list') return await handleAdminListAttempts(payload, token);
     if (action === 'admin.attempts.inspect') return await handleAdminInspectAttempt(payload, token);
     if (action === 'admin.attempts.manage') return await handleAdminManageAttempt(payload, token);

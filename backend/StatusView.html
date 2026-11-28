@@ -1692,6 +1692,7 @@
         <span class="badge" id="exam-ws-section-label">Section 1</span>
         <span class="badge pb-exam-allow-copy" id="exam-ws-attempt-ref-badge" title="Copyable Attempt Reference">Ref: -</span>
         <span class="badge badge-ok" id="exam-ws-integrity-warning-pill">Copy Warnings: 0 / 5</span>
+        <span class="badge badge-ok" id="exam-ws-offscreen-warning-pill" title="Off-screen / App-switch warning counter">Off-Screen: 0 / 3</span>
       </div>
       <h1 id="exam-ws-title" style="margin: 6px 0 0 0; font-size: 1.2rem; color: var(--color-brand-deep);">
         Online Examination Workspace
@@ -1965,6 +1966,36 @@
         </button>
       </div>
     </aside>
+  </div>
+
+  <!-- Dynamic Anti-Leak Watermark Overlay (Shifts position every 10-15s, pointer-events: none) -->
+  <div id="pb-exam-dynamic-watermark" class="pb-exam-dynamic-watermark hidden" aria-hidden="true"></div>
+
+  <!-- Visibility / Blur & Fullscreen Proctoring Shield Overlay -->
+  <div
+    id="pb-exam-proctoring-shield-overlay"
+    class="pb-exam-proctoring-shield-overlay hidden"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="exam-proctoring-shield-title"
+  >
+    <div class="pb-exam-proctoring-shield-card">
+      <div style="margin-bottom: 10px;">
+        <span class="badge badge-warning" id="exam-proctoring-shield-badge">Off-Screen Warning 1 of 3</span>
+      </div>
+      <h2 id="exam-proctoring-shield-title" style="margin: 0 0 10px 0; font-size: 1.24rem; color: #92400E;">
+        Focus Lost &mdash; Exam Content Blurred
+      </h2>
+      <p id="exam-proctoring-shield-message" style="margin: 0 0 12px 0; font-size: 0.92rem; line-height: 1.55; color: #334155;">
+        Switching tabs, opening another app, or exiting fullscreen is monitored during this examination. Exceeding 3 off-screen events will automatically submit your attempt.
+      </p>
+      <p style="margin: 0 0 18px 0; font-size: 0.82rem; color: #64748B;">
+        <strong>Mobile / Tablet Tip:</strong> Enable <em>Do Not Disturb</em> mode so incoming banners do not interrupt your screen.
+      </p>
+      <button type="button" class="btn btn-primary" id="btn-exam-proctoring-resume">
+        Return to Examination
+      </button>
+    </div>
   </div>
 
   <!-- Pre-Submission Readiness Confirmation Modal (#modal-exam-submit-readiness) -->
@@ -2746,7 +2777,7 @@
       style="padding: 16px; background: var(--color-bg-subtle); border: 1px solid var(--color-brand-border); border-radius: var(--radius-md); margin-bottom: 18px;"
     >
       <h3 style="margin: 0 0 12px 0; font-size: 1.1rem; color: var(--color-brand-deep);">
-        Assign Unpaid Student Invoice
+        Assign Student Tuition Invoice (ใบแจ้งเก็บค่าเรียน)
       </h3>
 
       <div class="form-grid-2col">
@@ -2758,10 +2789,54 @@
         </div>
 
         <div class="form-group">
+          <label class="form-label" for="input-admin-invoice-student-display">ชื่อ-โรงเรียน (Thai Display on Invoice)</label>
+          <input
+            type="text"
+            class="form-input"
+            id="input-admin-invoice-student-display"
+            placeholder="เช่น ตาต้า - วมว. ดรุณสิกขาลัย กรุงเทพฯ"
+            maxlength="180"
+          />
+        </div>
+
+        <div class="form-group">
           <label class="form-label" for="select-admin-invoice-course">Associated Course (Optional)</label>
           <select class="form-input" id="select-admin-invoice-course">
             <option value="">-- General Tuition / No Specific Course --</option>
           </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="input-admin-invoice-course-name">คอร์สเรียน (Thai Course Line on Invoice)</label>
+          <input
+            type="text"
+            class="form-input"
+            id="input-admin-invoice-course-name"
+            placeholder="เช่น ชีววิทยา (สสวท.) ม.5 | ตะลุยโจทย์ สอวน."
+            maxlength="200"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="input-admin-invoice-no">เลขที่ (Invoice No.) &amp; ปี พ.ศ. (Year BE)</label>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <input
+              type="number"
+              min="1"
+              class="form-input"
+              id="input-admin-invoice-no"
+              placeholder="Auto (e.g. 6)"
+            />
+            <input
+              type="number"
+              min="2560"
+              max="2650"
+              class="form-input"
+              id="input-admin-invoice-year"
+              value="2569"
+              placeholder="2569"
+            />
+          </div>
         </div>
 
         <div class="form-group">
@@ -2770,26 +2845,14 @@
             type="text"
             class="form-input"
             id="input-admin-invoice-label"
-            placeholder="e.g. Term 1 — Installment 1 of 2"
+            placeholder="เช่น เก็บค่าเรียนครั้งที่ 6"
             maxlength="160"
             required
           />
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="input-admin-invoice-amount-thb">Amount (THB) *</label>
-          <input
-            type="text"
-            class="form-input"
-            id="input-admin-invoice-amount-thb"
-            placeholder="e.g. 3500.00"
-            maxlength="20"
-            required
-          />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="input-admin-invoice-due-date">Due Date *</label>
+          <label class="form-label" for="input-admin-invoice-due-date">Due Date (วันที่ครบกำหนดชำระ) *</label>
           <input
             type="date"
             class="form-input"
@@ -2797,6 +2860,51 @@
             value="2026-11-30"
             required
           />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="input-admin-invoice-amount-thb">Total Amount (THB) *</label>
+          <input
+            type="text"
+            class="form-input"
+            id="input-admin-invoice-amount-thb"
+            placeholder="Auto-summed from sessions or enter e.g. 1650.00"
+            maxlength="20"
+            required
+          />
+        </div>
+      </div>
+
+      <!-- Itemized Class Sessions Builder (tuition_invoice_items) -->
+      <div style="margin: 10px 0 12px 0; padding: 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+          <div>
+            <strong style="font-size: 0.92rem; color: var(--color-brand-deep);">ตารางคาบเรียน (Itemized Class Sessions &mdash; Optional)</strong>
+            <div style="font-size: 0.78rem; color: var(--color-text-secondary);">
+              Supports decimal hours (1.25, 1.5, 1.75, 2) &times; hourly rate (default 200 THB) and auto-calculates total.
+            </div>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-admin-invoice-add-item-row">+ Add Session</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-admin-invoice-clear-items">Clear Rows</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table" style="font-size: 0.82rem;">
+            <thead>
+              <tr>
+                <th style="width: 68px;">คาบที่</th>
+                <th>วันที่เรียน (เช่น 24 ต.ค. 2569)</th>
+                <th>เวลาเรียน (เช่น 08.00-09.45 น.)</th>
+                <th>หมายเหตุ</th>
+                <th style="width: 82px;">ชั่วโมง</th>
+                <th style="width: 86px;">บาท/ชม.</th>
+                <th style="width: 96px; text-align: right;">ค่าเรียน</th>
+                <th style="width: 48px;"></th>
+              </tr>
+            </thead>
+            <tbody id="admin-invoice-items-tbody"></tbody>
+          </table>
         </div>
       </div>
 
@@ -3378,8 +3486,25 @@
             </p>
           </div>
 
-          <!-- PROMPTPAY QR VIEW -->
-          <div id="payment-method-view-promptpay" style="margin-bottom: 16px;">
+          <!-- EMBEDDED THAI TUITION INVOICE ("ใบแจ้งเก็บค่าเรียน" — THSarabunPSK + Dynamic PromptPay QR) -->
+          <div id="payment-step2-thai-invoice-wrap" style="margin-bottom: 16px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+              <div>
+                <span class="badge badge-ok">Official Thai Tuition Invoice (ใบแจ้งเก็บค่าเรียน)</span>
+                <span style="font-size: 0.82rem; color: var(--color-text-secondary); margin-left: 6px;">
+                  Scan the dynamic PromptPay QR or copy the Krungthai account below, then continue to upload your slip.
+                </span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-payment-step2-print-invoice">
+                <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                <span>Print / Save PDF</span>
+              </button>
+            </div>
+            <div class="pb-thai-invoice-outer-frame" id="payment-step2-thai-invoice-doc"></div>
+          </div>
+
+          <!-- PROMPTPAY QR VIEW (Preserved hidden for state-machine & legacy DOM compatibility) -->
+          <div id="payment-method-view-promptpay" class="hidden" style="display: none !important; margin-bottom: 16px;">
             <div id="payment-promptpay-qr-container">
               <div class="payment-qr-frame">
                 <div class="payment-qr-header-band pb-promptpay-qr-banner">
@@ -3431,8 +3556,8 @@
             </div>
           </div>
 
-          <!-- BANK TRANSFER VIEW -->
-          <div id="payment-method-view-bank" class="hidden" style="margin-bottom: 16px;">
+          <!-- BANK TRANSFER VIEW (Preserved hidden for legacy DOM compatibility; account & Copy button rendered in Thai invoice above) -->
+          <div id="payment-method-view-bank" class="hidden" style="display: none !important; margin-bottom: 16px;">
             <div class="status-item" style="margin-bottom: 12px;">
               <div class="status-label">School Bank Account Details</div>
               <p style="margin: 4px 0 12px 0; font-size: 0.86rem; color: var(--color-text-secondary);">
@@ -3547,7 +3672,7 @@
                 id="btn-payment-i-have-paid"
               >
                 <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                <span>I've Transferred &mdash; Upload Slip</span>
+                <span>Continue to Upload Slip</span>
               </button>
             </div>
 
@@ -11446,6 +11571,13 @@
         <p id="exam-inst-integrity-support-text" class="pb-inst-integrity-support">
           Copying your own typed responses or support contact details (<span id="exam-integrity-support-contact" class="pb-exam-allow-copy">pattanabhumi.biology@gmail.com</span>) is always permitted.
         </p>
+        <div id="exam-inst-proctoring-dnd-box" style="margin: 10px 0; padding: 10px 12px; background: #FFFBEB; border: 1px solid #FCD34D; border-radius: 10px; font-size: 0.84rem; line-height: 1.5; color: #78350F;">
+          <strong style="display: block; margin-bottom: 3px; color: #92400E;">Active Examination Security &amp; Do Not Disturb Advisory</strong>
+          <span>
+            &bull; <strong>Fullscreen &amp; Focus Protection:</strong> Desktop and Android browsers enter Fullscreen mode automatically (iOS/iPhone Safari adjusts fairly without fullscreen lock). Switching apps, pulling down notifications, or taking screenshots immediately blurs the exam and records an off-screen warning (exceeding <strong>3 warnings</strong> auto-submits/disqualifies the attempt).<br />
+            &bull; <strong>Mobile &amp; Tablet Test-Takers:</strong> Please enable <strong>Do Not Disturb (ห้ามรบกวน)</strong> before starting so incoming chat banners or accidental swipes do not trigger off-screen warnings.
+          </span>
+        </div>
         <div id="exam-inst-integrity-ack-wrap" class="pb-inst-integrity-ack-wrap">
           <label for="chk-exam-inst-integrity-ack" class="pb-inst-integrity-ack-label">
             <input type="checkbox" id="chk-exam-inst-integrity-ack" class="pb-inst-integrity-checkbox" />
@@ -12326,3 +12458,39 @@
     </form>
   </div>
 </div>
+
+<!-- Official Thai Tuition Invoice Preview & Print Modal (#modal-tuition-invoice-preview) -->
+<div
+  id="modal-tuition-invoice-preview"
+  class="modal-backdrop pb-modal-backdrop hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-tuition-invoice-title"
+  aria-hidden="true"
+>
+  <div class="pb-modal-dialog" style="max-width: 860px; width: 96%; max-height: 92vh; display: flex; flex-direction: column;">
+    <div class="pb-modal-header" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">
+      <div>
+        <span class="badge badge-ok" id="modal-tuition-invoice-status-badge">ใบแจ้งเก็บค่าเรียน</span>
+        <h2 id="modal-tuition-invoice-title" style="margin: 4px 0 0 0; font-size: 1.18rem; color: var(--color-brand-deep);">
+          Tuition Invoice Preview
+        </h2>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-modal-tuition-invoice-print">
+          <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+          <span>Print / Save PDF</span>
+        </button>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-modal-tuition-invoice-close">
+          <span>Close</span>
+        </button>
+      </div>
+    </div>
+    <div class="pb-modal-body" style="overflow-y: auto; padding: 14px 4px 6px 4px;">
+      <div class="pb-thai-invoice-outer-frame" id="modal-tuition-invoice-host"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Dedicated Clean A4 Print Stage (Visible only during @media print when printing an invoice) -->
+<div id="pb-printable-invoice-stage" aria-hidden="true"></div>

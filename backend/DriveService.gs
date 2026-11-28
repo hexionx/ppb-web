@@ -2356,4 +2356,30 @@ function handleAdminListFilesStep8_(payload, context) {
   };
 }
 
+/**
+ * Concurrency-safe Google Drive subfolder helper wrapped in LockService.getScriptLock().
+ * Reuses an existing non-trashed folder matching `name` inside `parentFolder` or creates it
+ * atomically (`Root / Payment_Slips / <subFolder> /`) without creating duplicate folders.
+ */
+function getOrCreateFolder(parentFolder, name) {
+  var cleanName = String(name || '').replace(/[\\/:*?"<>|]+/g, '_').trim();
+  if (!cleanName) {
+    return parentFolder;
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var iter = parentFolder.getFoldersByName(cleanName);
+    while (iter.hasNext()) {
+      var folder = iter.next();
+      if (!folder.isTrashed()) {
+        return folder;
+      }
+    }
+    return parentFolder.createFolder(cleanName);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // === END OF DriveService.gs (Complete - Step 8 & Step 9 Verified) ===

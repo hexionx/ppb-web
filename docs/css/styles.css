@@ -23446,3 +23446,422 @@
       display: none !important;
     }
   }
+
+  /* ========================================================================
+   * OFFICIAL THAI TUITION INVOICE ("ใบแจ้งเก็บค่าเรียน") — THSarabunPSK + PRINT
+   * ======================================================================== */
+  @font-face {
+    font-family: 'THSarabunPSK';
+    src: url('../fonts/THSarabunPSK-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'THSarabunPSK';
+    src: url('../fonts/THSarabunPSK-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  #pb-printable-invoice-stage {
+    display: none;
+  }
+
+  .pb-thai-invoice-outer-frame {
+    background: #F8FAFC;
+    border: 1.5px solid #CBD5E1;
+    border-radius: 14px;
+    padding: 18px 14px;
+    overflow-x: auto;
+  }
+
+  .pb-thai-invoice-sheet {
+    position: relative;
+    font-family: 'THSarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif;
+    font-size: 20px;
+    line-height: 1.32;
+    color: #000000;
+    background: #FFFFFF;
+    width: 100%;
+    max-width: 760px;
+    min-width: 620px;
+    margin: 0 auto;
+    padding: 28px 34px 30px 34px;
+    border: 1px solid #D1D5DB;
+    border-radius: 6px;
+    box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.14);
+    box-sizing: border-box;
+  }
+
+  .pb-thai-inv-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 10px;
+  }
+
+  .pb-thai-inv-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .pb-thai-inv-doc-title {
+    margin: 0;
+    font-family: 'THSarabunPSK', 'Sarabun', sans-serif !important;
+    font-size: 31px !important;
+    font-weight: 700 !important;
+    line-height: 1.15 !important;
+    color: #000000 !important;
+    letter-spacing: 0.01em;
+  }
+
+  .pb-thai-inv-doc-no {
+    font-size: 23px;
+    font-weight: 400;
+    color: #000000;
+    white-space: nowrap;
+    padding-right: 12px;
+  }
+
+  .pb-thai-inv-meta-grid {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    row-gap: 4px;
+    column-gap: 14px;
+    margin: 8px 0 14px 48px;
+    font-size: 21px;
+  }
+
+  .pb-thai-inv-meta-label {
+    font-weight: 700;
+    color: #000000;
+  }
+
+  .pb-thai-inv-meta-value {
+    font-weight: 400;
+    color: #000000;
+  }
+
+  .pb-thai-inv-table-wrap {
+    margin-top: 6px;
+  }
+
+  .pb-thai-inv-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-family: 'THSarabunPSK', 'Sarabun', sans-serif;
+    font-size: 20.5px;
+    color: #000000;
+  }
+
+  .pb-thai-inv-table thead th {
+    border: 1px solid #000000;
+    padding: 5px 6px;
+    font-size: 21.5px;
+    font-weight: 700;
+    text-align: center;
+    background: #FFFFFF;
+    color: #000000;
+  }
+
+  .pb-thai-inv-table th.col-session { width: 11%; }
+  .pb-thai-inv-table th.col-datetime { width: 39%; }
+  .pb-thai-inv-table th.col-note { width: 15%; }
+  .pb-thai-inv-table th.col-hours { width: 11%; }
+  .pb-thai-inv-table th.col-amount { width: 24%; }
+
+  .pb-thai-inv-table tbody td {
+    border: 1px solid #000000;
+    padding: 4px 6px;
+    height: 31px;
+    vertical-align: middle;
+    color: #000000;
+    background: #FFFFFF;
+  }
+
+  .pb-thai-inv-table td.cell-center {
+    text-align: center;
+  }
+
+  .pb-thai-inv-table td.col-date-part {
+    width: 19%;
+  }
+
+  .pb-thai-inv-table td.col-time-part {
+    width: 20%;
+  }
+
+  .pb-thai-inv-table td.cell-baht-whole {
+    width: 18%;
+    text-align: right;
+    padding-right: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pb-thai-inv-table td.cell-baht-satang {
+    width: 6%;
+    text-align: left;
+    padding-left: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pb-thai-inv-table tr.pb-thai-inv-summary-row td.cell-summary-spacer {
+    border-left: none !important;
+    border-bottom: none !important;
+    border-top: 1px solid #000000;
+    border-right: 1px solid #000000;
+    vertical-align: bottom;
+    padding: 12px 0 0 0;
+  }
+
+  .pb-thai-inv-table tr.pb-thai-inv-summary-row td.cell-summary-label {
+    text-align: right;
+    padding-right: 8px;
+    padding-top: 16px;
+    font-size: 21.5px;
+    font-weight: 700;
+    vertical-align: bottom;
+  }
+
+  .pb-thai-inv-table tr.pb-thai-inv-summary-row td.cell-summary-val {
+    padding-top: 16px;
+    font-size: 21.5px;
+    font-weight: 700;
+    vertical-align: bottom;
+  }
+
+  .pb-thai-inv-form-heading {
+    font-size: 23px;
+    font-weight: 400;
+    color: #000000;
+    margin: 0;
+  }
+
+  .pb-thai-inv-footer-grid {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    margin-top: 4px;
+  }
+
+  .pb-thai-inv-footer-left {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .pb-thai-inv-kv-row {
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+    margin: 2px 0 2px 24px;
+    font-size: 20.5px;
+  }
+
+  .pb-thai-inv-kv-label {
+    min-width: 158px;
+    color: #1F2937;
+  }
+
+  .pb-thai-inv-kv-val {
+    font-weight: 700;
+    color: #000000;
+  }
+
+  .pb-thai-inv-channel-heading {
+    margin: 12px 0 4px 12px;
+    font-size: 22px;
+    font-weight: 400;
+    color: #000000;
+  }
+
+  .pb-thai-inv-channel-line {
+    margin: 2px 0 2px 12px;
+    font-size: 20px;
+    color: #1F2937;
+  }
+
+  .pb-thai-inv-acct-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 2px 0 4px 28px;
+    font-size: 20.5px;
+  }
+
+  .pb-thai-inv-acct-num {
+    font-family: 'Times New Roman', 'THSarabunPSK', serif;
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #000000;
+  }
+
+  .pb-thai-inv-copy-btn {
+    font-family: var(--font-sans, sans-serif) !important;
+    font-size: 0.75rem !important;
+    min-height: 28px !important;
+    padding: 3px 10px !important;
+  }
+
+  .pb-thai-inv-footer-right {
+    flex: 0 0 232px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 6px;
+  }
+
+  .pb-thai-inv-qr-caption {
+    font-size: 17.5px;
+    line-height: 1.24;
+    color: #000000;
+    text-align: left;
+    width: 100%;
+    margin-bottom: 6px;
+  }
+
+  .pb-thai-inv-qr-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #FFFFFF;
+    padding: 2px;
+  }
+
+  .pb-thai-invoice-paid-stamp {
+    position: absolute;
+    top: 22px;
+    right: 170px;
+    border: 3px double #15803D;
+    border-radius: 8px;
+    padding: 5px 14px;
+    color: #15803D;
+    background: rgba(240, 253, 244, 0.92);
+    transform: rotate(-9deg);
+    pointer-events: none;
+    text-align: center;
+    z-index: 3;
+  }
+
+  .pb-thai-invoice-paid-stamp-title {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: 0.03em;
+  }
+
+  .pb-thai-invoice-paid-stamp-sub {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  @media print {
+    @page {
+      size: A4 portrait;
+      margin: 12mm;
+    }
+    body.pb-printing-tuition-invoice > *:not(#pb-printable-invoice-stage) {
+      display: none !important;
+    }
+    body.pb-printing-tuition-invoice {
+      background: #FFFFFF !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    body.pb-printing-tuition-invoice #pb-printable-invoice-stage {
+      display: block !important;
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    body.pb-printing-tuition-invoice .pb-thai-invoice-sheet {
+      border: none !important;
+      box-shadow: none !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      padding: 4mm 6mm !important;
+    }
+    .pb-inv-no-print {
+      display: none !important;
+    }
+  }
+
+  /* ========================================================================
+   * EXAMINATION SECURITY & PROCTORING SUITE (WATERMARK, BLUR, SELECTION LOCK)
+   * ======================================================================== */
+  #view-exam-workspace[data-proctoring-active="true"],
+  #view-exam-workspace[data-proctoring-active="true"] .pb-exam-question-stage-card,
+  #view-exam-workspace[data-proctoring-active="true"] .pb-exam-navigator-card,
+  #view-exam-workspace[data-proctoring-active="true"] .pb-rt-rendered {
+    -webkit-user-select: none !important;
+    -moz-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+  }
+
+  #view-exam-workspace input,
+  #view-exam-workspace textarea,
+  #view-exam-workspace .pb-exam-allow-copy {
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    user-select: text !important;
+  }
+
+  #view-exam-workspace.is-offscreen-blurred .pb-exam-workspace-grid,
+  #view-exam-workspace.is-offscreen-blurred .pb-exam-ws-header-card {
+    filter: blur(16px) !important;
+    pointer-events: none !important;
+    transition: filter 0.12s ease;
+  }
+
+  .pb-exam-dynamic-watermark {
+    position: fixed;
+    top: 24%;
+    left: 18%;
+    pointer-events: none !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    z-index: 940;
+    opacity: 0.15;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.4;
+    color: #0F2419;
+    text-align: center;
+    white-space: nowrap;
+    transform: rotate(-16deg);
+    transition: top 0.65s ease, left 0.65s ease;
+    padding: 6px 12px;
+  }
+
+  .pb-exam-proctoring-shield-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2600;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .pb-exam-proctoring-shield-card {
+    background: #FFFFFF;
+    border: 2px solid #F59E0B;
+    border-radius: 18px;
+    max-width: 500px;
+    width: 100%;
+    padding: 24px 26px;
+    box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.38);
+    text-align: center;
+  }

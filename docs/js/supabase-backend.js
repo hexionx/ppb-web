@@ -830,14 +830,56 @@
 
     var fileId = genId('fil_');
     var safeName = cleanSingleLine(req.originalFilename, 180) || 'upload.bin';
+    var storageFilename = fileId + '_' + safeName;
+    var driveCategory = cleanSingleLine(req.category, 80) || '';
+    var driveSubFolder = cleanSingleLine(req.subFolder, 80) || '';
+    var slipTargetInvoiceIds = [];
+
+    var sb = getSupabase();
+    if (purpose === 'PAYMENT_RECEIPT' && req.paymentId) {
+      driveCategory = driveCategory || 'Payment_Slips';
+      var payLookup = await sb.from('payments').select('*').eq('payment_id', cleanSingleLine(req.paymentId, 64)).maybeSingle();
+      var pRec = payLookup && payLookup.data ? payLookup.data : null;
+      slipTargetInvoiceIds = pRec
+        ? (Array.isArray(pRec.invoice_ids_json) ? pRec.invoice_ids_json : parseJsonSafe(pRec.invoice_ids_json, []))
+        : (Array.isArray(req.invoiceIds) ? req.invoiceIds : []);
+
+      var invLookupRows = [];
+      if (slipTargetInvoiceIds.length > 0) {
+        var invQ = await sb.from('invoices').select('*').in('invoice_id', slipTargetInvoiceIds);
+        invLookupRows = (invQ && invQ.data) || [];
+      }
+      var primaryInv = invLookupRows[0] || null;
+      var invNoStr = primaryInv && primaryInv.invoice_no
+        ? invLookupRows.map(function (r) { return r.invoice_no || '1'; }).join('-')
+        : '1';
+      var invYearNum = (primaryInv && Number(primaryInv.invoice_year)) || (new Date(Date.now() + 7 * 3600 * 1000).getUTCFullYear() + 543);
+      var bkkMonthNum = new Date(Date.now() + 7 * 3600 * 1000).getUTCMonth() + 1;
+      if (!driveSubFolder) {
+        driveSubFolder = String(invYearNum) + '-' + String(bkkMonthNum).padStart(2, '0');
+      }
+      var studentRaw = (primaryInv && primaryInv.student_display_name)
+        ? String(primaryInv.student_display_name).split('-')[0].trim()
+        : (ses.fullName || ses.username || ses.userId);
+      var studentSlug = String(studentRaw || 'Student')
+        .replace(/[\\/:*?"<>|\s]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 48) || 'Student';
+      var extMatch = safeName.match(/\.([A-Za-z0-9]{2,5})$/);
+      var mimeExtMap = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf' };
+      var resolvedExt = mimeExtMap[String(req.mimeType || sourceBlob.type || '').toLowerCase()] || (extMatch ? extMatch[1].toLowerCase() : 'jpg');
+      storageFilename = 'INV-' + invNoStr + '-' + String(invYearNum) + '_' + studentSlug + '.' + resolvedExt;
+    }
+
     var driveRes = await global.PB_DRIVE.uploadFileDirectToDrive(sourceBlob, {
       originalFilename: safeName,
-      storageFilename: fileId + '_' + safeName,
+      storageFilename: storageFilename,
+      category: driveCategory,
+      subFolder: driveSubFolder,
       mimeType: req.mimeType || sourceBlob.type,
       skipCompression: Boolean((req._directFileBlob && req._alreadyCompressed) || usedDirectBlobToken)
     });
 
-    var sb = getSupabase();
     var nowIso = nowUtcIso();
     var insertObj = {
       file_id: fileId,
@@ -895,6 +937,14 @@
         status: 'RECEIPT_UPLOADED',
         updated_at_utc: nowIso
       }).eq('payment_id', cleanSingleLine(req.paymentId, 64));
+      if (slipTargetInvoiceIds.length > 0) {
+        await sb.from('invoices').update({
+          slip_drive_file_id: driveRes.driveFileId || '',
+          slip_drive_url: driveRes.fileUrl || driveRes.webViewLink || '',
+          slip_folder_name: driveRes.folderName || '',
+          updated_at_utc: nowIso
+        }).in('invoice_id', slipTargetInvoiceIds);
+      }
     } else if ((targetType === 'COURSE' || targetType === 'COURSE_COVER') && targetId) {
       var curCrs = await sb.from('courses').select('version').eq('course_id', targetId).maybeSingle();
       var nextCrsVer = curCrs && curCrs.data ? Number(curCrs.data.version || 1) + 1 : 1;
@@ -920,6 +970,12 @@
 
     return {
       file: mapFileRowToDto(inserted),
+      receiptFileId: fileId,
+      driveFileId: driveRes.driveFileId || '',
+      fileId: driveRes.driveFileId || fileId,
+      fileUrl: driveRes.fileUrl || driveRes.webViewLink || '',
+      folderName: driveRes.folderName || '',
+      storageFilename: storageFilename,
       updatedLogo: updatedLogo,
       updatedInstructorPortrait: updatedPortrait,
       updatedHeroCard: updatedHeroCard,
@@ -1612,49 +1668,103 @@
 
   async function buildRecipientDetailsFromSettings() {
     var sb = getSupabase();
-    var rows = throwIfPgErr(await sb.from('settings').select('setting_key,setting_value')) || [];
+    var allRes = await Promise.all([
+      sb.from('billing_settings').select('*').eq('id', 'default').maybeSingle(),
+      sb.from('settings').select('setting_key,setting_value')
+    ]);
+    var bRow = (allRes[0] && allRes[0].data) || null;
+    var rows = (allRes[1] && allRes[1].data) || [];
     var s = {};
     rows.forEach(function (r) { s[r.setting_key] = r.setting_value || ''; });
+
+    var rawAcct = (bRow && bRow.account_no) || s.BANK_ACCOUNT_NUMBER || '';
+    var digitsAcct = String(rawAcct).replace(/[^0-9]/g, '');
+    var formattedAcct = digitsAcct.length === 10
+      ? (digitsAcct.slice(0, 3) + '-' + digitsAcct.slice(3, 4) + '-' + digitsAcct.slice(4, 9) + '-' + digitsAcct.slice(9, 10))
+      : rawAcct;
+
     return {
-      bankName: s.BANK_NAME || 'Bank Account',
-      bankAccountName: s.BANK_ACCOUNT_NAME || 'Pattanabhumi Biology',
-      bankAccountNumber: s.BANK_ACCOUNT_NUMBER || '',
-      promptPayTarget: s.PROMPTPAY_ID_DISPLAY || '',
+      schoolName: s.SCHOOL_NAME || 'Pattanabhumi Biology',
+      bankName: (bRow && bRow.bank_name) || s.BANK_NAME || 'ธนาคารกรุงไทย',
+      bankAccountName: (bRow && bRow.account_name) || s.BANK_ACCOUNT_NAME || '',
+      bankAccountNumber: formattedAcct,
+      accountNoDigits: digitsAcct || rawAcct,
+      promptPayTarget: (bRow && bRow.promptpay_id) || s.PROMPTPAY_ID_DISPLAY || '',
+      promptPayId: (bRow && bRow.promptpay_id) || s.PROMPTPAY_ID_DISPLAY || '',
       promptPayQrFileId: s.PROMPTPAY_QR_FILE_ID || '',
-      qrCodeUrl: s.PROMPTPAY_QR_FILE_ID
-        ? null
-        : null
+      qrCodeUrl: null
     };
   }
 
-  function mapInvoiceRowDto(inv, coursesById) {
+  function mapInvoiceItemRowDto(row) {
+    var hrs = Number(row.hours || 0);
+    var rate = Number(row.hourly_rate || 200);
+    var amt = row.amount !== undefined && row.amount !== null ? Number(row.amount) : Math.round(hrs * rate * 100) / 100;
+    return {
+      id: row.id,
+      invoiceId: row.invoice_id,
+      sessionNo: row.session_no,
+      sessionDate: row.session_date || '',
+      timeRange: row.time_range || '',
+      note: row.note || '',
+      hours: hrs,
+      hourlyRate: rate,
+      amount: amt,
+      sortOrder: Number(row.sort_order || 0)
+    };
+  }
+
+  function mapInvoiceRowDto(inv, coursesById, opt_itemsByInvoiceId) {
     var amt = Number(inv.amount_satang || 0);
     var c = inv.course_id && coursesById ? coursesById[inv.course_id] : null;
     var st = String(inv.status || 'UNPAID');
+    var items = (opt_itemsByInvoiceId && opt_itemsByInvoiceId[inv.invoice_id]) || [];
+    var simpleStatus = st === 'PAID'
+      ? 'paid'
+      : (st === 'AWAITING_VERIFICATION' || st === 'APPROVING')
+      ? 'pending'
+      : 'unpaid';
     return {
       invoiceId: inv.invoice_id,
+      id: inv.invoice_id,
+      invoiceNo: Number(inv.invoice_no || 1),
+      invoiceYear: Number(inv.invoice_year || 2569),
       userId: inv.user_id,
+      studentId: inv.user_id,
+      studentDisplayName: inv.student_display_name || '',
       courseId: inv.course_id || '',
       courseCode: c ? c.course_code : '',
-      courseTitle: c ? c.title : '',
+      courseTitle: inv.course_name || (c ? c.title : ''),
+      courseName: inv.course_name || (c ? c.title : '') || inv.installment_label || '',
       installmentLabel: inv.installment_label,
       amountSatang: amt,
+      totalAmount: Number((amt / 100).toFixed(2)),
       amountThb: formatSatangToThb(amt),
       amountThbFormatted: formatSatangDisplay(amt),
       dueDateBkk: inv.due_date_bkk || '',
+      dueDate: inv.due_date_bkk || '',
       status: st,
+      tuitionStatus: simpleStatus,
       isEligibleUnpaid: st === 'UNPAID' || st === 'REJECTED',
       activePaymentId: inv.active_payment_id || '',
+      slipDriveFileId: inv.slip_drive_file_id || '',
+      slipDriveUrl: inv.slip_drive_url || '',
+      slipFolderName: inv.slip_folder_name || '',
+      paidAtUtc: inv.paid_at_utc || '',
+      paidAtBangkok: inv.paid_at_utc ? formatBangkokTimestamp(inv.paid_at_utc) : '',
+      items: items,
       reservationExpiresAtUtc: inv.reservation_expires_at_utc || '',
       reservationExpiresAtBangkok: inv.reservation_expires_at_utc ? formatBangkokTimestamp(inv.reservation_expires_at_utc) : '',
       lastRejectionReason: inv.last_rejection_reason || '',
       createdAtUtc: inv.created_at_utc,
       createdAtBangkok: formatBangkokTimestamp(inv.created_at_utc),
+      updatedAtUtc: inv.updated_at_utc || inv.created_at_utc,
+      updatedAtBangkok: formatBangkokTimestamp(inv.updated_at_utc || inv.created_at_utc),
       version: Number(inv.version || 1)
     };
   }
 
-  function mapPaymentRowDto(p, invoicesById, recipientSnap) {
+  function mapPaymentRowDto(p, invoicesById, recipientSnap, opt_coursesById, opt_itemsByInvoiceId) {
     var invIds = Array.isArray(p.invoice_ids_json) ? p.invoice_ids_json : parseJsonSafe(p.invoice_ids_json, []);
     var tot = Number(p.total_amount_satang || 0);
     var expMs = p.expires_at_utc ? Date.parse(p.expires_at_utc) : NaN;
@@ -1664,17 +1774,24 @@
     var pp = recipientSnap && recipientSnap.promptPayTarget
       ? buildPromptPayPayload(recipientSnap.promptPayTarget, tot)
       : null;
+    var mappedInvs = invIds
+      .map(function (id) {
+        return invoicesById[id] ? mapInvoiceRowDto(invoicesById[id], opt_coursesById || null, opt_itemsByInvoiceId || null) : null;
+      })
+      .filter(Boolean);
 
     return {
       paymentId: p.payment_id,
       userId: p.user_id,
       invoiceIds: invIds,
-      invoices: invIds.map(function (id) { return invoicesById[id] ? mapInvoiceRowDto(invoicesById[id], null) : null; }).filter(Boolean),
+      invoices: mappedInvs,
+      invoiceBreakdown: mappedInvs,
       totalAmountSatang: tot,
       totalAmountThb: formatSatangToThb(tot),
       totalAmountThbFormatted: formatSatangDisplay(tot),
       method: p.method,
       status: p.status,
+      expiresAt: p.expires_at_utc || '',
       expiresAtUtc: p.expires_at_utc || '',
       expiresAtBangkok: p.expires_at_utc ? formatBangkokTimestamp(p.expires_at_utc) : '',
       remainingSeconds: remSec,
@@ -1682,6 +1799,10 @@
       receiptFileId: p.receipt_file_id || '',
       hasReceipt: Boolean(p.receipt_file_id),
       recipientSnapshot: recipientSnap || {},
+      recipientPromptPayTarget: (recipientSnap && recipientSnap.promptPayTarget) || '',
+      recipientBankName: (recipientSnap && recipientSnap.bankName) || '',
+      recipientBankAccountNo: (recipientSnap && recipientSnap.bankAccountNumber) || '',
+      promptPayQrPayload: pp ? pp.payload : '',
       promptPayEmvCo: pp,
       submittedAtUtc: p.submitted_at_utc || '',
       submittedAtBangkok: p.submitted_at_utc ? formatBangkokTimestamp(p.submitted_at_utc) : '',
@@ -1693,6 +1814,23 @@
       createdAtBangkok: formatBangkokTimestamp(p.created_at_utc),
       version: Number(p.version || 1)
     };
+  }
+
+  async function loadInvoiceItemsMapForIds(sb, invoiceIds) {
+    var out = {};
+    if (!Array.isArray(invoiceIds) || invoiceIds.length === 0) return out;
+    var res = await sb
+      .from('tuition_invoice_items')
+      .select('*')
+      .in('invoice_id', invoiceIds)
+      .order('sort_order', { ascending: true })
+      .order('session_no', { ascending: true });
+    var rows = (res && res.data) || [];
+    rows.forEach(function (r) {
+      if (!out[r.invoice_id]) out[r.invoice_id] = [];
+      out[r.invoice_id].push(mapInvoiceItemRowDto(r));
+    });
+    return out;
   }
 
   async function handlePaymentGetStudentSummary(payload, sessionToken) {
@@ -1710,9 +1848,16 @@
     var crsMap = {}, invById = {};
     (throwIfPgErr(all[2]) || []).forEach(function (c) { crsMap[c.course_id] = c; });
     invRows.forEach(function (i) { invById[i.invoice_id] = i; });
+    var itemsByInvId = await loadInvoiceItemsMapForIds(sb, invRows.map(function (i) { return i.invoice_id; }));
     var recip = all[3];
 
-    var allInvoices = invRows.map(function (i) { return mapInvoiceRowDto(i, crsMap); });
+    var allInvoices = invRows.map(function (i) {
+      var d = mapInvoiceRowDto(i, crsMap, itemsByInvId);
+      if (!d.studentDisplayName) {
+        d.studentDisplayName = ses.fullName || ses.username || ses.userId;
+      }
+      return d;
+    });
     var eligible = allInvoices.filter(function (d) { return d.isEligibleUnpaid; });
     var awaitingInv = allInvoices.filter(function (d) { return d.status === 'AWAITING_VERIFICATION' || d.status === 'APPROVING'; });
     var paidInv = allInvoices.filter(function (d) { return d.status === 'PAID'; });
@@ -1728,14 +1873,17 @@
       awaitingVerificationTotalThbFormatted: formatSatangDisplay(awaitingSatang),
       paidTotalThbFormatted: formatSatangDisplay(paidSatang)
     };
+    var activeDto = activeResRow ? mapPaymentRowDto(activeResRow, invById, recip, crsMap, itemsByInvId) : null;
 
     return {
       invoices: allInvoices,
       allInvoices: allInvoices,
       eligibleUnpaidInvoices: eligible,
-      activeReservation: activeResRow ? mapPaymentRowDto(activeResRow, invById, recip) : null,
-      paymentHistory: payRows.map(function (p) { return mapPaymentRowDto(p, invById, recip); }),
+      activeReservation: activeDto,
+      payment: activeDto,
+      paymentHistory: payRows.map(function (p) { return mapPaymentRowDto(p, invById, recip, crsMap, itemsByInvId); }),
       recipientDefaults: recip,
+      billingSettings: recip,
       serverNow: serverNowIso,
       serverNowBangkok: serverNowBkk,
       totalsSummary: totalsSummaryObj,
@@ -1809,22 +1957,92 @@
     if (invIds.length > 0) {
       await sb.from('invoices').update({ status: 'AWAITING_VERIFICATION', updated_at_utc: nowIso }).in('invoice_id', invIds);
     }
-    return await handlePaymentGetStudentSummary({}, sessionToken);
+    // Fire Gmail notification to Admin asynchronously (non-blocking)
+    invokePortalEdgeFunction('send-payment-notification', {
+      sessionToken: sessionToken,
+      eventType: 'SLIP_SUBMITTED',
+      paymentId: payId
+    }, 'ERR_EMAIL_NOTIFY').catch(function () {});
+
+    var summary = await handlePaymentGetStudentSummary({}, sessionToken);
+    var submittedDto = (summary.paymentHistory || []).find(function (p) { return p.paymentId === payId; }) || null;
+    summary.payment = submittedDto;
+    return summary;
   }
 
   async function handleAdminCreateInvoice(payload, sessionToken) {
     await requireSession(sessionToken, ['ADMIN']);
     var req = payload || {};
-    var amtSatang = Math.round(Number(req.amountThb || req.amountSatang / 100 || 0) * 100);
-    if (req.amountSatang && !req.amountThb) amtSatang = Math.round(Number(req.amountSatang));
-    if (!amtSatang || amtSatang < 100) throw pbError('ERR_VALIDATION_FAILED', 'Invoice amount must be at least 1.00 THB.');
     var sb = getSupabase();
     var nowIso = nowUtcIso();
+    var targetUserId = cleanSingleLine(req.userId || req.studentUserId, 64);
+    if (!targetUserId) throw pbError('ERR_VALIDATION_FAILED', 'Student account is required.');
+
+    var rawItems = Array.isArray(req.items) ? req.items : [];
+    var normalizedItems = [];
+    var computedItemsTotalThb = 0;
+    rawItems.forEach(function (it, idx) {
+      if (!it || typeof it !== 'object') return;
+      var sDate = cleanSingleLine(it.sessionDate || it.date, 80);
+      var tRange = cleanSingleLine(it.timeRange || it.time, 80);
+      var hrs = Number(it.hours);
+      var rate = it.hourlyRate !== undefined && it.hourlyRate !== '' ? Number(it.hourlyRate) : 200;
+      if (!sDate && (!isFinite(hrs) || hrs <= 0)) return;
+      if (!isFinite(hrs) || hrs <= 0) hrs = 2;
+      if (!isFinite(rate) || rate <= 0) rate = 200;
+      var rowAmt = it.amount !== undefined && it.amount !== '' && isFinite(Number(it.amount))
+        ? Math.round(Number(it.amount) * 100) / 100
+        : Math.round(hrs * rate * 100) / 100;
+      computedItemsTotalThb += rowAmt;
+      normalizedItems.push({
+        sessionNo: Number(it.sessionNo || (idx + 1)) || (idx + 1),
+        sessionDate: sDate || '-',
+        timeRange: tRange || '',
+        note: cleanSingleLine(it.note, 160),
+        hours: Math.round(hrs * 100) / 100,
+        hourlyRate: Math.round(rate * 100) / 100,
+        amount: rowAmt,
+        sortOrder: idx + 1
+      });
+    });
+
+    var amtSatang = normalizedItems.length > 0 && (!req.amountThb || Number(req.amountThb) <= 0)
+      ? Math.round(computedItemsTotalThb * 100)
+      : Math.round(Number(req.amountThb || req.amountSatang / 100 || computedItemsTotalThb || 0) * 100);
+    if (req.amountSatang && !req.amountThb && normalizedItems.length === 0) amtSatang = Math.round(Number(req.amountSatang));
+    if (!amtSatang || amtSatang < 100) throw pbError('ERR_VALIDATION_FAILED', 'Invoice amount must be at least 1.00 THB.');
+
+    var currentBeYear = new Date(Date.now() + 7 * 3600 * 1000).getUTCFullYear() + 543;
+    var invYear = Number(req.invoiceYear) >= 2500 ? Math.floor(Number(req.invoiceYear)) : currentBeYear;
+    var invNo = Number(req.invoiceNo) >= 1 ? Math.floor(Number(req.invoiceNo)) : 0;
+    if (!invNo) {
+      var existingForStudent = await sb.from('invoices').select('invoice_no').eq('user_id', targetUserId).eq('invoice_year', invYear);
+      var maxNo = 0;
+      ((existingForStudent && existingForStudent.data) || []).forEach(function (r) {
+        if (Number(r.invoice_no) > maxNo) maxNo = Number(r.invoice_no);
+      });
+      invNo = maxNo + 1;
+    }
+
+    var courseId = cleanSingleLine(req.courseId, 64);
+    var courseName = cleanSingleLine(req.courseName, 200);
+    if (!courseName && courseId) {
+      var crsLookup = await sb.from('courses').select('title').eq('course_id', courseId).maybeSingle();
+      if (crsLookup && crsLookup.data && crsLookup.data.title) courseName = crsLookup.data.title;
+    }
+    var studentDisp = cleanSingleLine(req.studentDisplayName, 180);
+    var instLabel = cleanSingleLine(req.installmentLabel, 160) || ('เก็บค่าเรียนครั้งที่ ' + String(invNo));
+    var newInvoiceId = genId('inv_');
+
     var invRow = {
-      invoice_id: genId('inv_'),
-      user_id: cleanSingleLine(req.userId || req.studentUserId, 64),
-      course_id: cleanSingleLine(req.courseId, 64),
-      installment_label: cleanSingleLine(req.installmentLabel, 120),
+      invoice_id: newInvoiceId,
+      invoice_no: invNo,
+      invoice_year: invYear,
+      user_id: targetUserId,
+      student_display_name: studentDisp,
+      course_id: courseId,
+      course_name: courseName || instLabel,
+      installment_label: instLabel,
       amount_satang: amtSatang,
       due_date_bkk: cleanSingleLine(req.dueDateBkk, 16) || todayBangkokYmd(),
       status: 'UNPAID',
@@ -1833,7 +2051,30 @@
       version: 1
     };
     throwIfPgErr(await sb.from('invoices').insert(invRow), 'Create invoice');
-    return await handleAdminListInvoices({}, sessionToken);
+
+    if (normalizedItems.length > 0) {
+      var itemRowsToInsert = normalizedItems.map(function (it) {
+        return {
+          id: genId('tii_'),
+          invoice_id: newInvoiceId,
+          session_no: it.sessionNo,
+          session_date: it.sessionDate,
+          time_range: it.timeRange,
+          note: it.note,
+          hours: it.hours,
+          hourly_rate: it.hourlyRate,
+          amount: it.amount,
+          sort_order: it.sortOrder,
+          created_at: nowIso
+        };
+      });
+      throwIfPgErr(await sb.from('tuition_invoice_items').insert(itemRowsToInsert), 'Create tuition invoice session items');
+    }
+
+    var listRes = await handleAdminListInvoices({}, sessionToken);
+    listRes.invoice = (listRes.invoices || []).find(function (x) { return x.invoiceId === newInvoiceId; }) || mapInvoiceRowDto(invRow, null, {});
+    listRes.savedMessage = 'Created Thai Tuition Invoice เลขที่ ' + invNo + '/' + invYear + ' (' + formatSatangDisplay(amtSatang) + ').';
+    return listRes;
   }
 
   async function handleAdminListInvoices(payload, sessionToken) {
@@ -1852,6 +2093,8 @@
     var crsMap = {}, usrMap = {};
     crsRows.forEach(function (c) { crsMap[c.course_id] = c; });
     usersList.forEach(function (u) { usrMap[u.userId] = u; });
+    var itemsByInvId = await loadInvoiceItemsMapForIds(sb, invRows.map(function (i) { return i.invoice_id; }));
+    var recip = await buildRecipientDetailsFromSettings();
 
     var stFilter = String(req.statusFilter || req.status || 'ALL').toUpperCase();
     var uFilter = cleanSingleLine(req.userId || req.studentUserId, 64);
@@ -1862,9 +2105,15 @@
         return true;
       })
       .map(function (inv) {
-        var dto = mapInvoiceRowDto(inv, crsMap);
+        var dto = mapInvoiceRowDto(inv, crsMap, itemsByInvId);
         var u = usrMap[inv.user_id];
-        if (u) { dto.studentUsername = u.username; dto.studentFullName = u.fullName; dto.studentEmail = u.email; }
+        if (u) {
+          dto.studentUsername = u.username;
+          dto.studentFullName = u.fullName;
+          dto.studentEmail = u.email;
+          if (!dto.studentDisplayName) dto.studentDisplayName = u.fullName || u.username;
+        }
+        dto.billingSettings = recip;
         return dto;
       });
 
@@ -1879,6 +2128,7 @@
 
     return {
       invoices: dtos,
+      billingSettings: recip,
       studentsList: activeStudents,
       students: activeStudents,
       coursesList: activeCourses,
@@ -1915,12 +2165,13 @@
     var invMap = {}, usrMap = {};
     invRows.forEach(function (i) { invMap[i.invoice_id] = i; });
     usersList.forEach(function (u) { usrMap[u.userId] = u; });
+    var itemsByInvId = await loadInvoiceItemsMapForIds(sb, invRows.map(function (i) { return i.invoice_id; }));
 
     var reqStatus = String((payload && (payload.status || payload.statusFilter)) || 'ALL').toUpperCase();
     var items = payRows
       .filter(function (p) { return reqStatus === 'ALL' || p.status === reqStatus; })
       .map(function (p) {
-        var d = mapPaymentRowDto(p, invMap, recip);
+        var d = mapPaymentRowDto(p, invMap, recip, null, itemsByInvId);
         var u = usrMap[p.user_id];
         if (u) { d.studentUsername = u.username; d.studentFullName = u.fullName; d.studentEmail = u.email; }
         return d;
@@ -1974,9 +2225,17 @@
     if (invIds.length > 0) {
       await sb.from('invoices').update({
         status: approved ? 'PAID' : 'REJECTED',
+        paid_at_utc: approved ? nowIso : null,
         last_rejection_reason: approved ? '' : (reason || 'Rejected by administrator.'),
         updated_at_utc: nowIso
       }).in('invoice_id', invIds);
+    }
+    if (approved) {
+      invokePortalEdgeFunction('send-payment-notification', {
+        sessionToken: sessionToken,
+        eventType: 'PAYMENT_APPROVED',
+        paymentId: payId
+      }, 'ERR_EMAIL_NOTIFY').catch(function () {});
     }
     return await handleAdminListPendingPayments({}, sessionToken);
   }

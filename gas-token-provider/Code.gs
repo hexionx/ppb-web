@@ -28,6 +28,109 @@
 var DEFAULT_FALLBACK_SECRET_ = 'REPLACE_WITH_YOUR_RANDOM_SECRET_KEY';
 var DEFAULT_FROM_GMAIL_ = 'pattanabhumi.biology@gmail.com';
 var DEFAULT_SENDER_NAME_ = 'Pattanabhumi Biology';
+var DEFAULT_PARENT_FOLDER_ID_ = '1vtFBqT_vHTBTscK8KQXNZmCU_tf31PZ6';
+
+/**
+ * Concurrency-safe Google Drive subfolder helper wrapped in LockService.getScriptLock().
+ * Reuses an existing non-trashed child folder matching `name` or creates it atomically
+ * so parallel student slip uploads never create duplicate `Payment_Slips` or `<subFolder>` directories.
+ *
+ * @param {GoogleAppsScript.Drive.Folder} parentFolder
+ * @param {string} name
+ * @return {GoogleAppsScript.Drive.Folder}
+ */
+function getOrCreateFolder(parentFolder, name) {
+  var cleanName = String(name || '').replace(/[\\/:*?"<>|]+/g, '_').trim();
+  if (!cleanName) {
+    return parentFolder;
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var iter = parentFolder.getFoldersByName(cleanName);
+    while (iter.hasNext()) {
+      var candidate = iter.next();
+      if (!candidate.isTrashed()) {
+        return candidate;
+      }
+    }
+    return parentFolder.createFolder(cleanName);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function pbResolveParentDriveFolder_() {
+  var folderId = '';
+  try {
+    var props = PropertiesService.getScriptProperties();
+    if (props) {
+      folderId = String(props.getProperty('PARENT_FOLDER_ID') || '').trim();
+    }
+  } catch (ignoreErr) {}
+  return DriveApp.getFolderById(folderId || DEFAULT_PARENT_FOLDER_ID_);
+}
+
+function pbHandleUploadPaymentSlip_(payload) {
+  var p = payload || {};
+  var rawB64 = String(p.base64Data || p.dataBase64 || '').replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+  if (!rawB64) {
+    return { ok: false, code: 'ERR_VALIDATION_FAILED', error: 'Missing slip base64Data.' };
+  }
+  var category = String(p.category || 'Payment_Slips').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Payment_Slips';
+  var subFolder = String(p.subFolder || '').replace(/[\\/:*?"<>|]+/g, '_').trim();
+  var mimeType = String(p.mimeType || 'image/jpeg').trim() || 'image/jpeg';
+  var extMap = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf' };
+  var ext = extMap[mimeType.toLowerCase()] || 'jpg';
+
+  var invNo = String(p.invoiceNo || p.invoice_no || '1').replace(/[^0-9A-Za-z_-]/g, '');
+  var invYear = String(p.invoiceYear || p.invoice_year || '2569').replace(/[^0-9]/g, '') || '2569';
+  var studentClean = String(p.studentName || p.student || 'Student')
+    .replace(/[\\/:*?"<>|\s]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 60) || 'Student';
+  var fileName = String(p.fileName || ('INV-' + invNo + '-' + invYear + '_' + studentClean + '.' + ext)).trim();
+
+  try {
+    var rootFolder = pbResolveParentDriveFolder_();
+    var categoryFolder = getOrCreateFolder(rootFolder, category);
+    var targetFolder = subFolder ? getOrCreateFolder(categoryFolder, subFolder) : categoryFolder;
+
+    var bytes = Utilities.base64Decode(rawB64);
+    var blob = Utilities.newBlob(bytes, mimeType, fileName);
+    var createdFile = targetFolder.createFile(blob);
+    try {
+      createdFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (ignoreShareErr) {}
+
+    var fileId = createdFile.getId();
+    var fileUrl = 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view';
+    var folderPathName = subFolder ? (category + '/' + subFolder) : category;
+
+    if (p.notifyEmail) {
+      pbSendOtpEmailViaGmail_({
+        toEmail: p.notifyEmail,
+        subject: p.notifySubject || ('[พ.ภ.ช.] แจ้งส่งสลิปค่าเรียน ' + fileName),
+        htmlBody: p.notifyHtmlBody || '',
+        textBody: p.notifyTextBody || ('อัปโหลดสลิปเรียบร้อย: ' + fileUrl)
+      });
+    }
+
+    return {
+      ok: true,
+      fileId: fileId,
+      fileUrl: fileUrl,
+      folderName: folderPathName,
+      fileName: fileName
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      code: 'ERR_DRIVE_UPLOAD_FAILED',
+      error: 'Drive slip upload failed: ' + String(err && err.message ? err.message : err)
+    };
+  }
+}
 
 function pbReadConfiguredSecret_() {
   var configuredSecret = '';
@@ -119,15 +222,17 @@ function doPost(e) {
   }
 
   var action = String(body.action || 'sendOtpEmail').trim();
-  if (action !== 'sendOtpEmail') {
-    return pbJsonResponse_({
-      ok: false,
-      code: 'ERR_UNKNOWN_ACTION',
-      error: 'Unsupported Apps Script POST action: ' + action
-    });
+  if (action === 'uploadPaymentSlip') {
+    return pbJsonResponse_(pbHandleUploadPaymentSlip_(body));
   }
-
-  return pbJsonResponse_(pbSendOtpEmailViaGmail_(body));
+  if (action === 'sendOtpEmail' || action === 'sendPaymentNotification') {
+    return pbJsonResponse_(pbSendOtpEmailViaGmail_(body));
+  }
+  return pbJsonResponse_({
+    ok: false,
+    code: 'ERR_UNKNOWN_ACTION',
+    error: 'Unsupported Apps Script POST action: ' + action
+  });
 }
 
 function pbResolveExecutingAccountEmail_() {

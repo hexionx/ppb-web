@@ -4422,6 +4422,14 @@
         PBAdminActionModal.close();
       }
       if (currentActiveViewName !== viewName) {
+        if (
+          currentActiveViewName === 'examWorkspace' &&
+          typeof window.PBExamIntegrityGuard === 'object' &&
+          window.PBExamIntegrityGuard &&
+          typeof window.PBExamIntegrityGuard.detachFromWorkspace === 'function'
+        ) {
+          window.PBExamIntegrityGuard.detachFromWorkspace();
+        }
         var transientModalIds = [
           'modal-student-exam-instructions',
           'modal-student-exam-result',
@@ -4430,7 +4438,8 @@
           'modal-recording-detail',
           'modal-admin-assigned-assessment-preview',
           'modal-admin-receipt-viewer',
-          'modal-report-unavailability'
+          'modal-report-unavailability',
+          'modal-tuition-invoice-preview'
         ];
         var anyModalClosed = false;
         for (var tm = 0; tm < transientModalIds.length; tm++) {
@@ -19483,6 +19492,21 @@
         updDiv.textContent = 'Updated: ' + (inv.updatedAtBangkok || inv.updatedAtUtc || '-');
         tdMeta.appendChild(updDiv);
 
+        (function (boundInv) {
+          var btnViewInv = document.createElement('button');
+          btnViewInv.type = 'button';
+          btnViewInv.className = 'btn btn-outline btn-sm';
+          btnViewInv.style.marginTop = '6px';
+          setBtnVectorIcon(btnViewInv, 'preview', 'View Invoice', 'Preview & print Thai Tuition Invoice');
+          btnViewInv.addEventListener('click', function () {
+            openTuitionInvoicePreviewModal(boundInv, boundInv.billingSettings || null, {
+              forcePaid: boundInv.status === 'PAID',
+              paidAt: boundInv.paidAtUtc || boundInv.paidAtBangkok || ''
+            });
+          });
+          tdMeta.appendChild(btnViewInv);
+        })(inv);
+
         tr.appendChild(tdStu);
         tr.appendChild(tdLabel);
         tr.appendChild(tdAmt);
@@ -20036,6 +20060,128 @@
         });
     }
 
+    var currentModalTuitionInvoiceCtx = null;
+
+    function resolveClientBillingSettingsSnapshot(opt_preferred) {
+      if (opt_preferred && (opt_preferred.promptPayTarget || opt_preferred.promptPayId || opt_preferred.bankAccountNumber)) {
+        return opt_preferred;
+      }
+      if (activePaymentSessionDto && activePaymentSessionDto.recipientSnapshot) {
+        return activePaymentSessionDto.recipientSnapshot;
+      }
+      if (currentStudentPaymentSummary && (currentStudentPaymentSummary.billingSettings || currentStudentPaymentSummary.recipientDefaults)) {
+        return currentStudentPaymentSummary.billingSettings || currentStudentPaymentSummary.recipientDefaults;
+      }
+      if (Array.isArray(adminCachedInvoicesAllStep10) && adminCachedInvoicesAllStep10[0] && adminCachedInvoicesAllStep10[0].billingSettings) {
+        return adminCachedInvoicesAllStep10[0].billingSettings;
+      }
+      return {};
+    }
+
+    function openTuitionInvoicePreviewModal(invoicesInput, opt_billing, opt_options) {
+      if (typeof window.PBTuitionInvoice !== 'object' || !window.PBTuitionInvoice) return;
+      var host = document.getElementById('modal-tuition-invoice-host');
+      if (!host) return;
+      var billing = resolveClientBillingSettingsSnapshot(opt_billing);
+      var opts = opt_options && typeof opt_options === 'object' ? opt_options : {};
+      var model = window.PBTuitionInvoice.renderThaiInvoiceInto(host, invoicesInput, billing, opts);
+      currentModalTuitionInvoiceCtx = {
+        invoices: invoicesInput,
+        billing: billing,
+        options: opts
+      };
+      var badge = document.getElementById('modal-tuition-invoice-status-badge');
+      if (badge) {
+        badge.className = model && model.isPaid ? 'badge badge-ok' : 'badge badge-incomplete';
+        badge.textContent = model && model.isPaid ? 'ชำระเงินแล้ว (PAID)' : 'ใบแจ้งเก็บค่าเรียน';
+      }
+      setText(
+        'modal-tuition-invoice-title',
+        model
+          ? ('ใบแจ้งเก็บค่าเรียน เลขที่ ' + model.invoiceNoDisplay + ' / ' + model.invoiceYearDisplay + ' — ' + model.studentDisplayName)
+          : 'Tuition Invoice Preview'
+      );
+      openModalDialog('modal-tuition-invoice-preview', 'btn-modal-tuition-invoice-print');
+    }
+
+    function recalculateAdminInvoiceItemsSum() {
+      var tbody = document.getElementById('admin-invoice-items-tbody');
+      if (!tbody) return [];
+      var trs = tbody.querySelectorAll('tr');
+      var items = [];
+      var sum = 0;
+      for (var i = 0; i < trs.length; i++) {
+        var tr = trs[i];
+        var sNo = Number((tr.querySelector('[data-inv-item="sessionNo"]') || {}).value || (i + 1)) || (i + 1);
+        var sDate = String((tr.querySelector('[data-inv-item="sessionDate"]') || {}).value || '').trim();
+        var tRange = String((tr.querySelector('[data-inv-item="timeRange"]') || {}).value || '').trim();
+        var note = String((tr.querySelector('[data-inv-item="note"]') || {}).value || '').trim();
+        var hrs = parseFloat((tr.querySelector('[data-inv-item="hours"]') || {}).value || '0');
+        var rate = parseFloat((tr.querySelector('[data-inv-item="hourlyRate"]') || {}).value || '200');
+        if (!isFinite(hrs) || hrs < 0) hrs = 0;
+        if (!isFinite(rate) || rate < 0) rate = 200;
+        var rowAmt = Math.round(hrs * rate * 100) / 100;
+        var amtCell = tr.querySelector('[data-inv-item="amountDisplay"]');
+        if (amtCell) amtCell.textContent = rowAmt.toFixed(2);
+        if (sDate || hrs > 0) {
+          sum += rowAmt;
+          items.push({
+            sessionNo: sNo,
+            sessionDate: sDate || '-',
+            timeRange: tRange,
+            note: note,
+            hours: hrs,
+            hourlyRate: rate,
+            amount: rowAmt
+          });
+        }
+      }
+      var amtInp = document.getElementById('input-admin-invoice-amount-thb');
+      if (amtInp && items.length > 0 && sum > 0) {
+        amtInp.value = sum.toFixed(2);
+      }
+      return items;
+    }
+
+    function addAdminInvoiceSessionRow(opt_seed) {
+      var tbody = document.getElementById('admin-invoice-items-tbody');
+      if (!tbody) return;
+      var seed = opt_seed && typeof opt_seed === 'object' ? opt_seed : {};
+      var nextNo = seed.sessionNo || (tbody.querySelectorAll('tr').length + 1);
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><input type="number" min="1" class="form-input" data-inv-item="sessionNo" style="padding:4px 6px;font-size:0.8rem;" value="' + String(nextNo) + '" /></td>' +
+        '<td><input type="text" class="form-input" data-inv-item="sessionDate" style="padding:4px 6px;font-size:0.8rem;" placeholder="24 ต.ค. 2569" value="' + escapeHtmlClient(seed.sessionDate || '') + '" /></td>' +
+        '<td><input type="text" class="form-input" data-inv-item="timeRange" style="padding:4px 6px;font-size:0.8rem;" placeholder="08.00-10.00 น." value="' + escapeHtmlClient(seed.timeRange || '08.00-10.00 น.') + '" /></td>' +
+        '<td><input type="text" class="form-input" data-inv-item="note" style="padding:4px 6px;font-size:0.8rem;" placeholder="เช่น เทปเรียน" value="' + escapeHtmlClient(seed.note || '') + '" /></td>' +
+        '<td><input type="number" step="0.25" min="0.25" class="form-input" data-inv-item="hours" style="padding:4px 6px;font-size:0.8rem;" value="' + String(seed.hours !== undefined ? seed.hours : 2) + '" /></td>' +
+        '<td><input type="number" step="10" min="1" class="form-input" data-inv-item="hourlyRate" style="padding:4px 6px;font-size:0.8rem;" value="' + String(seed.hourlyRate !== undefined ? seed.hourlyRate : 200) + '" /></td>' +
+        '<td style="text-align:right;font-weight:700;vertical-align:middle;" data-inv-item="amountDisplay">400.00</td>' +
+        '<td style="text-align:center;"><button type="button" class="btn btn-outline btn-sm" data-inv-item="removeBtn" style="padding:2px 7px;min-height:26px;">&times;</button></td>';
+
+      var inps = tr.querySelectorAll('input');
+      for (var i = 0; i < inps.length; i++) {
+        inps[i].addEventListener('input', recalculateAdminInvoiceItemsSum);
+      }
+      var rmBtn = tr.querySelector('[data-inv-item="removeBtn"]');
+      if (rmBtn) {
+        rmBtn.addEventListener('click', function () {
+          if (tr.parentNode) tr.parentNode.removeChild(tr);
+          recalculateAdminInvoiceItemsSum();
+        });
+      }
+      tbody.appendChild(tr);
+      recalculateAdminInvoiceItemsSum();
+    }
+
+    function escapeHtmlClient(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     function handleAdminCreateInvoiceSubmit(evt) {
       if (evt && typeof evt.preventDefault === 'function') {
         evt.preventDefault();
@@ -20044,18 +20190,29 @@
       setAdminInvoicesAlert('hidden');
 
       var stuSel = document.getElementById('select-admin-invoice-student');
+      var stuDispInp = document.getElementById('input-admin-invoice-student-display');
       var crsSel = document.getElementById('select-admin-invoice-course');
+      var crsNameInp = document.getElementById('input-admin-invoice-course-name');
+      var invNoInp = document.getElementById('input-admin-invoice-no');
+      var invYrInp = document.getElementById('input-admin-invoice-year');
       var lblInp = document.getElementById('input-admin-invoice-label');
       var amtInp = document.getElementById('input-admin-invoice-amount-thb');
       var dueInp = document.getElementById('input-admin-invoice-due-date');
       var submitBtn = document.getElementById('btn-admin-create-invoice-submit');
 
+      var sessionItems = recalculateAdminInvoiceItemsSum();
+
       var payload = {
         userId: stuSel ? stuSel.value.trim() : '',
+        studentDisplayName: stuDispInp ? stuDispInp.value.trim() : '',
         courseId: crsSel ? crsSel.value.trim() : '',
+        courseName: crsNameInp ? crsNameInp.value.trim() : '',
+        invoiceNo: invNoInp && invNoInp.value ? Number(invNoInp.value) : undefined,
+        invoiceYear: invYrInp && invYrInp.value ? Number(invYrInp.value) : 2569,
         installmentLabel: lblInp ? lblInp.value.trim() : '',
         amountThb: amtInp ? amtInp.value.trim() : '',
-        dueDateBkk: dueInp ? dueInp.value.trim() : ''
+        dueDateBkk: dueInp ? dueInp.value.trim() : '',
+        items: sessionItems
       };
 
       if (submitBtn) {
@@ -20063,7 +20220,7 @@
       }
       setText(
         'admin-create-invoice-status',
-        'Parsing THB into integer satang & creating UNPAID invoice...'
+        'Saving Thai Tuition Invoice & itemized sessions...'
       );
 
       return rpcCallEnvelope('admin.createInvoice', payload)
@@ -20081,24 +20238,21 @@
           );
           setAdminInvoicesAlert(
             'success',
-            'Unpaid Invoice Created: ' + (inv.invoiceId || ''),
+            'Unpaid Tuition Invoice Created: เลขที่ ' + (inv.invoiceNo || 1) + '/' + (inv.invoiceYear || 2569),
             'Student: ' +
-              (inv.studentUsername || inv.userId) +
+              (inv.studentDisplayName || inv.studentUsername || inv.userId) +
               ' | Installment: ' +
               (inv.installmentLabel || '') +
               ' | Amount: ' +
               (inv.amountThbFormatted || '') +
-              ' (' +
-              String(inv.amountSatang || 0) +
-              ' satang) | Due: ' +
+              ' | Due: ' +
               (inv.dueDateBkk || '')
           );
-          if (lblInp) {
-            lblInp.value = '';
-          }
-          if (amtInp) {
-            amtInp.value = '';
-          }
+          if (lblInp) lblInp.value = '';
+          if (amtInp) amtInp.value = '';
+          if (invNoInp) invNoInp.value = '';
+          var itemsTb = document.getElementById('admin-invoice-items-tbody');
+          if (itemsTb) clearChildren(itemsTb);
           PBAdminActionModal.close();
           renderDiagnosticResult('PASS: Unpaid invoice created via admin.createInvoice', d);
           return loadAdminInvoicesStep10();
@@ -21217,6 +21371,17 @@ var qrcode = (function() {
             formatIntegerSatangToThbDisplayClient(inv.amountSatang);
           tdAmt.appendChild(amtStrong);
 
+          var btnViewInvRow = document.createElement('button');
+          btnViewInvRow.type = 'button';
+          btnViewInvRow.className = 'btn btn-outline btn-sm';
+          btnViewInvRow.style.marginTop = '5px';
+          setBtnVectorIcon(btnViewInvRow, 'preview', 'View Invoice', 'Preview or print official Thai Tuition Invoice');
+          btnViewInvRow.addEventListener('click', function (evClick) {
+            if (evClick && typeof evClick.stopPropagation === 'function') evClick.stopPropagation();
+            openTuitionInvoicePreviewModal(inv, null, { forcePaid: inv.status === 'PAID' });
+          });
+          tdAmt.appendChild(btnViewInvRow);
+
           tr.appendChild(tdChk);
           tr.appendChild(tdLabel);
           tr.appendChild(tdCourse);
@@ -21262,6 +21427,11 @@ var qrcode = (function() {
       var qrContainer = document.getElementById('payment-promptpay-qr-container');
       if (qrContainer) {
         qrContainer.classList.add('hidden');
+      }
+      var step2InvWrap = document.getElementById('payment-step2-thai-invoice-wrap');
+      if (step2InvWrap) {
+        var qrBoxInside = step2InvWrap.querySelector('.pb-thai-inv-qr-box');
+        if (qrBoxInside) qrBoxInside.classList.add('hidden');
       }
       var expNotice = document.getElementById('payment-transfer-expired-notice');
       if (expNotice) {
@@ -21389,6 +21559,22 @@ var qrcode = (function() {
       }
 
       var snap = paymentDto.recipientSnapshot || {};
+      var step2DocHost = document.getElementById('payment-step2-thai-invoice-doc');
+      if (step2DocHost && typeof window.PBTuitionInvoice === 'object' && window.PBTuitionInvoice) {
+        var step2Invs = Array.isArray(paymentDto.invoices) && paymentDto.invoices.length > 0
+          ? paymentDto.invoices
+          : [{
+              invoiceNo: 1,
+              invoiceYear: 2569,
+              installmentLabel: (paymentDto.invoiceIds || []).join(', ') || 'Tuition Installment',
+              amountSatang: paymentDto.totalAmountSatang,
+              dueDateBkk: '',
+              status: paymentDto.status
+            }];
+        window.PBTuitionInvoice.renderThaiInvoiceInto(step2DocHost, step2Invs, snap, {
+          forcePaid: paymentDto.status === 'PAID' || paymentDto.status === 'APPROVED'
+        });
+      }
       var ppView = document.getElementById('payment-method-view-promptpay');
       var bankView = document.getElementById('payment-method-view-bank');
       var qrContainer = document.getElementById('payment-promptpay-qr-container');
@@ -21662,6 +21848,22 @@ var qrcode = (function() {
             head.appendChild(badge);
             card.appendChild(head);
 
+            if (Array.isArray(rs.invoices) && rs.invoices.length > 0) {
+              (function (revSession) {
+                var actRow = document.createElement('div');
+                actRow.style.marginTop = '8px';
+                var btnInvRev = document.createElement('button');
+                btnInvRev.type = 'button';
+                btnInvRev.className = 'btn btn-outline btn-sm';
+                setBtnVectorIcon(btnInvRev, 'preview', 'View / Print Invoice', 'View or print Thai Tuition Invoice');
+                btnInvRev.addEventListener('click', function () {
+                  openTuitionInvoicePreviewModal(revSession.invoices, revSession.recipientSnapshot || null, { forcePaid: false });
+                });
+                actRow.appendChild(btnInvRev);
+                card.appendChild(actRow);
+              })(rs);
+            }
+
             if (rs.receiptFileId && rs.receiptFileId.indexOf('fil_') === 0) {
               var thumbId = 'review-receipt-thumb-' + rs.paymentId;
               var thumbDiv = document.createElement('div');
@@ -21720,6 +21922,24 @@ var qrcode = (function() {
               (ps.reviewNote ? ' | Admin Note: ' + ps.reviewNote : '');
             pCard.appendChild(pTitle);
             pCard.appendChild(pSub);
+            if (Array.isArray(ps.invoices) && ps.invoices.length > 0) {
+              (function (paidSession) {
+                var pActRow = document.createElement('div');
+                pActRow.style.marginTop = '8px';
+                var btnInvPaid = document.createElement('button');
+                btnInvPaid.type = 'button';
+                btnInvPaid.className = 'btn btn-secondary btn-sm';
+                setBtnVectorIcon(btnInvPaid, 'preview', 'View / Print Invoice (PAID)', 'Open paid Thai Tuition Invoice with PAID stamp');
+                btnInvPaid.addEventListener('click', function () {
+                  openTuitionInvoicePreviewModal(paidSession.invoices, paidSession.recipientSnapshot || null, {
+                    forcePaid: true,
+                    paidAt: paidSession.reviewedAtUtc || paidSession.reviewedAtBangkok || ''
+                  });
+                });
+                pActRow.appendChild(btnInvPaid);
+                pCard.appendChild(pActRow);
+              })(ps);
+            }
             paidContainer.appendChild(pCard);
           }
         }
@@ -21928,9 +22148,25 @@ var qrcode = (function() {
             var tdIPay = document.createElement('td');
             tdIPay.style.fontSize = '0.8rem';
             tdIPay.style.color = 'var(--color-text-secondary)';
-            tdIPay.textContent =
+            var refLineDiv = document.createElement('div');
+            refLineDiv.textContent =
               (inv.activePaymentId ? 'Payment: ' + inv.activePaymentId : '-') +
               (inv.paidAtBangkok ? ' | Paid: ' + inv.paidAtBangkok : '');
+            tdIPay.appendChild(refLineDiv);
+            (function (boundLedgerInv) {
+              var btnLedgerInv = document.createElement('button');
+              btnLedgerInv.type = 'button';
+              btnLedgerInv.className = 'btn btn-outline btn-sm';
+              btnLedgerInv.style.marginTop = '4px';
+              setBtnVectorIcon(btnLedgerInv, 'preview', 'View Invoice', 'Preview or print Thai Tuition Invoice');
+              btnLedgerInv.addEventListener('click', function () {
+                openTuitionInvoicePreviewModal(boundLedgerInv, null, {
+                  forcePaid: boundLedgerInv.status === 'PAID',
+                  paidAt: boundLedgerInv.paidAtUtc || boundLedgerInv.paidAtBangkok || ''
+                });
+              });
+              tdIPay.appendChild(btnLedgerInv);
+            })(inv);
 
             trRow.appendChild(tdInvId);
             trRow.appendChild(tdLbl);
@@ -31651,6 +31887,16 @@ var qrcode = (function() {
         startBtn.classList.add('is-btn-loading');
         startBtn.textContent = 'Authorizing Attempt & Deadline...';
       }
+      // Request Fullscreen directly inside the user click gesture on supported desktop/Android browsers
+      // (iOS/iPhone Safari gracefully falls back without unfair fullscreen lock).
+      if (
+        examDto.examMode !== 'PRACTICE' &&
+        typeof window.PBExamIntegrityGuard === 'object' &&
+        window.PBExamIntegrityGuard &&
+        typeof window.PBExamIntegrityGuard.requestFairExamFullscreen === 'function'
+      ) {
+        window.PBExamIntegrityGuard.requestFairExamFullscreen();
+      }
       var payload = isResume
         ? { attemptId: examDto.activeAttemptId, acquireLease: true }
         : {
@@ -37709,9 +37955,18 @@ var qrcode = (function() {
 
     window.PBExamIntegrityGuard = (function () {
       var BURST_COOLDOWN_MS = 800;
+      var OFFSCREEN_COOLDOWN_MS = 1600;
       var guardState = {
         attemptId: '',
         courseId: '',
+        isAdminPreview: false,
+        proctoringActive: false,
+        fullscreenEnforced: false,
+        maxOffScreenWarnings: 3,
+        offScreenCount: 0,
+        lastOffScreenAtMs: 0,
+        watermarkTimerId: null,
+        watermarkSlotIndex: -1,
         copyPolicyEnabled: false,
         policyVersion: 'pb-exam-integrity-v1',
         maxCopyWarnings: 5,
@@ -37728,6 +37983,329 @@ var qrcode = (function() {
         countdownTimerId: null,
         lastFocusedElement: null
       };
+
+      var WATERMARK_POSITIONS = [
+        { top: '18%', left: '14%' },
+        { top: '22%', left: '54%' },
+        { top: '46%', left: '28%' },
+        { top: '66%', left: '16%' },
+        { top: '64%', left: '52%' },
+        { top: '34%', left: '44%' }
+      ];
+
+      function isFullscreenFairlySupported() {
+        if (typeof document === 'undefined' || typeof navigator === 'undefined') return false;
+        var ua = String(navigator.userAgent || '');
+        if (/iPhone|iPod/i.test(ua)) return false;
+        var docEl = document.documentElement;
+        var canReq = Boolean(docEl && (docEl.requestFullscreen || docEl.webkitRequestFullscreen));
+        var enabled = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+        return canReq && enabled;
+      }
+
+      function isCurrentlyInFullscreen() {
+        return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      }
+
+      function requestFairExamFullscreen() {
+        if (!isFullscreenFairlySupported()) return Promise.resolve(false);
+        try {
+          var docEl = document.documentElement;
+          var p = docEl.requestFullscreen
+            ? docEl.requestFullscreen()
+            : docEl.webkitRequestFullscreen
+            ? docEl.webkitRequestFullscreen()
+            : null;
+          if (p && typeof p.then === 'function') {
+            return p.then(function () { return true; }).catch(function () { return false; });
+          }
+          return Promise.resolve(true);
+        } catch (e) {
+          return Promise.resolve(false);
+        }
+      }
+
+      function exitExamFullscreenSafe() {
+        if (!isCurrentlyInFullscreen()) return;
+        try {
+          if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } catch (e) {}
+      }
+
+      function updateOffScreenHeaderPill() {
+        var pill = document.getElementById('exam-ws-offscreen-warning-pill');
+        if (!pill) return;
+        if (!guardState.proctoringActive) {
+          pill.className = 'badge badge-ok';
+          pill.textContent = 'Focus Guard: Ready';
+          return;
+        }
+        pill.className =
+          guardState.offScreenCount >= guardState.maxOffScreenWarnings
+            ? 'badge badge-danger'
+            : guardState.offScreenCount > 0
+            ? 'badge badge-warning'
+            : 'badge badge-ok';
+        pill.textContent =
+          'Off-Screen: ' + guardState.offScreenCount + ' / ' + guardState.maxOffScreenWarnings;
+      }
+
+      function formatWatermarkBangkokNow() {
+        try {
+          return new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Bangkok',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+          }).format(new Date()) + ' ICT';
+        } catch (e) {
+          return new Date().toISOString();
+        }
+      }
+
+      function tickDynamicWatermark(movePosition) {
+        var wm = document.getElementById('pb-exam-dynamic-watermark');
+        if (!wm || !guardState.proctoringActive) return;
+        var usr = (currentSessionMeta && currentSessionMeta.user) || {};
+        var namePart = usr.fullName || usr.username || 'Test-Taker';
+        var idPart = usr.userId || usr.username || '-';
+        var refPart = guardState.attemptId || 'PREVIEW';
+        wm.textContent = namePart + ' • ID: ' + idPart + ' • ' + refPart + ' • ' + formatWatermarkBangkokNow();
+        wm.classList.remove('hidden');
+
+        if (movePosition) {
+          var nextIdx = Math.floor(Math.random() * WATERMARK_POSITIONS.length);
+          if (nextIdx === guardState.watermarkSlotIndex) {
+            nextIdx = (nextIdx + 1) % WATERMARK_POSITIONS.length;
+          }
+          guardState.watermarkSlotIndex = nextIdx;
+          var pos = WATERMARK_POSITIONS[nextIdx];
+          wm.style.top = pos.top;
+          wm.style.left = pos.left;
+        }
+      }
+
+      function stopWatermarkTimer() {
+        if (guardState.watermarkTimerId) {
+          clearInterval(guardState.watermarkTimerId);
+          guardState.watermarkTimerId = null;
+        }
+        var wm = document.getElementById('pb-exam-dynamic-watermark');
+        if (wm) wm.classList.add('hidden');
+      }
+
+      function startWatermarkTimer() {
+        stopWatermarkTimer();
+        tickDynamicWatermark(true);
+        // Shift watermark position every ~12 seconds (within 10-15s anti-tamper window)
+        guardState.watermarkTimerId = setInterval(function () {
+          tickDynamicWatermark(true);
+        }, 12000);
+      }
+
+      function showProctoringBlurShield(titleText, bodyText, badgeText, requireFsReentry) {
+        var ws = document.getElementById('view-exam-workspace');
+        if (ws) ws.classList.add('is-offscreen-blurred');
+        var overlay = document.getElementById('pb-exam-proctoring-shield-overlay');
+        if (overlay) overlay.classList.remove('hidden');
+        setText('exam-proctoring-shield-badge', badgeText || ('Off-Screen Warning ' + guardState.offScreenCount + ' of ' + guardState.maxOffScreenWarnings));
+        setText('exam-proctoring-shield-title', titleText || 'Focus Lost — Exam Content Blurred');
+        setText('exam-proctoring-shield-message', bodyText || 'Please return directly to the examination window.');
+        var resumeBtn = document.getElementById('btn-exam-proctoring-resume');
+        if (resumeBtn) {
+          resumeBtn.textContent = requireFsReentry ? 'Re-enter Fullscreen & Continue' : 'Return to Examination';
+          resumeBtn.dataset.requireFs = requireFsReentry ? '1' : '0';
+        }
+      }
+
+      function hideProctoringBlurShield() {
+        var ws = document.getElementById('view-exam-workspace');
+        if (ws) ws.classList.remove('is-offscreen-blurred');
+        var overlay = document.getElementById('pb-exam-proctoring-shield-overlay');
+        if (overlay) overlay.classList.add('hidden');
+      }
+
+      function recordOffScreenOrShortcutIncident(reasonLabel) {
+        if (!guardState.proctoringActive || guardState.isInvalidated || currentActiveViewName !== 'examWorkspace') {
+          return;
+        }
+        if (guardState.isAdminPreview) {
+          showProctoringBlurShield(
+            'Admin Preview — Off-Screen Blur Simulation',
+            'Detected ' + reasonLabel + '. In a live student attempt, this blurs the exam and increments the 3-strike off-screen counter.',
+            'Preview Security Check',
+            false
+          );
+          return;
+        }
+        var nowMs = Date.now();
+        if (nowMs - guardState.lastOffScreenAtMs < OFFSCREEN_COOLDOWN_MS) {
+          return;
+        }
+        guardState.lastOffScreenAtMs = nowMs;
+        guardState.offScreenCount += 1;
+        updateOffScreenHeaderPill();
+
+        var exceeded = guardState.offScreenCount > guardState.maxOffScreenWarnings;
+        if (guardState.attemptId) {
+          rpcCallEnvelope(
+            'exams.reportProctoringEvent',
+            {
+              attemptId: guardState.attemptId,
+              eventType: 'OFF_SCREEN_BLUR',
+              maxStrikes: guardState.maxOffScreenWarnings,
+              detailText: reasonLabel
+            },
+            { suppressErrorBanner: true, allowConcurrent: true }
+          ).catch(function () {});
+        }
+
+        if (exceeded) {
+          guardState.isInvalidated = true;
+          hideProctoringBlurShield();
+          setExamWorkspaceControlsBlockedPhaseC(true);
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast(
+              'danger',
+              'Exam Auto-Submitted — Off-Screen Limit Exceeded',
+              'You exceeded ' + guardState.maxOffScreenWarnings + ' off-screen warnings. Submitting your saved responses automatically.'
+            );
+          }
+          var flushP =
+            typeof window.PBExamAutosaveEngine === 'object' && window.PBExamAutosaveEngine
+              ? window.PBExamAutosaveEngine.flushPendingSaves(false).catch(function () {})
+              : Promise.resolve();
+          flushP.then(function () {
+            return rpcCallEnvelope('exams.submitAttempt', {
+              attemptId: guardState.attemptId,
+              idempotencyKey: 'autosub_offscreen_' + guardState.attemptId
+            });
+          }).then(function () {
+            detachFromWorkspace();
+            showSectionView('courseDetail');
+            loadStudentCourseExamsCatalogPhase3(guardState.courseId || currentStudentCourseId);
+          }).catch(function () {
+            openServerConfirmedInvalidationModal({
+              invalidationTitle: 'Examination Disqualified — Off-Screen Limit Exceeded',
+              invalidationMessage: 'This attempt was terminated after exceeding 3 off-screen / app-switch events.',
+              invalidationReasonCode: 'OFF_SCREEN_LIMIT_EXCEEDED'
+            });
+          });
+          return;
+        }
+
+        var remWarnings = Math.max(0, guardState.maxOffScreenWarnings - guardState.offScreenCount);
+        showProctoringBlurShield(
+          'Off-Screen Activity Detected — Content Blurred',
+          'Warning ' +
+            guardState.offScreenCount +
+            ' of ' +
+            guardState.maxOffScreenWarnings +
+            ' (' +
+            reasonLabel +
+            '). ' +
+            (remWarnings === 0
+              ? 'FINAL WARNING: One more off-screen switch will automatically submit/disqualify your examination!'
+              : 'You have ' + remWarnings + ' warning(s) remaining before automatic submission.'),
+          'Off-Screen Warning ' + guardState.offScreenCount + ' / ' + guardState.maxOffScreenWarnings,
+          guardState.fullscreenEnforced && isFullscreenFairlySupported() && !isCurrentlyInFullscreen()
+        );
+      }
+
+      function onDocumentVisibilityChange() {
+        if (!guardState.proctoringActive || currentActiveViewName !== 'examWorkspace') return;
+        if (document.visibilityState === 'hidden') {
+          recordOffScreenOrShortcutIncident('Tab or app switched');
+        }
+      }
+
+      function onWindowBlur() {
+        if (!guardState.proctoringActive || currentActiveViewName !== 'examWorkspace') return;
+        // Ignore focus moving into an internal iframe inside the portal (e.g. authorized PDF viewer)
+        var activeEl = document.activeElement;
+        if (activeEl && String(activeEl.tagName || '').toUpperCase() === 'IFRAME') return;
+        recordOffScreenOrShortcutIncident('Window lost focus / notification overlay');
+      }
+
+      function onFullscreenChange() {
+        if (!guardState.proctoringActive || currentActiveViewName !== 'examWorkspace') return;
+        if (guardState.fullscreenEnforced && isFullscreenFairlySupported() && !isCurrentlyInFullscreen() && !guardState.isInvalidated) {
+          showProctoringBlurShield(
+            'Fullscreen Mode Exited',
+            'This examination requires Fullscreen mode. Click below to re-enter Fullscreen and continue your attempt.',
+            'Fullscreen Required',
+            true
+          );
+        }
+      }
+
+      function onGlobalProctoringKeyDown(evt) {
+        if (!guardState.proctoringActive || currentActiveViewName !== 'examWorkspace' || !evt) return;
+        var key = String(evt.key || '');
+        var keyLower = key.toLowerCase();
+        var code = Number(evt.keyCode || evt.which || 0);
+        var ctrlOrMeta = Boolean(evt.ctrlKey || evt.metaKey);
+        var targetTag = String((evt.target && evt.target.tagName) || '').toUpperCase();
+        var inStudentInput = targetTag === 'INPUT' || targetTag === 'TEXTAREA';
+
+        if (key === 'PrintScreen' || code === 44) {
+          if (typeof evt.preventDefault === 'function') evt.preventDefault();
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText('').catch(function () {});
+          }
+          recordOffScreenOrShortcutIncident('Screenshot key (PrintScreen) blocked');
+          return;
+        }
+
+        var isDevToolsKey =
+          key === 'F12' ||
+          code === 123 ||
+          (ctrlOrMeta && evt.shiftKey && (keyLower === 'i' || keyLower === 'j' || keyLower === 'c'));
+        var isSaveOrPrintOrSource =
+          ctrlOrMeta && (keyLower === 's' || keyLower === 'p' || keyLower === 'u');
+        var isRestrictedCopyShortcut =
+          ctrlOrMeta && !inStudentInput && (keyLower === 'c' || keyLower === 'x');
+
+        if (isDevToolsKey || isSaveOrPrintOrSource || isRestrictedCopyShortcut) {
+          if (typeof evt.preventDefault === 'function') evt.preventDefault();
+          if (typeof evt.stopPropagation === 'function') evt.stopPropagation();
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast('warning', 'Shortcut Disabled During Exam', 'Copying, saving, printing, and developer shortcuts are disabled.');
+          }
+        }
+      }
+
+      function onWorkspaceContextMenu(evt) {
+        if (!guardState.proctoringActive || currentActiveViewName !== 'examWorkspace') return;
+        var targetTag = String((evt && evt.target && evt.target.tagName) || '').toUpperCase();
+        if (targetTag === 'INPUT' || targetTag === 'TEXTAREA') return;
+        if (evt && typeof evt.preventDefault === 'function') evt.preventDefault();
+      }
+
+      function detachFromWorkspace() {
+        clearSuspensionTimer();
+        stopWatermarkTimer();
+        guardState.proctoringActive = false;
+        guardState.fullscreenEnforced = false;
+        hideProctoringBlurShield();
+        var ws = document.getElementById('view-exam-workspace');
+        if (ws) {
+          ws.removeAttribute('data-proctoring-active');
+          ws.classList.remove('is-offscreen-blurred');
+        }
+        document.removeEventListener('visibilitychange', onDocumentVisibilityChange);
+        window.removeEventListener('blur', onWindowBlur);
+        document.removeEventListener('fullscreenchange', onFullscreenChange);
+        document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+        window.removeEventListener('keydown', onGlobalProctoringKeyDown, true);
+        window.removeEventListener('keyup', onGlobalProctoringKeyDown, true);
+        exitExamFullscreenSafe();
+      }
 
       function clearSuspensionTimer() {
         if (guardState.countdownTimerId) {
@@ -38272,12 +38850,19 @@ var qrcode = (function() {
       }
 
       function attachToWorkspaceBundle(workspaceBundle) {
-        clearSuspensionTimer();
+        detachFromWorkspace();
         var att = (workspaceBundle && workspaceBundle.attempt) || {};
+        var ex = (workspaceBundle && workspaceBundle.exam) || {};
         var intState = att.integrityState || {};
 
         guardState.attemptId = att.attemptId || '';
         guardState.courseId = att.courseId || '';
+        guardState.isAdminPreview = Boolean(att._isAdminPreview);
+        guardState.proctoringActive = true;
+        guardState.fullscreenEnforced = Boolean(ex.examMode !== 'PRACTICE' && !guardState.isAdminPreview);
+        guardState.maxOffScreenWarnings = 3;
+        guardState.offScreenCount = Number(att.offScreenWarningCount || 0) || 0;
+        guardState.lastOffScreenAtMs = Date.now();
         guardState.copyPolicyEnabled = Boolean(intState.copyPolicyEnabled);
         guardState.policyVersion = intState.policyVersion || 'pb-exam-integrity-v1';
         guardState.maxCopyWarnings = Number(intState.maxCopyWarnings) || 5;
@@ -38297,6 +38882,18 @@ var qrcode = (function() {
           }
         }
 
+        var ws = document.getElementById('view-exam-workspace');
+        if (ws) {
+          ws.setAttribute('data-proctoring-active', 'true');
+        }
+        document.addEventListener('visibilitychange', onDocumentVisibilityChange);
+        window.addEventListener('blur', onWindowBlur);
+        document.addEventListener('fullscreenchange', onFullscreenChange);
+        document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+        window.addEventListener('keydown', onGlobalProctoringKeyDown, true);
+        window.addEventListener('keyup', onGlobalProctoringKeyDown, true);
+        startWatermarkTimer();
+        updateOffScreenHeaderPill();
         updateHeaderWarningPill();
 
         var suspModal = document.getElementById('modal-exam-copy-suspension');
@@ -38327,6 +38924,21 @@ var qrcode = (function() {
       return {
         populatePreExamIntegrityDisclosure: populatePreExamIntegrityDisclosurePhaseC,
         attachToWorkspaceBundle: attachToWorkspaceBundle,
+        detachFromWorkspace: detachFromWorkspace,
+        requestFairExamFullscreen: requestFairExamFullscreen,
+        isFullscreenFairlySupported: isFullscreenFairlySupported,
+        onWorkspaceContextMenu: onWorkspaceContextMenu,
+        resumeAfterProctoringShield: function () {
+          var resumeBtn = document.getElementById('btn-exam-proctoring-resume');
+          var needFs = resumeBtn && resumeBtn.dataset.requireFs === '1';
+          if (needFs && isFullscreenFairlySupported() && !isCurrentlyInFullscreen()) {
+            requestFairExamFullscreen().then(function () {
+              hideProctoringBlurShield();
+            });
+            return;
+          }
+          hideProctoringBlurShield();
+        },
         classifyDomCopyNode: classifyDomCopyNode,
         handleWorkspaceClipboardEvent: handleWorkspaceClipboardEvent,
         resumeExamAfterSuspension: resumeExamAfterSuspensionPhaseC,
@@ -38351,6 +38963,17 @@ var qrcode = (function() {
         });
         ws.addEventListener('cut', function (evt) {
           window.PBExamIntegrityGuard.handleWorkspaceClipboardEvent(evt);
+        });
+        ws.addEventListener('contextmenu', function (evt) {
+          window.PBExamIntegrityGuard.onWorkspaceContextMenu(evt);
+        });
+      }
+
+      var procResumeBtn = document.getElementById('btn-exam-proctoring-resume');
+      if (procResumeBtn && !procResumeBtn.dataset.boundProcResume) {
+        procResumeBtn.dataset.boundProcResume = '1';
+        procResumeBtn.addEventListener('click', function () {
+          window.PBExamIntegrityGuard.resumeAfterProctoringShield();
         });
       }
 
@@ -41354,6 +41977,50 @@ var qrcode = (function() {
         createInvForm.addEventListener('submit', handleAdminCreateInvoiceSubmit);
       }
 
+      var btnAddInvSession = document.getElementById('btn-admin-invoice-add-item-row');
+      if (btnAddInvSession) {
+        btnAddInvSession.addEventListener('click', function () {
+          addAdminInvoiceSessionRow();
+        });
+      }
+      var btnClearInvSessions = document.getElementById('btn-admin-invoice-clear-items');
+      if (btnClearInvSessions) {
+        btnClearInvSessions.addEventListener('click', function () {
+          var tb = document.getElementById('admin-invoice-items-tbody');
+          if (tb) clearChildren(tb);
+          recalculateAdminInvoiceItemsSum();
+        });
+      }
+      var btnStep2PrintInv = document.getElementById('btn-payment-step2-print-invoice');
+      if (btnStep2PrintInv) {
+        btnStep2PrintInv.addEventListener('click', function () {
+          if (typeof window.PBTuitionInvoice !== 'object' || !window.PBTuitionInvoice) return;
+          var invs = (activePaymentSessionDto && activePaymentSessionDto.invoices) || [];
+          var snap = resolveClientBillingSettingsSnapshot(activePaymentSessionDto && activePaymentSessionDto.recipientSnapshot);
+          window.PBTuitionInvoice.printInvoiceModel(invs, snap, {
+            forcePaid: Boolean(activePaymentSessionDto && (activePaymentSessionDto.status === 'PAID' || activePaymentSessionDto.status === 'APPROVED'))
+          });
+        });
+      }
+      var btnModalPrintInv = document.getElementById('btn-modal-tuition-invoice-print');
+      if (btnModalPrintInv) {
+        btnModalPrintInv.addEventListener('click', function () {
+          if (currentModalTuitionInvoiceCtx && window.PBTuitionInvoice) {
+            window.PBTuitionInvoice.printInvoiceModel(
+              currentModalTuitionInvoiceCtx.invoices,
+              currentModalTuitionInvoiceCtx.billing,
+              currentModalTuitionInvoiceCtx.options
+            );
+          }
+        });
+      }
+      var btnModalCloseInv = document.getElementById('btn-modal-tuition-invoice-close');
+      if (btnModalCloseInv) {
+        btnModalCloseInv.addEventListener('click', function () {
+          closeModalDialog('modal-tuition-invoice-preview');
+        });
+      }
+
       bindActionButton('btn-admin-reload-invoices', function () {
         setAdminInvoicesAlert('hidden');
         return loadAdminInvoicesStep10();
@@ -41948,8 +42615,13 @@ var qrcode = (function() {
               'payment-receipt-upload-status',
               'Stage 2/2: Uploading receipt to secure storage and recording...'
             );
+            var bkkNowUpload = new Date(Date.now() + 7 * 3600 * 1000);
+            var uploadSubFolder = String(bkkNowUpload.getUTCFullYear() + 543) + '-' + String(bkkNowUpload.getUTCMonth() + 1).padStart(2, '0');
             return rpcCallEnvelope('payment.uploadReceipt', {
               paymentId: activePaymentSessionDto.paymentId,
+              invoiceIds: activePaymentSessionDto.invoiceIds || [],
+              category: 'Payment_Slips',
+              subFolder: uploadSubFolder,
               originalFilename: fileData.originalFilename,
               mimeType: fileData.mimeType,
               dataBase64: fileData.dataBase64
@@ -41964,7 +42636,7 @@ var qrcode = (function() {
             activePaymentSessionDto.status = 'RECEIPT_UPLOADED';
             setText(
               'payment-receipt-upload-status',
-              'Receipt uploaded and attached successfully.'
+              'Slip saved (' + (d.storageFilename || uploaded.originalFilename || fid) + ') in Drive ' + (d.folderName || 'Payment_Slips') + '.'
             );
             var badge = document.getElementById('payment-uploaded-receipt-id-badge');
             if (badge) {

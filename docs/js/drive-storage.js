@@ -383,6 +383,108 @@
     return inFlightTokenPromise;
   }
 
+  var cachedSubfolderIds = Object.create(null);
+  var inFlightSubfolderPromises = Object.create(null);
+
+  function sanitizeDriveFolderSegment(name) {
+    return String(name || '')
+      .replace(/[\\/:*?"<>|]+/g, '_')
+      .trim()
+      .slice(0, 100);
+  }
+
+  async function getOrCreateSingleDriveSubfolder(token, parentFolderId, folderName) {
+    var cleanName = sanitizeDriveFolderSegment(folderName);
+    if (!cleanName) return parentFolderId;
+    var cacheKey = parentFolderId + '::' + cleanName;
+    if (cachedSubfolderIds[cacheKey]) {
+      return cachedSubfolderIds[cacheKey];
+    }
+    if (inFlightSubfolderPromises[cacheKey]) {
+      return inFlightSubfolderPromises[cacheKey];
+    }
+
+    inFlightSubfolderPromises[cacheKey] = (async function () {
+      try {
+        var escapedName = cleanName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        var escapedParent = String(parentFolderId).replace(/'/g, "\\'");
+        var q =
+          "mimeType='application/vnd.google-apps.folder' and trashed=false and '" +
+          escapedParent +
+          "' in parents and name='" +
+          escapedName +
+          "'";
+        var searchUrl =
+          'https://www.googleapis.com/drive/v3/files?q=' +
+          encodeURIComponent(q) +
+          '&fields=files(id,name)&pageSize=5&supportsAllDrives=true&includeItemsFromAllDrives=true';
+        var searchRes = await fetchWithTimeout(
+          searchUrl,
+          {
+            method: 'GET',
+            mode: 'cors',
+            headers: { Authorization: 'Bearer ' + token }
+          },
+          20000
+        );
+        if (searchRes.ok) {
+          var searchJson = await searchRes.json().catch(function () { return null; });
+          if (searchJson && Array.isArray(searchJson.files) && searchJson.files.length > 0 && searchJson.files[0].id) {
+            cachedSubfolderIds[cacheKey] = searchJson.files[0].id;
+            return searchJson.files[0].id;
+          }
+        }
+
+        var createRes = await fetchWithTimeout(
+          'https://www.googleapis.com/drive/v3/files?fields=id,name&supportsAllDrives=true',
+          {
+            method: 'POST',
+            mode: 'cors',
+            headers: {
+              Authorization: 'Bearer ' + token,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              name: cleanName,
+              mimeType: 'application/vnd.google-apps.folder',
+              parents: [parentFolderId]
+            })
+          },
+          20000
+        );
+        if (!createRes.ok) {
+          return parentFolderId;
+        }
+        var created = await createRes.json().catch(function () { return null; });
+        if (created && created.id) {
+          cachedSubfolderIds[cacheKey] = created.id;
+          return created.id;
+        }
+        return parentFolderId;
+      } finally {
+        delete inFlightSubfolderPromises[cacheKey];
+      }
+    })();
+
+    return inFlightSubfolderPromises[cacheKey];
+  }
+
+  async function ensureDriveSubfolderPath(token, rootFolderId, pathSegments) {
+    var currentParent = rootFolderId;
+    var cleanSegments = [];
+    var segs = Array.isArray(pathSegments) ? pathSegments : [];
+    for (var i = 0; i < segs.length; i++) {
+      var clean = sanitizeDriveFolderSegment(segs[i]);
+      if (!clean) continue;
+      currentParent = await getOrCreateSingleDriveSubfolder(token, currentParent, clean);
+      cleanSegments.push(clean);
+    }
+    return {
+      folderId: currentParent,
+      folderName: cleanSegments.join('/')
+    };
+  }
+
   function buildDriveMultipartBlob(metadataObj, fileBlob) {
     var boundary = 'pb_drive_boundary_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
     var preamble =
@@ -425,12 +527,19 @@
 
     var finalName = meta.storageFilename || meta.originalFilename || prepared.originalFilename;
     var finalMime = meta.mimeType || prepared.mimeType;
+    var pathSegments = [];
+    if (meta.category) pathSegments.push(String(meta.category));
+    if (meta.subFolder) pathSegments.push(String(meta.subFolder));
+    var resolvedFolderInfo = { folderId: folderId, folderName: '' };
 
     async function doUploadWithToken(token) {
+      if (pathSegments.length > 0) {
+        resolvedFolderInfo = await ensureDriveSubfolderPath(token, folderId, pathSegments);
+      }
       var driveMeta = {
         name: finalName,
         mimeType: finalMime,
-        parents: [folderId]
+        parents: [resolvedFolderInfo.folderId || folderId]
       };
       var multipart = buildDriveMultipartBlob(driveMeta, prepared.blob);
       var uploadEndpoint =
@@ -489,14 +598,18 @@
       } catch (ignorePermErr) {}
     }
 
+    var fileViewUrl = driveFile.webViewLink || ('https://drive.google.com/file/d/' + encodeURIComponent(driveFile.id) + '/view');
     return {
       driveFileId: driveFile.id,
+      fileId: driveFile.id,
+      fileUrl: fileViewUrl,
+      folderName: resolvedFolderInfo.folderName || '',
       name: driveFile.name || finalName,
       originalFilename: prepared.originalFilename,
       mimeType: driveFile.mimeType || finalMime,
       sizeBytes: Number(driveFile.size || prepared.sizeBytes || 0),
       sha256Hex: prepared.sha256Hex,
-      webViewLink: driveFile.webViewLink || ('https://drive.google.com/file/d/' + encodeURIComponent(driveFile.id) + '/view'),
+      webViewLink: fileViewUrl,
       webContentLink: driveFile.webContentLink || '',
       directImageUrl: getGoogleDriveImageUrl(driveFile.id),
       blob: prepared.blob
