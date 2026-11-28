@@ -13783,6 +13783,577 @@
       ]
     };
 
+    function pbConvertThaiToArabicNumerals(val) {
+      if (val === undefined || val === null) return '';
+      return String(val).replace(/[\u0E50-\u0E59]/g, function (ch) {
+        return String(ch.charCodeAt(0) - 0x0E50);
+      });
+    }
+
+    var PBMathEquationParser = (function () {
+      var TEX_SYMBOLS = {
+        alpha: '\u03B1', beta: '\u03B2', gamma: '\u03B3', delta: '\u03B4', epsilon: '\u03B5', varepsilon: '\u03B5',
+        zeta: '\u03B6', eta: '\u03B7', theta: '\u03B8', vartheta: '\u03D1', iota: '\u03B9', kappa: '\u03BA',
+        lambda: '\u03BB', mu: '\u03BC', nu: '\u03BD', xi: '\u03BE', pi: '\u03C0', rho: '\u03C1',
+        sigma: '\u03C3', varsigma: '\u03C2', tau: '\u03C4', upsilon: '\u03C5', phi: '\u03C6', varphi: '\u03D5',
+        chi: '\u03C7', psi: '\u03C8', omega: '\u03C9',
+        Gamma: '\u0393', Delta: '\u0394', Theta: '\u0398', Lambda: '\u039B', Xi: '\u039E', Pi: '\u03A0',
+        Sigma: '\u03A3', Upsilon: '\u03A5', Phi: '\u03A6', Psi: '\u03A8', Omega: '\u03A9',
+        times: '\u00D7', cdot: '\u00B7', div: '\u00F7', pm: '\u00B1', mp: '\u2213',
+        le: '\u2264', leq: '\u2264', ge: '\u2265', geq: '\u2265', ne: '\u2260', neq: '\u2260',
+        approx: '\u2248', equiv: '\u2261', sim: '\u223C', simeq: '\u2243', propto: '\u221D',
+        infty: '\u221E', partial: '\u2202', nabla: '\u2207', sum: '\u2211', prod: '\u220F', int: '\u222B',
+        circ: '\u00B0', degree: '\u00B0', prime: '\u2032',
+        rightarrow: '\u2192', to: '\u2192', longrightarrow: '\u2192', xrightarrow: '\u2192',
+        leftarrow: '\u2190', longleftarrow: '\u2190', leftrightarrow: '\u2194',
+        rightleftharpoons: '\u21CC', leftrightharpoons: '\u21CB',
+        Rightarrow: '\u21D2', Leftarrow: '\u21D0', Leftrightarrow: '\u21D4',
+        uparrow: '\u2191', downarrow: '\u2193',
+        in: '\u2208', notin: '\u2209', subset: '\u2282', subseteq: '\u2286', supset: '\u2283', supseteq: '\u2287',
+        cup: '\u222A', cap: '\u2229', emptyset: '\u2205', varnothing: '\u2205',
+        forall: '\u2200', exists: '\u2203', therefore: '\u2234', because: '\u2235',
+        angle: '\u2220', perp: '\u22A5', parallel: '\u2225',
+        ln: 'ln', log: 'log', exp: 'exp', sin: 'sin', cos: 'cos', tan: 'tan', lim: 'lim', max: 'max', min: 'min',
+        quad: '  ', qquad: '    ', ',': '\u2009', ';': ' ', ':': ' ', '!': ''
+      };
+
+      var UNICODE_SUP_MAP = {
+        '\u2070': '0', '\u00B9': '1', '\u00B2': '2', '\u00B3': '3', '\u2074': '4',
+        '\u2075': '5', '\u2076': '6', '\u2077': '7', '\u2078': '8', '\u2079': '9',
+        '\u207A': '+', '\u207B': '-', '\u207C': '=', '\u207D': '(', '\u207E': ')', '\u207F': 'n', '\u2071': 'i'
+      };
+      var UNICODE_SUB_MAP = {
+        '\u2080': '0', '\u2081': '1', '\u2082': '2', '\u2083': '3', '\u2084': '4',
+        '\u2085': '5', '\u2086': '6', '\u2087': '7', '\u2088': '8', '\u2089': '9',
+        '\u208A': '+', '\u208B': '-', '\u208C': '=', '\u208D': '(', '\u208E': ')',
+        '\u2090': 'a', '\u2091': 'e', '\u2092': 'o', '\u2093': 'x', '\u2095': 'h',
+        '\u2096': 'k', '\u2097': 'l', '\u2098': 'm', '\u2099': 'n', '\u209A': 'p', '\u209B': 's', '\u209C': 't'
+      };
+
+      function cloneFmt(fmt, extra) {
+        var f = {
+          bold: Boolean(fmt && fmt.bold),
+          italic: Boolean(fmt && fmt.italic),
+          underline: Boolean(fmt && fmt.underline),
+          sup: Boolean(fmt && fmt.sup),
+          sub: Boolean(fmt && fmt.sub)
+        };
+        if (extra) {
+          if (extra.bold !== undefined) f.bold = Boolean(extra.bold);
+          if (extra.italic !== undefined) f.italic = Boolean(extra.italic);
+          if (extra.underline !== undefined) f.underline = Boolean(extra.underline);
+          if (extra.sup) { f.sup = true; f.sub = false; }
+          if (extra.sub) { f.sub = true; f.sup = false; }
+        }
+        return f;
+      }
+
+      function pushSpan(out, text, fmt) {
+        if (!text) return;
+        var cleanTxt = pbConvertThaiToArabicNumerals(text);
+        if (!cleanTxt) return;
+        var sp = { text: cleanTxt };
+        if (fmt && fmt.bold) sp.bold = true;
+        if (fmt && fmt.italic) sp.italic = true;
+        if (fmt && fmt.underline) sp.underline = true;
+        if (fmt && fmt.sup) sp.sup = true;
+        else if (fmt && fmt.sub) sp.sub = true;
+        var prev = out.length > 0 ? out[out.length - 1] : null;
+        if (
+          prev &&
+          !prev.br &&
+          Boolean(prev.bold) === Boolean(sp.bold) &&
+          Boolean(prev.italic) === Boolean(sp.italic) &&
+          Boolean(prev.underline) === Boolean(sp.underline) &&
+          Boolean(prev.sup) === Boolean(sp.sup) &&
+          Boolean(prev.sub) === Boolean(sp.sub)
+        ) {
+          prev.text += sp.text;
+        } else {
+          out.push(sp);
+        }
+      }
+
+      function readBraceGroup(src, idx) {
+        if (src.charAt(idx) !== '{') return null;
+        var depth = 0;
+        var start = idx + 1;
+        for (var i = idx; i < src.length; i++) {
+          var ch = src.charAt(i);
+          if (ch === '\\') { i++; continue; }
+          if (ch === '{') depth++;
+          else if (ch === '}') {
+            depth--;
+            if (depth === 0) {
+              return { content: src.slice(start, i), nextIdx: i + 1 };
+            }
+          }
+        }
+        return { content: src.slice(start), nextIdx: src.length };
+      }
+
+      function readArgToken(src, idx) {
+        while (idx < src.length && src.charAt(idx) === ' ') idx++;
+        if (idx >= src.length) return { content: '', nextIdx: idx };
+        if (src.charAt(idx) === '{') return readBraceGroup(src, idx);
+        if (src.charAt(idx) === '\\') {
+          var m = src.slice(idx + 1).match(/^([A-Za-z]+|.)/);
+          var cmd = m ? '\\' + m[1] : '\\';
+          return { content: cmd, nextIdx: idx + cmd.length };
+        }
+        return { content: src.charAt(idx), nextIdx: idx + 1 };
+      }
+
+      function needsParenWrap(rawContent) {
+        var s = String(rawContent || '').trim();
+        if (!s) return false;
+        if (/^[A-Za-z0-9\u0391-\u03C9\[\]]+(?:[_^](?:\{[^{}]+\}|[A-Za-z0-9+\-]+))*$/.test(s)) return false;
+        return /[+\-*/=\s]/.test(s);
+      }
+
+      function looksLikeMathOrFormula(str) {
+        if (!str) return false;
+        return /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\\(?:frac|dfrac|tfrac|sqrt|ce|text|mathrm|mathbf|mathit|left|right|alpha|beta|gamma|delta|epsilon|theta|lambda|mu|pi|rho|sigma|phi|omega|Delta|Sigma|Omega|times|cdot|div|pm|mp|leq?|geq?|neq?|approx|equiv|infty|sum|prod|int|rightarrow|to|leftarrow|leftrightarrow|rightleftharpoons|Rightarrow)|[A-Za-z0-9)\]\u0391-\u03C9][_^](?:\{[^{}]*\}|[A-Za-z0-9+\-]+)|[\u2070\u00B9\u00B2\u00B3\u2074-\u208E])/.test(str);
+      }
+
+      function expandChemFormula(chemStr) {
+        var s = String(chemStr || '')
+          .replace(/<=>|<-->/g, ' \\rightleftharpoons ')
+          .replace(/->|-->/g, ' \\rightarrow ')
+          .replace(/<-/g, ' \\leftarrow ');
+        s = s.replace(/([A-Za-z)\]])(\d+)/g, '$1_{$2}');
+        s = s.replace(/\^(\d*[+\-])/g, '^{$1}');
+        return s;
+      }
+
+      function parseMathSegment(src, fmt, out) {
+        var s = pbConvertThaiToArabicNumerals(src);
+        var i = 0;
+        while (i < s.length) {
+          var ch = s.charAt(i);
+          if (ch === '\r') { i++; continue; }
+          if (ch === '\n') { out.push({ br: true }); i++; continue; }
+          if (UNICODE_SUP_MAP[ch]) {
+            pushSpan(out, UNICODE_SUP_MAP[ch], cloneFmt(fmt, { sup: true }));
+            i++;
+            continue;
+          }
+          if (UNICODE_SUB_MAP[ch]) {
+            pushSpan(out, UNICODE_SUB_MAP[ch], cloneFmt(fmt, { sub: true }));
+            i++;
+            continue;
+          }
+          if (ch === '\\') {
+            var rest = s.slice(i + 1);
+            var arrowShort = rest.match(/^(<=>|->|\+-)/);
+            if (arrowShort) {
+              var mapShort = { '<=>': '\u21CC', '->': '\u2192', '+-': '\u00B1' }[arrowShort[1]];
+              pushSpan(out, mapShort, fmt);
+              i += 1 + arrowShort[1].length;
+              continue;
+            }
+            var cmdMatch = rest.match(/^([A-Za-z]+)/);
+            if (cmdMatch) {
+              var cmd = cmdMatch[1];
+              var afterCmd = i + 1 + cmd.length;
+              if (cmd === 'left' || cmd === 'right' || cmd === 'displaystyle' || cmd === 'textstyle') {
+                i = afterCmd;
+                if ((cmd === 'left' || cmd === 'right') && s.charAt(i) === '.') i++;
+                continue;
+              }
+              if (cmd === 'ce') {
+                var ceGrp = readArgToken(s, afterCmd);
+                parseMathSegment(expandChemFormula(ceGrp.content), fmt, out);
+                i = ceGrp.nextIdx;
+                continue;
+              }
+              if (cmd === 'frac' || cmd === 'dfrac' || cmd === 'tfrac') {
+                var numArg = readArgToken(s, afterCmd);
+                var denArg = readArgToken(s, numArg.nextIdx);
+                var wrapNum = needsParenWrap(numArg.content);
+                var wrapDen = needsParenWrap(denArg.content);
+                if (wrapNum) pushSpan(out, '(', fmt);
+                parseMathSegment(numArg.content, fmt, out);
+                if (wrapNum) pushSpan(out, ')', fmt);
+                pushSpan(out, '/', fmt);
+                if (wrapDen) pushSpan(out, '(', fmt);
+                parseMathSegment(denArg.content, fmt, out);
+                if (wrapDen) pushSpan(out, ')', fmt);
+                i = denArg.nextIdx;
+                continue;
+              }
+              if (cmd === 'sqrt') {
+                var idxCursor = afterCmd;
+                while (idxCursor < s.length && s.charAt(idxCursor) === ' ') idxCursor++;
+                if (s.charAt(idxCursor) === '[') {
+                  var closeBr = s.indexOf(']', idxCursor + 1);
+                  if (closeBr !== -1) {
+                    var rootDeg = s.slice(idxCursor + 1, closeBr);
+                    parseMathSegment(rootDeg, cloneFmt(fmt, { sup: true }), out);
+                    idxCursor = closeBr + 1;
+                  }
+                }
+                var radArg = readArgToken(s, idxCursor);
+                pushSpan(out, '\u221A', fmt);
+                var simpleRad = /^[A-Za-z0-9\u0391-\u03C9]$/.test(radArg.content.trim());
+                if (!simpleRad) pushSpan(out, '(', fmt);
+                parseMathSegment(radArg.content, fmt, out);
+                if (!simpleRad) pushSpan(out, ')', fmt);
+                i = radArg.nextIdx;
+                continue;
+              }
+              if (cmd === 'text' || cmd === 'mathrm' || cmd === 'operatorname') {
+                var txtArg = readArgToken(s, afterCmd);
+                parseMathSegment(txtArg.content, fmt, out);
+                i = txtArg.nextIdx;
+                continue;
+              }
+              if (cmd === 'mathbf' || cmd === 'textbf' || cmd === 'boldsymbol') {
+                var bArg = readArgToken(s, afterCmd);
+                parseMathSegment(bArg.content, cloneFmt(fmt, { bold: true }), out);
+                i = bArg.nextIdx;
+                continue;
+              }
+              if (cmd === 'mathit' || cmd === 'textit' || cmd === 'emph') {
+                var iArg = readArgToken(s, afterCmd);
+                parseMathSegment(iArg.content, cloneFmt(fmt, { italic: true }), out);
+                i = iArg.nextIdx;
+                continue;
+              }
+              if (cmd === 'underline') {
+                var uArg = readArgToken(s, afterCmd);
+                parseMathSegment(uArg.content, cloneFmt(fmt, { underline: true }), out);
+                i = uArg.nextIdx;
+                continue;
+              }
+              if (Object.prototype.hasOwnProperty.call(TEX_SYMBOLS, cmd)) {
+                pushSpan(out, TEX_SYMBOLS[cmd], fmt);
+                i = afterCmd;
+                if (s.charAt(i) === ' ' && /^[A-Za-z]/.test(s.charAt(i + 1))) i++;
+                continue;
+              }
+              pushSpan(out, cmd, fmt);
+              i = afterCmd;
+              continue;
+            }
+            var nextSym = rest.charAt(0);
+            if (nextSym && Object.prototype.hasOwnProperty.call(TEX_SYMBOLS, nextSym)) {
+              pushSpan(out, TEX_SYMBOLS[nextSym], fmt);
+              i += 2;
+              continue;
+            }
+            if (nextSym === '{' || nextSym === '}' || nextSym === '_' || nextSym === '^' || nextSym === '$' || nextSym === '%') {
+              pushSpan(out, nextSym, fmt);
+              i += 2;
+              continue;
+            }
+            pushSpan(out, '\\', fmt);
+            i++;
+            continue;
+          }
+          if (ch === '^' || ch === '_') {
+            var isSup = ch === '^';
+            var subSupStart = i + 1;
+            if (s.charAt(subSupStart) === '{') {
+              var grp = readBraceGroup(s, subSupStart);
+              var innerTrim = grp.content.trim();
+              if (isSup && (innerTrim === '\\circ' || innerTrim === '\\degree' || innerTrim === 'o')) {
+                pushSpan(out, '\u00B0', fmt);
+              } else {
+                parseMathSegment(grp.content, cloneFmt(fmt, isSup ? { sup: true } : { sub: true }), out);
+              }
+              i = grp.nextIdx;
+              continue;
+            }
+            if (s.slice(subSupStart).indexOf('\\circ') === 0 || s.slice(subSupStart).indexOf('\\degree') === 0) {
+              var degLen = s.slice(subSupStart).indexOf('\\degree') === 0 ? 7 : 5;
+              pushSpan(out, '\u00B0', fmt);
+              i = subSupStart + degLen;
+              continue;
+            }
+            var tokM = s.slice(subSupStart).match(/^([+\-]?\d+|[A-Za-z])(?![A-Za-z_])/);
+            if (tokM) {
+              parseMathSegment(tokM[1], cloneFmt(fmt, isSup ? { sup: true } : { sub: true }), out);
+              i = subSupStart + tokM[1].length;
+              continue;
+            }
+          }
+          if (ch === '{' || ch === '}') {
+            i++;
+            continue;
+          }
+          pushSpan(out, ch, fmt);
+          i++;
+        }
+      }
+
+      function parseTextWithEmbeddedMath(rawText, baseFmt) {
+        var str = pbConvertThaiToArabicNumerals(rawText || '');
+        if (!str) return [];
+        var out = [];
+        var delimRx = /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\))/g;
+        var lastIdx = 0;
+        var m;
+        var foundDelim = false;
+        while ((m = delimRx.exec(str)) !== null) {
+          foundDelim = true;
+          if (m.index > lastIdx) {
+            var plainChunk = str.slice(lastIdx, m.index);
+            if (looksLikeMathOrFormula(plainChunk)) {
+              parseMathSegment(plainChunk, baseFmt || {}, out);
+            } else {
+              var lines = plainChunk.split(/\r?\n/);
+              for (var li = 0; li < lines.length; li++) {
+                if (li > 0) out.push({ br: true });
+                pushSpan(out, lines[li], baseFmt || {});
+              }
+            }
+          }
+          var tok = m[0];
+          var inner = tok.slice(0, 2) === '$$' || tok.slice(0, 2) === '\\[' || tok.slice(0, 2) === '\\('
+            ? tok.slice(2, -2)
+            : tok.slice(1, -1);
+          parseMathSegment(inner, baseFmt || {}, out);
+          lastIdx = m.index + tok.length;
+        }
+        var tail = str.slice(lastIdx);
+        if (tail) {
+          if (!foundDelim && looksLikeMathOrFormula(tail)) {
+            parseMathSegment(tail, baseFmt || {}, out);
+          } else if (looksLikeMathOrFormula(tail)) {
+            parseMathSegment(tail, baseFmt || {}, out);
+          } else {
+            var tailLines = tail.split(/\r?\n/);
+            for (var ti = 0; ti < tailLines.length; ti++) {
+              if (ti > 0) out.push({ br: true });
+              pushSpan(out, tailLines[ti], baseFmt || {});
+            }
+          }
+        }
+        return out;
+      }
+
+      function walkMathMlNode(mathNode, fmt, out) {
+        if (!mathNode) return;
+        if (mathNode.nodeType === 3) {
+          var t = (mathNode.nodeValue || '').replace(/\s+/g, ' ');
+          if (t.trim()) parseMathSegment(t.trim(), fmt, out);
+          return;
+        }
+        if (mathNode.nodeType !== 1) return;
+        var tag = String(mathNode.localName || mathNode.tagName || '').toLowerCase().replace(/^m:/, '');
+        if (tag === 'annotation' || tag === 'annotation-xml') return;
+        if (tag === 'semantics') {
+          var texAnn = mathNode.querySelector && mathNode.querySelector('annotation[encoding*="tex"]');
+          if (texAnn && texAnn.textContent && texAnn.textContent.trim()) {
+            parseMathSegment(texAnn.textContent.trim(), fmt, out);
+            return;
+          }
+          if (mathNode.firstElementChild) {
+            walkMathMlNode(mathNode.firstElementChild, fmt, out);
+          }
+          return;
+        }
+        var kids = [];
+        for (var c = 0; c < mathNode.children.length; c++) kids.push(mathNode.children[c]);
+        if (tag === 'msup' && kids.length >= 2) {
+          walkMathMlNode(kids[0], fmt, out);
+          walkMathMlNode(kids[1], cloneFmt(fmt, { sup: true }), out);
+          return;
+        }
+        if (tag === 'msub' && kids.length >= 2) {
+          walkMathMlNode(kids[0], fmt, out);
+          walkMathMlNode(kids[1], cloneFmt(fmt, { sub: true }), out);
+          return;
+        }
+        if (tag === 'msubsup' && kids.length >= 3) {
+          walkMathMlNode(kids[0], fmt, out);
+          walkMathMlNode(kids[1], cloneFmt(fmt, { sub: true }), out);
+          walkMathMlNode(kids[2], cloneFmt(fmt, { sup: true }), out);
+          return;
+        }
+        if (tag === 'mfrac' && kids.length >= 2) {
+          var numTxt = (kids[0].textContent || '').trim();
+          var denTxt = (kids[1].textContent || '').trim();
+          if (numTxt.length > 1) pushSpan(out, '(', fmt);
+          walkMathMlNode(kids[0], fmt, out);
+          if (numTxt.length > 1) pushSpan(out, ')', fmt);
+          pushSpan(out, '/', fmt);
+          if (denTxt.length > 1) pushSpan(out, '(', fmt);
+          walkMathMlNode(kids[1], fmt, out);
+          if (denTxt.length > 1) pushSpan(out, ')', fmt);
+          return;
+        }
+        if (tag === 'msqrt') {
+          pushSpan(out, '\u221A(', fmt);
+          for (var sq = 0; sq < mathNode.childNodes.length; sq++) walkMathMlNode(mathNode.childNodes[sq], fmt, out);
+          pushSpan(out, ')', fmt);
+          return;
+        }
+        if (tag === 'mroot' && kids.length >= 2) {
+          walkMathMlNode(kids[1], cloneFmt(fmt, { sup: true }), out);
+          pushSpan(out, '\u221A(', fmt);
+          walkMathMlNode(kids[0], fmt, out);
+          pushSpan(out, ')', fmt);
+          return;
+        }
+        for (var k = 0; k < mathNode.childNodes.length; k++) {
+          walkMathMlNode(mathNode.childNodes[k], fmt, out);
+        }
+      }
+
+      function parseHtmlClipboardToSpans(htmlStr, isSingleLine) {
+        if (typeof DOMParser === 'undefined') return null;
+        var doc = new DOMParser().parseFromString(pbConvertThaiToArabicNumerals(htmlStr), 'text/html');
+        if (!doc || !doc.body) return null;
+        var junk = doc.body.querySelectorAll('script, style, meta, link, svg, img');
+        for (var j = 0; j < junk.length; j++) {
+          if (junk[j].parentNode) junk[j].parentNode.removeChild(junk[j]);
+        }
+        var katexBlocks = doc.body.querySelectorAll('.katex, .MathJax');
+        for (var kb = 0; kb < katexBlocks.length; kb++) {
+          var kNode = katexBlocks[kb];
+          var kMath = kNode.querySelector('math');
+          if (kMath) {
+            var kHtml = kNode.querySelectorAll('.katex-html, [aria-hidden="true"]');
+            for (var kh = 0; kh < kHtml.length; kh++) {
+              if (kHtml[kh].parentNode && !kHtml[kh].contains(kMath)) {
+                kHtml[kh].parentNode.removeChild(kHtml[kh]);
+              }
+            }
+          }
+        }
+        var out = [];
+        function walkHtml(node, fmt) {
+          if (!node) return;
+          if (node.nodeType === 3) {
+            var val = (node.nodeValue || '').replace(/\r/g, '');
+            if (isSingleLine) val = val.replace(/\n+/g, ' ');
+            if (!val) return;
+            var parsedLeaf = parseTextWithEmbeddedMath(val, fmt);
+            for (var pi = 0; pi < parsedLeaf.length; pi++) {
+              if (parsedLeaf[pi].br) {
+                if (isSingleLine) pushSpan(out, ' ', fmt);
+                else out.push({ br: true });
+              } else {
+                pushSpan(out, parsedLeaf[pi].text, parsedLeaf[pi]);
+              }
+            }
+            return;
+          }
+          if (node.nodeType !== 1) return;
+          var tag = String(node.localName || node.tagName || '').toLowerCase();
+          if (tag === 'math' || tag === 'm:math') {
+            var texAnn = node.querySelector && node.querySelector('annotation[encoding*="tex"]');
+            if (texAnn && texAnn.textContent && texAnn.textContent.trim()) {
+              parseMathSegment(texAnn.textContent.trim(), fmt, out);
+            } else {
+              walkMathMlNode(node, fmt, out);
+            }
+            return;
+          }
+          if (tag === 'br') {
+            if (isSingleLine) pushSpan(out, ' ', fmt);
+            else out.push({ br: true });
+            return;
+          }
+          var isBlock = tag === 'p' || tag === 'div' || tag === 'li' || tag === 'tr' || /^h[1-6]$/.test(tag);
+          if (isBlock && out.length > 0 && !out[out.length - 1].br) {
+            if (isSingleLine) pushSpan(out, ' ', fmt);
+            else out.push({ br: true });
+          }
+          var cls = String(node.className || '');
+          var st = node.style || {};
+          var vAlign = String(st.verticalAlign || '').toLowerCase();
+          var nextFmt = cloneFmt(fmt, {
+            bold: fmt.bold || tag === 'b' || tag === 'strong' || st.fontWeight === 'bold' || Number(st.fontWeight) >= 600,
+            italic: fmt.italic || tag === 'i' || tag === 'em' || st.fontStyle === 'italic',
+            underline: fmt.underline || tag === 'u' || (st.textDecoration && st.textDecoration.indexOf('underline') !== -1),
+            sup: tag === 'sup' || vAlign === 'super' || /MsoSuperscript/i.test(cls) ? true : undefined,
+            sub: tag === 'sub' || vAlign === 'sub' || /MsoSubscript/i.test(cls) ? true : undefined
+          });
+          for (var c = 0; c < node.childNodes.length; c++) {
+            walkHtml(node.childNodes[c], nextFmt);
+          }
+        }
+        walkHtml(doc.body, {});
+        while (out.length > 0 && out[out.length - 1].br) out.pop();
+        return out;
+      }
+
+      function spansToDomFragment(spans, isSingleLine) {
+        var frag = document.createDocumentFragment();
+        var lastInsertedNode = null;
+        for (var i = 0; i < spans.length; i++) {
+          var sp = spans[i];
+          if (!sp) continue;
+          if (sp.br) {
+            var brNode = isSingleLine ? document.createTextNode(' ') : document.createElement('br');
+            frag.appendChild(brNode);
+            lastInsertedNode = brNode;
+            continue;
+          }
+          if (!sp.text) continue;
+          var node = document.createTextNode(sp.text);
+          if (sp.underline) { var u = document.createElement('u'); u.appendChild(node); node = u; }
+          if (sp.italic) { var em = document.createElement('i'); em.appendChild(node); node = em; }
+          if (sp.bold) { var b = document.createElement('b'); b.appendChild(node); node = b; }
+          if (sp.sup) { var sup = document.createElement('sup'); sup.appendChild(node); node = sup; }
+          else if (sp.sub) { var sub = document.createElement('sub'); sub.appendChild(node); node = sub; }
+          frag.appendChild(node);
+          lastInsertedNode = node;
+        }
+        return { fragment: frag, lastNode: lastInsertedNode };
+      }
+
+      function insertSpansIntoEditable(el, spans, isSingleLine) {
+        if (!el || !Array.isArray(spans) || spans.length === 0) return;
+        if (document.activeElement !== el) el.focus();
+        var built = spansToDomFragment(spans, isSingleLine);
+        var sel = window.getSelection && window.getSelection();
+        if (sel && sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+          var range = sel.getRangeAt(0);
+          range.deleteContents();
+          range.insertNode(built.fragment);
+          if (built.lastNode && built.lastNode.parentNode) {
+            var afterRange = document.createRange();
+            afterRange.setStartAfter(built.lastNode);
+            afterRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(afterRange);
+          }
+        } else {
+          el.appendChild(built.fragment);
+        }
+        el.classList.toggle('is-empty', !(el.textContent || '').trim());
+      }
+
+      function parseClipboardToSpans(htmlData, plainData, isSingleLine) {
+        var html = String(htmlData || '').trim();
+        var plain = pbConvertThaiToArabicNumerals(plainData || '');
+        if (isSingleLine) plain = plain.replace(/[\r\n]+/g, ' ');
+        var hasRichHtml =
+          html &&
+          /(<math|<msup|<msub|<msubsup|<mfrac|<msqrt|<mroot|katex|MathJax|<sup\b|<sub\b|<b\b|<strong\b|<i\b|<em\b|<u\b|vertical-align\s*:\s*(?:super|sub)|MsoSubscript|MsoSuperscript)/i.test(html);
+        if (hasRichHtml) {
+          var fromHtml = parseHtmlClipboardToSpans(html, isSingleLine);
+          if (fromHtml && fromHtml.length > 0) return fromHtml;
+        }
+        return parseTextWithEmbeddedMath(plain, {});
+      }
+
+      return {
+        toArabicNumerals: pbConvertThaiToArabicNumerals,
+        parseTextWithEmbeddedMath: parseTextWithEmbeddedMath,
+        parseClipboardToSpans: parseClipboardToSpans,
+        spansToDomFragment: spansToDomFragment,
+        insertSpansIntoEditable: insertSpansIntoEditable
+      };
+    })();
+    if (typeof window !== 'undefined') {
+      window.PBMathEquationParser = PBMathEquationParser;
+    }
+
     var PBWordRichEditor = (function () {
       var GREEK_AND_BIO_SYMBOLS = [
         { ch: '\u03B1', label: 'alpha (\u03B1) \u2014 type \\alpha + Space' },
@@ -13804,7 +14375,15 @@
         { ch: '\u2192', label: 'Reaction Arrow (\u2192) \u2014 type \\-> + Space' },
         { ch: '\u21CC', label: 'Reversible Arrow (\u21CC) \u2014 type \\<=> + Space' },
         { ch: '\u00B1', label: 'Plus-Minus (\u00B1) \u2014 type \\+- + Space' },
-        { ch: '\u00B0', label: 'Degree (\u00B0)' }
+        { ch: '\u00B0', label: 'Degree (\u00B0)' },
+        { ch: '\u00D7', label: 'Multiply (\u00D7)' },
+        { ch: '\u00F7', label: 'Divide (\u00F7)' },
+        { ch: '\u2264', label: 'Less than or equal (\u2264)' },
+        { ch: '\u2265', label: 'Greater than or equal (\u2265)' },
+        { ch: '\u2260', label: 'Not equal (\u2260)' },
+        { ch: '\u2248', label: 'Approximately equal (\u2248)' },
+        { ch: '\u221A', label: 'Square root (\u221A)' },
+        { ch: '\u221E', label: 'Infinity (\u221E)' }
       ];
 
       var BACKSLASH_MACRO_MAP = {
@@ -13824,6 +14403,16 @@
         '\\Delta': '\u0394',
         '\\Sigma': '\u03A3',
         '\\Omega': '\u03A9',
+        '\\times': '\u00D7',
+        '\\div': '\u00F7',
+        '\\pm': '\u00B1',
+        '\\le': '\u2264',
+        '\\leq': '\u2264',
+        '\\ge': '\u2265',
+        '\\geq': '\u2265',
+        '\\neq': '\u2260',
+        '\\approx': '\u2248',
+        '\\infty': '\u221E',
         '\\->': '\u2192',
         '\\<=>': '\u21CC',
         '\\+-': '\u00B1'
@@ -13848,7 +14437,7 @@
         for (var i = 0; i < rawSpans.length; i++) {
           var s = rawSpans[i];
           if (!s || s.text === undefined || s.text === null) continue;
-          var txt = String(s.text).replace(/\u00A0/g, ' ');
+          var txt = pbConvertThaiToArabicNumerals(String(s.text)).replace(/\u00A0/g, ' ');
           if (!txt) continue;
           var clean = { text: txt };
           if (s.bold) clean.bold = true;
@@ -13972,7 +14561,7 @@
             var sp = blk.spans[s];
             if (!sp || !sp.text) continue;
             hasText = true;
-            var node = document.createTextNode(String(sp.text));
+            var node = document.createTextNode(pbConvertThaiToArabicNumerals(String(sp.text)));
             if (sp.underline) {
               var u = document.createElement('u');
               u.appendChild(node);
@@ -14247,9 +14836,34 @@
         sep.className = 'pb-word-toolbar-sep';
         row1.appendChild(sep);
 
+        var mathBtn = document.createElement('button');
+        mathBtn.type = 'button';
+        mathBtn.className = 'pb-word-fmt-btn is-math-btn';
+        mathBtn.setAttribute('data-word-cmd', 'insertMath');
+        mathBtn.textContent = '\u2211 Equation';
+        mathBtn.title = 'Paste or insert LaTeX / chemical / math equation (or press Ctrl+V directly inside any box)';
+        mathBtn.addEventListener('mousedown', function (e) {
+          e.preventDefault();
+          var inst = resolveTargetEditorForScope(opt_scopeContainerEl);
+          if (inst && inst.el) {
+            activeEditorInstance = inst;
+            if (typeof window !== 'undefined') window.__PB_ACTIVE_WORD_EDITOR__ = inst;
+          }
+          if (typeof openMathEquationInsertModal === 'function') {
+            openMathEquationInsertModal(inst);
+          }
+        });
+        row1.appendChild(mathBtn);
+
+        var targetPill = document.createElement('span');
+        targetPill.className = 'pb-word-active-target-pill';
+        targetPill.setAttribute('data-word-target-badge', '1');
+        targetPill.textContent = 'Target: Click any stem or choice';
+        row1.appendChild(targetPill);
+
         var hint = document.createElement('span');
         hint.className = 'pb-word-shortcut-hint';
-        hint.textContent = 'Shortcuts: Ctrl+B/I/U \u2022 Sub: Ctrl+= \u2022 Sup: Ctrl+Shift+= \u2022 Type \\beta- or click Greek (Alt+G):';
+        hint.textContent = 'Direct Math Paste (Ctrl+V LaTeX/MathML) \u2022 Sub: Ctrl+= \u2022 Sup: Ctrl+Shift+=';
         row1.appendChild(hint);
 
         var row2 = document.createElement('div');
@@ -14351,6 +14965,11 @@
           activeEditorInstance = inst;
           if (typeof window !== 'undefined') window.__PB_ACTIVE_WORD_EDITOR__ = inst;
           inst.savedRange = saveSelectionRange(el);
+          var lbl = el.getAttribute('aria-label') || (opts.isStem ? 'Question Stem' : 'Answer Choice');
+          var badges = document.querySelectorAll('[data-word-target-badge="1"]');
+          for (var bi = 0; bi < badges.length; bi++) {
+            badges[bi].textContent = 'Editing: ' + lbl;
+          }
           refreshAllToolbarStates();
         });
 
@@ -14367,6 +14986,26 @@
 
         el.addEventListener('input', function () {
           if (tryExpandBackslashMacroAfterInput(inst)) return;
+          if (/[\u0E50-\u0E59]/.test(el.textContent || '')) {
+            var walkTxt = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+            var tNode;
+            while ((tNode = walkTxt.nextNode())) {
+              if (/[\u0E50-\u0E59]/.test(tNode.nodeValue || '')) {
+                var selCur = window.getSelection && window.getSelection();
+                var curOff = selCur && selCur.rangeCount > 0 && selCur.anchorNode === tNode ? selCur.anchorOffset : null;
+                tNode.nodeValue = pbConvertThaiToArabicNumerals(tNode.nodeValue);
+                if (curOff !== null) {
+                  try {
+                    var rKeep = document.createRange();
+                    rKeep.setStart(tNode, Math.min(curOff, tNode.nodeValue.length));
+                    rKeep.collapse(true);
+                    selCur.removeAllRanges();
+                    selCur.addRange(rKeep);
+                  } catch (_eKeep) {}
+                }
+              }
+            }
+          }
           el.classList.toggle('is-empty', !inst.getPlainText().trim());
           inst.savedRange = saveSelectionRange(el);
           inst.notifyChange();
@@ -14374,13 +15013,22 @@
 
         el.addEventListener('paste', function (e) {
           e.preventDefault();
-          var plain = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
-          if (opts.isSingleLine) plain = plain.replace(/[\r\n]+/g, ' ');
-          try {
-            document.execCommand('insertText', false, plain);
-          } catch (ignorePasteErr) {}
+          var cb = e.clipboardData || window.clipboardData;
+          var htmlClip = cb ? (cb.getData('text/html') || '') : '';
+          var plainClip = cb ? (cb.getData('text/plain') || '') : '';
+          var parsedSpans = PBMathEquationParser.parseClipboardToSpans(htmlClip, plainClip, Boolean(opts.isSingleLine));
+          if (parsedSpans && parsedSpans.length > 0) {
+            PBMathEquationParser.insertSpansIntoEditable(el, parsedSpans, Boolean(opts.isSingleLine));
+          } else if (plainClip) {
+            var fallbackPlain = pbConvertThaiToArabicNumerals(plainClip);
+            if (opts.isSingleLine) fallbackPlain = fallbackPlain.replace(/[\r\n]+/g, ' ');
+            try {
+              document.execCommand('insertText', false, fallbackPlain);
+            } catch (ignorePasteErr) {}
+          }
           inst.savedRange = saveSelectionRange(el);
           inst.notifyChange();
+          refreshAllToolbarStates();
         });
 
         el.addEventListener('keydown', function (e) {
@@ -28686,6 +29334,15 @@ var qrcode = (function() {
           });
           btnWrap.appendChild(anlBtn);
 
+          var copyExamBtn = document.createElement('button');
+          copyExamBtn.type = 'button';
+          copyExamBtn.className = 'btn btn-outline btn-sm pb-btn-duplicate-exam-row';
+          setBtnVectorIcon(copyExamBtn, 'copy', 'Make a Copy', 'Duplicate entire exam, header only, or specific sections');
+          copyExamBtn.addEventListener('click', function () {
+            openAdminDuplicateExamModal(ex);
+          });
+          btnWrap.appendChild(copyExamBtn);
+
           var pdfBtn = document.createElement('button');
           pdfBtn.type = 'button';
           pdfBtn.className = 'btn btn-outline btn-sm pb-btn-export-pdf-row';
@@ -30767,63 +31424,48 @@ var qrcode = (function() {
       if (!formsStickyResizeBound && typeof window !== 'undefined') {
         formsStickyResizeBound = true;
         window.addEventListener('resize', syncFormsStickyToolbarOffset);
+        window.addEventListener('scroll', syncFormsStickyToolbarOffset, { passive: true });
       }
       var dockEl = document.getElementById('pb-forms-word-toolbar-dock');
+      var stickyBar = document.querySelector('#pb-forms-builder-workspace > .pb-forms-sticky-toolbar');
+      if (dockEl && stickyBar && dockEl.parentNode !== stickyBar) {
+        stickyBar.appendChild(dockEl);
+      }
       var canvasEl = document.getElementById('pb-forms-questions-container');
       if (dockEl && !formsWordToolbarMounted) {
         PBWordRichEditor.renderToolbarInto(dockEl, canvasEl || document.getElementById('pb-forms-builder-workspace'));
         formsWordToolbarMounted = true;
       }
-      if (dockEl && !document.getElementById('pb-forms-word-toolbar-home-anchor') && dockEl.parentNode) {
-        var homeAnchor = document.createElement('div');
-        homeAnchor.id = 'pb-forms-word-toolbar-home-anchor';
-        homeAnchor.style.display = 'none';
-        dockEl.parentNode.insertBefore(homeAnchor, dockEl);
-      }
     }
 
     function rescueFormsWordToolbarToHome() {
       var dockEl = document.getElementById('pb-forms-word-toolbar-dock');
-      var anchorEl = document.getElementById('pb-forms-word-toolbar-home-anchor');
-      if (dockEl && anchorEl && anchorEl.parentNode && dockEl.parentNode !== anchorEl.parentNode) {
-        anchorEl.parentNode.insertBefore(dockEl, anchorEl.nextSibling);
+      var stickyBar = document.querySelector('#pb-forms-builder-workspace > .pb-forms-sticky-toolbar');
+      if (dockEl && stickyBar && dockEl.parentNode !== stickyBar) {
+        stickyBar.appendChild(dockEl);
       }
-      if (dockEl) dockEl.classList.remove('is-floating-card-bar');
+      if (dockEl) {
+        dockEl.classList.remove('is-floating-card-bar');
+        dockEl.classList.add('is-pinned-top-bar');
+      }
     }
 
-    function moveFormsWordToolbarAboveCard(cardElOrId, opt_skipScrollCompensate) {
+    function moveFormsWordToolbarAboveCard(cardElOrId) {
       ensureFormsWordToolbarMounted();
-      var dockEl = document.getElementById('pb-forms-word-toolbar-dock');
+      rescueFormsWordToolbarToHome();
       var container = document.getElementById('pb-forms-questions-container');
-      if (!dockEl || !container) return;
+      if (!container) return;
       var cardEl = typeof cardElOrId === 'string'
         ? container.querySelector('.pb-forms-q-card[data-forms-card-id="' + cardElOrId + '"]')
         : cardElOrId;
       if (!cardEl || cardEl.parentNode !== container) return;
       var cid = cardEl.getAttribute('data-forms-card-id') || '';
-      if (activeFormsToolbarCardId === cid && dockEl.parentNode === container && dockEl.nextElementSibling === cardEl) {
-        dockEl.classList.add('is-floating-card-bar');
-        return;
-      }
-      var prevTop = !opt_skipScrollCompensate && typeof cardEl.getBoundingClientRect === 'function'
-        ? cardEl.getBoundingClientRect().top
-        : null;
       activeFormsToolbarCardId = cid;
-      dockEl.classList.add('is-floating-card-bar');
-      container.insertBefore(dockEl, cardEl);
-      if (
-        prevTop !== null &&
-        typeof window !== 'undefined' &&
-        typeof window.scrollBy === 'function' &&
-        prevTop >= -200 &&
-        prevTop <= (window.innerHeight || 900) + 200
-      ) {
-        var nextTop = cardEl.getBoundingClientRect().top;
-        var delta = nextTop - prevTop;
-        if (Math.abs(delta) > 1) {
-          window.scrollBy(0, delta);
-        }
+      var allCards = container.querySelectorAll('.pb-forms-q-card.is-active-card');
+      for (var i = 0; i < allCards.length; i++) {
+        if (allCards[i] !== cardEl) allCards[i].classList.remove('is-active-card');
       }
+      cardEl.classList.add('is-active-card');
     }
 
     function createBlankFormsQuestionCardState(opt_overrides) {
@@ -32428,17 +33070,18 @@ var qrcode = (function() {
 
       if (idEl) idEl.value = examDto.examSetId || '';
       if (verEl) verEl.value = String(examDto.version || 1);
-      if (titleEl) titleEl.value = examDto.title || '';
+      if (titleEl) titleEl.value = pbConvertThaiToArabicNumerals(examDto.title || '');
       var parsedFmPdf =
         typeof extractExamPdfAttachmentsFromRichText === 'function'
           ? extractExamPdfAttachmentsFromRichText(examDto.instructionsRichText || examDto.descriptionRichText)
           : { examPaperPdf: null, answerSheetPdf: null, plainText: '' };
       if (descEl) {
-        descEl.value =
+        descEl.value = pbConvertThaiToArabicNumerals(
           parsedFmPdf.plainText ||
           examDto.descriptionPlainText ||
           examDto.instructionsPlainText ||
-          '';
+          ''
+        );
       }
       if (typeof setExamPdfEditorSlotState === 'function') {
         if (parsedFmPdf.examPaperPdf) {
@@ -32501,7 +33144,7 @@ var qrcode = (function() {
       var loadedCards = [];
       if (Array.isArray(examDto.sections) && examDto.sections.length > 0) {
         var s0 = examDto.sections[0];
-        if (secTitleEl) secTitleEl.value = s0.title || 'Part I: Biology Questions';
+        if (secTitleEl) secTitleEl.value = pbConvertThaiToArabicNumerals(s0.title || 'Part I: Biology Questions');
         if (secModeEl) {
           secModeEl.value = s0.selectionMode || 'FIXED_ITEMS';
           if (secDrawEl) secDrawEl.classList.toggle('hidden', secModeEl.value !== 'QUESTION_POOL');
@@ -33218,8 +33861,330 @@ var qrcode = (function() {
       return pubPromise;
     }
 
+    var dupExamModalState = { examDto: null, bound: false };
+    var mathModalState = { targetInst: null, bound: false };
+
+    function openMathEquationInsertModal(opt_inst) {
+      bindDuplicateExamAndMathModalsOnce();
+      mathModalState.targetInst = opt_inst || window.__PB_ACTIVE_WORD_EDITOR__ || null;
+      var modal = document.getElementById('modal-insert-math-equation');
+      var inp = document.getElementById('textarea-math-equation-input');
+      var prev = document.getElementById('pb-math-live-preview');
+      if (!modal) return;
+      if (inp) inp.value = '';
+      if (prev) prev.textContent = 'Type or paste an equation above to preview formatted subscripts, superscripts, fractions & symbols...';
+      modal.classList.remove('hidden');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('pb-modal-open');
+      if (inp) setTimeout(function () { inp.focus(); }, 30);
+    }
+
+    function closeMathEquationInsertModal() {
+      var modal = document.getElementById('modal-insert-math-equation');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('pb-modal-open');
+    }
+
+    function closeAdminDuplicateExamModal() {
+      var modal = document.getElementById('modal-duplicate-exam');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('pb-modal-open');
+    }
+
+    function openAdminDuplicateExamModal(examDto) {
+      if (!examDto || !examDto.examSetId) {
+        PBNotify.toast('info', 'Save Exam First', 'Save this new exam draft once before duplicating it.');
+        return;
+      }
+      bindDuplicateExamAndMathModalsOnce();
+      dupExamModalState.examDto = examDto;
+      var modal = document.getElementById('modal-duplicate-exam');
+      if (!modal) return;
+
+      var srcIdEl = document.getElementById('input-dup-source-exam-id');
+      var bannerEl = document.getElementById('dup-exam-source-banner');
+      var titleEl = document.getElementById('input-dup-exam-title');
+      var codeEl = document.getElementById('input-dup-exam-code');
+      var crsSel = document.getElementById('select-dup-exam-course');
+      var secListEl = document.getElementById('dup-exam-sections-list');
+      var secPanel = document.getElementById('dup-exam-sections-panel');
+
+      if (srcIdEl) srcIdEl.value = examDto.examSetId;
+      var cleanTitle = pbConvertThaiToArabicNumerals(examDto.title || 'Exam');
+      if (bannerEl) {
+        bannerEl.textContent =
+          'Source Exam: [' + (examDto.examCode || 'EXAM') + '] ' + cleanTitle +
+          ' \u2022 ' + (examDto.totalQuestionsCount || 0) + ' Qs \u2022 ' + (examDto.maxPointsDisplay || '0 pts');
+      }
+      if (titleEl) titleEl.value = ('Copy of ' + cleanTitle).slice(0, 180);
+      var baseCode = String(examDto.examCode || 'EXAM').toUpperCase().replace(/-COPY-\d+$/i, '').slice(0, 34);
+      if (codeEl) codeEl.value = baseCode + '-COPY-' + Math.floor(100 + Math.random() * 900);
+
+      if (crsSel) {
+        var srcBuilderCrs = document.getElementById('select-forms-exam-course');
+        populateAdminExamBuilderCourseAndStudentDropdownsPhase3();
+        while (crsSel.firstChild) crsSel.removeChild(crsSel.firstChild);
+        if (srcBuilderCrs && srcBuilderCrs.options && srcBuilderCrs.options.length > 0) {
+          for (var ci = 0; ci < srcBuilderCrs.options.length; ci++) {
+            var opt = document.createElement('option');
+            opt.value = srcBuilderCrs.options[ci].value;
+            opt.textContent = srcBuilderCrs.options[ci].textContent;
+            crsSel.appendChild(opt);
+          }
+        } else {
+          var defOpt = document.createElement('option');
+          defOpt.value = examDto.courseId || '';
+          defOpt.textContent = examDto.courseTitle || '-- Select Course --';
+          crsSel.appendChild(defOpt);
+        }
+        crsSel.value = examDto.courseId || '';
+      }
+
+      var radios = modal.querySelectorAll('input[name="dup_exam_scope"]');
+      for (var ri = 0; ri < radios.length; ri++) {
+        radios[ri].checked = radios[ri].value === 'FULL_EXAM';
+        var cardLbl = radios[ri].closest('.pb-dup-scope-card');
+        if (cardLbl) cardLbl.classList.toggle('is-selected', radios[ri].checked);
+      }
+      if (secPanel) secPanel.classList.add('hidden');
+
+      if (secListEl) {
+        while (secListEl.firstChild) secListEl.removeChild(secListEl.firstChild);
+        var secs = Array.isArray(examDto.sections) ? examDto.sections : [];
+        if (secs.length === 0) {
+          var emptyMsg = document.createElement('div');
+          emptyMsg.style.fontSize = '0.82rem';
+          emptyMsg.style.color = '#64748B';
+          emptyMsg.textContent = 'This exam currently has no sections with questions.';
+          secListEl.appendChild(emptyMsg);
+        } else {
+          for (var si = 0; si < secs.length; si++) {
+            (function (sec, idx) {
+              var lbl = document.createElement('label');
+              lbl.className = 'pb-dup-section-item';
+
+              var left = document.createElement('div');
+              left.style.display = 'flex';
+              left.style.alignItems = 'center';
+              left.style.gap = '8px';
+
+              var chk = document.createElement('input');
+              chk.type = 'checkbox';
+              chk.name = 'dup_exam_section_id';
+              chk.value = sec.examSectionId || String(idx);
+              chk.checked = true;
+              chk.style.accentColor = '#0891B2';
+              left.appendChild(chk);
+
+              var tSpan = document.createElement('span');
+              tSpan.style.fontWeight = '700';
+              tSpan.style.color = '#0F172A';
+              tSpan.textContent = pbConvertThaiToArabicNumerals(sec.title || ('Section ' + (idx + 1)));
+              left.appendChild(tSpan);
+
+              var meta = document.createElement('span');
+              meta.className = 'badge';
+              meta.style.fontSize = '0.74rem';
+              var qCnt = sec.sectionQuestionsCount !== undefined
+                ? sec.sectionQuestionsCount
+                : (Array.isArray(sec.items) ? sec.items.length : 0);
+              meta.textContent = qCnt + (qCnt === 1 ? ' Q' : ' Qs') + ' \u2022 ' + (sec.sectionMaxPointsDisplay || '0') + ' pts';
+
+              lbl.appendChild(left);
+              lbl.appendChild(meta);
+              secListEl.appendChild(lbl);
+            })(secs[si], si);
+          }
+        }
+      }
+
+      modal.classList.remove('hidden');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('pb-modal-open');
+      if (titleEl) setTimeout(function () { titleEl.focus(); titleEl.select(); }, 30);
+    }
+
+    function bindDuplicateExamAndMathModalsOnce() {
+      if (!dupExamModalState.bound) {
+        dupExamModalState.bound = true;
+        var dupModal = document.getElementById('modal-duplicate-exam');
+        var closeX = document.getElementById('btn-dup-exam-close-x');
+        var cancelBtn = document.getElementById('btn-dup-exam-cancel');
+        var dupForm = document.getElementById('form-duplicate-exam');
+        var confirmBtn = document.getElementById('btn-dup-exam-confirm');
+        var secPanel = document.getElementById('dup-exam-sections-panel');
+        var btnAll = document.getElementById('btn-dup-sections-all');
+        var btnNone = document.getElementById('btn-dup-sections-none');
+
+        if (closeX) closeX.addEventListener('click', closeAdminDuplicateExamModal);
+        if (cancelBtn) cancelBtn.addEventListener('click', closeAdminDuplicateExamModal);
+        if (dupModal) {
+          dupModal.addEventListener('click', function (ev) {
+            if (ev.target === dupModal) closeAdminDuplicateExamModal();
+          });
+          var scopeRadios = dupModal.querySelectorAll('input[name="dup_exam_scope"]');
+          for (var r = 0; r < scopeRadios.length; r++) {
+            scopeRadios[r].addEventListener('change', function () {
+              var selVal = 'FULL_EXAM';
+              for (var k = 0; k < scopeRadios.length; k++) {
+                var c = scopeRadios[k].closest('.pb-dup-scope-card');
+                if (c) c.classList.toggle('is-selected', scopeRadios[k].checked);
+                if (scopeRadios[k].checked) selVal = scopeRadios[k].value;
+              }
+              if (secPanel) secPanel.classList.toggle('hidden', selVal !== 'SELECTED_SECTIONS');
+            });
+          }
+        }
+        if (btnAll) {
+          btnAll.addEventListener('click', function () {
+            var chks = document.querySelectorAll('#dup-exam-sections-list input[name="dup_exam_section_id"]');
+            for (var i = 0; i < chks.length; i++) chks[i].checked = true;
+          });
+        }
+        if (btnNone) {
+          btnNone.addEventListener('click', function () {
+            var chks = document.querySelectorAll('#dup-exam-sections-list input[name="dup_exam_section_id"]');
+            for (var i = 0; i < chks.length; i++) chks[i].checked = false;
+          });
+        }
+        if (dupForm && confirmBtn) {
+          dupForm.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            var srcId = ((document.getElementById('input-dup-source-exam-id') || {}).value || '').trim();
+            var newTitle = pbConvertThaiToArabicNumerals(((document.getElementById('input-dup-exam-title') || {}).value || '').trim());
+            var newCode = pbConvertThaiToArabicNumerals(((document.getElementById('input-dup-exam-code') || {}).value || '').trim()).toUpperCase();
+            var targetCourse = ((document.getElementById('select-dup-exam-course') || {}).value || '').trim();
+            var openAfter = Boolean((document.getElementById('chk-dup-exam-open-builder') || { checked: true }).checked);
+            var scopeEl = document.querySelector('#modal-duplicate-exam input[name="dup_exam_scope"]:checked');
+            var copyScope = scopeEl ? scopeEl.value : 'FULL_EXAM';
+            var selectedSecIds = [];
+            if (copyScope === 'SELECTED_SECTIONS') {
+              var checkedSecs = document.querySelectorAll('#dup-exam-sections-list input[name="dup_exam_section_id"]:checked');
+              for (var si = 0; si < checkedSecs.length; si++) selectedSecIds.push(checkedSecs[si].value);
+              if (selectedSecIds.length === 0) {
+                PBNotify.toast('warning', 'Select At Least 1 Section', 'Check at least one section to copy, or switch to Header & Details Only.');
+                return;
+              }
+            }
+            runButtonWithLoadingState(confirmBtn, 'Copying Exam...', function () {
+              return rpcCallEnvelope('admin.exams.duplicate', {
+                sourceExamSetId: srcId,
+                copyScope: copyScope,
+                selectedSectionIds: selectedSecIds,
+                newTitle: newTitle,
+                newExamCode: newCode,
+                targetCourseId: targetCourse
+              }).then(function (env) {
+                var data = env.data || {};
+                renderAdminExamsTablePhase3(data);
+                invalidateQBankClientCachePhase2();
+                closeAdminDuplicateExamModal();
+                var copied = data.duplicatedExam || data.exam;
+                PBNotify.toast(
+                  'success',
+                  'Exam Duplicated!',
+                  'Created draft "' + ((copied && copied.title) || newTitle) + '" (' + ((copied && copied.examCode) || newCode) + ').'
+                );
+                if (openAfter && copied) {
+                  return loadAdminQuestionBankPhase2(1, true).then(function () {
+                    openFormsExamBuilderWithExam(copied);
+                  });
+                }
+              });
+            });
+          });
+        }
+      }
+
+      if (!mathModalState.bound) {
+        mathModalState.bound = true;
+        var mathModal = document.getElementById('modal-insert-math-equation');
+        var mathCloseX = document.getElementById('btn-math-modal-close-x');
+        var mathCancel = document.getElementById('btn-math-modal-cancel');
+        var mathInp = document.getElementById('textarea-math-equation-input');
+        var mathPrev = document.getElementById('pb-math-live-preview');
+        var mathInsBtn = document.getElementById('btn-math-modal-insert');
+        var presetWrap = document.getElementById('pb-math-preset-chips');
+
+        var renderPreview = function () {
+          if (!mathPrev || !mathInp) return;
+          var raw = mathInp.value || '';
+          while (mathPrev.firstChild) mathPrev.removeChild(mathPrev.firstChild);
+          if (!raw.trim()) {
+            mathPrev.textContent = 'Type or paste an equation above to preview formatted subscripts, superscripts, fractions & symbols...';
+            return;
+          }
+          var spans = PBMathEquationParser.parseTextWithEmbeddedMath(raw, {});
+          var built = PBMathEquationParser.spansToDomFragment(spans, false);
+          mathPrev.appendChild(built.fragment);
+        };
+
+        if (mathCloseX) mathCloseX.addEventListener('click', closeMathEquationInsertModal);
+        if (mathCancel) mathCancel.addEventListener('click', closeMathEquationInsertModal);
+        if (mathModal) {
+          mathModal.addEventListener('click', function (ev) {
+            if (ev.target === mathModal) closeMathEquationInsertModal();
+          });
+        }
+        if (mathInp) mathInp.addEventListener('input', renderPreview);
+        if (presetWrap && mathInp) {
+          presetWrap.addEventListener('click', function (ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest('[data-math-preset]') : null;
+            if (!btn) return;
+            mathInp.value = btn.getAttribute('data-math-preset') || '';
+            renderPreview();
+            mathInp.focus();
+          });
+        }
+        if (mathInsBtn && mathInp) {
+          mathInsBtn.addEventListener('click', function () {
+            var raw = (mathInp.value || '').trim();
+            if (!raw) {
+              closeMathEquationInsertModal();
+              return;
+            }
+            var inst = mathModalState.targetInst || window.__PB_ACTIVE_WORD_EDITOR__;
+            if (!inst || !inst.el) {
+              var firstEd = document.querySelector('#pb-forms-questions-container .pb-word-inline-editor');
+              if (firstEd && firstEd.__pbWordInst) inst = firstEd.__pbWordInst;
+            }
+            if (!inst || !inst.el) {
+              PBNotify.toast('info', 'Select a Field', 'Click inside a question stem or choice box first.');
+              return;
+            }
+            var isSingle = inst.el.classList.contains('is-single-line');
+            var spans = PBMathEquationParser.parseTextWithEmbeddedMath(raw, {});
+            closeMathEquationInsertModal();
+            PBMathEquationParser.insertSpansIntoEditable(inst.el, spans, isSingle);
+            inst.notifyChange();
+          });
+        }
+      }
+    }
+
     function initGoogleFormsExamStudioBindings() {
       ensureFormsWordToolbarMounted();
+      bindDuplicateExamAndMathModalsOnce();
+      var wsPlainNumeralGuard = document.getElementById('pb-forms-builder-workspace');
+      if (wsPlainNumeralGuard && !(wsPlainNumeralGuard.dataset && wsPlainNumeralGuard.dataset.boundThaiNumGuard)) {
+        if (wsPlainNumeralGuard.dataset) wsPlainNumeralGuard.dataset.boundThaiNumGuard = '1';
+        wsPlainNumeralGuard.addEventListener('input', function (ev) {
+          var t = ev && ev.target;
+          if (!t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA')) return;
+          if (t.type === 'file' || t.type === 'checkbox' || t.type === 'radio') return;
+          if (/[\u0E50-\u0E59]/.test(t.value || '')) {
+            var pos = typeof t.selectionStart === 'number' ? t.selectionStart : null;
+            t.value = pbConvertThaiToArabicNumerals(t.value);
+            if (pos !== null) {
+              try { t.setSelectionRange(pos, pos); } catch (_ePos) {}
+            }
+          }
+        });
+      }
       bindAdminExamPdfSlotControls(FORMS_PAPER_PDF_CFG);
       bindAdminExamPdfSlotControls(FORMS_ANSWER_PDF_CFG);
       bindAdminExamPdfSlotControls(EDITOR_PAPER_PDF_CFG);
@@ -33408,6 +34373,48 @@ var qrcode = (function() {
         document.getElementById('btn-forms-preview-exam'),
         document.getElementById('btn-forms-preview-exam-bottom')
       ];
+      var dupTopBtn = document.getElementById('btn-forms-duplicate-exam');
+      if (dupTopBtn && !(dupTopBtn.dataset && dupTopBtn.dataset.boundDupTop)) {
+        if (dupTopBtn.dataset) dupTopBtn.dataset.boundDupTop = '1';
+        dupTopBtn.addEventListener('click', function () {
+          var idEl = document.getElementById('input-forms-exam-id');
+          var curId = idEl ? String(idEl.value || '').trim() : '';
+          var existingDto = (currentAdminExamsListPhase3 || []).find(function (x) {
+            return x && x.examSetId === curId;
+          });
+          if (existingDto && formsBuilderDirtySeq === formsBuilderLastSavedSeq) {
+            openAdminDuplicateExamModal(existingDto);
+            return;
+          }
+          var priorInFlight = formsBuilderSaveInFlightPromise
+            ? formsBuilderSaveInFlightPromise.catch(function () {})
+            : Promise.resolve();
+          runButtonWithLoadingState(dupTopBtn, 'Preparing Copy...', function () {
+            return priorInFlight
+              .then(function () {
+                return saveAllFormsQuestionsAndBuildExamPayload();
+              })
+              .then(function (examPayload) {
+                return rpcCallEnvelope('admin.exams.saveDraft', examPayload);
+              })
+              .then(function (env) {
+                renderAdminExamsTablePhase3(env.data);
+                var saved = env.data && env.data.exam;
+                if (saved && saved.examSetId) {
+                  if (idEl) idEl.value = saved.examSetId;
+                  var verEl = document.getElementById('input-forms-exam-version');
+                  if (verEl) verEl.value = String(saved.version || 1);
+                  formsBuilderLastSavedSeq = formsBuilderDirtySeq;
+                  var fresh = (currentAdminExamsListPhase3 || []).find(function (x) {
+                    return x && x.examSetId === saved.examSetId;
+                  }) || saved;
+                  openAdminDuplicateExamModal(fresh);
+                }
+              });
+          });
+        });
+      }
+
       var exportPdfTopBtn = document.getElementById('btn-forms-export-pdf');
       if (exportPdfTopBtn && !(exportPdfTopBtn.dataset && exportPdfTopBtn.dataset.boundPdfExport)) {
         if (exportPdfTopBtn.dataset) exportPdfTopBtn.dataset.boundPdfExport = '1';

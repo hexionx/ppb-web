@@ -188,10 +188,17 @@
     try { return JSON.parse(raw); } catch (e) { return fallback; }
   }
 
+  function toArabicNumerals(val) {
+    if (val === undefined || val === null) return '';
+    return String(val).replace(/[\u0E50-\u0E59]/g, function (ch) {
+      return String(ch.charCodeAt(0) - 0x0E50);
+    });
+  }
+
   function normalizeRichTextDoc(rawInput, fieldName, label, requireNonEmpty) {
     var doc = null;
     if (typeof rawInput === 'string') {
-      var trimmed = rawInput.trim();
+      var trimmed = toArabicNumerals(rawInput).trim();
       if (trimmed.indexOf('{') === 0) {
         doc = parseJsonSafe(trimmed, null);
       }
@@ -216,7 +223,7 @@
       var bt = String(b.type || 'paragraph').trim().toLowerCase();
       var normSpan = function (sp) {
         if (!sp || typeof sp !== 'object') return null;
-        var txt = String(sp.text || '');
+        var txt = toArabicNumerals(String(sp.text || ''));
         var outSp = { text: txt };
         if (sp.bold) outSp.bold = true;
         if (sp.italic) outSp.italic = true;
@@ -2887,6 +2894,7 @@
     todayBangkokYmd: todayBangkokYmd,
     formatBangkokTimestamp: formatBangkokTimestamp,
     cleanSingleLine: cleanSingleLine,
+    toArabicNumerals: toArabicNumerals,
     parseJsonSafe: parseJsonSafe,
     normalizeRichTextDoc: normalizeRichTextDoc,
     throwIfPgErr: throwIfPgErr,

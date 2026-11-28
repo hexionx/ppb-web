@@ -5999,11 +5999,9 @@
   @keyframes pbViewFadeSlideIn {
     0% {
       opacity: 0;
-      transform: translate3d(0, 8px, 0);
     }
     100% {
       opacity: 1;
-      transform: translate3d(0, 0, 0);
     }
   }
 
@@ -9006,7 +9004,7 @@
     html,
     body {
       max-width: 100vw !important;
-      overflow-x: hidden !important;
+      overflow-x: clip !important;
     }
 
     .main-container,
@@ -21538,4 +21536,212 @@
     color: #CBD5E1 !important;
   }
 
+  .site-header .desktop-nav .nav-link::before,
+  .site-header .desktop-nav .nav-link::after {
+    content: none !important;
+    display: none !important;
+  }
+
+  .pb-auth-ref-brand-text {
+    color: #0E7490 !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+  }
+
+  /* ==========================================================================
+     PINNED TOP EXAM BUILDER TOOLBAR, DUPLICATE EXAM MODAL & MATH PASTE UI
+     ========================================================================== */
+  #view-admin,
+  #view-admin-exams-studio,
+  #admin-panel-exam-creation,
+  #pb-forms-builder-workspace {
+    overflow: visible !important;
+  }
+
+  #pb-forms-builder-workspace > .pb-forms-sticky-toolbar {
+    position: -webkit-sticky !important;
+    position: sticky !important;
+    top: var(--pb-sticky-toolbar-top, 64px) !important;
+    z-index: 185 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 10px 14px !important;
+    margin-bottom: 16px !important;
+    background: rgba(255, 255, 255, 0.98) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border: 1.5px solid #A5F3FC !important;
+    border-radius: 14px !important;
+    box-shadow: 0 -12px 0 #F8FAFC, 0 10px 24px -8px rgba(15, 23, 42, 0.14) !important;
+  }
+
+  .pb-forms-sticky-main-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  #pb-forms-word-toolbar-dock.pb-word-toolbar-dock {
+    position: static !important;
+    margin: 0 !important;
+    padding: 7px 10px !important;
+    border-radius: 10px !important;
+    background: linear-gradient(180deg, #F0FDFA 0%, #F8FAFC 100%) !important;
+    border: 1px solid #99F6E4 !important;
+    box-shadow: none !important;
+    gap: 5px !important;
+  }
+
+  .pb-word-active-target-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #ECFEFF;
+    border: 1px solid #67E8F9;
+    color: #0E7490;
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .pb-word-fmt-btn.is-math-btn {
+    background: #ECFDF5;
+    border-color: #6EE7B7;
+    color: #047857;
+    padding: 0 9px;
+    gap: 4px;
+    font-weight: 800;
+  }
+
+  .pb-word-fmt-btn.is-math-btn:hover {
+    background: #D1FAE5;
+    border-color: #10B981;
+    color: #065F46;
+  }
+
+  .pb-forms-q-card.is-active-card {
+    border-color: #0891B2 !important;
+    box-shadow: 0 10px 26px -10px rgba(8, 145, 178, 0.22) !important;
+  }
+
+  .pb-forms-q-card {
+    scroll-margin-top: 210px !important;
+  }
+
+  /* Google Forms-Style Duplicate Exam Modal */
+  .pb-dup-scope-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 6px;
+  }
+
+  .pb-dup-scope-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1.5px solid #CBD5E1;
+    background: #FFFFFF;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .pb-dup-scope-card:hover {
+    border-color: #0891B2;
+    background: #F8FAFC;
+  }
+
+  .pb-dup-scope-card.is-selected {
+    border-color: #0891B2;
+    background: #ECFEFF;
+    box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.12);
+  }
+
+  .pb-dup-scope-card input[type="radio"] {
+    margin-top: 3px;
+    accent-color: #0891B2;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+
+  .pb-dup-sections-box {
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid #BAE6FD;
+    background: #F8FAFC;
+  }
+
+  .pb-dup-section-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 210px;
+    overflow-y: auto;
+    margin-top: 8px;
+  }
+
+  .pb-dup-section-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+
+  .pb-dup-section-item:hover {
+    border-color: #67E8F9;
+    background: #F0FDFA;
+  }
+
+  .pb-math-preset-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .pb-math-preset-chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #CBD5E1;
+    background: #F8FAFC;
+    color: #0F172A;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .pb-math-preset-chip:hover {
+    border-color: #0891B2;
+    background: #ECFEFF;
+    color: #0E7490;
+  }
+
+  .pb-math-live-preview {
+    min-height: 48px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1.5px dashed #94A3B8;
+    background: #F8FAFC;
+    color: #0F172A;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
 </style>

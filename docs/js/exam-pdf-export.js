@@ -71,8 +71,15 @@
     return null;
   }
 
+  function toArabicNumerals(val) {
+    if (val === undefined || val === null) return '';
+    return String(val).replace(/[\u0E50-\u0E59]/g, function (ch) {
+      return String(ch.charCodeAt(0) - 0x0E50);
+    });
+  }
+
   function escHtml(val) {
-    return String(val === undefined || val === null ? '' : val)
+    return toArabicNumerals(val === undefined || val === null ? '' : val)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
