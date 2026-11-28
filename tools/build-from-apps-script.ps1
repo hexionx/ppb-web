@@ -1,16 +1,15 @@
 <#
 .SYNOPSIS
-  Regenerates the GitHub Pages frontend (docs/) and the clasp backend (backend/)
-  from the original Google Apps Script project files.
+  Regenerates the GitHub Pages frontend (docs/) from the HTML/CSS/JS source files.
 
 .DESCRIPTION
-  Re-run this whenever the Apps Script source (e.g. OneDrive\PPB\Web) changes.
+  Re-run this whenever the UI source (e.g. OneDrive\PPB\Web) changes.
   Generated (overwritten) files:
     docs/index.html, docs/css/styles.css, docs/js/app.js, docs/assets/logo.webp
-    backend/*.gs, backend/*.html, backend/appsscript.json
   Hand-maintained (never overwritten):
-    docs/js/api.js, docs/js/config.js, docs/.nojekyll,
-    backend/Api.gs, backend/.clasp.json, backend/.claspignore
+    docs/js/api.js, docs/js/config.js, docs/js/supabase-backend.js,
+    docs/js/supabase-exams.js, docs/js/drive-storage.js,
+    docs/js/tuition-invoice.js, docs/js/exam-pdf-export.js, docs/.nojekyll
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File tools\build-from-apps-script.ps1
@@ -48,7 +47,6 @@ function Strip-Wrapper([string]$text, [string]$tag, [string]$name) {
 
 $SourceDir = (Resolve-Path -LiteralPath $SourceDir).Path
 $docs    = Join-Path $RepoRoot 'docs'
-$backend = Join-Path $RepoRoot 'backend'
 Write-Host "Source : $SourceDir"
 Write-Host "Repo   : $RepoRoot"
 
@@ -139,16 +137,6 @@ $index = $index.Replace('<meta charset="UTF-8" />', (@(
 if ($index -match '<\?') { throw 'index.html still contains unresolved Apps Script scriptlets.' }
 $index = "<!-- GENERATED from Apps Script Index.html by tools/build-from-apps-script.ps1 - do not edit by hand. -->`r`n" + $index
 Write-Text (Join-Path $docs 'index.html') $index
-
-# ---------------------------------------------------------------- backend
-if (-not (Test-Path $backend)) { New-Item -ItemType Directory -Force -Path $backend | Out-Null }
-Get-ChildItem -LiteralPath $SourceDir -File | Where-Object { $_.Extension -in '.gs', '.html' } | ForEach-Object {
-  Write-Text (Join-Path $backend $_.Name) (Read-Text $_.FullName)
-}
-$manifestSrc = @('appsscript.json', 'appscript.json') | ForEach-Object { Join-Path $SourceDir $_ } |
-  Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $manifestSrc) { throw 'No appsscript.json / appscript.json manifest found.' }
-Write-Text (Join-Path $backend 'appsscript.json') (Read-Text $manifestSrc)
 
 $leftover = Select-String -Path (Join-Path $docs 'js\app.js'), (Join-Path $docs 'index.html') -Pattern 'includePartial_|<\?!?='
 if ($leftover) { throw "Unresolved template markers remain: $($leftover | Out-String)" }
