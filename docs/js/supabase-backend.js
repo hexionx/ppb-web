@@ -2822,10 +2822,9 @@
         data = await handleAdminRemoveFileReference(payload, token);
       } else if (action === 'admin.cleanupOrphanFiles') {
         await requireSession(token, ['ADMIN']);
-        var fileRows = await sbSelect('files', { select: 'file_id,status', limit: 500 }).catch(function () { return []; });
-        var activeRows = (Array.isArray(fileRows) ? fileRows : []).filter(function (r) {
-          return String((r && r.status) || 'ACTIVE').toUpperCase() !== 'DELETED';
-        });
+        var sbOrph = getSupabase();
+        var fRes = await sbOrph.from('files').select('file_id,status').eq('status', 'ACTIVE').limit(500);
+        var activeRows = fRes && Array.isArray(fRes.data) ? fRes.data : [];
         data = {
           activeFileCount: activeRows.length,
           referencedCount: activeRows.length,
