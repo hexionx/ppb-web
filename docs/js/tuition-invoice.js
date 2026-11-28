@@ -176,84 +176,43 @@
     return withoutCrc + crcHex;
   }
 
-  /**
-   * Creates the monochrome black-and-white `พ.ภ.ช.` cloud pill SVG emblem matching New.xlsx.
-   */
-  function createPpbCloudEmblemSvg(widthPx, heightPx) {
-    var svgNs = 'http://www.w3.org/2000/svg';
-    var svg = document.createElementNS(svgNs, 'svg');
-    svg.setAttribute('viewBox', '0 0 180 68');
-    svg.setAttribute('width', String(widthPx || 118));
-    svg.setAttribute('height', String(heightPx || 45));
-    svg.setAttribute('aria-label', 'พ.ภ.ช.');
-    svg.style.display = 'block';
-    svg.style.flexShrink = '0';
+  var PPB_EMBLEM_BW_SRC = 'assets/ppb-emblem-bw.png';
+  var KRUNGTHAI_LOGO_SRC = 'assets/krungthai-logo.png';
 
-    var pathOuter = document.createElementNS(svgNs, 'path');
-    pathOuter.setAttribute(
-      'd',
-      'M34,58 C17,58 6,47 6,34 C6,21 17,10 33,11 C41,5 55,5 64,11 C76,4 98,4 110,11 C120,5 135,5 144,11 C161,10 174,21 174,34 C174,47 161,58 144,58 C135,63 121,63 111,57 C99,63 79,63 67,57 C56,63 43,63 34,58 Z'
-    );
-    pathOuter.setAttribute('fill', '#FFFFFF');
-    pathOuter.setAttribute('stroke', '#000000');
-    pathOuter.setAttribute('stroke-width', '3.2');
-    pathOuter.setAttribute('stroke-linejoin', 'round');
-    svg.appendChild(pathOuter);
-
-    var pathInner = document.createElementNS(svgNs, 'path');
-    pathInner.setAttribute(
-      'd',
-      'M36,53 C22,53 12,44 12,34 C12,24 22,15 35,16 C42,11 54,11 63,16 C75,10 97,10 109,16 C118,11 132,11 141,16 C156,15 168,24 168,34 C168,44 156,53 141,53'
-    );
-    pathInner.setAttribute('fill', 'none');
-    pathInner.setAttribute('stroke', '#000000');
-    pathInner.setAttribute('stroke-width', '1.2');
-    pathInner.setAttribute('stroke-opacity', '0.75');
-    svg.appendChild(pathInner);
-
-    var txt = document.createElementNS(svgNs, 'text');
-    txt.setAttribute('x', '90');
-    txt.setAttribute('y', '42');
-    txt.setAttribute('text-anchor', 'middle');
-    txt.setAttribute('fill', '#000000');
-    txt.setAttribute('font-family', "'THSarabunPSK', 'Sarabun', serif");
-    txt.setAttribute('font-size', '31');
-    txt.setAttribute('font-weight', '700');
-    txt.setAttribute('letter-spacing', '0.5');
-    txt.textContent = 'พ.ภ.ช.';
-    svg.appendChild(txt);
-
-    return svg;
+  // Preload official school emblem and bank logo so print/PDF dialogs render them immediately
+  if (typeof Image === 'function') {
+    try {
+      var pre1 = new Image();
+      pre1.src = PPB_EMBLEM_BW_SRC;
+      var pre2 = new Image();
+      pre2.src = KRUNGTHAI_LOGO_SRC;
+    } catch (_ePreload) {}
   }
 
   /**
-   * Creates the sky-blue circular Krungthai Bank emblem SVG shown beside the account number.
+   * Creates the official monochrome black-and-white `พ.ภ.ช.` school cloud emblem image element.
+   */
+  function createPpbCloudEmblemSvg(widthPx, heightPx) {
+    var img = document.createElement('img');
+    img.src = PPB_EMBLEM_BW_SRC;
+    img.alt = 'พ.ภ.ช.';
+    img.className = 'pb-thai-inv-emblem-img';
+    img.width = widthPx || 116;
+    img.height = heightPx || 57;
+    return img;
+  }
+
+  /**
+   * Creates the official Krungthai Bank emblem image element shown beside the account number.
    */
   function createKrungthaiBadgeSvg() {
-    var svgNs = 'http://www.w3.org/2000/svg';
-    var svg = document.createElementNS(svgNs, 'svg');
-    svg.setAttribute('viewBox', '0 0 36 36');
-    svg.setAttribute('width', '28');
-    svg.setAttribute('height', '28');
-    svg.setAttribute('aria-label', 'Krungthai Bank');
-    svg.style.display = 'inline-block';
-    svg.style.verticalAlign = 'middle';
-
-    var circle = document.createElementNS(svgNs, 'circle');
-    circle.setAttribute('cx', '18');
-    circle.setAttribute('cy', '18');
-    circle.setAttribute('r', '17');
-    circle.setAttribute('fill', '#00A9E0');
-    svg.appendChild(circle);
-
-    var wing = document.createElementNS(svgNs, 'path');
-    wing.setAttribute(
-      'd',
-      'M8,22 C10,14 15,10 18,12 C21,10 26,14 28,22 C24,19 21,19 18,24 C15,19 12,19 8,22 Z M15,11 C16.5,8.5 19.5,8.5 21,11 C19.5,11.5 16.5,11.5 15,11 Z'
-    );
-    wing.setAttribute('fill', '#FFFFFF');
-    svg.appendChild(wing);
-    return svg;
+    var img = document.createElement('img');
+    img.src = KRUNGTHAI_LOGO_SRC;
+    img.alt = 'ธนาคารกรุงไทย';
+    img.className = 'pb-thai-inv-bank-logo';
+    img.width = 30;
+    img.height = 30;
+    return img;
   }
 
   /**
@@ -313,44 +272,15 @@
     qrPath.setAttribute('fill', '#000000');
     svg.appendChild(qrPath);
 
-    // Center white cloud pill overlay (~22% width, well inside ECC Level H 30% recovery budget)
-    var logoW = Math.round(size * 0.25);
-    var logoH = Math.round(size * 0.115);
-    var lx = Math.round((size - logoW) / 2);
-    var ly = Math.round((size - logoH) / 2);
-
-    var pillPad = document.createElementNS(svgNs, 'rect');
-    pillPad.setAttribute('x', String(lx - 2));
-    pillPad.setAttribute('y', String(ly - 2));
-    pillPad.setAttribute('width', String(logoW + 4));
-    pillPad.setAttribute('height', String(logoH + 4));
-    pillPad.setAttribute('rx', String(Math.round((logoH + 4) / 2)));
-    pillPad.setAttribute('fill', '#FFFFFF');
-    svg.appendChild(pillPad);
-
-    var pill = document.createElementNS(svgNs, 'rect');
-    pill.setAttribute('x', String(lx));
-    pill.setAttribute('y', String(ly));
-    pill.setAttribute('width', String(logoW));
-    pill.setAttribute('height', String(logoH));
-    pill.setAttribute('rx', String(Math.round(logoH / 2)));
-    pill.setAttribute('fill', '#FFFFFF');
-    pill.setAttribute('stroke', '#000000');
-    pill.setAttribute('stroke-width', '2.1');
-    svg.appendChild(pill);
-
-    var lTxt = document.createElementNS(svgNs, 'text');
-    lTxt.setAttribute('x', String(Math.round(size / 2)));
-    lTxt.setAttribute('y', String(Math.round(size / 2 + logoH * 0.27)));
-    lTxt.setAttribute('text-anchor', 'middle');
-    lTxt.setAttribute('fill', '#000000');
-    lTxt.setAttribute('font-family', "'THSarabunPSK', 'Sarabun', sans-serif");
-    lTxt.setAttribute('font-size', String(Math.max(11, Math.round(logoH * 0.72))));
-    lTxt.setAttribute('font-weight', '700');
-    lTxt.textContent = 'พ.ภ.ช.';
-    svg.appendChild(lTxt);
-
     containerEl.appendChild(svg);
+
+    // Overlay the official black-and-white `พ.ภ.ช.` school cloud emblem cleanly in the center
+    // (~29% width x ~14.5% height = ~4.2% area, well within ECC Level H 30% Reed-Solomon tolerance)
+    var centerLogo = document.createElement('img');
+    centerLogo.src = PPB_EMBLEM_BW_SRC;
+    centerLogo.alt = 'พ.ภ.ช.';
+    centerLogo.className = 'pb-thai-inv-qr-center-logo';
+    containerEl.appendChild(centerLogo);
   }
 
   /**

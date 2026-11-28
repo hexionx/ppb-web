@@ -164,6 +164,8 @@ $verSourceFiles = @(
   'js\supabase-exams.js',
   'js\tuition-invoice.js',
   'js\exam-pdf-export.js',
+  'assets\ppb-emblem-bw.png',
+  'assets\krungthai-logo.png',
   'js\api.js',
   'js\app.js',
   'index.html'

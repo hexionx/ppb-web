@@ -23507,7 +23507,24 @@
   .pb-thai-inv-brand {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
+  }
+
+  .pb-thai-inv-emblem-img {
+    width: 114px;
+    height: auto;
+    display: block;
+    flex-shrink: 0;
+    object-fit: contain;
+  }
+
+  .pb-thai-inv-bank-logo {
+    width: 30px;
+    height: 30px;
+    display: inline-block;
+    vertical-align: middle;
+    object-fit: contain;
+    flex-shrink: 0;
   }
 
   .pb-thai-inv-doc-title {
@@ -23777,11 +23794,23 @@
   }
 
   .pb-thai-inv-qr-box {
-    display: flex;
+    position: relative;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     background: #FFFFFF;
     padding: 2px;
+  }
+
+  .pb-thai-inv-qr-center-logo {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 52px;
+    height: auto;
+    pointer-events: none;
+    object-fit: contain;
   }
 
   .pb-thai-invoice-paid-stamp {
