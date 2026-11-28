@@ -2821,7 +2821,7 @@
       } else if (action === 'admin.removeFileReference') {
         data = await handleAdminRemoveFileReference(payload, token);
       } else if (action === 'admin.cleanupOrphanFiles') {
-        await requireAdminSession(token);
+        await requireSession(token, ['ADMIN']);
         var fileRows = await sbSelect('files', { select: 'file_id,status', limit: 500 }).catch(function () { return []; });
         var activeRows = (Array.isArray(fileRows) ? fileRows : []).filter(function (r) {
           return String((r && r.status) || 'ACTIVE').toUpperCase() !== 'DELETED';

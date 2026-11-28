@@ -3624,7 +3624,9 @@
           closeBtn.type = 'button';
           closeBtn.className = 'pb-admin-modal-close-btn';
           closeBtn.setAttribute('aria-label', 'Close modal card');
-          closeBtn.textContent = 'Close';
+          closeBtn.innerHTML =
+            '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>' +
+            '<span>Close</span>';
           closeBtn.addEventListener('click', function (evt) {
             evt.preventDefault();
             evt.stopPropagation();

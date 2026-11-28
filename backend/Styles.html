@@ -23277,14 +23277,25 @@
     flex-shrink: 0 !important;
   }
 
-  /* 3. Mobile Hamburger Drawer Uniform Left Icon + Left Text Alignment */
-  .mobile-nav-drawer .mobile-nav-link {
+  /* 3. Mobile Hamburger Drawer Uniform Left Icon + Left Text Alignment (Preserve .hidden!) */
+  .mobile-nav-drawer .mobile-nav-link:not(.hidden) {
     display: flex !important;
     align-items: center !important;
     justify-content: flex-start !important;
     text-align: left !important;
     gap: 10px !important;
     width: 100% !important;
+  }
+
+  .mobile-nav-drawer .mobile-nav-link.hidden {
+    display: none !important;
+  }
+
+  #admin-step8-file-storage-card .btn {
+    align-self: center !important;
+    height: auto !important;
+    min-height: 34px !important;
+    max-height: 42px !important;
   }
 
   /* 4. Calendar Month-Jump Controls, Segmented Slider & Slim Empty Bar */
@@ -23358,7 +23369,33 @@
     overflow: hidden !important;
   }
 
+  .pb-admin-modal-target.is-modal-open::-webkit-scrollbar,
+  .modal-body::-webkit-scrollbar,
+  .pb-modal-body::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .pb-admin-modal-target.is-modal-open::-webkit-scrollbar-track,
+  .modal-body::-webkit-scrollbar-track,
+  .pb-modal-body::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 16px 0;
+  }
+
+  .pb-admin-modal-target.is-modal-open::-webkit-scrollbar-thumb,
+  .modal-body::-webkit-scrollbar-thumb,
+  .pb-modal-body::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.55);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
   .pb-admin-modal-close-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
     padding: 5px 12px !important;
     border-radius: 999px !important;
   }
