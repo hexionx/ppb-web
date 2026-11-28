@@ -2777,7 +2777,7 @@
       style="padding: 16px; background: var(--color-bg-subtle); border: 1px solid var(--color-brand-border); border-radius: var(--radius-md); margin-bottom: 18px;"
     >
       <h3 style="margin: 0 0 12px 0; font-size: 1.1rem; color: var(--color-brand-deep);">
-        Assign Student Tuition Invoice (ใบแจ้งเก็บค่าเรียน)
+        Assign Student Tuition Invoice
       </h3>
 
       <div class="form-grid-2col">
@@ -2789,12 +2789,12 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="input-admin-invoice-student-display">ชื่อ-โรงเรียน (Thai Display on Invoice)</label>
+          <label class="form-label" for="input-admin-invoice-student-display">Student Display Name (On Invoice)</label>
           <input
             type="text"
             class="form-input"
             id="input-admin-invoice-student-display"
-            placeholder="เช่น ตาต้า - วมว. ดรุณสิกขาลัย กรุงเทพฯ"
+            placeholder="e.g. Nickname - School Name (auto-filled if blank)"
             maxlength="180"
           />
         </div>
@@ -2807,18 +2807,18 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="input-admin-invoice-course-name">คอร์สเรียน (Thai Course Line on Invoice)</label>
+          <label class="form-label" for="input-admin-invoice-course-name">Course Line on Invoice</label>
           <input
             type="text"
             class="form-input"
             id="input-admin-invoice-course-name"
-            placeholder="เช่น ชีววิทยา (สสวท.) ม.5 | ตะลุยโจทย์ สอวน."
+            placeholder="Auto-filled from selected course or custom title"
             maxlength="200"
           />
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="input-admin-invoice-no">เลขที่ (Invoice No.) &amp; ปี พ.ศ. (Year BE)</label>
+          <label class="form-label" for="input-admin-invoice-no">Invoice No. &amp; Year (BE)</label>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
             <input
               type="number"
@@ -2845,14 +2845,14 @@
             type="text"
             class="form-input"
             id="input-admin-invoice-label"
-            placeholder="เช่น เก็บค่าเรียนครั้งที่ 6"
+            placeholder="e.g. Tuition Installment #6"
             maxlength="160"
             required
           />
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="input-admin-invoice-due-date">Due Date (วันที่ครบกำหนดชำระ) *</label>
+          <label class="form-label" for="input-admin-invoice-due-date">Due Date *</label>
           <input
             type="date"
             class="form-input"
@@ -2868,7 +2868,7 @@
             type="text"
             class="form-input"
             id="input-admin-invoice-amount-thb"
-            placeholder="Auto-summed from sessions or enter e.g. 1650.00"
+            placeholder="Auto-summed from sessions or e.g. 1650.00"
             maxlength="20"
             required
           />
@@ -2876,12 +2876,12 @@
       </div>
 
       <!-- Itemized Class Sessions Builder (tuition_invoice_items) -->
-      <div style="margin: 10px 0 12px 0; padding: 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px;">
+      <div style="margin: 10px 0 12px 0; padding: 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px;">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
           <div>
-            <strong style="font-size: 0.92rem; color: var(--color-brand-deep);">ตารางคาบเรียน (Itemized Class Sessions &mdash; Optional)</strong>
+            <strong style="font-size: 0.92rem; color: var(--color-brand-deep);">Itemized Class Sessions (Optional)</strong>
             <div style="font-size: 0.78rem; color: var(--color-text-secondary);">
-              Supports decimal hours (1.25, 1.5, 1.75, 2) &times; hourly rate (default 200 THB) and auto-calculates total.
+              Supports decimal hours (1.25, 1.5, 1.75, 2) &times; hourly rate (default 200 THB) and auto-calculates the total.
             </div>
           </div>
           <div style="display: flex; gap: 6px; flex-wrap: wrap;">
@@ -2890,16 +2890,16 @@
           </div>
         </div>
         <div class="table-responsive">
-          <table class="data-table" style="font-size: 0.82rem;">
+          <table class="data-table pb-admin-invoice-items-table" style="font-size: 0.84rem;">
             <thead>
               <tr>
-                <th style="width: 68px;">คาบที่</th>
-                <th>วันที่เรียน (เช่น 24 ต.ค. 2569)</th>
-                <th>เวลาเรียน (เช่น 08.00-09.45 น.)</th>
-                <th>หมายเหตุ</th>
-                <th style="width: 82px;">ชั่วโมง</th>
-                <th style="width: 86px;">บาท/ชม.</th>
-                <th style="width: 96px; text-align: right;">ค่าเรียน</th>
+                <th style="width: 78px; text-align: center;">Session #</th>
+                <th style="min-width: 140px;">Session Date</th>
+                <th style="min-width: 145px;">Class Time</th>
+                <th style="min-width: 120px;">Note</th>
+                <th style="width: 88px; text-align: center;">Hours</th>
+                <th style="width: 96px; text-align: center;">Rate (THB)</th>
+                <th style="width: 98px; text-align: right;">Amount</th>
                 <th style="width: 48px;"></th>
               </tr>
             </thead>

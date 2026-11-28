@@ -23942,3 +23942,56 @@
     box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.38);
     text-align: center;
   }
+
+  /* Clean single emerald focus ring (eliminates dark inner outline clash on form inputs) */
+  .form-input:focus,
+  .form-input:focus-visible,
+  select.form-input:focus,
+  textarea.form-input:focus {
+    outline: none !important;
+    border-color: #10B981 !important;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16) !important;
+  }
+
+  /* Wide modal & unclipped numeric inputs for Assign Student Tuition Invoice (#form-admin-create-invoice) */
+  #view-admin #form-admin-create-invoice.is-modal-open,
+  #view-payments #form-admin-create-invoice.is-modal-open {
+    width: min(96vw, 960px) !important;
+  }
+
+  #form-admin-create-invoice input[type="number"] {
+    -moz-appearance: textfield !important;
+    appearance: textfield !important;
+  }
+
+  #form-admin-create-invoice input[type="number"]::-webkit-outer-spin-button,
+  #form-admin-create-invoice input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none !important;
+    margin: 0 !important;
+  }
+
+  .pb-admin-invoice-items-table th,
+  .pb-admin-invoice-items-table td {
+    padding: 6px 6px !important;
+    vertical-align: middle !important;
+  }
+
+  .pb-admin-invoice-items-table .form-input {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 5px 8px !important;
+    font-size: 0.86rem !important;
+    border-radius: 10px !important;
+    box-sizing: border-box !important;
+  }
+
+  .pb-admin-invoice-items-table input[data-inv-item="sessionNo"],
+  .pb-admin-invoice-items-table input[data-inv-item="hours"],
+  .pb-admin-invoice-items-table input[data-inv-item="hourlyRate"] {
+    text-align: center !important;
+    font-variant-numeric: tabular-nums !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+  }

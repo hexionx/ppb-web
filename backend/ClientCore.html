@@ -19493,10 +19493,12 @@
         tdMeta.appendChild(updDiv);
 
         (function (boundInv) {
+          var actWrap = document.createElement('div');
+          actWrap.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;';
+
           var btnViewInv = document.createElement('button');
           btnViewInv.type = 'button';
           btnViewInv.className = 'btn btn-outline btn-sm';
-          btnViewInv.style.marginTop = '6px';
           setBtnVectorIcon(btnViewInv, 'preview', 'View Invoice', 'Preview & print Thai Tuition Invoice');
           btnViewInv.addEventListener('click', function () {
             openTuitionInvoicePreviewModal(boundInv, boundInv.billingSettings || null, {
@@ -19504,7 +19506,48 @@
               paidAt: boundInv.paidAtUtc || boundInv.paidAtBangkok || ''
             });
           });
-          tdMeta.appendChild(btnViewInv);
+          actWrap.appendChild(btnViewInv);
+
+          var btnDelInv = document.createElement('button');
+          btnDelInv.type = 'button';
+          btnDelInv.className = 'btn btn-danger btn-sm';
+          setBtnVectorIcon(btnDelInv, 'delete', 'Delete', 'Delete assigned tuition invoice');
+          btnDelInv.addEventListener('click', function () {
+            PBConfirmModal.run({
+              badgeText: 'Delete Tuition Invoice',
+              title: 'Delete Assigned Student Invoice?',
+              targetLabel: 'Invoice to Delete',
+              targetDetail:
+                (boundInv.installmentLabel || boundInv.invoiceId) +
+                ' — ' +
+                (boundInv.studentDisplayName || boundInv.studentFullName || boundInv.studentUsername || boundInv.userId) +
+                ' (' +
+                (boundInv.amountThbFormatted || '') +
+                ')',
+              message:
+                'This permanently removes the assigned invoice and its session items from the student’s ledger. Any unverified reservation linked only to this invoice will also be cleared.',
+              confirmText: 'Delete Invoice',
+              loadingText: 'Deleting Invoice...',
+              onConfirm: function () {
+                return rpcCallEnvelope('admin.deleteInvoice', { invoiceId: boundInv.invoiceId }).then(function () {
+                  if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                    PBNotify.toast(
+                      'success',
+                      'Tuition Invoice Deleted',
+                      'Deleted ' + (boundInv.installmentLabel || boundInv.invoiceId) + '.'
+                    );
+                  }
+                  return Promise.all([
+                    loadAdminInvoicesStep10(),
+                    loadAdminPendingPaymentsStep11()
+                  ]);
+                });
+              }
+            });
+          });
+          actWrap.appendChild(btnDelInv);
+
+          tdMeta.appendChild(actWrap);
         })(inv);
 
         tr.appendChild(tdStu);
@@ -20143,23 +20186,60 @@
       return items;
     }
 
+    function syncAdminInvoiceSessionNumbers() {
+      var tbody = document.getElementById('admin-invoice-items-tbody');
+      if (!tbody) return;
+      var trs = tbody.querySelectorAll('tr');
+      if (trs.length === 0) return;
+      var firstInp = trs[0].querySelector('[data-inv-item="sessionNo"]');
+      var baseNo = firstInp && firstInp.dataset.customEdited === '1'
+        ? (parseInt(firstInp.value, 10) || 1)
+        : 1;
+      for (var i = 0; i < trs.length; i++) {
+        var inp = trs[i].querySelector('[data-inv-item="sessionNo"]');
+        if (!inp) continue;
+        if (i === 0 && inp.dataset.customEdited === '1') {
+          baseNo = parseInt(inp.value, 10) || 1;
+        } else if (inp.dataset.customEdited !== '1') {
+          inp.value = String(baseNo + i);
+        } else {
+          baseNo = (parseInt(inp.value, 10) || (baseNo + i)) - i;
+        }
+      }
+    }
+
     function addAdminInvoiceSessionRow(opt_seed) {
       var tbody = document.getElementById('admin-invoice-items-tbody');
       if (!tbody) return;
       var seed = opt_seed && typeof opt_seed === 'object' ? opt_seed : {};
-      var nextNo = seed.sessionNo || (tbody.querySelectorAll('tr').length + 1);
+      var existingTrs = tbody.querySelectorAll('tr');
+      var nextNo = 1;
+      if (seed.sessionNo !== undefined && seed.sessionNo !== null && seed.sessionNo !== '') {
+        nextNo = parseInt(seed.sessionNo, 10) || 1;
+      } else if (existingTrs.length > 0) {
+        var lastInp = existingTrs[existingTrs.length - 1].querySelector('[data-inv-item="sessionNo"]');
+        nextNo = (parseInt(lastInp && lastInp.value, 10) || existingTrs.length) + 1;
+      }
       var tr = document.createElement('tr');
       tr.innerHTML =
-        '<td><input type="number" min="1" class="form-input" data-inv-item="sessionNo" style="padding:4px 6px;font-size:0.8rem;" value="' + String(nextNo) + '" /></td>' +
-        '<td><input type="text" class="form-input" data-inv-item="sessionDate" style="padding:4px 6px;font-size:0.8rem;" placeholder="24 ต.ค. 2569" value="' + escapeHtmlClient(seed.sessionDate || '') + '" /></td>' +
-        '<td><input type="text" class="form-input" data-inv-item="timeRange" style="padding:4px 6px;font-size:0.8rem;" placeholder="08.00-10.00 น." value="' + escapeHtmlClient(seed.timeRange || '08.00-10.00 น.') + '" /></td>' +
-        '<td><input type="text" class="form-input" data-inv-item="note" style="padding:4px 6px;font-size:0.8rem;" placeholder="เช่น เทปเรียน" value="' + escapeHtmlClient(seed.note || '') + '" /></td>' +
-        '<td><input type="number" step="0.25" min="0.25" class="form-input" data-inv-item="hours" style="padding:4px 6px;font-size:0.8rem;" value="' + String(seed.hours !== undefined ? seed.hours : 2) + '" /></td>' +
-        '<td><input type="number" step="10" min="1" class="form-input" data-inv-item="hourlyRate" style="padding:4px 6px;font-size:0.8rem;" value="' + String(seed.hourlyRate !== undefined ? seed.hourlyRate : 200) + '" /></td>' +
-        '<td style="text-align:right;font-weight:700;vertical-align:middle;" data-inv-item="amountDisplay">400.00</td>' +
-        '<td style="text-align:center;"><button type="button" class="btn btn-outline btn-sm" data-inv-item="removeBtn" style="padding:2px 7px;min-height:26px;">&times;</button></td>';
+        '<td><input type="text" inputmode="numeric" class="form-input" data-inv-item="sessionNo" data-custom-edited="' + (seed.sessionNo ? '1' : '0') + '" value="' + String(nextNo) + '" aria-label="Session number" /></td>' +
+        '<td><input type="text" class="form-input" data-inv-item="sessionDate" placeholder="e.g. 24 ต.ค. 2569" value="' + escapeHtmlClient(seed.sessionDate || '') + '" /></td>' +
+        '<td><input type="text" class="form-input" data-inv-item="timeRange" placeholder="e.g. 08.00-10.00 น." value="' + escapeHtmlClient(seed.timeRange || '08.00-10.00 น.') + '" /></td>' +
+        '<td><input type="text" class="form-input" data-inv-item="note" placeholder="Optional (e.g. เทปเรียน)" value="' + escapeHtmlClient(seed.note || '') + '" /></td>' +
+        '<td><input type="text" inputmode="decimal" class="form-input" data-inv-item="hours" value="' + String(seed.hours !== undefined ? seed.hours : 2) + '" aria-label="Session hours" /></td>' +
+        '<td><input type="text" inputmode="decimal" class="form-input" data-inv-item="hourlyRate" value="' + String(seed.hourlyRate !== undefined ? seed.hourlyRate : 200) + '" aria-label="Hourly rate" /></td>' +
+        '<td style="text-align:right;font-weight:700;vertical-align:middle;font-variant-numeric:tabular-nums;" data-inv-item="amountDisplay">400.00</td>' +
+        '<td style="text-align:center;"><button type="button" class="btn btn-outline btn-sm" data-inv-item="removeBtn" style="padding:2px 8px;min-height:30px;" title="Remove session row">&times;</button></td>';
 
-      var inps = tr.querySelectorAll('input');
+      var noInp = tr.querySelector('[data-inv-item="sessionNo"]');
+      if (noInp) {
+        noInp.addEventListener('input', function () {
+          noInp.value = String(noInp.value || '').replace(/[^0-9]/g, '');
+          noInp.dataset.customEdited = noInp.value ? '1' : '0';
+          recalculateAdminInvoiceItemsSum();
+        });
+      }
+      var inps = tr.querySelectorAll('input:not([data-inv-item="sessionNo"])');
       for (var i = 0; i < inps.length; i++) {
         inps[i].addEventListener('input', recalculateAdminInvoiceItemsSum);
       }
@@ -20167,10 +20247,12 @@
       if (rmBtn) {
         rmBtn.addEventListener('click', function () {
           if (tr.parentNode) tr.parentNode.removeChild(tr);
+          syncAdminInvoiceSessionNumbers();
           recalculateAdminInvoiceItemsSum();
         });
       }
       tbody.appendChild(tr);
+      syncAdminInvoiceSessionNumbers();
       recalculateAdminInvoiceItemsSum();
     }
 
@@ -41981,6 +42063,41 @@ var qrcode = (function() {
       if (btnAddInvSession) {
         btnAddInvSession.addEventListener('click', function () {
           addAdminInvoiceSessionRow();
+        });
+      }
+      var selInvStudentAuto = document.getElementById('select-admin-invoice-student');
+      if (selInvStudentAuto) {
+        selInvStudentAuto.addEventListener('change', function () {
+          var dispInp = document.getElementById('input-admin-invoice-student-display');
+          if (!dispInp || (dispInp.value.trim() && dispInp.dataset.autoFilled !== '1')) return;
+          var opt = selInvStudentAuto.options[selInvStudentAuto.selectedIndex];
+          var txt = opt && selInvStudentAuto.value ? String(opt.textContent || '') : '';
+          var m = txt.match(/—\s*([^(]+)/);
+          dispInp.value = m && m[1] ? m[1].trim() : '';
+          dispInp.dataset.autoFilled = '1';
+        });
+      }
+      var inpInvStudentDisp = document.getElementById('input-admin-invoice-student-display');
+      if (inpInvStudentDisp) {
+        inpInvStudentDisp.addEventListener('input', function () {
+          inpInvStudentDisp.dataset.autoFilled = '0';
+        });
+      }
+      var selInvCourseAuto = document.getElementById('select-admin-invoice-course');
+      if (selInvCourseAuto) {
+        selInvCourseAuto.addEventListener('change', function () {
+          var crsInp = document.getElementById('input-admin-invoice-course-name');
+          if (!crsInp || (crsInp.value.trim() && crsInp.dataset.autoFilled !== '1')) return;
+          var opt = selInvCourseAuto.options[selInvCourseAuto.selectedIndex];
+          var txt = opt && selInvCourseAuto.value ? String(opt.textContent || '') : '';
+          crsInp.value = txt.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\([^)]+\)\s*$/, '').trim();
+          crsInp.dataset.autoFilled = '1';
+        });
+      }
+      var inpInvCourseName = document.getElementById('input-admin-invoice-course-name');
+      if (inpInvCourseName) {
+        inpInvCourseName.addEventListener('input', function () {
+          inpInvCourseName.dataset.autoFilled = '0';
         });
       }
       var btnClearInvSessions = document.getElementById('btn-admin-invoice-clear-items');

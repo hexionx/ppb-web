@@ -2077,6 +2077,58 @@
     return listRes;
   }
 
+  async function handleAdminDeleteInvoice(payload, sessionToken) {
+    var ses = await requireSession(sessionToken, ['ADMIN']);
+    var req = payload || {};
+    var invId = cleanSingleLine(req.invoiceId, 64);
+    if (!invId) throw pbError('ERR_VALIDATION_FAILED', 'invoiceId is required.');
+
+    var sb = getSupabase();
+    var existing = throwIfPgErr(
+      await sb.from('invoices').select('*').eq('invoice_id', invId).maybeSingle(),
+      'Lookup invoice for deletion'
+    );
+    if (!existing) {
+      throw pbError('ERR_NOT_FOUND', 'Invoice "' + invId + '" was not found.');
+    }
+
+    // Clean up or detach any payment sessions referencing this invoiceId
+    var payRes = await sb.from('payments').select('*').eq('user_id', existing.user_id);
+    var payRows = (payRes && payRes.data) || [];
+    var nowIso = nowUtcIso();
+    for (var i = 0; i < payRows.length; i++) {
+      var p = payRows[i];
+      var ids = Array.isArray(p.invoice_ids_json) ? p.invoice_ids_json : parseJsonSafe(p.invoice_ids_json, []);
+      if (ids.indexOf(invId) === -1) continue;
+      var remIds = ids.filter(function (x) { return x !== invId; });
+      if (remIds.length === 0) {
+        await sb.from('payments').delete().eq('payment_id', p.payment_id);
+      } else {
+        var nextTot = Math.max(100, Number(p.total_amount_satang || 0) - Number(existing.amount_satang || 0));
+        await sb.from('payments').update({
+          invoice_ids_json: remIds,
+          total_amount_satang: nextTot,
+          updated_at_utc: nowIso
+        }).eq('payment_id', p.payment_id);
+      }
+    }
+
+    throwIfPgErr(
+      await sb.from('invoices').delete().eq('invoice_id', invId),
+      'Delete student invoice'
+    );
+
+    await writeAuditEvent(ses.userId, ses.role, 'ADMIN_INVOICE_DELETED', 'Invoice', invId, {
+      userId: existing.user_id,
+      installmentLabel: existing.installment_label || '',
+      amountSatang: Number(existing.amount_satang || 0)
+    });
+
+    var updated = await handleAdminListInvoices({}, sessionToken);
+    updated.deletedInvoiceId = invId;
+    return updated;
+  }
+
   async function handleAdminListInvoices(payload, sessionToken) {
     await requireSession(sessionToken, ['ADMIN']);
     var sb = getSupabase();
@@ -3140,6 +3192,8 @@
         throw pbError('ERR_IMMUTABLE_RECORD', 'Tuition invoices are accounting records and cannot be edited directly. Reject or cancel and create a corrected invoice instead.');
       } else if (action === 'admin.listInvoices') {
         data = await handleAdminListInvoices(payload, token);
+      } else if (action === 'admin.deleteInvoice') {
+        data = await handleAdminDeleteInvoice(payload, token);
       } else if (action === 'admin.listPendingPayments') {
         data = await handleAdminListPendingPayments(payload, token);
       } else if (action === 'admin.reviewPayment') {
