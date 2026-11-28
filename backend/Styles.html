@@ -21850,23 +21850,18 @@
     text-overflow: ellipsis;
   }
 
-  /* 4. Declutter Table Action Clusters (No Redundant Vector Icons, Balanced Grid) */
-  .pb-table-actions-grid .btn > svg.pb-icon,
-  .pb-users-actions-inline-row .btn > svg.pb-icon {
-    display: none !important;
-  }
-
+  /* 4. Compact Table Action Clusters (Crisp 16px Minimalist Icons + Balanced 2-Column Grid) */
   .pb-table-actions-grid {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 6px !important;
-    min-width: 176px !important;
-    max-width: 228px !important;
+    min-width: 204px !important;
+    max-width: 256px !important;
   }
 
   table[aria-label="Native examination sets"] .pb-table-actions-grid {
-    min-width: 192px !important;
-    max-width: 236px !important;
+    min-width: 224px !important;
+    max-width: 268px !important;
     gap: 6px !important;
   }
 
@@ -21875,14 +21870,14 @@
   table[aria-label="Native examination sets"] .pb-table-actions-grid .btn,
   table[aria-label="Native examination sets"] .pb-table-actions-grid .btn-sm {
     min-height: 32px !important;
-    padding: 5px 10px !important;
-    font-size: 0.77rem !important;
+    padding: 5px 9px !important;
+    font-size: 0.76rem !important;
     font-weight: 700 !important;
     border-radius: 9px !important;
     width: 100% !important;
     justify-content: center !important;
     white-space: nowrap !important;
-    gap: 4px !important;
+    gap: 6px !important;
   }
 
   /* 5. Password Quota Banner & Admin In-App Security Alert Banner */
@@ -21940,5 +21935,1200 @@
     background-color: #FEE2E2 !important;
     color: #991B1B !important;
     border: 1px solid #FCA5A5 !important;
+  }
+
+  /* ==========================================================================
+     UI UPGRADE: 51 MINIMALIST VECTOR ICONS, TACTILE BUTTON MICRO-ANIMATIONS,
+     SLIDING GREEN NAVBAR PILL, 4-COL SECTION CARDS & 2-COL MODERN CALENDAR
+     ========================================================================== */
+
+  /* Fix Screenshot 1: Profile & Admin Header Brand Row vs Action Buttons Collision */
+  .portal-header-brand-row,
+  .pb-profile-brand-row-v2 {
+    display: flex !important;
+    align-items: center !important;
+    gap: 16px !important;
+    flex: 1 1 460px !important;
+    min-width: min(100%, 320px) !important;
+  }
+
+  .portal-header-brand-row > div:last-child,
+  .pb-portal-header-copy-col {
+    flex: 1 1 240px !important;
+    min-width: 0 !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+  }
+
+  .pb-profile-header-actions {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    flex: 0 1 auto !important;
+  }
+
+  /* Fix Screenshot 2: Prevent Flex-Shrink Vertical Clipping Inside Scrollable Modals */
+  .pb-modal-body > *,
+  .pb-exam-inst-body > *,
+  .modal-body > * {
+    flex-shrink: 0 !important;
+  }
+
+  .pb-exam-integrity-policy-box,
+  #exam-inst-integrity-policy-box,
+  #exam-inst-status-notice,
+  .pb-inst-readiness-banner {
+    overflow: visible !important;
+    height: auto !important;
+    min-height: fit-content !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* 1. Unified 24x24 Minimalist SVG Icon System (16px x 16px, stroke 1.85, 8px gap) */
+  .btn,
+  .nav-link,
+  .mobile-nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn svg.pb-icon,
+  .nav-link svg.pb-icon,
+  .mobile-nav-link svg.pb-icon,
+  .section-selector-card .badge svg.pb-icon {
+    width: 16px !important;
+    height: 16px !important;
+    min-width: 16px;
+    min-height: 16px;
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+    transition: transform 240ms cubic-bezier(0.34, 1.45, 0.64, 1), opacity 180ms ease;
+  }
+
+  /* 2. Tactile Button Micro-Animations, Glossy Sheen & Radial Click Ripple */
+  .btn:not(:disabled) {
+    transition:
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 180ms ease,
+      border-color 180ms ease,
+      color 180ms ease;
+  }
+
+  .btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.96) !important;
+  }
+
+  /* Primary Gradient Buttons (#07b6cd -> #0bb7ad -> #0fb887) + Diagonal Glossy Sheen */
+  .btn-primary,
+  .pb-btn-pill-gradient {
+    background: linear-gradient(135deg, #07b6cd 0%, #0bb7ad 50%, #0fb887 100%) !important;
+    color: #FFFFFF !important;
+    border-color: transparent !important;
+    box-shadow: 0 4px 14px -3px rgba(11, 183, 173, 0.36);
+  }
+
+  .btn-primary::before,
+  .pb-btn-pill-gradient::before {
+    content: "";
+    position: absolute;
+    top: -40%;
+    left: -130%;
+    width: 65%;
+    height: 180%;
+    background: linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.34) 50%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    transform: skewX(-22deg);
+    transition: left 560ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .btn-primary:hover:not(:disabled),
+  .pb-btn-pill-gradient:hover:not(:disabled) {
+    box-shadow: 0 10px 24px -5px rgba(7, 182, 205, 0.48), 0 4px 10px -3px rgba(15, 184, 135, 0.34) !important;
+  }
+
+  .btn-primary:hover:not(:disabled)::before,
+  .pb-btn-pill-gradient:hover:not(:disabled)::before {
+    left: 145%;
+  }
+
+  /* Radial Click Ripple */
+  .pb-click-ripple {
+    position: absolute;
+    border-radius: 50%;
+    transform: scale(0);
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.45) 0%, rgba(16, 185, 129, 0.22) 70%, transparent 100%);
+    pointer-events: none;
+    animation: pbBtnRippleExpand 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    z-index: 2;
+  }
+
+  .btn-outline .pb-click-ripple,
+  .btn-secondary .pb-click-ripple,
+  .nav-link .pb-click-ripple {
+    background: radial-gradient(circle, rgba(13, 148, 136, 0.24) 0%, rgba(6, 182, 212, 0.12) 70%, transparent 100%);
+  }
+
+  @keyframes pbBtnRippleExpand {
+    to {
+      transform: scale(3.4);
+      opacity: 0;
+    }
+  }
+
+  /* Bespoke Hover Icon Keyframes */
+  @keyframes pbWiggleWrite {
+    0%, 100% { transform: rotate(0deg) translate(0, 0); }
+    25% { transform: rotate(-11deg) translate(-1px, -1px); }
+    65% { transform: rotate(9deg) translate(1px, 0); }
+  }
+
+  @keyframes pbEyeBlink {
+    0%, 100% { transform: scaleY(1); }
+    45% { transform: scaleY(0.16); }
+    80% { transform: scaleY(1.06); }
+  }
+
+  @keyframes pbFloatUp {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+
+  @keyframes pbDipDown {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(3px); }
+  }
+
+  @keyframes pbTrashShake {
+    0%, 100% { transform: rotate(0deg); }
+    20% { transform: rotate(-12deg); }
+    45% { transform: rotate(10deg); }
+    70% { transform: rotate(-6deg); }
+  }
+
+  @keyframes pbSparkleTwinkle {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    50% { transform: rotate(18deg) scale(1.18); }
+  }
+
+  @keyframes pbBellRing {
+    0%, 100% { transform: rotate(0deg); transform-origin: top center; }
+    20% { transform: rotate(15deg); transform-origin: top center; }
+    45% { transform: rotate(-13deg); transform-origin: top center; }
+    70% { transform: rotate(8deg); transform-origin: top center; }
+  }
+
+  @keyframes pbTimerTick {
+    0%, 100% { transform: rotate(0deg); }
+    35% { transform: rotate(16deg); }
+    70% { transform: rotate(-8deg); }
+  }
+
+  @keyframes pbKeyTurn {
+    0%, 100% { transform: rotate(0deg); }
+    50% { transform: rotate(-26deg) scale(1.06); }
+  }
+
+  @keyframes pbSpin360 {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes pbCheckStrokeDraw {
+    from { stroke-dashoffset: 28; }
+    to { stroke-dashoffset: 0; }
+  }
+
+  @keyframes pbNavIconPop {
+    0% { transform: scale(0.84); }
+    60% { transform: scale(1.18); }
+    100% { transform: scale(1); }
+  }
+
+  .btn[data-pb-anim="wiggle-write"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbWiggleWrite 480ms ease-in-out;
+  }
+  .btn[data-pb-anim="blink"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbEyeBlink 420ms ease-in-out;
+  }
+  .btn[data-pb-anim="float-up"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbFloatUp 540ms ease-in-out infinite;
+  }
+  .btn[data-pb-anim="dip-down"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbDipDown 540ms ease-in-out infinite;
+  }
+  .btn[data-pb-anim="slide-right"]:hover:not(:disabled) svg.pb-icon,
+  .student-course-cta:hover:not(:disabled) svg.pb-icon {
+    transform: translateX(4px);
+  }
+  .btn[data-pb-anim="trash-shake"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbTrashShake 460ms ease-in-out;
+  }
+  .btn[data-pb-anim="sparkle"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbSparkleTwinkle 560ms ease-in-out;
+  }
+  .btn[data-pb-anim="bell-ring"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbBellRing 560ms ease-in-out;
+  }
+  .btn[data-pb-anim="tick"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbTimerTick 480ms ease-in-out;
+  }
+  .btn[data-pb-anim="turn-key"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbKeyTurn 500ms ease-in-out;
+  }
+  .btn[data-pb-anim="refresh-spin"]:hover:not(:disabled) svg.pb-icon {
+    transform: rotate(180deg);
+  }
+  .btn[data-pb-anim="refresh-spin"].is-btn-loading svg.pb-icon,
+  .btn.is-pb-async-progress svg.pb-icon {
+    animation: pbSpin360 720ms linear infinite !important;
+  }
+
+  /* Standout Async Action States (Progress Fill -> Checkmark Draw + Emerald Glow) */
+  .btn.is-pb-async-progress::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: var(--pb-btn-progress, 84%);
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, rgba(16, 185, 129, 0.30) 100%);
+    transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .btn > * {
+    position: relative;
+    z-index: 2;
+  }
+
+  .btn.is-pb-async-success {
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.28), 0 8px 20px -4px rgba(16, 185, 129, 0.42) !important;
+  }
+
+  .btn.is-pb-async-success .pb-check-draw-path {
+    stroke-dasharray: 30;
+    stroke-dashoffset: 30;
+    animation: pbCheckStrokeDraw 350ms ease-out forwards;
+  }
+
+  .btn.is-pb-async-success {
+    animation: pbSuccessRing 650ms ease-out;
+  }
+
+  .pb-spark-dot {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    pointer-events: none;
+    z-index: 4;
+    animation: pbSparkBurst 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes pbSuccessRing {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+    100% { box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); }
+  }
+
+  @keyframes pbSparkBurst {
+    0% { transform: translate(0, 0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--tx, 14px), var(--ty, -14px)) scale(0); opacity: 0; }
+  }
+
+  @keyframes pbSavePulse {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.22) rotate(-6deg); }
+    100% { transform: scale(1); }
+  }
+
+  @keyframes pbChartBounce {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.16) translateY(-1.5px); }
+  }
+
+  @keyframes pbCheckPop {
+    0% { transform: scale(0.85); }
+    55% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+  }
+
+  @keyframes pbScanSweep {
+    0%, 100% { transform: translate(0, 0); }
+    35% { transform: translate(-2px, -1.5px) scale(1.08); }
+    70% { transform: translate(2px, 1px) scale(1.08); }
+  }
+
+  .btn[data-pb-anim="save-pulse"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbSavePulse 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .btn[data-pb-anim="chart-bounce"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbChartBounce 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .btn[data-pb-anim="check-pop"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbCheckPop 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .btn[data-pb-anim="scan-sweep"]:hover:not(:disabled) svg.pb-icon {
+    animation: pbScanSweep 600ms ease-in-out;
+  }
+  .btn[data-pb-anim="funnel"]:hover:not(:disabled) svg.pb-icon {
+    transform: translateY(1.5px) scale(1.08);
+  }
+  .btn[data-pb-anim="copy-pop"]:hover:not(:disabled) svg.pb-icon {
+    transform: translate(-1px, -1px) scale(1.08);
+  }
+  .btn[data-pb-anim="undo"]:hover:not(:disabled) svg.pb-icon {
+    transform: translateX(-2.5px) rotate(-10deg);
+  }
+  .btn[data-pb-anim="grid-tilt"]:hover:not(:disabled) svg.pb-icon {
+    transform: scale(1.12) rotate(3deg);
+  }
+  .btn[data-pb-anim="pop"]:hover:not(:disabled) svg.pb-icon {
+    transform: scale(1.15) translateY(-1px);
+  }
+
+  /* Custom Choose File Pseudo-Button with Verbatim 16px choose-file.svg Icon */
+  input[type="file"].form-input::file-selector-button {
+    padding: 6px 14px 6px 34px !important;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2'/%3E%3C/svg%3E"),
+      linear-gradient(135deg, #07b6cd 0%, #0bb7ad 50%, #0fb887 100%) !important;
+    background-repeat: no-repeat, no-repeat !important;
+    background-position: 11px center, 0 0 !important;
+    background-size: 16px 16px, 100% 100% !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+  }
+
+  /* 3. Main Navigation Bar — Sliding Green Pill Track & Indicator */
+  .pb-nav-pill-track {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px;
+    background: #F1F5F9;
+    border: 1px solid #E2E8F0;
+    border-radius: 9999px;
+    padding: 4px;
+    max-width: 100%;
+  }
+
+  .pb-nav-sliding-pill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    opacity: 0;
+    border-radius: 9999px;
+    background: #ECFDF5;
+    border: 1.5px solid #34D399;
+    box-shadow: 0 3px 12px -2px rgba(16, 185, 129, 0.28);
+    pointer-events: none;
+    z-index: 0;
+    transition:
+      transform 380ms cubic-bezier(0.34, 1.45, 0.64, 1),
+      width 380ms cubic-bezier(0.34, 1.45, 0.64, 1),
+      height 380ms cubic-bezier(0.34, 1.45, 0.64, 1),
+      opacity 180ms ease;
+  }
+
+  .site-header .desktop-nav .pb-nav-pill-track .nav-link,
+  .site-header .desktop-nav .pb-nav-pill-track .nav-link:focus,
+  .site-header .desktop-nav .pb-nav-pill-track .nav-link.is-active,
+  .site-header .desktop-nav .pb-nav-pill-track .nav-link[aria-current="page"] {
+    position: relative;
+    z-index: 1;
+    background: transparent !important;
+    border: 1.5px solid transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    padding: 6px 12px !important;
+    min-height: 34px !important;
+    font-size: 0.85rem !important;
+    color: #334155 !important;
+    gap: 7px !important;
+  }
+
+  .site-header .desktop-nav .pb-nav-pill-track .nav-link:hover {
+    color: #0F766E !important;
+  }
+
+  .site-header .desktop-nav .pb-nav-pill-track .nav-link.is-active,
+  .site-header .desktop-nav .pb-nav-pill-track .nav-link[aria-current="page"] {
+    color: #047857 !important;
+    font-weight: 700 !important;
+  }
+
+  .site-header .desktop-nav .pb-nav-pill-track .nav-link.is-active svg.pb-icon,
+  .site-header .desktop-nav .pb-nav-pill-track .nav-link[aria-current="page"] svg.pb-icon {
+    color: #047857 !important;
+    animation: pbNavIconPop 360ms cubic-bezier(0.34, 1.45, 0.64, 1);
+  }
+
+  .site-header .desktop-nav .pb-nav-pill-track:not(.has-measured-pill) .nav-link.is-active,
+  .site-header .desktop-nav .pb-nav-pill-track:not(.has-measured-pill) .nav-link[aria-current="page"] {
+    background: #ECFDF5 !important;
+    border-color: #34D399 !important;
+  }
+
+  /* 4. Course Section Cards — Single-Row 4-Column Layout & Per-Card Active Gradients */
+  #student-course-section-cards-nav.section-selector-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    margin-top: 10px !important;
+  }
+
+  @media (min-width: 640px) {
+    #student-course-section-cards-nav.section-selector-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      gap: 10px !important;
+    }
+  }
+
+  #student-course-section-cards-nav .section-selector-card {
+    min-width: 0 !important;
+    padding: 10px 12px !important;
+    border-radius: 14px !important;
+    border: 1.5px solid #E2E8F0 !important;
+    background: #FFFFFF !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+    text-align: left !important;
+    height: 100% !important;
+    box-sizing: border-box !important;
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      background 240ms ease,
+      border-color 220ms ease,
+      color 200ms ease !important;
+  }
+
+  #student-course-section-cards-nav .section-selector-card:hover {
+    transform: translateY(-2px);
+  }
+
+  #student-course-section-cards-nav .section-selector-card > .badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    max-width: 100% !important;
+    padding: 3px 8px !important;
+    border-radius: 9999px !important;
+    font-size: 0.68rem !important;
+    font-weight: 800 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    border: none !important;
+  }
+
+  #student-course-section-cards-nav .section-selector-card > .badge > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #student-course-section-cards-nav .section-selector-title {
+    font-size: 0.88rem !important;
+    font-weight: 800 !important;
+    line-height: 1.28 !important;
+    color: #0F172A !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    width: 100%;
+  }
+
+  #student-course-section-cards-nav .section-selector-meta {
+    font-size: 0.74rem !important;
+    line-height: 1.32 !important;
+    color: #64748B !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    margin-top: auto !important;
+    width: 100%;
+  }
+
+  /* Inactive Per-Card Pill Badges */
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="ALL"] > .badge {
+    background: #CCFBF1 !important;
+    color: #0F766E !important;
+  }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="ASSESSMENT"] > .badge,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="SCORES"] > .badge {
+    background: #FEF3C7 !important;
+    color: #92400E !important;
+  }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="READING"] > .badge {
+    background: #E0F2FE !important;
+    color: #0369A1 !important;
+  }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="RECORDING"] > .badge {
+    background: #FFE4E6 !important;
+    color: #BE123C !important;
+  }
+
+  /* Selected Per-Card Adaptive Gradients & White Typography */
+  #student-course-section-cards-nav .section-selector-card.is-selected,
+  #student-course-section-cards-nav .section-selector-card.is-active {
+    border-color: transparent !important;
+    color: #FFFFFF !important;
+  }
+
+  #student-course-section-cards-nav .section-selector-card.is-selected .section-selector-title,
+  #student-course-section-cards-nav .section-selector-card.is-active .section-selector-title {
+    color: #FFFFFF !important;
+  }
+
+  #student-course-section-cards-nav .section-selector-card.is-selected .section-selector-meta,
+  #student-course-section-cards-nav .section-selector-card.is-active .section-selector-meta {
+    color: rgba(255, 255, 255, 0.9) !important;
+  }
+
+  /* All Course Sections -> Teal (#0284a8 -> #0d9488) */
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="ALL"].is-selected,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="ALL"].is-active {
+    background: linear-gradient(135deg, #0284A8 0%, #0D9488 100%) !important;
+    box-shadow: 0 10px 24px -6px rgba(13, 148, 136, 0.44) !important;
+  }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="ALL"].is-selected > .badge,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="ALL"].is-active > .badge {
+    background: #CCFBF1 !important;
+    color: #0F766E !important;
+  }
+
+  /* 1. Course assessment & Scores -> Amber (#d97706 -> #f59e0b) */
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="ASSESSMENT"].is-selected,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="ASSESSMENT"].is-active,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="SCORES"].is-selected,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="SCORES"].is-active {
+    background: linear-gradient(135deg, #D97706 0%, #F59E0B 100%) !important;
+    box-shadow: 0 10px 24px -6px rgba(217, 119, 6, 0.42) !important;
+  }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="ASSESSMENT"].is-selected > .badge,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="ASSESSMENT"].is-active > .badge,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="SCORES"].is-selected > .badge,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="SCORES"].is-active > .badge {
+    background: #FEF3C7 !important;
+    color: #92400E !important;
+  }
+
+  /* 2. Reading material -> Sky-Blue (#0284c7 -> #0ea5e9) */
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="READING"].is-selected,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="READING"].is-active {
+    background: linear-gradient(135deg, #0284C7 0%, #0EA5E9 100%) !important;
+    box-shadow: 0 10px 24px -6px rgba(2, 132, 199, 0.42) !important;
+  }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="READING"].is-selected > .badge,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="READING"].is-active > .badge {
+    background: #E0F2FE !important;
+    color: #0369A1 !important;
+  }
+
+  /* 3. Class recordings -> Rose (#be123c -> #f43f5e) */
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="RECORDING"].is-selected,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="RECORDING"].is-active {
+    background: linear-gradient(135deg, #BE123C 0%, #F43F5E 100%) !important;
+    box-shadow: 0 10px 24px -6px rgba(190, 18, 60, 0.42) !important;
+  }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="RECORDING"].is-selected > .badge,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="RECORDING"].is-active > .badge {
+    background: #FFE4E6 !important;
+    color: #BE123C !important;
+  }
+
+  /* 5. Modern 2-Column Calendar Component Redesign */
+  .pb-mcal-shell {
+    padding: 0 !important;
+    border-radius: 22px !important;
+    border: 1px solid #CBD5E1 !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.08) !important;
+    overflow: hidden;
+  }
+
+  .pb-mcal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 18px 22px;
+    background: linear-gradient(135deg, #F0FDFA 0%, #ECFDF5 55%, #F0F9FF 100%);
+    border-bottom: 1px solid #E2E8F0;
+  }
+
+  .pb-mcal-header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .pb-mcal-icon-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    background: linear-gradient(135deg, #07B6CD 0%, #0FB887 100%);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px -4px rgba(11, 183, 173, 0.4);
+    flex-shrink: 0;
+  }
+
+  .pb-mcal-icon-badge svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .pb-mcal-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .pb-mcal-month-heading {
+    margin: 0 !important;
+    font-size: 1.38rem !important;
+    font-weight: 800 !important;
+    color: #0F172A !important;
+    letter-spacing: -0.015em;
+  }
+
+  .pb-mcal-tz-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #99F6E4;
+    color: #0F766E;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .pb-mcal-subtitle {
+    margin: 2px 0 0 0;
+    font-size: 0.82rem;
+    color: #475569;
+  }
+
+  .pb-mcal-header-right {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .pb-mcal-nav-circles {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .pb-mcal-circle-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #334155;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 180ms ease;
+  }
+
+  .pb-mcal-circle-btn:hover {
+    border-color: #10B981;
+    color: #047857;
+    background: #ECFDF5;
+    transform: translateY(-1px);
+  }
+
+  .pb-mcal-circle-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Spring-Sliding Segmented Toggle (Month | Agenda) */
+  .pb-mcal-seg-track {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 9999px;
+    background: #E2E8F0;
+    border: 1px solid #CBD5E1;
+  }
+
+  .pb-mcal-seg-slider {
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    height: calc(100% - 6px);
+    width: calc(50% - 3px);
+    border-radius: 9999px;
+    background: #ECFDF5;
+    border: 1.5px solid #34D399;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.24);
+    transition: transform 360ms cubic-bezier(0.34, 1.45, 0.64, 1), width 360ms cubic-bezier(0.34, 1.45, 0.64, 1);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .pb-mcal-seg-track[data-active-mode="AGENDA"] .pb-mcal-seg-slider {
+    transform: translateX(100%);
+  }
+
+  .pb-mcal-seg-btn {
+    position: relative;
+    z-index: 1;
+    background: transparent !important;
+    border: none !important;
+    padding: 5px 14px !important;
+    min-height: 28px !important;
+    font-size: 0.8rem !important;
+    font-weight: 700 !important;
+    color: #475569 !important;
+    border-radius: 9999px !important;
+    cursor: pointer;
+    min-width: 68px;
+    justify-content: center;
+  }
+
+  .pb-mcal-seg-btn.is-active {
+    color: #047857 !important;
+  }
+
+  /* Interactive Filter Strip */
+  .pb-mcal-filter-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 22px;
+    background: #F8FAFC;
+    border-bottom: 1px solid #E2E8F0;
+  }
+
+  .pb-mcal-filter-pills {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .pb-mcal-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: 9999px;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 180ms ease;
+  }
+
+  .pb-mcal-filter-pill:hover {
+    border-color: #94A3B8;
+    background: #F1F5F9;
+  }
+
+  .pb-mcal-filter-pill.is-active {
+    background: #ECFDF5;
+    border-color: #34D399;
+    color: #047857;
+    box-shadow: 0 2px 6px rgba(16, 185, 129, 0.14);
+  }
+
+  .pb-mcal-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .pb-mcal-dot.is-course {
+    background: #0284C7;
+  }
+
+  .pb-mcal-dot.is-school {
+    background: #F97316;
+  }
+
+  .pb-mcal-filter-right {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .pb-mcal-day-chip {
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: #E0F2FE;
+    color: #0369A1;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+
+  .pb-mcal-jump-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+  }
+
+  .pb-mcal-select {
+    width: auto !important;
+    padding: 5px 8px !important;
+    font-size: 0.8rem !important;
+    min-height: 32px !important;
+    border-radius: 9px !important;
+  }
+
+  .pb-mcal-loading-bar {
+    margin: 10px 22px 0 22px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: #F0FDFA;
+    border: 1px solid #99F6E4;
+    color: #0F766E;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  /* 2-Column Desktop Calendar Body (8/12 Left + 4/12 Right) */
+  .pb-mcal-body-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 18px 22px 22px 22px;
+  }
+
+  @media (min-width: 1024px) {
+    .pb-mcal-body-grid {
+      grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+      align-items: start;
+    }
+  }
+
+  .pb-mcal-main-col {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Slim 1-Line Inline Amber Empty Notice */
+  .pb-mcal-slim-empty-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    color: #92400E;
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+
+  #view-calendar .calendar-weekday-header-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 6px;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  #view-calendar .calendar-weekday-cell {
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748B;
+    padding: 4px 0;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  #view-calendar .calendar-weekday-cell.is-weekend {
+    color: #0E7490;
+  }
+
+  #view-calendar .calendar-days-grid {
+    display: grid !important;
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  #view-calendar .calendar-day-cell {
+    min-height: 92px;
+    padding: 8px;
+    border-radius: 12px !important;
+    border: 1.5px solid #E2E8F0 !important;
+    background: #FFFFFF !important;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, background-color 160ms ease;
+    min-width: 0;
+  }
+
+  #view-calendar .calendar-day-cell:nth-child(7n + 1),
+  #view-calendar .calendar-day-cell:nth-child(7n) {
+    background: #F8FAFC !important;
+  }
+
+  #view-calendar .calendar-day-cell.is-outside-month {
+    opacity: 0.45;
+    background: #F8FAFC !important;
+    cursor: default;
+  }
+
+  #view-calendar .calendar-day-cell:not(.is-outside-month):hover {
+    border-color: #6EE7B7 !important;
+    box-shadow: 0 4px 12px -4px rgba(16, 185, 129, 0.18);
+  }
+
+  #view-calendar .calendar-day-cell.is-selected-day {
+    border: 2px solid #10B981 !important;
+    background: #F0FDF4 !important;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14) !important;
+  }
+
+  #view-calendar .calendar-day-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2px;
+  }
+
+  #view-calendar .calendar-day-number {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #1E293B;
+  }
+
+  #view-calendar .calendar-day-cell.is-today-bkk .calendar-day-number {
+    background: linear-gradient(135deg, #06B6D4 0%, #10B981 100%) !important;
+    color: #FFFFFF !important;
+    font-weight: 800 !important;
+    box-shadow: 0 3px 10px rgba(16, 185, 129, 0.44) !important;
+  }
+
+  #view-calendar .calendar-event-pill {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 6px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  #view-calendar .calendar-event-pill.is-course-event {
+    background: #E0F2FE !important;
+    color: #0369A1 !important;
+    border: 1px solid #BAE6FD !important;
+  }
+
+  #view-calendar .calendar-event-pill.is-school-wide {
+    background: #FFEDD5 !important;
+    color: #C2410C !important;
+    border: 1px solid #FED7AA !important;
+  }
+
+  /* Right Column (4/12): Modern Day Inspector Panel */
+  .pb-mcal-inspector-col {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .pb-mcal-inspector-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #E2E8F0;
+  }
+
+  .pb-mcal-inspector-eyebrow {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #0D9488;
+  }
+
+  .pb-mcal-inspector-date {
+    margin: 2px 0 0 0 !important;
+    font-size: 1.06rem !important;
+    font-weight: 800 !important;
+    color: #0F172A !important;
+  }
+
+  .pb-mcal-inspector-cnt-badge {
+    padding: 3px 10px;
+    border-radius: 9999px;
+    background: #CCFBF1;
+    color: #0F766E;
+    font-size: 0.74rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .pb-mcal-inspector-cards-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 90px;
+  }
+
+  .pb-mcal-insp-card {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-left: 4px solid #0284C7;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .pb-mcal-insp-card.is-school-wide {
+    border-left-color: #F97316;
+  }
+
+  .pb-mcal-insp-empty {
+    padding: 18px 14px;
+    border-radius: 12px;
+    border: 1.5px dashed #CBD5E1;
+    background: #FFFFFF;
+    text-align: center;
+    color: #64748B;
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
+
+  .pb-mcal-inspector-stats-footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .pb-mcal-stat-mini-card {
+    padding: 9px 10px;
+    border-radius: 11px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .pb-mcal-stat-mini-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #64748B;
+  }
+
+  .pb-mcal-stat-mini-val {
+    font-size: 1.12rem;
+    font-weight: 800;
+    color: #0F172A;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 640px) {
+    #view-calendar .calendar-day-cell {
+      min-height: 68px;
+      padding: 5px;
+    }
+    .pb-mcal-header,
+    .pb-mcal-filter-strip,
+    .pb-mcal-body-grid {
+      padding-left: 14px;
+      padding-right: 14px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn,
+    .btn::before,
+    .btn svg.pb-icon,
+    .pb-nav-sliding-pill,
+    .pb-mcal-seg-slider,
+    .section-selector-card {
+      animation: none !important;
+      transition: none !important;
+    }
+    .pb-click-ripple {
+      display: none !important;
+    }
   }
 </style>

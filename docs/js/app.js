@@ -6489,17 +6489,32 @@
         btn.disabled = true;
         btn.setAttribute('aria-busy', 'true');
         btn.classList.add('is-btn-loading');
+        var uiEng = typeof window !== 'undefined' && window.PBUiUpgradeEngine ? window.PBUiUpgradeEngine : null;
+        var hasStandoutSpec = Boolean(uiEng && typeof uiEng.hasStandoutSpec === 'function' && uiEng.hasStandoutSpec(btn));
+        if (hasStandoutSpec) {
+          uiEng.beginAsyncProgress(btn);
+        }
 
+        var didReject = false;
         Promise.resolve()
           .then(function () {
             return asyncHandlerFn(evt);
           })
-          .catch(function () {})
+          .catch(function () {
+            didReject = true;
+          })
           .then(function () {
             isRunning = false;
             btn.disabled = false;
             btn.removeAttribute('aria-busy');
             btn.classList.remove('is-btn-loading');
+            if (hasStandoutSpec) {
+              if (!didReject) {
+                uiEng.completeAsyncSuccess(btn);
+              } else {
+                uiEng.abortAsyncError(btn);
+              }
+            }
           });
       });
     }
@@ -6930,49 +6945,162 @@
      * Renders crisp inline SVG icons alongside concise button labels.
      */
     var PB_VECTOR_ICON_PATHS = {
-      edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>',
-      delete: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>',
-      trash: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>',
-      preview: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>',
-      duplicate: '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>',
-      copy: '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>',
-      'file-text': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>',
-      download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>',
-      lock: '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>',
-      refresh: '<polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>',
-      up: '<polyline points="18 15 12 9 6 15"></polyline>',
-      down: '<polyline points="6 9 12 15 18 9"></polyline>',
-      archive: '<polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line>',
-      restore: '<polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>',
-      add: '<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>',
-      key: '<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>',
-      check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
-      x: '<circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>',
-      users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
-      chart: '<line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line>',
-      layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline>',
-      play: '<polygon points="5 3 19 12 5 21 5 3"></polygon>'
+      /* === 51 Official Minimalist 24x24 SVGs (button_vector_icons.zip verbatim) === */
+      'about-us': '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+      'admin-dashboard': '<rect width="7" height="9" x="3" y="3" rx="1.5"/><rect width="7" height="5" x="14" y="3" rx="1.5"/><rect width="7" height="9" x="14" y="12" rx="1.5"/><rect width="7" height="5" x="3" y="16" rx="1.5"/>',
+      'all-sections': '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+      'analytics': '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+      'apply': '<path d="M20 6 9 17l-5-5"/>',
+      'assign': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/>',
+      'change-password': '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r="1.25"/>',
+      'choose-file': '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+      'class-recordings': '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+      'contact': '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+      'copy': '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+      'course-assessment': '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+      'delete': '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+      'edit': '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
+      'export-pdf': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>',
+      'filter': '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
+      'got-it-continue': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+      'go-to-month': '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+      'home': '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+      'homepage-cms': '<rect width="18" height="7" x="3" y="3" rx="1"/><rect width="9" height="7" x="3" y="14" rx="1"/><rect width="5" height="7" x="16" y="14" rx="1"/>',
+      'inspect-grade': '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+      'instructor': '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+      'load-samples': '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="m15 13-3 3-3-3"/>',
+      'mark-all-read': '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+      'new-question': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 12v6"/>',
+      'open-course': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+      'open-examination': '<path d="M12 21V7"/><path d="m16 12 2 2 4-4"/><path d="M22 6V4a1 1 0 0 0-1-1h-5a4 4 0 0 0-4 4 4 4 0 0 0-4-4H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6a1 1 0 0 0 1-1v-1.3"/>',
+      'preview': '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+      'publication-analytics': '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m7 14 4-4 3 3 5-5"/><path d="M16 8h3v3"/>',
+      'reading-material': '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+      'refresh-list': '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+      'refresh-profile': '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+      'refresh-queue': '<path d="M21 6H3"/><path d="M7 12H3"/><path d="M7 18H3"/><path d="M12 18a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L11 14"/><path d="M11 10v4h4"/>',
+      'refresh-requests': '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+      'reload-question-bank': '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+      'reload-settings': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+      'remind-later': '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+      'remove-files': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m14.5 12.5-5 5"/><path d="m9.5 12.5 5 5"/>',
+      'report-absence': '<path d="M8 2v4"/><path d="M16 2v4"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/><path d="M3 10h18"/><path d="m17 22 5-5"/><path d="m17 17 5 5"/>',
+      'republish': '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+      'reset': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+      'reset-default': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+      'revert-to-draft': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
+      'save-draft': '<path d="M12.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v9.5"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M13.378 15.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
+      'save-settings': '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+      'scan-files': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><circle cx="11.5" cy="14.5" r="2.5"/><path d="M13.3 16.3 15 18"/>',
+      'shared-passage': '<path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"/><line x1="16" x2="22" y1="5" y2="5"/><line x1="19" x2="19" y1="2" y2="8"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+      'timer-sweep': '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+      'upload-logo': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+      'view-past-result': '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
+      'whats-new': '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/>',
+
+      /* === Compatible Aliases === */
+      trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+      duplicate: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+      'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>',
+      download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+      lock: '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+      refresh: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+      up: '<polyline points="18 15 12 9 6 15"/>',
+      down: '<polyline points="6 9 12 15 18 9"/>',
+      archive: '<polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/>',
+      restore: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+      add: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+      key: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r="1.25"/>',
+      check: '<path d="M20 6 9 17l-5-5"/>',
+      x: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
+      users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/>',
+      chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+      layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+      play: '<polygon points="5 3 19 12 5 21 5 3"/>'
     };
 
-    function setBtnVectorIcon(btn, iconName, labelText, opt_tooltip) {
+    var PB_ICON_ANIM_BY_KEY = {
+      edit: 'wiggle-write',
+      'save-draft': 'wiggle-write',
+      preview: 'blink',
+      'upload-logo': 'float-up',
+      'choose-file': 'float-up',
+      'export-pdf': 'dip-down',
+      'load-samples': 'dip-down',
+      download: 'dip-down',
+      'open-course': 'slide-right',
+      delete: 'trash-shake',
+      trash: 'trash-shake',
+      'remove-files': 'trash-shake',
+      'whats-new': 'sparkle',
+      'remind-later': 'bell-ring',
+      'timer-sweep': 'tick',
+      'change-password': 'turn-key',
+      key: 'turn-key',
+      republish: 'refresh-spin',
+      'refresh-profile': 'refresh-spin',
+      'refresh-requests': 'refresh-spin',
+      'refresh-list': 'refresh-spin',
+      'reload-question-bank': 'refresh-spin',
+      'refresh-queue': 'refresh-spin',
+      'reload-settings': 'refresh-spin',
+      reset: 'refresh-spin',
+      'reset-default': 'refresh-spin',
+      refresh: 'refresh-spin',
+      restore: 'refresh-spin',
+      'revert-to-draft': 'undo',
+      'save-settings': 'save-pulse',
+      'scan-files': 'scan-sweep',
+      analytics: 'chart-bounce',
+      chart: 'chart-bounce',
+      'publication-analytics': 'chart-bounce',
+      filter: 'funnel',
+      copy: 'copy-pop',
+      duplicate: 'copy-pop',
+      apply: 'check-pop',
+      check: 'check-pop',
+      'got-it-continue': 'check-pop',
+      'mark-all-read': 'check-pop',
+      'admin-dashboard': 'grid-tilt',
+      'homepage-cms': 'grid-tilt'
+    };
+
+    function buildMinimalistSvgHtml(iconName) {
+      var svgInner = iconName && PB_VECTOR_ICON_PATHS[iconName] ? PB_VECTOR_ICON_PATHS[iconName] : '';
+      if (!svgInner) return '';
+      return (
+        '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+        svgInner +
+        '</svg>'
+      );
+    }
+
+    function setBtnVectorIcon(btn, iconName, labelText, opt_tooltip, opt_placement) {
       if (!btn) return;
       btn.classList.add('pb-vec-icon-btn');
+      if (iconName) {
+        btn.setAttribute('data-pb-icon', String(iconName));
+        if (PB_ICON_ANIM_BY_KEY[iconName]) {
+          btn.setAttribute('data-pb-anim', PB_ICON_ANIM_BY_KEY[iconName]);
+        }
+      }
       if (opt_tooltip) {
         btn.title = String(opt_tooltip);
         btn.setAttribute('aria-label', String(opt_tooltip));
       } else if (labelText) {
         btn.title = String(labelText);
       }
-      var svgInner = iconName && PB_VECTOR_ICON_PATHS[iconName] ? PB_VECTOR_ICON_PATHS[iconName] : '';
+      var svgHtml = buildMinimalistSvgHtml(iconName);
       var safeLabel = String(labelText || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
-      btn.innerHTML =
-        (svgInner
-          ? '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" aria-hidden="true">' + svgInner + '</svg>'
-          : '') +
-        (safeLabel ? '<span>' + safeLabel + '</span>' : '');
+      var labelHtml = safeLabel ? '<span class="pb-btn-label">' + safeLabel + '</span>' : '';
+      if (opt_placement === 'right') {
+        btn.innerHTML = labelHtml + svgHtml;
+      } else {
+        btn.innerHTML = svgHtml + labelHtml;
+      }
     }
 
     function setLoginModalSkeletonState(isActive, opt_statusText, opt_badgeText, opt_stageNum) {
@@ -9923,12 +10051,18 @@
 
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Saving...';
+        if (window.PBUiUpgradeEngine && typeof window.PBUiUpgradeEngine.beginAsyncProgress === 'function') {
+          window.PBUiUpgradeEngine.beginAsyncProgress(submitBtn, 'Saving...');
+        } else {
+          submitBtn.textContent = 'Saving...';
+        }
       }
-      setText('admin-settings-status', 'Validating and saving settings to Google Sheets...');
+      setText('admin-settings-status', 'Validating and saving settings...');
 
+      var saveSucceeded = false;
       return rpcCallEnvelope('admin.updateSettings', payload)
         .then(function (envelope) {
+          saveSucceeded = true;
           var resData = envelope.data || {};
           currentAdminSettingsVersions = resData.versions || currentAdminSettingsVersions;
           setAdminSettingsAlert(
@@ -9964,7 +10098,13 @@
         .then(function () {
           if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.textContent = 'Save All School Settings';
+            if (window.PBUiUpgradeEngine && saveSucceeded && typeof window.PBUiUpgradeEngine.completeAsyncSuccess === 'function') {
+              window.PBUiUpgradeEngine.completeAsyncSuccess(submitBtn, 'Saved!');
+            } else if (window.PBUiUpgradeEngine && typeof window.PBUiUpgradeEngine.abortAsyncError === 'function') {
+              window.PBUiUpgradeEngine.abortAsyncError(submitBtn);
+            } else {
+              setBtnVectorIcon(submitBtn, 'save-settings', 'Save All School Settings');
+            }
           }
         });
     }
@@ -18346,20 +18486,33 @@
           return 'badge badge-ok';
         }
 
+        function getSectionToneIconName(toneKey) {
+          if (toneKey === 'ALL') return 'all-sections';
+          if (toneKey === 'ASSESSMENT' || toneKey === 'SCORES') return 'course-assessment';
+          if (toneKey === 'READING') return 'reading-material';
+          if (toneKey === 'RECORDING') return 'class-recordings';
+          return 'all-sections';
+        }
+
         function createSectionSelectorCard(filterVal, badgeText, titleText, metaText, opt_toneKey) {
           var toneKey = String(opt_toneKey || filterVal || 'CUSTOM').toUpperCase();
           var btn = document.createElement('button');
           btn.type = 'button';
           var isSelected = activeStudentSectionFilter === filterVal;
           btn.className =
-            'section-selector-card' + (isSelected ? ' is-active' : '');
+            'section-selector-card section-card' + (isSelected ? ' is-active is-selected' : '');
           btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
           btn.setAttribute('data-section-card-filter', filterVal);
           btn.setAttribute('data-category-tone', toneKey);
 
           var topBadge = document.createElement('span');
           topBadge.className = getSectionToneBadgeClass(toneKey, isSelected);
-          topBadge.textContent = badgeText;
+          var badgeSvg = buildMinimalistSvgHtml(getSectionToneIconName(toneKey));
+          var safeBadgeTxt = String(badgeText || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+          topBadge.innerHTML = badgeSvg + '<span>' + safeBadgeTxt + '</span>';
           btn.appendChild(topBadge);
 
           var ttl = document.createElement('div');
@@ -23243,6 +23396,125 @@ var qrcode = (function() {
       });
     }
 
+    var currentCalendarScopeFilter = 'ALL';
+
+    function matchesCalendarScopeFilter(ev) {
+      if (!ev) return false;
+      if (!currentCalendarScopeFilter || currentCalendarScopeFilter === 'ALL') return true;
+      var sc = String(ev.visibilityScope || 'COURSE').toUpperCase();
+      return sc === currentCalendarScopeFilter;
+    }
+
+    function formatFullInspectorDateBkk(ymdStr) {
+      var raw = String(ymdStr || '').trim();
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+      if (!m) return raw || 'Selected Date';
+      var dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+      var wdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return wdays[dt.getUTCDay()] + ', ' + String(Number(m[3])) + ' ' + months[Number(m[2]) - 1] + ' ' + m[1];
+    }
+
+    function renderModernCalendarDayInspector(bundle, opt_dateKey) {
+      var d = bundle || currentCalendarBundleStep13 || {};
+      var r = d.range || {};
+      var allEvents = Array.isArray(d.events) ? d.events : [];
+      var courseCnt = 0;
+      var schoolCnt = 0;
+      for (var c = 0; c < allEvents.length; c++) {
+        if (allEvents[c].visibilityScope === 'SCHOOL_WIDE') schoolCnt += 1;
+        else courseCnt += 1;
+      }
+      setText('cal-stat-course-count', String(courseCnt));
+      setText('cal-stat-school-count', String(schoolCnt));
+
+      var todayBkk = getCurrentBangkokDateYmdStep13();
+      var monthPrefix = String(r.monthKey || currentCalendarMonthKeyStep13 || todayBkk.slice(0, 7));
+      var targetDate = String(opt_dateKey || currentCalendarSelectedDayFilterStep13 || currentInspectedCalendarDateBkk || '').trim();
+      if (!targetDate || targetDate.indexOf(monthPrefix + '-') !== 0) {
+        if (todayBkk.indexOf(monthPrefix + '-') === 0) {
+          targetDate = todayBkk;
+        } else if (allEvents.length > 0 && allEvents[0].startDateBkk && allEvents[0].startDateBkk.indexOf(monthPrefix + '-') === 0) {
+          targetDate = allEvents[0].startDateBkk;
+        } else {
+          targetDate = monthPrefix + '-01';
+        }
+      }
+      currentInspectedCalendarDateBkk = targetDate;
+
+      setText('cal-inspector-selected-date-label', formatFullInspectorDateBkk(targetDate));
+      var rawDayEvents = (d.eventsByDateBkk && Array.isArray(d.eventsByDateBkk[targetDate])) ? d.eventsByDateBkk[targetDate] : [];
+      var dayEvents = rawDayEvents.filter(matchesCalendarScopeFilter);
+      setText('cal-inspector-count-badge', String(dayEvents.length) + (dayEvents.length === 1 ? ' Event' : ' Events'));
+
+      var host = document.getElementById('cal-inspector-cards-host');
+      if (!host) return;
+      clearChildren(host);
+
+      if (dayEvents.length === 0) {
+        var emptyBox = document.createElement('div');
+        emptyBox.className = 'pb-mcal-insp-empty';
+        emptyBox.textContent = 'No scheduled classes or school events on ' + formatUnambiguousDateBkk(targetDate) + '.';
+        host.appendChild(emptyBox);
+        return;
+      }
+
+      var isAdminViewer = Boolean(
+        (d && d.viewerRole === 'ADMIN') ||
+        (currentSessionMeta && currentSessionMeta.user && currentSessionMeta.user.role === 'ADMIN')
+      );
+
+      for (var i = 0; i < dayEvents.length; i++) {
+        (function (ev) {
+          var isSchool = ev.visibilityScope === 'SCHOOL_WIDE';
+          var card = document.createElement('div');
+          card.className = 'pb-mcal-insp-card' + (isSchool ? ' is-school-wide' : '');
+
+          var top = document.createElement('div');
+          top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;';
+
+          var pill = document.createElement('span');
+          pill.className = 'badge ' + (isSchool ? 'badge-warning' : 'badge-ok');
+          pill.style.fontSize = '0.68rem';
+          pill.textContent = isSchool ? 'School-Wide Event' : (ev.scopeBadgeLabel || ev.courseCode || 'Course Class');
+          top.appendChild(pill);
+
+          var tm = document.createElement('span');
+          tm.style.cssText = 'font-size:0.74rem;font-weight:700;color:#475569;';
+          tm.textContent = ev.timeLabelBkk || ev.dayTimeLabelBkk || (ev.isAllDay ? 'All-day' : 'Scheduled');
+          top.appendChild(tm);
+          card.appendChild(top);
+
+          var ttl = document.createElement('div');
+          ttl.style.cssText = 'font-size:0.88rem;font-weight:800;color:#0F172A;line-height:1.32;';
+          ttl.textContent = ev.title || 'Scheduled Session';
+          card.appendChild(ttl);
+
+          var locRow = document.createElement('div');
+          locRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;';
+          var loc = document.createElement('span');
+          loc.style.cssText = 'font-size:0.75rem;color:#64748B;';
+          loc.textContent = ev.location || 'Online Classroom';
+          locRow.appendChild(loc);
+
+          if (isAdminViewer) {
+            var delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-outline btn-sm pb-btn-danger-outline';
+            delBtn.style.cssText = 'padding:2px 8px;min-height:24px;font-size:0.7rem;';
+            setBtnVectorIcon(delBtn, 'delete', 'Delete', 'Delete calendar event');
+            delBtn.addEventListener('click', function (evt) {
+              evt.stopPropagation();
+              handleAdminDeleteCalendarEventStep13(ev.eventId, ev.title, delBtn, card, targetDate);
+            });
+            locRow.appendChild(delBtn);
+          }
+          card.appendChild(locRow);
+          host.appendChild(card);
+        })(dayEvents[i]);
+      }
+    }
+
     function renderClassCalendarAccessibleEventListStep13(bundle, opt_dayFilterYmd) {
       var listEl = document.getElementById('calendar-accessible-event-list');
       var emptyBox = document.getElementById('calendar-empty-state');
@@ -23258,14 +23530,16 @@ var qrcode = (function() {
 
       if (filterBadge) {
         filterBadge.textContent = dayFilter
-          ? 'Filtered to Day: ' + dayFilter + ' (Asia/Bangkok)'
-          : 'Showing: All Days in ' + ((bundle.range && bundle.range.monthDisplayName) || 'Month');
+          ? 'Day: ' + formatUnambiguousDateBkk(dayFilter)
+          : 'All Days';
+        filterBadge.classList.toggle('hidden', !dayFilter);
       }
       if (clearFilterBtn) {
         clearFilterBtn.classList.toggle('hidden', !dayFilter);
       }
 
-      var allEvents = Array.isArray(bundle.events) ? bundle.events : [];
+      var allEventsRaw = Array.isArray(bundle.events) ? bundle.events : [];
+      var allEvents = allEventsRaw.filter(matchesCalendarScopeFilter);
       var filteredEvents = [];
 
       if (!dayFilter) {
@@ -23287,7 +23561,7 @@ var qrcode = (function() {
         'calendar-list-count-label',
         String(filteredEvents.length) +
           (filteredEvents.length === 1 ? ' event' : ' events') +
-          (dayFilter ? ' on ' + dayFilter : '')
+          (dayFilter ? ' on ' + formatUnambiguousDateBkk(dayFilter) : '')
       );
 
       clearChildren(listEl);
@@ -23295,10 +23569,12 @@ var qrcode = (function() {
       if (emptyBox) {
         setText(
           'calendar-empty-month-label',
-          dayFilter || ((bundle.range && bundle.range.monthDisplayName) || 'This Month')
+          (bundle.range && bundle.range.monthDisplayName) || 'this month'
         );
         emptyBox.classList.toggle('hidden', allEvents.length > 0);
       }
+
+      renderModernCalendarDayInspector(bundle, dayFilter || currentInspectedCalendarDateBkk);
 
       if (filteredEvents.length === 0) {
         var noneCard = document.createElement('div');
@@ -23517,7 +23793,7 @@ var qrcode = (function() {
           delInspBtn.classList.add('hidden');
         }
       }
-      panel.classList.remove('hidden');
+      renderModernCalendarDayInspector(currentCalendarBundleStep13, dateKey);
     }
 
     function setCalendarLayoutMode(mode) {
@@ -23525,8 +23801,14 @@ var qrcode = (function() {
       currentCalendarLayoutMode = nextMode;
       var mBtn = document.getElementById('btn-calendar-view-month');
       var aBtn = document.getElementById('btn-calendar-view-agenda');
-      var gridCard = document.getElementById('calendar-grid-section');
-      var gridWrap = gridCard ? gridCard.querySelector('.calendar-month-grid-wrapper') : null;
+      var segTrack = document.getElementById('pb-mcal-seg-track');
+      var gridWrap = document.getElementById('calendar-month-grid-wrap') ||
+        (document.getElementById('calendar-grid-section') && document.getElementById('calendar-grid-section').querySelector('.calendar-month-grid-wrapper'));
+      var agendaWrap = document.getElementById('calendar-list-section');
+
+      if (segTrack) {
+        segTrack.setAttribute('data-active-mode', nextMode);
+      }
       if (mBtn) {
         mBtn.classList.toggle('is-active', nextMode === 'MONTH');
         mBtn.setAttribute('aria-pressed', nextMode === 'MONTH' ? 'true' : 'false');
@@ -23537,6 +23819,9 @@ var qrcode = (function() {
       }
       if (gridWrap) {
         gridWrap.classList.toggle('hidden', nextMode === 'AGENDA');
+      }
+      if (agendaWrap) {
+        agendaWrap.classList.toggle('hidden', nextMode !== 'AGENDA');
       }
     }
 
@@ -23580,9 +23865,10 @@ var qrcode = (function() {
         (function (dNum) {
           var ddStr = dNum < 10 ? '0' + String(dNum) : String(dNum);
           var dateKey = r.monthKey + '-' + ddStr;
-          var dayEvents = Array.isArray(eventsByDate[dateKey])
+          var dayEventsRaw = Array.isArray(eventsByDate[dateKey])
             ? eventsByDate[dateKey]
             : [];
+          var dayEvents = dayEventsRaw.filter(matchesCalendarScopeFilter);
 
           var cell = document.createElement('div');
           cell.className =
@@ -26323,40 +26609,65 @@ var qrcode = (function() {
       btnEl.disabled = true;
       btnEl.classList.add('is-btn-loading');
       btnEl.setAttribute('aria-busy', 'true');
+
+      var isStandoutAsync = /^(Uploading|Saving|Preparing PDF|Exporting|Scanning)/i.test(String(busyLabel || ''));
+      if (isStandoutAsync) {
+        btnEl.classList.add('is-pb-async-progress');
+        btnEl.style.setProperty('--pb-btn-progress', '86%');
+      }
       if (busyLabel) {
-        btnEl.textContent = busyLabel;
+        var existingSvg = btnEl.querySelector('svg.pb-icon');
+        var svgClone = existingSvg ? existingSvg.cloneNode(true) : null;
+        while (btnEl.firstChild) btnEl.removeChild(btnEl.firstChild);
+        if (svgClone) btnEl.appendChild(svgClone);
+        var busySpan = document.createElement('span');
+        busySpan.className = 'pb-btn-label';
+        busySpan.textContent = busyLabel;
+        btnEl.appendChild(busySpan);
       }
       var restored = false;
-      function restore() {
+      function restoreImmediate() {
         if (restored) return;
         restored = true;
-        if (btnEl._pbLoadingRestore === restore) {
+        if (btnEl._pbLoadingRestore === restoreImmediate) {
           delete btnEl._pbLoadingRestore;
         }
         if (btnEl.dataset) delete btnEl.dataset.pbBusy;
         btnEl.disabled = origDisabled;
-        btnEl.classList.remove('is-btn-loading');
+        btnEl.classList.remove('is-btn-loading', 'is-pb-async-progress', 'is-pb-async-success');
+        btnEl.style.removeProperty('--pb-btn-progress');
         btnEl.removeAttribute('aria-busy');
         if (busyLabel) {
           while (btnEl.firstChild) btnEl.removeChild(btnEl.firstChild);
           btnEl.appendChild(savedFragment.cloneNode(true));
         }
       }
-      btnEl._pbLoadingRestore = restore;
+      btnEl._pbLoadingRestore = restoreImmediate;
       var p;
       try {
         p = Promise.resolve().then(promiseFactory);
       } catch (syncErr) {
-        restore();
+        restoreImmediate();
         return Promise.reject(syncErr);
       }
       return p.then(
         function (res) {
-          restore();
+          if (isStandoutAsync && typeof window !== 'undefined' && window.PBUiUpgradeEngine && typeof window.PBUiUpgradeEngine.flashRestoredSuccess === 'function') {
+            var doneText = /^Uploading/i.test(busyLabel)
+              ? 'Uploaded!'
+              : /PDF/i.test(busyLabel)
+              ? 'PDF Ready!'
+              : /^Scanning/i.test(busyLabel)
+              ? 'Scan Complete!'
+              : 'Saved!';
+            window.PBUiUpgradeEngine.flashRestoredSuccess(btnEl, doneText, restoreImmediate);
+          } else {
+            restoreImmediate();
+          }
           return res;
         },
         function (err) {
-          restore();
+          restoreImmediate();
           throw err;
         }
       );
@@ -29317,7 +29628,7 @@ var qrcode = (function() {
           var editBtn = document.createElement('button');
           editBtn.type = 'button';
           editBtn.className = 'btn btn-secondary btn-sm';
-          setBtnVectorIcon(editBtn, '', 'Edit', 'Edit exam in Form Builder');
+          setBtnVectorIcon(editBtn, 'edit', 'Edit', 'Edit exam in Form Builder');
           editBtn.addEventListener('click', function () {
             if (typeof openFormsExamBuilderWithExam === 'function') {
               openFormsExamBuilderWithExam(ex);
@@ -29346,7 +29657,7 @@ var qrcode = (function() {
           pubBtn.className = 'btn btn-primary btn-sm';
           setBtnVectorIcon(
             pubBtn,
-            'check',
+            'republish',
             ex.status === 'PUBLISHED' ? 'Republish' : 'Publish',
             ex.status === 'PUBLISHED' ? 'Republish exam set' : 'Publish exam set'
           );
@@ -29431,7 +29742,7 @@ var qrcode = (function() {
           var copyExamBtn = document.createElement('button');
           copyExamBtn.type = 'button';
           copyExamBtn.className = 'btn btn-outline btn-sm pb-btn-duplicate-exam-row';
-          setBtnVectorIcon(copyExamBtn, '', 'Copy', 'Duplicate entire exam, header only, or specific sections');
+          setBtnVectorIcon(copyExamBtn, 'copy', 'Copy', 'Duplicate entire exam, header only, or specific sections');
           copyExamBtn.addEventListener('click', function () {
             openAdminDuplicateExamModal(ex);
           });
@@ -29440,7 +29751,7 @@ var qrcode = (function() {
           var pdfBtn = document.createElement('button');
           pdfBtn.type = 'button';
           pdfBtn.className = 'btn btn-outline btn-sm pb-btn-export-pdf-row';
-          setBtnVectorIcon(pdfBtn, '', 'Export PDF', 'Export exam as printable A4 PDF (A-Level / POSN)');
+          setBtnVectorIcon(pdfBtn, 'export-pdf', 'Export PDF', 'Export exam as printable A4 PDF (A-Level / POSN)');
           pdfBtn.addEventListener('click', function () {
             openAdminExamPdfExportModal(ex);
           });
@@ -29856,10 +30167,18 @@ var qrcode = (function() {
               : 'Start Practice Quiz'
             : exam.primaryActionLabel || 'View Instructions & Start';
 
-          actBtn.textContent =
+          var actLabel =
             exam.primaryActionType === 'VIEW_RESULT' && exam.canViewPublishedResult
-              ? 'Review Score & Answer Key'
-              : defaultCta;
+              ? 'View Past Result'
+              : defaultCta || 'Open Examination';
+          setBtnVectorIcon(
+            actBtn,
+            exam.primaryActionType === 'VIEW_RESULT' && exam.canViewPublishedResult
+              ? 'view-past-result'
+              : 'open-examination',
+            actLabel,
+            actLabel
+          );
 
           actBtn.addEventListener('click', function () {
             runButtonWithLoadingState(actBtn, 'Loading...', function () {
@@ -29880,7 +30199,7 @@ var qrcode = (function() {
             var revBtn = document.createElement('button');
             revBtn.type = 'button';
             revBtn.className = 'btn btn-outline btn-sm';
-            revBtn.textContent = 'View Past Result';
+            setBtnVectorIcon(revBtn, 'view-past-result', 'View Past Result', 'View Past Result');
             revBtn.addEventListener('click', function () {
               runButtonWithLoadingState(revBtn, 'Opening...', function () {
                 return openStudentPublishedExamResultModalPhase7(exam.examSetId, '');
@@ -36483,10 +36802,11 @@ var qrcode = (function() {
             att.gradingStatus === 'AUTO_GRADED_PENDING_MANUAL'
               ? 'btn btn-primary btn-sm'
               : 'btn btn-secondary btn-sm';
-          inspBtn.textContent =
+          var inspLbl =
             att.gradingStatus === 'AUTO_GRADED_PENDING_MANUAL'
               ? 'Grade Written Items'
               : 'Inspect / Grade';
+          setBtnVectorIcon(inspBtn, 'inspect-grade', inspLbl, inspLbl);
           inspBtn.addEventListener('click', function () {
             openAdminManualGradingModalPhase6(att.attemptId);
           });
@@ -43088,11 +43408,10 @@ var qrcode = (function() {
 
       var CHANGELOG_TEMPLATE = {
         adminUpdated: [
+          'Upgraded the entire portal with the unified 51-icon minimalist 24×24 SVG icon system, tactile button micro-animations, glossy primary sheen, radial click ripples, and animated checkmark/sparkle progress states on Upload, Save, Scan, and Export actions.',
+          'Added a spring-animated Sliding Green Pill Indicator on the main navigation bar, 4-column color-adaptive Course Section cards (Teal, Amber, Sky, Rose), and a redesigned 2-column Modern Class Calendar with a live Day Inspector and interactive event category filters.',
           'Added in-app Administrator Security Notifications whenever a student changes their password, surfaced on both the Admin Dashboard alert bar and the top-bar Notices badge.',
-          'Streamlined action button layouts and removed redundant vector icons across Exam Catalog, Question Bank, and Users tables, plus aligned multi-column Settings form fields cleanly.',
-          'Set Admin Dashboard as the default landing page upon administrator sign-in (and My Profile for students).',
-          'Added Google Forms-style "Make a Copy" exam duplication (Entire Exam, Header & Details Only, or Specific Sections Only), a pinned top Math & Word Toolbar, direct Ctrl+V math/chemical equation pasting, and automatic Thai-to-Arabic numeral conversion.',
-          'Added Template-Based Printable A4 Exam PDF Export (official A-Level & POSN layouts) with auto-paginated section tables, scannable QR codes, and multi-column teacher answer keys.'
+          'Added Google Forms-style "Make a Copy" exam duplication, a pinned top Math & Word Toolbar, direct Ctrl+V math/chemical equation pasting, automatic Thai-to-Arabic numeral conversion, and A-Level / POSN A4 PDF export.'
         ],
         adminImproved: [
           'Eliminated Supabase PostgREST statement timeouts under concurrent tab switching by throttling session heartbeat row locks, wrapping RLS checks in single-evaluation InitPlans, and coalescing client session/question-bank fetches.',
@@ -44395,7 +44714,452 @@ var qrcode = (function() {
       }
     });
 
+    /* ==========================================================================
+     * PBUiUpgradeEngine — 51 Minimalist Vector Icons, Tactile Micro-Animations,
+     * Sliding Green Pill Navbar Indicator & Modern Calendar Filter Controller
+     * ========================================================================== */
+    var PBUiUpgradeEngine = (function () {
+      var initialized = false;
+      var observerTimer = null;
+      var isDecorating = false;
+
+      var STANDOUT_BTN_BY_ID = {
+        'btn-admin-upload-logo-file': { busy: 'Uploading...', done: 'Logo Applied!', icon: 'upload-logo' },
+        'btn-save-admin-settings': { busy: 'Saving...', done: 'Saved!', icon: 'save-settings' },
+        'btn-admin-cms-save-draft': { busy: 'Saving...', done: 'Saved!', icon: 'save-draft' },
+        'btn-forms-save-draft': { busy: 'Saving...', done: 'Saved!', icon: 'save-draft' },
+        'btn-exam-editor-save-draft': { busy: 'Saving...', done: 'Saved!', icon: 'save-draft' },
+        'btn-admin-orphan-dry-run': { busy: 'Scanning...', done: 'Scan Complete!', icon: 'scan-files' },
+        'btn-pdf-export-print': { busy: 'Exporting...', done: 'PDF Ready!', icon: 'export-pdf' }
+      };
+
+      var EXACT_ID_ICON_MAP = {
+        'nav-mobile-landing': { icon: 'home', pos: 'left' },
+        'nav-mobile-sec-benefits': { icon: 'whats-new', pos: 'left' },
+        'nav-mobile-sec-about': { icon: 'about-us', pos: 'left' },
+        'nav-mobile-sec-instructor': { icon: 'instructor', pos: 'left' },
+        'nav-mobile-contact': { icon: 'contact', pos: 'left' },
+        'nav-mobile-admin': { icon: 'admin-dashboard', pos: 'left' },
+        'nav-mobile-exams': { icon: 'open-examination', pos: 'left' },
+        'btn-profile-open-change-password': { icon: 'change-password', pos: 'left' },
+        'btn-profile-open-release-notes': { icon: 'whats-new', pos: 'left' },
+        'btn-admin-open-release-notes': { icon: 'whats-new', pos: 'left' },
+        'btn-profile-open-admin-dashboard': { icon: 'admin-dashboard', pos: 'left' },
+        'btn-profile-refresh': { icon: 'refresh-profile', pos: 'left' },
+        'btn-student-unavail-refresh': { icon: 'refresh-requests', pos: 'left' },
+        'btn-student-unavail-open-modal-secondary': { icon: 'report-absence', pos: 'left' },
+        'btn-calendar-open-unavailability-modal': { icon: 'report-absence', pos: 'left' },
+        'btn-calendar-inspector-report-unavail': { icon: 'report-absence', pos: 'left' },
+        'btn-calendar-load-month': { icon: 'go-to-month', pos: 'left' },
+        'btn-calendar-refresh': { icon: 'refresh-list', pos: 'left' },
+        'btn-course-detail-refresh': { icon: 'refresh-list', pos: 'left' },
+        'btn-admin-refresh': { icon: 'refresh-list', pos: 'left' },
+        'btn-admin-upload-logo-file': { icon: 'upload-logo', pos: 'left' },
+        'btn-save-admin-settings': { icon: 'save-settings', pos: 'left' },
+        'btn-admin-cms-save-draft': { icon: 'save-draft', pos: 'left' },
+        'btn-admin-cms-reset-default': { icon: 'reset-default', pos: 'left' },
+        'btn-admin-orphan-dry-run': { icon: 'scan-files', pos: 'left' },
+        'btn-admin-orphan-execute': { icon: 'remove-files', pos: 'left' },
+        'btn-admin-config-prompt-dismiss': { icon: 'remind-later', pos: 'left' },
+        'btn-admin-security-alerts-mark-all': { icon: 'mark-all-read', pos: 'left' },
+        'btn-student-mark-all-ann-read': { icon: 'mark-all-read', pos: 'left' },
+        'btn-pdf-export-print': { icon: 'export-pdf', pos: 'left' }
+      };
+
+      function resolveIconSpecByLabel(rawText, btnEl) {
+        var txt = String(rawText || '').replace(/\s+/g, ' ').trim();
+        if (!txt || txt.length > 52) return null;
+        if (btnEl && btnEl.classList && (btnEl.classList.contains('student-course-cta') || /^Open Course$/i.test(txt))) {
+          return { icon: 'open-course', pos: 'right' };
+        }
+        if (/^(Open Examination|Start Exam|Continue Exam|Start Practice Quiz|Resume Practice Quiz|Retake Practice Quiz|View Instructions & Start)$/i.test(txt)) {
+          return { icon: 'open-examination', pos: 'left' };
+        }
+        if (/^View Past Result$/i.test(txt)) return { icon: 'view-past-result', pos: 'left' };
+        if (/^\+?\s*New Question$/i.test(txt)) return { icon: 'new-question', pos: 'left' };
+        if (/^\+?\s*Shared Passage\s*\/\s*Diagram$/i.test(txt)) return { icon: 'shared-passage', pos: 'left' };
+        if (/^\+?\s*Report Absence/i.test(txt)) return { icon: 'report-absence', pos: 'left' };
+        if (/^Load Sample Questions$/i.test(txt)) return { icon: 'load-samples', pos: 'left' };
+        if (/^Choose File$/i.test(txt)) return { icon: 'choose-file', pos: 'left' };
+        if (/^Upload\s*&\s*Apply School Logo$/i.test(txt)) return { icon: 'upload-logo', pos: 'left' };
+        if (/^Edit$/i.test(txt)) return { icon: 'edit', pos: 'left' };
+        if (/^Preview$/i.test(txt)) return { icon: 'preview', pos: 'left' };
+        if (/^(Copy|Make a Copy)$/i.test(txt)) return { icon: 'copy', pos: 'left' };
+        if (/^Assign\s*\(/i.test(txt)) return { icon: 'assign', pos: 'left' };
+        if (/^Revert to Draft$/i.test(txt)) return { icon: 'revert-to-draft', pos: 'left' };
+        if (/^(Export PDF|Export \/ Save as PDF)$/i.test(txt)) return { icon: 'export-pdf', pos: 'left' };
+        if (/^Save All School Settings$/i.test(txt)) return { icon: 'save-settings', pos: 'left' };
+        if (/^Save as Draft$/i.test(txt)) return { icon: 'save-draft', pos: 'left' };
+        if (/^Scan Unused Files/i.test(txt)) return { icon: 'scan-files', pos: 'left' };
+        if (/^Remove Unused Files$/i.test(txt)) return { icon: 'remove-files', pos: 'left' };
+        if (/^Delete$/i.test(txt)) return { icon: 'delete', pos: 'left' };
+        if (/^(Republish|Publish)$/i.test(txt)) return { icon: 'republish', pos: 'left' };
+        if (/^Refresh Profile$/i.test(txt)) return { icon: 'refresh-profile', pos: 'left' };
+        if (/^Refresh My Requests$/i.test(txt)) return { icon: 'refresh-requests', pos: 'left' };
+        if (/^(Refresh List|Refresh)$/i.test(txt)) return { icon: 'refresh-list', pos: 'left' };
+        if (/^Reload Question Bank$/i.test(txt)) return { icon: 'reload-question-bank', pos: 'left' };
+        if (/^Refresh Attempts Queue$/i.test(txt)) return { icon: 'refresh-queue', pos: 'left' };
+        if (/^Reload Settings$/i.test(txt)) return { icon: 'reload-settings', pos: 'left' };
+        if (/^Reset to Default Owner Copy$/i.test(txt)) return { icon: 'reset-default', pos: 'left' };
+        if (/^(Reset|Reset Form)$/i.test(txt)) return { icon: 'reset', pos: 'left' };
+        if (/^(Inspect\s*\/\s*Grade|Grade Written Items)$/i.test(txt)) return { icon: 'inspect-grade', pos: 'left' };
+        if (/^Publication,\s*Regrade\s*&\s*Analytics$/i.test(txt)) return { icon: 'publication-analytics', pos: 'left' };
+        if (/^Analytics$/i.test(txt)) return { icon: 'analytics', pos: 'left' };
+        if (/^Filter$/i.test(txt)) return { icon: 'filter', pos: 'left' };
+        if (/^Apply$/i.test(txt)) return { icon: 'apply', pos: 'left' };
+        if (/^Go to Month$/i.test(txt)) return { icon: 'go-to-month', pos: 'left' };
+        if (/^Run Timer\s*&\s*Scheduled Release Sweep$/i.test(txt)) return { icon: 'timer-sweep', pos: 'left' };
+        if (/^Open Admin Dashboard$/i.test(txt)) return { icon: 'admin-dashboard', pos: 'left' };
+        if (/^Change Password/i.test(txt)) return { icon: 'change-password', pos: 'left' };
+        if (/^What['’]s New$/i.test(txt)) return { icon: 'whats-new', pos: 'left' };
+        if (/^Mark All Read$/i.test(txt)) return { icon: 'mark-all-read', pos: 'left' };
+        if (/^Homepage\s*&\s*Hero CMS$/i.test(txt)) return { icon: 'homepage-cms', pos: 'left' };
+        if (/^Remind Me Later$/i.test(txt)) return { icon: 'remind-later', pos: 'left' };
+        if (/^Got it\s*[—–-]\s*Continue$/i.test(txt)) return { icon: 'got-it-continue', pos: 'left' };
+        return null;
+      }
+
+      function applyIconToButton(btn, spec) {
+        if (!btn || !spec || !spec.icon || !PB_VECTOR_ICON_PATHS[spec.icon]) return;
+        if (btn.dataset && (btn.dataset.pbBusy === '1' || btn.dataset.pbAsyncLock === '1')) return;
+        btn.setAttribute('data-pb-icon', spec.icon);
+        if (PB_ICON_ANIM_BY_KEY[spec.icon]) {
+          btn.setAttribute('data-pb-anim', PB_ICON_ANIM_BY_KEY[spec.icon]);
+        }
+
+        var existingSvg = btn.querySelector(':scope > svg.pb-icon, :scope > svg');
+        if (existingSvg) {
+          existingSvg.setAttribute('class', 'pb-icon pb-icon-sm');
+          existingSvg.setAttribute('width', '16');
+          existingSvg.setAttribute('height', '16');
+          existingSvg.setAttribute('viewBox', '0 0 24 24');
+          existingSvg.setAttribute('fill', 'none');
+          existingSvg.setAttribute('stroke', 'currentColor');
+          existingSvg.setAttribute('stroke-width', '1.85');
+          existingSvg.setAttribute('stroke-linecap', 'round');
+          existingSvg.setAttribute('stroke-linejoin', 'round');
+          existingSvg.innerHTML = PB_VECTOR_ICON_PATHS[spec.icon];
+          if (spec.pos === 'right' && btn.lastElementChild !== existingSvg) {
+            btn.appendChild(existingSvg);
+          } else if (spec.pos !== 'right' && btn.firstElementChild !== existingSvg) {
+            btn.insertBefore(existingSvg, btn.firstChild);
+          }
+          return;
+        }
+
+        var temp = document.createElement('div');
+        temp.innerHTML = buildMinimalistSvgHtml(spec.icon);
+        var svgNode = temp.firstElementChild;
+        if (!svgNode) return;
+
+        var hasElementChild = btn.children && btn.children.length > 0;
+        if (!hasElementChild) {
+          var rawLbl = String(btn.textContent || '').trim();
+          while (btn.firstChild) btn.removeChild(btn.firstChild);
+          var span = document.createElement('span');
+          span.className = 'pb-btn-label';
+          span.textContent = rawLbl;
+          if (spec.pos === 'right') {
+            btn.appendChild(span);
+            btn.appendChild(svgNode);
+          } else {
+            btn.appendChild(svgNode);
+            btn.appendChild(span);
+          }
+        } else {
+          if (spec.pos === 'right') {
+            btn.appendChild(svgNode);
+          } else {
+            btn.insertBefore(svgNode, btn.firstChild);
+          }
+        }
+      }
+
+      function decorateAllButtons() {
+        if (isDecorating || typeof document === 'undefined') return;
+        isDecorating = true;
+        try {
+          var btns = document.querySelectorAll('button.btn, button.mobile-nav-link, button.admin-subnav-btn');
+          for (var i = 0; i < btns.length; i++) {
+            var b = btns[i];
+            if (!b || b.classList.contains('modal-close-btn') || b.classList.contains('pb-word-fmt-btn') || b.classList.contains('pb-mcal-seg-btn') || b.classList.contains('pb-mcal-filter-pill') || b.classList.contains('section-selector-card')) {
+              continue;
+            }
+            var spec = (b.id && EXACT_ID_ICON_MAP[b.id]) || resolveIconSpecByLabel(b.textContent, b);
+            if (spec) {
+              applyIconToButton(b, spec);
+            }
+          }
+        } finally {
+          isDecorating = false;
+        }
+      }
+
+      /* Sliding Green Pill Navbar Indicator */
+      function syncNavSlider() {
+        var track = document.getElementById('desktop-nav-pill-track');
+        var pill = document.getElementById('desktop-nav-sliding-pill');
+        if (!track || !pill) return;
+
+        var links = track.querySelectorAll('.nav-link:not(.hidden)');
+        var activeEl = null;
+        for (var i = 0; i < links.length; i++) {
+          var lnk = links[i];
+          if (lnk.offsetWidth > 0 && (lnk.classList.contains('is-active') || lnk.getAttribute('aria-current') === 'page')) {
+            activeEl = lnk;
+            break;
+          }
+        }
+        if (!activeEl) {
+          pill.style.opacity = '0';
+          track.classList.remove('has-measured-pill');
+          return;
+        }
+        track.classList.add('has-measured-pill');
+        pill.style.width = String(activeEl.offsetWidth) + 'px';
+        pill.style.height = String(activeEl.offsetHeight) + 'px';
+        pill.style.transform = 'translate3d(' + String(activeEl.offsetLeft) + 'px, ' + String(activeEl.offsetTop) + 'px, 0)';
+        pill.style.opacity = '1';
+      }
+
+      /* Sparkle Burst + Checkmark Draw for Standout Async Buttons */
+      function spawnSparkBurst(btn) {
+        if (!btn || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+        var vectors = [
+          ['-18px', '-14px', '#34D399'],
+          ['18px', '-14px', '#06B6D4'],
+          ['-22px', '8px', '#10B981'],
+          ['22px', '8px', '#2DD4BF'],
+          ['0px', '-20px', '#6EE7B7'],
+          ['0px', '18px', '#38BDF8']
+        ];
+        for (var i = 0; i < vectors.length; i++) {
+          (function (v) {
+            var dot = document.createElement('span');
+            dot.className = 'pb-spark-dot';
+            dot.style.left = '50%';
+            dot.style.top = '50%';
+            dot.style.background = v[2];
+            dot.style.setProperty('--tx', v[0]);
+            dot.style.setProperty('--ty', v[1]);
+            btn.appendChild(dot);
+            setTimeout(function () {
+              if (dot.parentNode) dot.parentNode.removeChild(dot);
+            }, 680);
+          })(vectors[i]);
+        }
+      }
+
+      function hasStandoutSpec(btn) {
+        return Boolean(btn && btn.id && STANDOUT_BTN_BY_ID[btn.id]);
+      }
+
+      function beginAsyncProgress(btn, opt_busyText) {
+        if (!btn) return;
+        var spec = (btn.id && STANDOUT_BTN_BY_ID[btn.id]) || {};
+        if (!btn._pbOrigSnapshot) {
+          btn._pbOrigSnapshot = btn.innerHTML;
+        }
+        if (btn.dataset) btn.dataset.pbAsyncLock = '1';
+        btn.classList.remove('is-pb-async-success');
+        btn.classList.add('is-pb-async-progress');
+        btn.style.setProperty('--pb-btn-progress', '85%');
+        var lbl = opt_busyText || spec.busy || 'Processing...';
+        var iconKey = btn.getAttribute('data-pb-icon') || spec.icon || 'republish';
+        btn.innerHTML = buildMinimalistSvgHtml(iconKey) + '<span class="pb-btn-label">' + lbl + '</span>';
+      }
+
+      function completeAsyncSuccess(btn, opt_doneText) {
+        if (!btn) return;
+        var spec = (btn.id && STANDOUT_BTN_BY_ID[btn.id]) || {};
+        var doneText = opt_doneText || spec.done || 'Saved!';
+        btn.style.setProperty('--pb-btn-progress', '100%');
+        btn.classList.remove('is-pb-async-progress');
+        btn.classList.add('is-pb-async-success');
+        btn.innerHTML =
+          '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="pb-check-draw-path" d="M20 6 9 17l-5-5"/></svg>' +
+          '<span class="pb-btn-label">' + doneText + '</span>';
+        spawnSparkBurst(btn);
+        clearTimeout(btn._pbAsyncRestoreTimer);
+        btn._pbAsyncRestoreTimer = setTimeout(function () {
+          abortAsyncError(btn);
+        }, 1500);
+      }
+
+      function abortAsyncError(btn) {
+        if (!btn) return;
+        clearTimeout(btn._pbAsyncRestoreTimer);
+        btn.classList.remove('is-pb-async-progress', 'is-pb-async-success');
+        btn.style.removeProperty('--pb-btn-progress');
+        if (btn.dataset) delete btn.dataset.pbAsyncLock;
+        if (btn._pbOrigSnapshot) {
+          btn.innerHTML = btn._pbOrigSnapshot;
+          delete btn._pbOrigSnapshot;
+        }
+        decorateAllButtons();
+      }
+
+      function flashRestoredSuccess(btn, doneText, finalRestoreFn) {
+        if (!btn) {
+          if (typeof finalRestoreFn === 'function') finalRestoreFn();
+          return;
+        }
+        if (btn.dataset) btn.dataset.pbAsyncLock = '1';
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+        btn.classList.remove('is-btn-loading', 'is-pb-async-progress');
+        btn.classList.add('is-pb-async-success');
+        btn.innerHTML =
+          '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="pb-check-draw-path" d="M20 6 9 17l-5-5"/></svg>' +
+          '<span class="pb-btn-label">' + String(doneText || 'Saved!') + '</span>';
+        spawnSparkBurst(btn);
+        setTimeout(function () {
+          btn.classList.remove('is-pb-async-success');
+          if (btn.dataset) delete btn.dataset.pbAsyncLock;
+          if (typeof finalRestoreFn === 'function') finalRestoreFn();
+          decorateAllButtons();
+        }, 1500);
+      }
+
+      function bindClickRipple() {
+        document.addEventListener('pointerdown', function (evt) {
+          if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          var target = evt.target && evt.target.closest ? evt.target.closest('.btn, .pb-mcal-filter-pill, .pb-mcal-seg-btn') : null;
+          if (!target || target.disabled) return;
+          var rect = target.getBoundingClientRect();
+          var size = Math.max(rect.width, rect.height, 28);
+          var rip = document.createElement('span');
+          rip.className = 'pb-click-ripple';
+          rip.style.width = String(size) + 'px';
+          rip.style.height = String(size) + 'px';
+          rip.style.left = String((evt.clientX || (rect.left + rect.width / 2)) - rect.left - size / 2) + 'px';
+          rip.style.top = String((evt.clientY || (rect.top + rect.height / 2)) - rect.top - size / 2) + 'px';
+          target.appendChild(rip);
+          setTimeout(function () {
+            if (rip.parentNode) rip.parentNode.removeChild(rip);
+          }, 580);
+        });
+      }
+
+      function bindCalendarFilterStrip() {
+        var group = document.getElementById('calendar-scope-filter-group');
+        if (!group) return;
+        group.addEventListener('click', function (evt) {
+          var pill = evt.target && evt.target.closest ? evt.target.closest('[data-cal-scope-filter]') : null;
+          if (!pill) return;
+          var nextScope = String(pill.getAttribute('data-cal-scope-filter') || 'ALL').toUpperCase();
+          currentCalendarScopeFilter = nextScope;
+          var allPills = group.querySelectorAll('[data-cal-scope-filter]');
+          for (var i = 0; i < allPills.length; i++) {
+            var isMatch = allPills[i] === pill;
+            allPills[i].classList.toggle('is-active', isMatch);
+            allPills[i].setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+          }
+          if (currentCalendarBundleStep13) {
+            renderClassCalendarMonthGridStep13(currentCalendarBundleStep13);
+            renderClassCalendarAccessibleEventListStep13(
+              currentCalendarBundleStep13,
+              currentCalendarSelectedDayFilterStep13 || ''
+            );
+          }
+        });
+      }
+
+      function bindPublicNavSectionHighlight() {
+        var track = document.getElementById('desktop-nav-pill-track');
+        if (!track) return;
+        track.addEventListener('click', function (evt) {
+          var jumpBtn = evt.target && evt.target.closest ? evt.target.closest('[data-public-section-nav="true"]') : null;
+          if (!jumpBtn) {
+            setTimeout(syncNavSlider, 20);
+            return;
+          }
+          var siblings = track.querySelectorAll('.nav-link');
+          for (var i = 0; i < siblings.length; i++) {
+            siblings[i].classList.remove('is-active');
+            siblings[i].removeAttribute('aria-current');
+          }
+          jumpBtn.classList.add('is-active');
+          jumpBtn.setAttribute('aria-current', 'page');
+          syncNavSlider();
+        });
+      }
+
+      function init() {
+        if (initialized || typeof document === 'undefined') return;
+        initialized = true;
+        decorateAllButtons();
+        bindClickRipple();
+        bindCalendarFilterStrip();
+        bindPublicNavSectionHighlight();
+        syncNavSlider();
+
+        if (typeof window !== 'undefined') {
+          window.addEventListener('resize', syncNavSlider);
+          window.addEventListener('hashchange', function () {
+            setTimeout(syncNavSlider, 20);
+          });
+        }
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(syncNavSlider).catch(function () {});
+        }
+        if (typeof ResizeObserver === 'function') {
+          var trackEl = document.getElementById('desktop-nav-pill-track');
+          if (trackEl) {
+            var ro = new ResizeObserver(function () {
+              syncNavSlider();
+            });
+            ro.observe(trackEl);
+          }
+        }
+        if (typeof MutationObserver === 'function' && document.body) {
+          var mo = new MutationObserver(function (mutations) {
+            if (isDecorating) return;
+            var navChanged = false;
+            for (var m = 0; m < mutations.length; m++) {
+              var tgt = mutations[m].target;
+              if (tgt && tgt.closest && tgt.closest('#desktop-nav-pill-track')) {
+                navChanged = true;
+                break;
+              }
+            }
+            if (navChanged) {
+              syncNavSlider();
+            }
+            if (observerTimer) clearTimeout(observerTimer);
+            observerTimer = setTimeout(function () {
+              decorateAllButtons();
+              syncNavSlider();
+            }, 60);
+          });
+          mo.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['class', 'aria-current', 'hidden']
+          });
+        }
+      }
+
+      return Object.freeze({
+        init: init,
+        decorateAllButtons: decorateAllButtons,
+        syncNavSlider: syncNavSlider,
+        hasStandoutSpec: hasStandoutSpec,
+        beginAsyncProgress: beginAsyncProgress,
+        completeAsyncSuccess: completeAsyncSuccess,
+        abortAsyncError: abortAsyncError,
+        flashRestoredSuccess: flashRestoredSuccess
+      });
+    })();
+    window.PBUiUpgradeEngine = PBUiUpgradeEngine;
+
     function safeStartApplicationShell() {
+      try {
+        PBUiUpgradeEngine.init();
+      } catch (uiInitErr) {
+        console.error('Non-fatal UI upgrade engine init error:', uiInitErr);
+      }
       try {
         bindQuestionTableEditorModalEvents();
       } catch (tblBindErr) {

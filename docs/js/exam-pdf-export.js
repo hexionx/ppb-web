@@ -1708,9 +1708,14 @@
     state.isPrinting = true;
     var printBtn = document.getElementById('btn-pdf-export-print');
     var origHtml = printBtn ? printBtn.innerHTML : '';
+    var exportOk = false;
     if (printBtn) {
       printBtn.disabled = true;
-      printBtn.textContent = 'Preparing A4 PDF...';
+      if (global.PBUiUpgradeEngine && typeof global.PBUiUpgradeEngine.beginAsyncProgress === 'function') {
+        global.PBUiUpgradeEngine.beginAsyncProgress(printBtn, 'Exporting...');
+      } else {
+        printBtn.textContent = 'Exporting...';
+      }
     }
 
     try {
@@ -1756,6 +1761,7 @@
         window.removeEventListener('afterprint', cleanup);
       };
       window.addEventListener('afterprint', cleanup);
+      exportOk = true;
       window.print();
       setTimeout(cleanup, 1500);
     } catch (err) {
@@ -1766,7 +1772,13 @@
       state.isPrinting = false;
       if (printBtn) {
         printBtn.disabled = false;
-        printBtn.innerHTML = origHtml;
+        if (exportOk && global.PBUiUpgradeEngine && typeof global.PBUiUpgradeEngine.completeAsyncSuccess === 'function') {
+          global.PBUiUpgradeEngine.completeAsyncSuccess(printBtn, 'PDF Ready!');
+        } else if (global.PBUiUpgradeEngine && typeof global.PBUiUpgradeEngine.abortAsyncError === 'function') {
+          global.PBUiUpgradeEngine.abortAsyncError(printBtn);
+        } else {
+          printBtn.innerHTML = origHtml;
+        }
       }
     }
   }

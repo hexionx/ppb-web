@@ -43,108 +43,132 @@
           </div>
         </button>
 
-        <!-- Desktop Navigation (Role-Aware: Unauthenticated vs. Student vs. Admin) -->
+        <!-- Desktop Navigation (Role-Aware: Unauthenticated vs. Student vs. Admin) with Sliding Green Pill Track -->
         <nav class="desktop-nav" aria-label="Primary navigation">
-          <!-- Unauthenticated Desktop Links & Public Section Jump Links -->
-          <button
-            type="button"
-            class="nav-link"
-            id="nav-desktop-landing"
-            data-nav-view="landing"
-            aria-current="page"
-          >
-            Home
-          </button>
-          <button
-            type="button"
-            class="nav-link"
-            id="nav-desktop-sec-benefits"
-            data-public-section-nav="true"
-            data-scroll-section="landing-section-benefits"
-          >
-            Benefits
-          </button>
-          <button
-            type="button"
-            class="nav-link"
-            id="nav-desktop-sec-login-steps"
-            data-public-section-nav="true"
-            data-scroll-section="landing-section-how-to-login"
-          >
-            How to Log In
-          </button>
-          <button
-            type="button"
-            class="nav-link"
-            id="nav-desktop-sec-about"
-            data-public-section-nav="true"
-            data-scroll-section="landing-section-about"
-          >
-            About Us
-          </button>
-          <button
-            type="button"
-            class="nav-link"
-            id="nav-desktop-sec-instructor"
-            data-public-section-nav="true"
-            data-scroll-section="landing-section-instructor"
-          >
-            Instructor
-          </button>
+          <div class="pb-nav-pill-track" id="desktop-nav-pill-track">
+            <span class="pb-nav-sliding-pill" id="desktop-nav-sliding-pill" aria-hidden="true"></span>
 
-          <!-- Authenticated Desktop Links (Hidden while signed out or during session restore) -->
-          <!-- Admin Dashboard & Exam Studio Links: Strictly visible ONLY to ADMIN role (Admin Dashboard is Home for Admins) -->
-          <button
-            type="button"
-            class="nav-link hidden"
-            id="nav-desktop-admin"
-            data-nav-view="admin"
-          >
-            Admin Dashboard
-          </button>
-          <button
-            type="button"
-            class="nav-link hidden"
-            id="nav-desktop-exams"
-            data-nav-view="admin-exams"
-          >
-            Exams &amp; Quizzes
-          </button>
-          <!-- Student Home (My Profile) & Shared Authenticated Links -->
-          <button
-            type="button"
-            class="nav-link hidden"
-            id="nav-desktop-profile"
-            data-nav-view="profile"
-          >
-            My Profile
-          </button>
-          <button
-            type="button"
-            class="nav-link hidden"
-            id="nav-desktop-payments"
-            data-nav-view="payments"
-          >
-            <span id="nav-desktop-payments-label">Payments</span>
-          </button>
-          <button
-            type="button"
-            class="nav-link hidden"
-            id="nav-desktop-calendar"
-            data-nav-view="calendar"
-          >
-            Class Calendar
-          </button>
+            <!-- Unauthenticated Desktop Links & Public Section Jump Links -->
+            <button
+              type="button"
+              class="nav-link"
+              id="nav-desktop-landing"
+              data-nav-view="landing"
+              data-pb-icon="home"
+              aria-current="page"
+            >
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              <span>Home</span>
+            </button>
+            <button
+              type="button"
+              class="nav-link"
+              id="nav-desktop-sec-benefits"
+              data-public-section-nav="true"
+              data-scroll-section="landing-section-benefits"
+              data-pb-icon="whats-new"
+            >
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>
+              <span>Benefits</span>
+            </button>
+            <button
+              type="button"
+              class="nav-link"
+              id="nav-desktop-sec-login-steps"
+              data-public-section-nav="true"
+              data-scroll-section="landing-section-how-to-login"
+              data-pb-icon="login-step"
+            >
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+              <span>How to Log In</span>
+            </button>
+            <button
+              type="button"
+              class="nav-link"
+              id="nav-desktop-sec-about"
+              data-public-section-nav="true"
+              data-scroll-section="landing-section-about"
+              data-pb-icon="about-us"
+            >
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+              <span>About Us</span>
+            </button>
+            <button
+              type="button"
+              class="nav-link"
+              id="nav-desktop-sec-instructor"
+              data-public-section-nav="true"
+              data-scroll-section="landing-section-instructor"
+              data-pb-icon="instructor"
+            >
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>
+              <span>Instructor</span>
+            </button>
 
-          <!-- Shared Contact Link (Always available) -->
-          <button
-            type="button"
-            class="nav-link"
-            id="nav-desktop-contact"
-            data-nav-view="contact"
-          >
-            Contact
-          </button>
+            <!-- Authenticated Desktop Links (Hidden while signed out or during session restore) -->
+            <button
+              type="button"
+              class="nav-link hidden"
+              id="nav-desktop-admin"
+              data-nav-view="admin"
+              data-pb-icon="admin-dashboard"
+            >
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="7" height="9" x="3" y="3" rx="1.5"/><rect width="7" height="5" x="14" y="3" rx="1.5"/><rect width="7" height="9" x="14" y="12" rx="1.5"/><rect width="7" height="5" x="3" y="16" rx="1.5"/></svg>
+              <span>Admin Dashboard</span>
+            </button>
+            <button
+              type="button"
+              class="nav-link hidden"
+              id="nav-desktop-exams"
+              data-nav-view="admin-exams"
+              data-pb-icon="open-examination"
+            >
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21V7"/><path d="m16 12 2 2 4-4"/><path d="M22 6V4a1 1 0 0 0-1-1h-5a4 4 0 0 0-4 4 4 4 0 0 0-4-4H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6a3 3 0 0 0 3 3 3 3 0 0 0 3-3h6a1 1 0 0 0 1-1v-1.3"/></svg>
+              <span>Exams &amp; Quizzes</span>
+            </button>
+            <button
+              type="button"
+              class="nav-link hidden"
+              id="nav-desktop-profile"
+              data-nav-view="profile"
+              data-pb-icon="user-profile"
+            >
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+              <span>My Profile</span>
+            </button>
+            <button
+              type="button"
+              class="nav-link hidden"
+              id="nav-desktop-payments"
+              data-nav-view="payments"
+              data-pb-icon="credit-card"
+            >
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="20" height="14" x="2" y="5" rx="2"></rect><line x1="2" x2="22" y1="10" y2="10"></line></svg>
+              <span id="nav-desktop-payments-label">Payments</span>
+            </button>
+            <button
+              type="button"
+              class="nav-link hidden"
+              id="nav-desktop-calendar"
+              data-nav-view="calendar"
+              data-pb-icon="go-to-month"
+            >
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+              <span>Class Calendar</span>
+            </button>
+
+            <!-- Shared Contact Link (Always available) -->
+            <button
+              type="button"
+              class="nav-link"
+              id="nav-desktop-contact"
+              data-nav-view="contact"
+              data-pb-icon="contact"
+            >
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+              <span>Contact</span>
+            </button>
+          </div>
 
           <!-- Unauthenticated Login Trigger Button (Opens Accessible Login Modal) -->
           <button

@@ -1047,7 +1047,7 @@
 
   <div class="card" id="profile-overview-card">
     <div class="pb-card-header-bar" style="margin-bottom: 18px;">
-      <div class="portal-header-brand-row" style="flex: 1 1 320px; min-width: 0;">
+      <div class="portal-header-brand-row pb-profile-brand-row-v2">
         <img
           id="profile-header-logo-img"
           class="portal-section-logo-img hidden"
@@ -1060,7 +1060,7 @@
         >
           PB
         </div>
-        <div style="min-width: 0;">
+        <div class="pb-portal-header-copy-col">
           <span class="badge badge-ok" id="profile-role-badge">STUDENT PORTAL</span>
           <h1
             id="profile-view-heading"
@@ -3895,586 +3895,412 @@
     <button type="button" class="pb-inpage-toc-pill" data-toc-jump="calendar-beginner-instructions-card">6-Step Calendar Guide</button>
   </nav>
 
-  <!-- Top Header & Bangkok Timezone / Privacy Guarantee Card -->
-  <div class="card" id="calendar-controls-overview-card">
-    <div class="pb-card-header-bar" style="margin-bottom: 14px;">
-      <div style="flex: 1 1 320px; min-width: 0;">
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <span class="badge badge-ok">Class Schedule</span>
-          <span class="badge badge-ok" id="calendar-timezone-badge">
-            Bangkok Time (GMT+7)
-          </span>
-          <span class="badge badge-ok">Enrolled Course Schedule</span>
-        </div>
-        <h1
-          id="calendar-view-heading"
-          style="margin: 10px 0 6px 0; font-size: 1.55rem; color: var(--color-brand-deep);"
-        >
-          Class Schedule Calendar
-        </h1>
-        <p style="margin: 0; font-size: 0.93rem; color: var(--color-text-secondary);">
-          View your scheduled biology classes and school-wide academic dates in <strong>Bangkok Time (ICT)</strong>.
-        </p>
-      </div>
-      <div class="pb-header-actions-group">
-        <button
-          type="button"
-          class="btn btn-primary btn-sm"
-          id="btn-calendar-open-unavailability-modal"
-          aria-haspopup="dialog"
-          aria-controls="modal-report-unavailability"
-          title="Report Unavailability / Planned Absence"
-        >
-          <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><line x1="12" y1="14" x2="12" y2="18"></line><line x1="10" y1="16" x2="14" y2="16"></line></svg>
-          <span>Report Absence</span>
-        </button>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-calendar-refresh" title="Refresh Month">
-          <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-          <span>Refresh</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Summary Strip: Selected Month, Enrolled Courses Filter, Event Counts -->
-    <div class="status-grid" style="margin-bottom: 16px;">
-      <div class="status-item">
-        <div class="status-label">Displayed Month (Asia/Bangkok)</div>
-        <div class="status-value" id="calendar-summary-month-label">Current Month</div>
-        <div
-          id="calendar-summary-range-dates"
-          style="font-size: 0.78rem; color: var(--color-text-secondary); margin-top: 2px;"
-        >
-          -
-        </div>
-      </div>
-
-      <div class="status-item">
-        <div class="status-label">Authorized Events in Month</div>
-        <div class="status-value" id="calendar-summary-total-events">0 events</div>
-        <div
-          id="calendar-summary-breakdown"
-          style="font-size: 0.78rem; color: var(--color-text-secondary); margin-top: 2px;"
-        >
-          0 Course / 0 School-Wide
-        </div>
-      </div>
-
-      <div class="status-item">
-        <div class="status-label">Your Authorized Course Filter</div>
-        <div class="status-value" id="calendar-summary-enrolled-courses">-</div>
-        <div
-          id="calendar-summary-viewer-mode"
-          class="hidden pb-public-launch-hidden"
-          style="display: none !important;"
-          aria-hidden="true"
-        ></div>
-      </div>
-
-      <div class="status-item hidden pb-public-launch-hidden" style="display: none !important;" aria-hidden="true">
-        <div class="status-label">Private Events Withheld</div>
-        <div class="status-value" id="calendar-summary-withheld-count">0 withheld</div>
-      </div>
-    </div>
-
-    <!-- Month Selector Toolbar -->
-    <div class="calendar-controls-toolbar" role="region" aria-label="Calendar Month Navigation">
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <button
-          type="button"
-          class="btn btn-outline btn-sm"
-          id="btn-calendar-prev-month"
-          aria-label="Previous month"
-        >
-          <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="15 18 9 12 15 6"></polyline></svg>
-          <span>Prev Month</span>
-        </button>
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm"
-          id="btn-calendar-today-month"
-        >
-          Current Month (BKK)
-        </button>
-        <button
-          type="button"
-          class="btn btn-outline btn-sm"
-          id="btn-calendar-next-month"
-          aria-label="Next month"
-        >
-          <span>Next Month</span>
-          <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="9 18 15 12 9 6"></polyline></svg>
-        </button>
-      </div>
-
-      <span class="pb-calendar-toolbar-caption">Quick Jump to Month &amp; Year</span>
-
-      <form
-        id="form-calendar-month-selector"
-        novalidate
-        style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0;"
-      >
-        <label class="form-label" for="select-calendar-month" style="margin: 0; font-size: 0.85rem;">
-          Month:
-        </label>
-        <select
-          class="form-input"
-          id="select-calendar-month"
-          style="width: auto; padding: 6px 10px; font-size: 0.9rem;"
-          aria-label="Select calendar month"
-        >
-          <option value="01">01 — January</option>
-          <option value="02">02 — February</option>
-          <option value="03">03 — March</option>
-          <option value="04">04 — April</option>
-          <option value="05">05 — May</option>
-          <option value="06">06 — June</option>
-          <option value="07">07 — July</option>
-          <option value="08">08 — August</option>
-          <option value="09">09 — September</option>
-          <option value="10" selected>10 — October</option>
-          <option value="11">11 — November</option>
-          <option value="12">12 — December</option>
-        </select>
-
-        <label class="form-label" for="select-calendar-year" style="margin: 0; font-size: 0.85rem;">
-          Year:
-        </label>
-        <select
-          class="form-input"
-          id="select-calendar-year"
-          style="width: auto; padding: 6px 10px; font-size: 0.9rem;"
-          aria-label="Select calendar year"
-        >
-          <option value="2024">2024</option>
-          <option value="2025">2025</option>
-          <option value="2026" selected>2026</option>
-          <option value="2027">2027</option>
-          <option value="2028">2028</option>
-          <option value="2029">2029</option>
-          <option value="2030">2030</option>
-        </select>
-
-        <input
-          type="month"
-          class="form-input hidden pb-public-launch-hidden"
-          id="input-calendar-month-picker"
-          value="2026-10"
-          min="2020-01"
-          max="2035-12"
-          aria-label="Month picker (YYYY-MM)"
-          style="display: none !important;"
-        />
-
-        <button type="submit" class="btn btn-primary btn-sm" id="btn-calendar-load-month">
-          Go to Month
-        </button>
-      </form>
-    </div>
-
-    <!-- Administrator Schedule Studio & Perspective Preview Bar (Visible to ADMIN only) -->
-    <div
-      id="calendar-admin-controls-bar"
-      class="pb-cal-admin-studio-bar hidden"
-    >
-      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-        <div>
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span class="badge badge-ok">Admin Schedule Studio</span>
-            <span
-              id="calendar-admin-status-note"
-              style="font-size: 0.82rem; font-weight: 600; color: var(--color-brand-primary);"
-            ></span>
+  <!-- Modern Redesigned 2-Column LMS Calendar Component -->
+  <div class="card pb-mcal-shell" id="calendar-grid-section">
+    <div id="calendar-controls-overview-card" style="margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none;">
+      <!-- 1. Unified Teal-to-Emerald Header Bar -->
+      <div class="pb-mcal-header">
+        <div class="pb-mcal-header-left">
+          <div class="pb-mcal-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"></rect><line x1="16" x2="16" y1="2" y2="6"></line><line x1="8" x2="8" y1="2" y2="6"></line><line x1="3" x2="21" y1="10" y2="10"></line><path d="M8 14h.01"></path><path d="M12 14h.01"></path><path d="M16 14h.01"></path><path d="M8 18h.01"></path><path d="M12 18h.01"></path></svg>
           </div>
-          <h2 style="margin: 6px 0 2px 0; font-size: 1.06rem; color: var(--color-brand-deep);">
-            Manage Class Sessions &amp; Preview Student Schedules
-          </h2>
-          <p style="margin: 0; font-size: 0.84rem; color: var(--color-text-secondary);">
-            Add new class or school-wide events, click any event to inspect or delete it, or preview the schedule as a specific student.
-          </p>
+          <div class="pb-mcal-title-block">
+            <div class="pb-mcal-title-row">
+              <h1 id="calendar-view-heading" class="pb-mcal-month-heading">
+                <span id="calendar-grid-heading-month">November 2026</span>
+              </h1>
+              <span class="pb-mcal-tz-pill" id="calendar-timezone-badge">Bangkok (ICT)</span>
+            </div>
+            <p class="pb-mcal-subtitle">
+              <span id="calendar-summary-enrolled-courses">Enrolled Courses &amp; School-Wide Schedule</span>
+              <span class="pb-sr-only" id="calendar-summary-month-label">Current Month</span>
+              <span class="pb-sr-only" id="calendar-summary-range-dates">-</span>
+              <span class="pb-sr-only" id="calendar-summary-total-events">0 events</span>
+              <span class="pb-sr-only" id="calendar-summary-breakdown">0 Course / 0 School-Wide</span>
+              <span class="hidden" id="calendar-summary-viewer-mode" aria-hidden="true"></span>
+              <span class="hidden" id="calendar-summary-withheld-count" aria-hidden="true"></span>
+            </p>
+          </div>
         </div>
 
-        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <label class="form-label" for="select-calendar-admin-preview-user" style="margin: 0; font-size: 0.82rem; white-space: nowrap;">
-              View As:
-            </label>
-            <select
-              class="form-input"
-              id="select-calendar-admin-preview-user"
-              style="width: auto; min-width: 240px; padding: 6px 10px; font-size: 0.84rem;"
+        <div class="pb-mcal-header-right">
+          <button type="button" class="btn btn-outline btn-sm pb-mcal-today-btn" id="btn-gcal-header-today" title="Jump to Today in Bangkok Time">
+            Today
+          </button>
+          <button type="button" class="hidden" id="btn-calendar-today-month" aria-hidden="true">Today</button>
+          <button type="button" class="hidden" id="btn-calendar-prev-month" aria-hidden="true">Prev</button>
+          <button type="button" class="hidden" id="btn-calendar-next-month" aria-hidden="true">Next</button>
+
+          <div class="pb-mcal-nav-circles" role="group" aria-label="Navigate calendar month">
+            <button type="button" class="pb-mcal-circle-btn" id="btn-gcal-header-prev" aria-label="Previous month" title="Previous month">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <button type="button" class="pb-mcal-circle-btn" id="btn-gcal-header-next" aria-label="Next month" title="Next month">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+          </div>
+
+          <!-- Spring-Sliding Green Segmented Toggle (Month | Agenda) -->
+          <div class="pb-mcal-seg-track" id="pb-mcal-seg-track" role="group" aria-label="Calendar layout mode">
+            <span class="pb-mcal-seg-slider" id="pb-mcal-seg-slider" aria-hidden="true"></span>
+            <button
+              type="button"
+              class="pb-mcal-seg-btn pb-cal-view-switch-btn is-active"
+              id="btn-calendar-view-month"
+              aria-pressed="true"
             >
-              <option value="ADMIN_ALL">Administrator (All Courses)</option>
-            </select>
-          </div>
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            id="btn-calendar-admin-open-add-event"
-            title="Add Calendar Event"
-          >
-            <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            <span>Add Event</span>
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm"
-            id="btn-calendar-admin-seed-sample"
-            style="display: none !important;"
-            aria-hidden="true"
-          >
-            Enable / Seed Step 13 Sample Events
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            id="btn-calendar-admin-run-step13-suite"
-            style="display: none !important;"
-            aria-hidden="true"
-          >
-            Run All 8 Step 13 Calendar Tests
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Admin Add Calendar Event Modal Card (Direct Web Interface Event Creation) -->
-    <div
-      id="modal-admin-calendar-event"
-      class="modal-backdrop hidden"
-      role="dialog"
-      aria-modal="true"
-      aria-hidden="true"
-      aria-labelledby="modal-admin-cal-event-title"
-    >
-      <div class="modal-dialog" role="document" style="max-width: 560px;">
-        <div class="modal-header">
-          <div>
-            <span class="badge badge-ok">Schedule Manager</span>
-            <h2 id="modal-admin-cal-event-title" style="margin: 6px 0 2px 0; font-size: 1.25rem; color: var(--color-brand-deep);">
-              Add Class or School-Wide Calendar Event
-            </h2>
-          </div>
-          <button
-            type="button"
-            class="modal-close-btn"
-            id="btn-close-admin-cal-event-modal"
-            aria-label="Close add calendar event dialog"
-          >
-            <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-          </button>
-        </div>
-
-        <form id="form-admin-calendar-event" novalidate>
-          <div class="modal-body">
-            <div class="form-group">
-              <label class="form-label" for="input-cal-event-title">Event Title *</label>
-              <input
-                type="text"
-                class="form-input"
-                id="input-cal-event-title"
-                placeholder="e.g. BIO-101 Live Lecture: Cellular Respiration"
-                maxlength="160"
-                required
-              />
-            </div>
-
-            <div class="form-grid-2col">
-              <div class="form-group">
-                <label class="form-label" for="select-cal-event-scope">Event Audience *</label>
-                <select class="form-input" id="select-cal-event-scope">
-                  <option value="COURSE">Specific Biology Course</option>
-                  <option value="SCHOOL_WIDE">All Students (School-Wide)</option>
-                </select>
-              </div>
-
-              <div class="form-group" id="group-cal-event-course">
-                <label class="form-label" for="select-cal-event-course">Select Course *</label>
-                <select class="form-input" id="select-cal-event-course">
-                  <option value="">-- Select Course --</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="input-cal-event-start-date">Start Date (ICT) *</label>
-                <input
-                  type="date"
-                  class="form-input"
-                  id="input-cal-event-start-date"
-                  required
-                />
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="input-cal-event-end-date">End Date (ICT) *</label>
-                <input
-                  type="date"
-                  class="form-input"
-                  id="input-cal-event-end-date"
-                  required
-                />
-              </div>
-            </div>
-
-            <div class="checkbox-card" style="margin-bottom: 12px;">
-              <label class="checkbox-label" for="chk-cal-event-all-day">
-                <input type="checkbox" id="chk-cal-event-all-day" />
-                <span>All-Day Event</span>
-              </label>
-            </div>
-
-            <div class="form-grid-2col" id="group-cal-event-times">
-              <div class="form-group">
-                <label class="form-label" for="input-cal-event-start-time">Start Time (24h ICT)</label>
-                <input
-                  type="time"
-                  class="form-input"
-                  id="input-cal-event-start-time"
-                  value="09:00"
-                />
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="input-cal-event-end-time">End Time (24h ICT)</label>
-                <input
-                  type="time"
-                  class="form-input"
-                  id="input-cal-event-end-time"
-                  value="11:00"
-                />
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="input-cal-event-location">Location / Room / Live Stream</label>
-              <input
-                type="text"
-                class="form-input"
-                id="input-cal-event-location"
-                placeholder="e.g. Room 302 or Live Zoom Classroom"
-                maxlength="160"
-              />
-            </div>
-
-            <p id="admin-cal-event-modal-status" role="status" aria-live="polite" style="margin: 8px 0 0 0; font-size: 0.86rem; font-weight: 600; color: var(--color-brand-medium);"></p>
-          </div>
-
-          <div class="pb-modal-footer" style="display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--color-border);">
-            <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-admin-cal-event-modal">
-              Cancel
+              Month
             </button>
-            <button type="submit" class="btn btn-primary btn-sm" id="btn-cal-event-submit">
-              Save Calendar Event
+            <button
+              type="button"
+              class="pb-mcal-seg-btn pb-cal-view-switch-btn"
+              id="btn-calendar-view-agenda"
+              aria-pressed="false"
+            >
+              Agenda
             </button>
           </div>
-        </form>
-      </div>
-    </div>
 
-    <!-- Calendar Loading State Anchor (Skeleton Removed) -->
-    <div
-      id="calendar-loading-state"
-      class="banner banner-info hidden"
-      role="status"
-      aria-live="polite"
-      aria-hidden="true"
-      style="margin-bottom: 12px;"
-    >Loading class schedule...</div>
-
-    <!-- Error & Retry Banner -->
-    <div
-      id="calendar-error-banner"
-      class="banner banner-danger hidden"
-      role="alert"
-      aria-live="assertive"
-      style="margin-bottom: 16px;"
-    >
-      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-        <div>
-          <p class="banner-title" id="calendar-error-title">Unable to Load Class Calendar</p>
-          <p class="banner-text" id="calendar-error-message" style="margin: 0;"></p>
-        </div>
-        <button type="button" class="btn btn-primary btn-sm" id="btn-calendar-retry">
-          Retry Loading Month
-        </button>
-      </div>
-    </div>
-
-  </div>
-
-  <!-- Interactive Monthly Calendar Grid Card (Google Calendar Style) -->
-  <div class="card pb-calendar-grid-card pb-gcal-surface-card" id="calendar-grid-section">
-    <div class="pb-gcal-appbar">
-      <div class="pb-gcal-appbar-left">
-        <div class="pb-gcal-logo-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-        </div>
-        <button type="button" class="pb-gcal-today-btn" id="btn-gcal-header-today" title="Jump to current month in Bangkok time">
-          Today
-        </button>
-        <div class="pb-gcal-nav-arrows" role="group" aria-label="Navigate calendar month">
-          <button type="button" class="pb-gcal-icon-btn" id="btn-gcal-header-prev" aria-label="Previous month" title="Previous month">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-          </button>
-          <button type="button" class="pb-gcal-icon-btn" id="btn-gcal-header-next" aria-label="Next month" title="Next month">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-          </button>
-        </div>
-        <h2 class="pb-gcal-month-title">
-          <span id="calendar-grid-heading-month">November 2026</span>
-          <small class="pb-gcal-tz-sub">(Bangkok Time)</small>
-        </h2>
-      </div>
-
-      <div class="pb-gcal-appbar-right">
-        <div class="pb-cal-view-switcher" role="group" aria-label="Calendar layout mode">
-          <button
-            type="button"
-            class="pb-cal-view-switch-btn is-active"
-            id="btn-calendar-view-month"
-            aria-pressed="true"
-          >
-            Month
-          </button>
-          <button
-            type="button"
-            class="pb-cal-view-switch-btn"
-            id="btn-calendar-view-agenda"
-            aria-pressed="false"
-          >
-            Agenda
-          </button>
-        </div>
-        <div class="pb-calendar-legend-row" aria-label="Calendar Color Legend">
-          <span class="pb-cal-legend-chip"><span class="pb-cal-legend-dot is-course"></span>Course Class</span>
-          <span class="pb-cal-legend-chip"><span class="pb-cal-legend-dot is-school"></span>School-Wide Event</span>
-          <span class="pb-cal-legend-chip"><span class="pb-cal-legend-dot is-today"></span>Today</span>
-        </div>
-        <span
-          id="calendar-active-day-filter-badge"
-          class="pb-gcal-filter-pill"
-        >
-          Showing: All Days in Month
-        </span>
-        <button
-          type="button"
-          class="btn btn-outline btn-sm hidden"
-          id="btn-calendar-clear-day-filter"
-        >
-          Show All Days
-        </button>
-      </div>
-    </div>
-
-    <!-- Empty State Banner (Shown when 0 events exist in the selected month) -->
-    <div
-      id="calendar-empty-state"
-      class="status-item hidden"
-      role="status"
-      aria-live="polite"
-      style="text-align: center; padding: 22px 18px; margin-bottom: 14px;"
-    >
-      <span class="badge badge-incomplete">No Events Scheduled</span>
-      <h3 style="margin: 8px 0 4px 0; font-size: 1.12rem; color: var(--color-brand-deep);">
-        No Classes or School-Wide Events in <span id="calendar-empty-month-label">This Month</span>
-      </h3>
-      <p
-        id="calendar-empty-state-desc"
-        style="margin: 0 auto; max-width: 580px; font-size: 0.88rem; color: var(--color-text-secondary);"
-      >
-        No class sessions or school-wide events are scheduled for this month. Use the month navigation controls above to browse another month.
-      </p>
-    </div>
-
-    <div class="calendar-month-grid-wrapper" role="region" aria-label="Monthly Class Schedule Grid">
-      <div class="calendar-weekday-header-row" aria-hidden="true">
-        <div class="calendar-weekday-cell">Sun</div>
-        <div class="calendar-weekday-cell">Mon</div>
-        <div class="calendar-weekday-cell">Tue</div>
-        <div class="calendar-weekday-cell">Wed</div>
-        <div class="calendar-weekday-cell">Thu</div>
-        <div class="calendar-weekday-cell">Fri</div>
-        <div class="calendar-weekday-cell">Sat</div>
-      </div>
-      <div
-        id="calendar-month-grid"
-        class="calendar-days-grid"
-        role="grid"
-        aria-label="Calendar days in selected month"
-      ></div>
-    </div>
-
-    <!-- Selected Date & Event Details Inspector Panel -->
-    <div
-      id="calendar-event-detail-inspector"
-      class="pb-cal-inspector-panel hidden"
-      role="region"
-      aria-live="polite"
-      aria-labelledby="calendar-inspector-heading"
-    >
-      <div class="pb-cal-inspector-header">
-        <div>
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span class="badge badge-ok" id="calendar-inspector-scope-badge">Scheduled Session</span>
-            <span class="badge badge-ok" id="calendar-inspector-date-badge">14 Oct 2026</span>
-          </div>
-          <h3 id="calendar-inspector-heading" class="pb-cal-inspector-title">
-            Selected Session Details
-          </h3>
-          <p id="calendar-inspector-meta" class="pb-cal-inspector-meta"></p>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <button
-            type="button"
-            class="btn btn-outline btn-sm pb-btn-danger-outline hidden"
-            id="btn-calendar-inspector-delete-event"
-            title="Delete Event"
-          >
-            <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-            <span>Delete</span>
-          </button>
           <button
             type="button"
             class="btn btn-primary btn-sm"
-            id="btn-calendar-inspector-report-unavail"
-            title="Report Unavailability for This Date"
+            id="btn-calendar-open-unavailability-modal"
+            aria-haspopup="dialog"
+            aria-controls="modal-report-unavailability"
+            title="Report Unavailability / Planned Absence"
           >
-            <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><line x1="12" y1="14" x2="12" y2="18"></line><line x1="10" y1="16" x2="14" y2="16"></line></svg>
             <span>Report Absence</span>
           </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-calendar-refresh" title="Refresh Month">
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Interactive Filter Strip + Compact Month Jump Form -->
+      <div class="pb-mcal-filter-strip">
+        <div class="pb-mcal-filter-pills" id="calendar-scope-filter-group" role="group" aria-label="Filter calendar events by category">
+          <button type="button" class="pb-mcal-filter-pill is-active" data-cal-scope-filter="ALL" aria-pressed="true">
+            <span>All Events</span>
+          </button>
+          <button type="button" class="pb-mcal-filter-pill" data-cal-scope-filter="COURSE" aria-pressed="false">
+            <span class="pb-mcal-dot is-course" aria-hidden="true"></span>
+            <span>Course Class</span>
+          </button>
+          <button type="button" class="pb-mcal-filter-pill" data-cal-scope-filter="SCHOOL_WIDE" aria-pressed="false">
+            <span class="pb-mcal-dot is-school" aria-hidden="true"></span>
+            <span>School-Wide Event</span>
+          </button>
+        </div>
+
+        <div class="pb-mcal-filter-right">
+          <span id="calendar-active-day-filter-badge" class="pb-mcal-day-chip hidden">Showing: All Days</span>
+          <button type="button" class="btn btn-outline btn-sm hidden" id="btn-calendar-clear-day-filter">
+            Show All Days
+          </button>
+
+          <form id="form-calendar-month-selector" class="pb-mcal-jump-form" novalidate>
+            <select class="form-input pb-mcal-select" id="select-calendar-month" aria-label="Select calendar month">
+              <option value="01">Jan</option>
+              <option value="02">Feb</option>
+              <option value="03">Mar</option>
+              <option value="04">Apr</option>
+              <option value="05">May</option>
+              <option value="06">Jun</option>
+              <option value="07">Jul</option>
+              <option value="08">Aug</option>
+              <option value="09">Sep</option>
+              <option value="10" selected>Oct</option>
+              <option value="11">Nov</option>
+              <option value="12">Dec</option>
+            </select>
+            <select class="form-input pb-mcal-select" id="select-calendar-year" aria-label="Select calendar year">
+              <option value="2024">2024</option>
+              <option value="2025">2025</option>
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+              <option value="2028">2028</option>
+              <option value="2029">2029</option>
+              <option value="2030">2030</option>
+            </select>
+            <input
+              type="month"
+              class="form-input hidden pb-public-launch-hidden"
+              id="input-calendar-month-picker"
+              value="2026-10"
+              min="2020-01"
+              max="2035-12"
+              aria-label="Month picker (YYYY-MM)"
+              style="display: none !important;"
+            />
+            <button type="submit" class="btn btn-outline btn-sm" id="btn-calendar-load-month">
+              Go to Month
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Administrator Schedule Studio & Perspective Preview Bar (Visible to ADMIN only) -->
+      <div id="calendar-admin-controls-bar" class="pb-cal-admin-studio-bar hidden" style="margin: 12px 18px 0 18px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span class="badge badge-ok">Admin Schedule Studio</span>
+              <span id="calendar-admin-status-note" style="font-size: 0.82rem; font-weight: 600; color: var(--color-brand-primary);"></span>
+            </div>
+            <p style="margin: 4px 0 0 0; font-size: 0.83rem; color: var(--color-text-secondary);">
+              Add class or school-wide events, click any date/event to inspect or delete, or preview as a student.
+            </p>
+          </div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <label class="form-label" for="select-calendar-admin-preview-user" style="margin: 0; font-size: 0.8rem; white-space: nowrap;">
+                View As:
+              </label>
+              <select
+                class="form-input"
+                id="select-calendar-admin-preview-user"
+                style="width: auto; min-width: 210px; padding: 5px 10px; font-size: 0.83rem;"
+              >
+                <option value="ADMIN_ALL">Administrator (All Courses)</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-calendar-admin-open-add-event" title="Add Calendar Event">
+              <span>+ Add Event</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-calendar-admin-seed-sample" style="display: none !important;" aria-hidden="true">
+              Enable / Seed Step 13 Sample Events
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-calendar-admin-run-step13-suite" style="display: none !important;" aria-hidden="true">
+              Run All 8 Step 13 Calendar Tests
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Add Calendar Event Modal Card -->
+      <div
+        id="modal-admin-calendar-event"
+        class="modal-backdrop hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-hidden="true"
+        aria-labelledby="modal-admin-cal-event-title"
+      >
+        <div class="modal-dialog" role="document" style="max-width: 560px;">
+          <div class="modal-header">
+            <div>
+              <span class="badge badge-ok">Schedule Manager</span>
+              <h2 id="modal-admin-cal-event-title" style="margin: 6px 0 2px 0; font-size: 1.25rem; color: var(--color-brand-deep);">
+                Add Class or School-Wide Calendar Event
+              </h2>
+            </div>
+            <button
+              type="button"
+              class="modal-close-btn"
+              id="btn-close-admin-cal-event-modal"
+              aria-label="Close add calendar event dialog"
+            >
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </div>
+
+          <form id="form-admin-calendar-event" novalidate>
+            <div class="modal-body">
+              <div class="form-group">
+                <label class="form-label" for="input-cal-event-title">Event Title *</label>
+                <input
+                  type="text"
+                  class="form-input"
+                  id="input-cal-event-title"
+                  placeholder="e.g. BIO-101 Live Lecture: Cellular Respiration"
+                  maxlength="160"
+                  required
+                />
+              </div>
+
+              <div class="form-grid-2col">
+                <div class="form-group">
+                  <label class="form-label" for="select-cal-event-scope">Event Audience *</label>
+                  <select class="form-input" id="select-cal-event-scope">
+                    <option value="COURSE">Specific Biology Course</option>
+                    <option value="SCHOOL_WIDE">All Students (School-Wide)</option>
+                  </select>
+                </div>
+
+                <div class="form-group" id="group-cal-event-course">
+                  <label class="form-label" for="select-cal-event-course">Select Course *</label>
+                  <select class="form-input" id="select-cal-event-course">
+                    <option value="">-- Select Course --</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="input-cal-event-start-date">Start Date (ICT) *</label>
+                  <input type="date" class="form-input" id="input-cal-event-start-date" required />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="input-cal-event-end-date">End Date (ICT) *</label>
+                  <input type="date" class="form-input" id="input-cal-event-end-date" required />
+                </div>
+              </div>
+
+              <div class="checkbox-card" style="margin-bottom: 12px;">
+                <label class="checkbox-label" for="chk-cal-event-all-day">
+                  <input type="checkbox" id="chk-cal-event-all-day" />
+                  <span>All-Day Event</span>
+                </label>
+              </div>
+
+              <div class="form-grid-2col" id="group-cal-event-times">
+                <div class="form-group">
+                  <label class="form-label" for="input-cal-event-start-time">Start Time (24h ICT)</label>
+                  <input type="time" class="form-input" id="input-cal-event-start-time" value="09:00" />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="input-cal-event-end-time">End Time (24h ICT)</label>
+                  <input type="time" class="form-input" id="input-cal-event-end-time" value="11:00" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="input-cal-event-location">Location / Room / Live Stream</label>
+                <input
+                  type="text"
+                  class="form-input"
+                  id="input-cal-event-location"
+                  placeholder="e.g. Room 302 or Live Zoom Classroom"
+                  maxlength="160"
+                />
+              </div>
+
+              <p id="admin-cal-event-modal-status" role="status" aria-live="polite" style="margin: 8px 0 0 0; font-size: 0.86rem; font-weight: 600; color: var(--color-brand-medium);"></p>
+            </div>
+
+            <div class="pb-modal-footer" style="display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--color-border);">
+              <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-admin-cal-event-modal">
+                Cancel
+              </button>
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-cal-event-submit">
+                Save Calendar Event
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Loading & Error Banners -->
+      <div id="calendar-loading-state" class="pb-mcal-loading-bar hidden" role="status" aria-live="polite" aria-hidden="true">
+        Loading class schedule...
+      </div>
+
+      <div id="calendar-error-banner" class="banner banner-danger hidden" role="alert" aria-live="assertive" style="margin: 12px 18px 0 18px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <p class="banner-title" id="calendar-error-title">Unable to Load Class Calendar</p>
+            <p class="banner-text" id="calendar-error-message" style="margin: 0;"></p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-calendar-retry">
+            Retry Loading Month
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 2-Column Desktop Calendar Body (Left 8/12 Month/Agenda + Right 4/12 Day Inspector) -->
+    <div class="pb-mcal-body-grid">
+      <!-- Left Column (8/12): Compact 1-Line Empty Notice + Month Grid OR Agenda List -->
+      <div class="pb-mcal-main-col">
+        <!-- Slim 1-Line Inline Amber Empty Notice (No giant banner above the grid!) -->
+        <div id="calendar-empty-state" class="pb-mcal-slim-empty-bar hidden" role="status" aria-live="polite">
+          <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg>
+          <span id="calendar-empty-state-desc">
+            No classes or school-wide events scheduled in <strong id="calendar-empty-month-label">this month</strong> — use the arrows or month selector above to browse other months.
+          </span>
+        </div>
+
+        <div class="calendar-month-grid-wrapper" id="calendar-month-grid-wrap" role="region" aria-label="Monthly Class Schedule Grid">
+          <div class="calendar-weekday-header-row" aria-hidden="true">
+            <div class="calendar-weekday-cell is-weekend">Sun</div>
+            <div class="calendar-weekday-cell">Mon</div>
+            <div class="calendar-weekday-cell">Tue</div>
+            <div class="calendar-weekday-cell">Wed</div>
+            <div class="calendar-weekday-cell">Thu</div>
+            <div class="calendar-weekday-cell">Fri</div>
+            <div class="calendar-weekday-cell is-weekend">Sat</div>
+          </div>
+          <div
+            id="calendar-month-grid"
+            class="calendar-days-grid"
+            role="grid"
+            aria-label="Calendar days in selected month"
+          ></div>
+        </div>
+
+        <!-- Agenda View (Swaps seamlessly into the main left column when Agenda is toggled) -->
+        <div class="pb-mcal-agenda-wrap hidden" id="calendar-list-section">
+          <div class="pb-mcal-agenda-head">
+            <span class="pb-mcal-agenda-title">Chronological Schedule (<span id="calendar-list-count-label">0 events</span>)</span>
+          </div>
+          <div id="calendar-accessible-event-list" class="calendar-accessible-list" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Right Column (4/12): Day Inspector Panel & Monthly Summary Stat Cards -->
+      <aside class="pb-mcal-inspector-col" id="calendar-day-inspector-aside" aria-label="Selected day inspector">
+        <div class="pb-mcal-inspector-head">
+          <div>
+            <span class="pb-mcal-inspector-eyebrow">Selected Day</span>
+            <h2 class="pb-mcal-inspector-date" id="cal-inspector-selected-date-label">-</h2>
+          </div>
+          <span class="pb-mcal-inspector-cnt-badge" id="cal-inspector-count-badge">0 Events</span>
+        </div>
+
+        <div id="cal-inspector-cards-host" class="pb-mcal-inspector-cards-list" aria-live="polite"></div>
+
+        <!-- Legacy inspector compatibility hook (kept synced & non-intrusive) -->
+        <div id="calendar-event-detail-inspector" class="hidden" aria-hidden="true">
+          <span id="calendar-inspector-scope-badge"></span>
+          <span id="calendar-inspector-date-badge"></span>
+          <span id="calendar-inspector-heading"></span>
+          <span id="calendar-inspector-meta"></span>
+          <button type="button" id="btn-calendar-inspector-delete-event" class="hidden">Delete</button>
+          <button type="button" id="btn-calendar-inspector-close" class="hidden">Close</button>
+        </div>
+
+        <div class="pb-mcal-inspector-actions">
           <button
             type="button"
             class="btn btn-outline btn-sm"
-            id="btn-calendar-inspector-close"
-            aria-label="Close session details"
-            title="Close session details"
+            id="btn-calendar-inspector-report-unavail"
+            style="width: 100%; justify-content: center;"
+            title="Report Unavailability for Selected Date"
           >
-            <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-            <span>Close</span>
+            <span>+ Report Absence for Selected Date</span>
           </button>
         </div>
-      </div>
-      <p class="pb-cal-inspector-note">
-        Reporting unavailability notifies your instructor in advance; it does not cancel or reschedule a class session.
-      </p>
-    </div>
-  </div>
 
-  <!-- Scheduled Class Sessions & Events Agenda Card -->
-  <div class="card pb-calendar-agenda-card" id="calendar-list-section">
-    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;">
-      <div>
-        <span class="badge badge-ok">Class Schedule Agenda</span>
-        <h2 style="margin: 6px 0 2px 0; font-size: 1.24rem; color: var(--color-brand-deep);">
-          Scheduled Sessions &amp; Events (<span id="calendar-list-count-label">0 events</span>)
-        </h2>
-      </div>
+        <div class="pb-mcal-inspector-stats-footer">
+          <div class="pb-mcal-stat-mini-card is-course">
+            <span class="pb-mcal-stat-mini-lbl">
+              <span class="pb-mcal-dot is-course" aria-hidden="true"></span>
+              Course Classes
+            </span>
+            <strong class="pb-mcal-stat-mini-val" id="cal-stat-course-count">0</strong>
+          </div>
+          <div class="pb-mcal-stat-mini-card is-school">
+            <span class="pb-mcal-stat-mini-lbl">
+              <span class="pb-mcal-dot is-school" aria-hidden="true"></span>
+              School Events
+            </span>
+            <strong class="pb-mcal-stat-mini-val" id="cal-stat-school-count">0</strong>
+          </div>
+        </div>
+      </aside>
     </div>
-
-    <div
-      id="calendar-accessible-event-list"
-      class="calendar-accessible-list"
-      aria-live="polite"
-    ></div>
   </div>
 
   <!-- Step 14 Student Unavailability Reports & Email Delivery Status Card -->
