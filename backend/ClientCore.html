@@ -7020,6 +7020,17 @@
     };
 
     var PB_ICON_ANIM_BY_KEY = {
+      home: 'pop',
+      'about-us': 'pop',
+      instructor: 'pop',
+      contact: 'pop',
+      'open-examination': 'pop',
+      'view-past-result': 'pop',
+      'new-question': 'pop',
+      'shared-passage': 'pop',
+      'report-absence': 'pop',
+      assign: 'pop',
+      'go-to-month': 'pop',
       edit: 'wiggle-write',
       'save-draft': 'wiggle-write',
       preview: 'blink',
@@ -7041,13 +7052,13 @@
       'refresh-profile': 'refresh-spin',
       'refresh-requests': 'refresh-spin',
       'refresh-list': 'refresh-spin',
-      'reload-question-bank': 'refresh-spin',
       'refresh-queue': 'refresh-spin',
-      'reload-settings': 'refresh-spin',
-      reset: 'refresh-spin',
-      'reset-default': 'refresh-spin',
       refresh: 'refresh-spin',
       restore: 'refresh-spin',
+      'reload-question-bank': 'refresh-spin-ccw',
+      'reload-settings': 'refresh-spin-ccw',
+      reset: 'refresh-spin-ccw',
+      'reset-default': 'refresh-spin-ccw',
       'revert-to-draft': 'undo',
       'save-settings': 'save-pulse',
       'scan-files': 'scan-sweep',
@@ -7057,6 +7068,7 @@
       filter: 'funnel',
       copy: 'copy-pop',
       duplicate: 'copy-pop',
+      'inspect-grade': 'check-pop',
       apply: 'check-pop',
       check: 'check-pop',
       'got-it-continue': 'check-pop',
@@ -7077,9 +7089,11 @@
 
     function setBtnVectorIcon(btn, iconName, labelText, opt_tooltip, opt_placement) {
       if (!btn) return;
+      var posKey = opt_placement === 'right' ? 'right' : 'left';
       btn.classList.add('pb-vec-icon-btn');
       if (iconName) {
         btn.setAttribute('data-pb-icon', String(iconName));
+        btn.setAttribute('data-pb-decorated', String(iconName) + ':' + posKey);
         if (PB_ICON_ANIM_BY_KEY[iconName]) {
           btn.setAttribute('data-pb-anim', PB_ICON_ANIM_BY_KEY[iconName]);
         }
@@ -23916,7 +23930,21 @@ var qrcode = (function() {
             headRow.appendChild(quickAddBtn);
           }
 
-          var maxPills = 3;
+          if (dayEvents.length > 0) {
+            var dotsRow = document.createElement('div');
+            dotsRow.className = 'pb-mcal-mobile-dots';
+            dotsRow.setAttribute('aria-hidden', 'true');
+            for (var dIdx = 0; dIdx < Math.min(dayEvents.length, 4); dIdx++) {
+              var mDot = document.createElement('span');
+              mDot.className =
+                'pb-mcal-mobile-dot' +
+                (dayEvents[dIdx].visibilityScope === 'SCHOOL_WIDE' ? ' is-school' : ' is-course');
+              dotsRow.appendChild(mDot);
+            }
+            cell.appendChild(dotsRow);
+          }
+
+          var maxPills = 2;
           for (var eIdx = 0; eIdx < Math.min(dayEvents.length, maxPills); eIdx++) {
             (function (ev) {
               var pill = document.createElement('div');
@@ -44822,7 +44850,13 @@ var qrcode = (function() {
       function applyIconToButton(btn, spec) {
         if (!btn || !spec || !spec.icon || !PB_VECTOR_ICON_PATHS[spec.icon]) return;
         if (btn.dataset && (btn.dataset.pbBusy === '1' || btn.dataset.pbAsyncLock === '1')) return;
+        var posKey = spec.pos === 'right' ? 'right' : 'left';
+        var sig = spec.icon + ':' + posKey;
+        if (btn.getAttribute('data-pb-decorated') === sig && btn.querySelector(':scope > svg.pb-icon')) {
+          return;
+        }
         btn.setAttribute('data-pb-icon', spec.icon);
+        btn.setAttribute('data-pb-decorated', sig);
         if (PB_ICON_ANIM_BY_KEY[spec.icon]) {
           btn.setAttribute('data-pb-anim', PB_ICON_ANIM_BY_KEY[spec.icon]);
         }
@@ -44839,9 +44873,9 @@ var qrcode = (function() {
           existingSvg.setAttribute('stroke-linecap', 'round');
           existingSvg.setAttribute('stroke-linejoin', 'round');
           existingSvg.innerHTML = PB_VECTOR_ICON_PATHS[spec.icon];
-          if (spec.pos === 'right' && btn.lastElementChild !== existingSvg) {
+          if (posKey === 'right' && btn.lastElementChild !== existingSvg) {
             btn.appendChild(existingSvg);
-          } else if (spec.pos !== 'right' && btn.firstElementChild !== existingSvg) {
+          } else if (posKey !== 'right' && btn.firstElementChild !== existingSvg) {
             btn.insertBefore(existingSvg, btn.firstChild);
           }
           return;
@@ -44859,7 +44893,7 @@ var qrcode = (function() {
           var span = document.createElement('span');
           span.className = 'pb-btn-label';
           span.textContent = rawLbl;
-          if (spec.pos === 'right') {
+          if (posKey === 'right') {
             btn.appendChild(span);
             btn.appendChild(svgNode);
           } else {
@@ -44867,7 +44901,7 @@ var qrcode = (function() {
             btn.appendChild(span);
           }
         } else {
-          if (spec.pos === 'right') {
+          if (posKey === 'right') {
             btn.appendChild(svgNode);
           } else {
             btn.insertBefore(svgNode, btn.firstChild);
@@ -44895,8 +44929,12 @@ var qrcode = (function() {
         }
       }
 
-      /* Sliding Green Pill Navbar Indicator */
+      var navRafPending = false;
+      var lastNavGeomKey = '';
+
+      /* Sliding Green Pill Navbar Indicator (100% Mutation-Loop Free) */
       function syncNavSlider() {
+        navRafPending = false;
         var track = document.getElementById('desktop-nav-pill-track');
         var pill = document.getElementById('desktop-nav-sliding-pill');
         if (!track || !pill) return;
@@ -44911,15 +44949,47 @@ var qrcode = (function() {
           }
         }
         if (!activeEl) {
-          pill.style.opacity = '0';
-          track.classList.remove('has-measured-pill');
+          if (lastNavGeomKey !== 'none') {
+            lastNavGeomKey = 'none';
+            pill.style.opacity = '0';
+          }
+          if (track.getAttribute('data-has-measured-pill') !== '0') {
+            track.setAttribute('data-has-measured-pill', '0');
+          }
           return;
         }
-        track.classList.add('has-measured-pill');
-        pill.style.width = String(activeEl.offsetWidth) + 'px';
-        pill.style.height = String(activeEl.offsetHeight) + 'px';
-        pill.style.transform = 'translate3d(' + String(activeEl.offsetLeft) + 'px, ' + String(activeEl.offsetTop) + 'px, 0)';
-        pill.style.opacity = '1';
+        if (track.getAttribute('data-has-measured-pill') !== '1') {
+          track.setAttribute('data-has-measured-pill', '1');
+        }
+        var nextKey =
+          String(activeEl.offsetLeft) +
+          ':' +
+          String(activeEl.offsetTop) +
+          ':' +
+          String(activeEl.offsetWidth) +
+          ':' +
+          String(activeEl.offsetHeight);
+        if (nextKey !== lastNavGeomKey) {
+          lastNavGeomKey = nextKey;
+          pill.style.width = String(activeEl.offsetWidth) + 'px';
+          pill.style.height = String(activeEl.offsetHeight) + 'px';
+          pill.style.transform = 'translate3d(' + String(activeEl.offsetLeft) + 'px, ' + String(activeEl.offsetTop) + 'px, 0)';
+          pill.style.opacity = '1';
+        }
+        if (track.scrollWidth > track.clientWidth + 4 && typeof track.scrollTo === 'function') {
+          var targetScrollLeft = Math.max(0, activeEl.offsetLeft - (track.clientWidth - activeEl.offsetWidth) / 2);
+          track.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
+        }
+      }
+
+      function scheduleNavSliderSync() {
+        if (navRafPending) return;
+        navRafPending = true;
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(syncNavSlider);
+        } else {
+          setTimeout(syncNavSlider, 16);
+        }
       }
 
       /* Sparkle Burst + Checkmark Draw for Standout Async Buttons */
@@ -45038,6 +45108,31 @@ var qrcode = (function() {
           setTimeout(function () {
             if (rip.parentNode) rip.parentNode.removeChild(rip);
           }, 580);
+
+          var animKey = target.getAttribute('data-pb-anim') || '';
+          var iconKey = target.getAttribute('data-pb-icon') || '';
+          if (iconKey === 'delete' || iconKey === 'remove-files') {
+            target.classList.remove('is-pb-shaking');
+            void target.offsetWidth;
+            target.classList.add('is-pb-shaking');
+            setTimeout(function () {
+              target.classList.remove('is-pb-shaking');
+            }, 440);
+          } else if (animKey === 'refresh-spin') {
+            target.classList.remove('is-pb-click-spin');
+            void target.offsetWidth;
+            target.classList.add('is-pb-click-spin');
+            setTimeout(function () {
+              target.classList.remove('is-pb-click-spin');
+            }, 740);
+          } else if (animKey === 'refresh-spin-ccw') {
+            target.classList.remove('is-pb-click-spin-ccw');
+            void target.offsetWidth;
+            target.classList.add('is-pb-click-spin-ccw');
+            setTimeout(function () {
+              target.classList.remove('is-pb-click-spin-ccw');
+            }, 740);
+          }
         });
       }
 
@@ -45071,7 +45166,7 @@ var qrcode = (function() {
         track.addEventListener('click', function (evt) {
           var jumpBtn = evt.target && evt.target.closest ? evt.target.closest('[data-public-section-nav="true"]') : null;
           if (!jumpBtn) {
-            setTimeout(syncNavSlider, 20);
+            setTimeout(scheduleNavSliderSync, 20);
             return;
           }
           var siblings = track.querySelectorAll('.nav-link');
@@ -45081,8 +45176,18 @@ var qrcode = (function() {
           }
           jumpBtn.classList.add('is-active');
           jumpBtn.setAttribute('aria-current', 'page');
-          syncNavSlider();
+          scheduleNavSliderSync();
         });
+      }
+
+      function isInternalUiNode(node) {
+        if (!node || node.nodeType !== 1 || !node.classList) return false;
+        return (
+          node.classList.contains('pb-click-ripple') ||
+          node.classList.contains('pb-spark-dot') ||
+          node.classList.contains('pb-icon') ||
+          node.classList.contains('pb-btn-label')
+        );
       }
 
       function init() {
@@ -45092,52 +45197,70 @@ var qrcode = (function() {
         bindClickRipple();
         bindCalendarFilterStrip();
         bindPublicNavSectionHighlight();
-        syncNavSlider();
+        scheduleNavSliderSync();
 
         if (typeof window !== 'undefined') {
-          window.addEventListener('resize', syncNavSlider);
+          window.addEventListener('resize', scheduleNavSliderSync);
+          window.addEventListener('orientationchange', scheduleNavSliderSync);
           window.addEventListener('hashchange', function () {
-            setTimeout(syncNavSlider, 20);
+            setTimeout(scheduleNavSliderSync, 20);
           });
         }
         if (document.fonts && document.fonts.ready) {
-          document.fonts.ready.then(syncNavSlider).catch(function () {});
+          document.fonts.ready.then(scheduleNavSliderSync).catch(function () {});
         }
-        if (typeof ResizeObserver === 'function') {
-          var trackEl = document.getElementById('desktop-nav-pill-track');
+        var trackEl = document.getElementById('desktop-nav-pill-track');
+        var pillEl = document.getElementById('desktop-nav-sliding-pill');
+        if (typeof ResizeObserver === 'function' && trackEl) {
+          var ro = new ResizeObserver(function () {
+            scheduleNavSliderSync();
+          });
+          ro.observe(trackEl);
+        }
+        if (typeof MutationObserver === 'function') {
           if (trackEl) {
-            var ro = new ResizeObserver(function () {
-              syncNavSlider();
-            });
-            ro.observe(trackEl);
-          }
-        }
-        if (typeof MutationObserver === 'function' && document.body) {
-          var mo = new MutationObserver(function (mutations) {
-            if (isDecorating) return;
-            var navChanged = false;
-            for (var m = 0; m < mutations.length; m++) {
-              var tgt = mutations[m].target;
-              if (tgt && tgt.closest && tgt.closest('#desktop-nav-pill-track')) {
-                navChanged = true;
-                break;
+            var navMo = new MutationObserver(function (mutations) {
+              for (var n = 0; n < mutations.length; n++) {
+                var nt = mutations[n].target;
+                if (nt && nt !== trackEl && nt !== pillEl) {
+                  scheduleNavSliderSync();
+                  break;
+                }
               }
-            }
-            if (navChanged) {
-              syncNavSlider();
-            }
-            if (observerTimer) clearTimeout(observerTimer);
-            observerTimer = setTimeout(function () {
-              decorateAllButtons();
-              syncNavSlider();
-            }, 60);
-          });
-          mo.observe(document.body, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ['class', 'aria-current', 'hidden']
-          });
+            });
+            navMo.observe(trackEl, {
+              subtree: true,
+              attributes: true,
+              attributeFilter: ['class', 'aria-current', 'hidden']
+            });
+          }
+          if (document.body) {
+            var bodyMo = new MutationObserver(function (mutations) {
+              if (isDecorating) return;
+              var hasRelevantAddedNode = false;
+              for (var m = 0; m < mutations.length; m++) {
+                var added = mutations[m].addedNodes;
+                if (!added || added.length === 0) continue;
+                for (var a = 0; a < added.length; a++) {
+                  if (added[a].nodeType === 1 && !isInternalUiNode(added[a])) {
+                    hasRelevantAddedNode = true;
+                    break;
+                  }
+                }
+                if (hasRelevantAddedNode) break;
+              }
+              if (!hasRelevantAddedNode) return;
+              if (observerTimer) clearTimeout(observerTimer);
+              observerTimer = setTimeout(function () {
+                decorateAllButtons();
+                scheduleNavSliderSync();
+              }, 80);
+            });
+            bodyMo.observe(document.body, {
+              childList: true,
+              subtree: true
+            });
+          }
         }
       }
 
