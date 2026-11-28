@@ -23203,6 +23203,18 @@ var qrcode = (function() {
       return yyyy + '-' + mm + '-' + dd;
     }
 
+    function shiftYearMonthKeyStep13(baseMonthKey, deltaMonths) {
+      var raw = String(baseMonthKey || currentCalendarMonthKeyStep13 || getCurrentBangkokYearMonthStep13()).trim();
+      var m = raw.match(/^(\d{4})-(\d{2})$/);
+      var yr = m ? parseInt(m[1], 10) : 2026;
+      var mo = m ? parseInt(m[2], 10) : 11;
+      var dt = new Date(Date.UTC(yr, mo - 1 + Number(deltaMonths || 0), 1));
+      var outY = String(dt.getUTCFullYear());
+      var outM = String(dt.getUTCMonth() + 1);
+      if (outM.length < 2) outM = '0' + outM;
+      return outY + '-' + outM;
+    }
+
     function syncCalendarMonthInputsUiStep13(monthKey) {
       var m = String(monthKey || '').match(/^(\d{4})-(\d{2})$/);
       if (!m) {
@@ -43102,7 +43114,7 @@ var qrcode = (function() {
           (currentCalendarBundleStep13 &&
             currentCalendarBundleStep13.range &&
             currentCalendarBundleStep13.range.previousMonthKey) ||
-          '2026-09';
+          shiftYearMonthKeyStep13(currentCalendarMonthKeyStep13, -1);
         return loadClassCalendarMonthStep13(prevKey);
       });
       bindActionButton('btn-gcal-header-next', function () {
@@ -43110,7 +43122,7 @@ var qrcode = (function() {
           (currentCalendarBundleStep13 &&
             currentCalendarBundleStep13.range &&
             currentCalendarBundleStep13.range.nextMonthKey) ||
-          '2026-11';
+          shiftYearMonthKeyStep13(currentCalendarMonthKeyStep13, 1);
         return loadClassCalendarMonthStep13(nextKey);
       });
 
@@ -43165,7 +43177,7 @@ var qrcode = (function() {
           (currentCalendarBundleStep13 &&
             currentCalendarBundleStep13.range &&
             currentCalendarBundleStep13.range.previousMonthKey) ||
-          '2026-09';
+          shiftYearMonthKeyStep13(currentCalendarMonthKeyStep13, -1);
         return loadClassCalendarMonthStep13(prevKey);
       });
 
@@ -43178,19 +43190,40 @@ var qrcode = (function() {
           (currentCalendarBundleStep13 &&
             currentCalendarBundleStep13.range &&
             currentCalendarBundleStep13.range.nextMonthKey) ||
-          '2026-11';
+          shiftYearMonthKeyStep13(currentCalendarMonthKeyStep13, 1);
         return loadClassCalendarMonthStep13(nextKey);
       });
+
+      function jumpToSelectedDropdownMonthStep13() {
+        var selY = document.getElementById('select-calendar-year');
+        var selM = document.getElementById('select-calendar-month');
+        var fallback = getCurrentBangkokYearMonthStep13().split('-');
+        var targetKey =
+          (selY && selY.value ? selY.value : fallback[0]) +
+          '-' +
+          (selM && selM.value ? selM.value : fallback[1]);
+        return loadClassCalendarMonthStep13(targetKey);
+      }
 
       var calMonthForm = document.getElementById('form-calendar-month-selector');
       if (calMonthForm) {
         calMonthForm.addEventListener('submit', function (evt) {
           evt.preventDefault();
-          var selY = document.getElementById('select-calendar-year');
-          var selM = document.getElementById('select-calendar-month');
-          var targetKey =
-            (selY ? selY.value : '2026') + '-' + (selM ? selM.value : '10');
-          loadClassCalendarMonthStep13(targetKey);
+          jumpToSelectedDropdownMonthStep13();
+        });
+      }
+
+      var selCalMonthJump = document.getElementById('select-calendar-month');
+      if (selCalMonthJump) {
+        selCalMonthJump.addEventListener('change', function () {
+          jumpToSelectedDropdownMonthStep13();
+        });
+      }
+
+      var selCalYearJump = document.getElementById('select-calendar-year');
+      if (selCalYearJump) {
+        selCalYearJump.addEventListener('change', function () {
+          jumpToSelectedDropdownMonthStep13();
         });
       }
 

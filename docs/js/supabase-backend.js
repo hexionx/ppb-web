@@ -2311,9 +2311,15 @@
     var monthKey = String(year) + '-' + mmStr;
     var daysInMonth = new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
     var firstDayOfWeek = new Date(Date.UTC(year, monthNum - 1, 1)).getUTCDay();
+    var prevDate = new Date(Date.UTC(year, monthNum - 2, 1));
+    var nextDate = new Date(Date.UTC(year, monthNum, 1));
+    var prevKey = String(prevDate.getUTCFullYear()) + '-' + String(prevDate.getUTCMonth() + 1).padStart(2, '0');
+    var nextKey = String(nextDate.getUTCFullYear()) + '-' + String(nextDate.getUTCMonth() + 1).padStart(2, '0');
     var monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     return {
       monthKey: monthKey,
+      previousMonthKey: prevKey,
+      nextMonthKey: nextKey,
       monthDisplayName: monthNames[monthNum - 1] + ' ' + String(year),
       startDateBkk: monthKey + '-01',
       endDateBkk: monthKey + '-' + (daysInMonth < 10 ? '0' + String(daysInMonth) : String(daysInMonth)),
