@@ -42921,34 +42921,35 @@ var qrcode = (function() {
 
       var CHANGELOG_TEMPLATE = {
         adminUpdated: [
-          'Added multi-recipient Student Announcements composer (posted grades, new courses, study links, financial notices, or general updates) with optional Gmail dispatch via pattanabhumi.biology@gmail.com.',
-          'Added guided completion alerts and jump shortcuts for School Settings & Website Configuration (Sections A, B, and E) whenever required or placeholder fields remain.',
-          'Added this role-aware Release Notes notification with once-per-update server and browser tracking.',
-          'Added automatic session restoration across deployment refreshes and a mobile handset prompt recommending tablet, iPad, or computer screens.'
+          'Added Google Forms-style "Make a Copy" exam duplication (from both the Exam Catalog and Form Builder) with 3 selectable scopes: Entire Exam (deep-copied questions & answer keys), Header & Details Only, or Specific Sections Only.',
+          'Pinned the Word & Math Formatting Toolbar permanently at the top of the Exam Creation page with a live active-field badge (e.g., "Editing: Option C"), eliminating scroll-back when formatting lower multiple-choice options.',
+          'Enabled direct Ctrl+V pasting of mathematical & chemical equations (LaTeX/TeX, MathML, KaTeX, Word superscripts/subscripts, fractions, roots, Greek symbols, reaction arrows, and H_2O / C_6H_{12}O_6 formulas) plus a quick "∑ Equation" live-preview builder.',
+          'Added automatic Thai numeral (๐–๙) to Arabic numeral (0–9) conversion whenever exams are loaded, edited, pasted, previewed, or exported.',
+          'Added Template-Based Printable A4 Exam PDF Export (official A-Level & POSN layouts) with auto-paginated section tables, scannable QR codes, multi-column teacher answer keys, and saved per-exam pdf_config slots.'
         ],
         adminImproved: [
-          'Aligned live Supabase exam publishing (assessments) and automated score sync (assessment_scores) columns with PostgreSQL so course-linked exams publish and grade reliably.',
-          'Fixed submission receipt response wrapping and browser Back history timing after exiting Admin Exam Preview.',
-          'Expanded hash routing (#/admin/announcements, #/admin-exams/qbank, #/course/..., #/exam/...) with reload persistence for non-Remember-Me tabs via sessionStorage.'
+          'Hardened Supabase Row-Level Security (RLS) across all 31 tables, added 13 foreign-key performance indexes, and moved Google Drive upload token minting into a server-side Supabase Edge Function (zero client-exposed secrets).',
+          'Fixed live student exam autosave ("Save Now"), Review & Submit readiness counts, Admin Dashboard KPI totals, enrolled student rosters in Course Editor, and mobile 390px viewport layout.',
+          'Centered toast notifications at the top of the screen so action buttons and modal footers are never obstructed.'
         ],
         adminPros: [
-          'One-click broadcast to specific cohorts, individual students, or all active students simultaneously with read tracking.',
-          'Admins immediately spot incomplete contact, PromptPay/bank, or homepage CMS sections before students encounter placeholders.',
-          'Students and admins stay signed in seamlessly when new builds roll out.'
+          'Rapidly spin up new mock exam sets, retakes, or section-specific quizzes in one click without mutating original Question Bank items.',
+          'Format subscripts, superscripts, and scientific equations across 40+ questions and choices directly from the pinned top bar or via direct Ctrl+V paste.',
+          'Consistent Arabic numerals (0–9) across all online exams and printable A-Level / POSN PDF booklets automatically.'
         ],
         adminCons: [
-          'Email broadcasts dispatch through Google Apps Script Gmail daily quotas; reserve email blasts for important updates and verify student email addresses in Users first.',
-          'Non-"Remember me" logins still clear on full tab close for shared-device privacy, restoring only across in-tab refreshes and portal update reloads.',
-          'Users with an already-open tab across a deployment require one automatic reload when returning to the tab to pick up updated scripts.'
+          'Duplicating an exam with sections deep-clones its questions into independent Question Bank entries so edits stay isolated; deleting a copied exam set also cleans up its cloned questions.',
+          'Complex multi-story stacked display matrices are flattened into clean inline fraction/root/sub-sup rich text compatible with both web exams and A4 PDF export.',
+          'Printable A4 PDF export relies on the browser Print / Save as PDF dialog (set Margins to Default/None and Paper Size to A4 for exact 1:1 pagination).'
         ],
         studentUpdated: [
-          'School Announcements Inbox on My Profile and quick Notices bell in the top bar for new grades, course releases, study links, and billing updates.',
-          'Direct "View Result & Answer Key" transition right from your exam submission receipt.',
-          'Automatic session restoration if you refresh the page after a website update, plus smoother browser Back/Forward navigation across courses and tabs.'
+          'Added a self-service "Change Account Password" card directly on My Profile so you can update your password anytime.',
+          'Improved live exam reliability: instant "Save Now" / server autosave confirmation timestamps and accurate Answered vs. Unanswered counts before submitting.',
+          'Clearer scientific formulas, chemical equations, subscripts/superscripts, and standardized Arabic numerals (0–9) across all quizzes, mock exams, and explanations.'
         ],
         studentImproved: [
-          'Active exams now protect against accidental browser Back gestures while keeping your answers continuously saved.',
-          'Mobile phones display a polite tip when an iPad, tablet, or computer will provide a clearer view for lessons and exams.'
+          'Smoother mobile and tablet layout with zero horizontal cutoff on sign-in, course cards, payments, and calendar views.',
+          'Non-blocking top-center notifications and immediate course progress refresh after completing an exam.'
         ]
       };
 
