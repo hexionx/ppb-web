@@ -26657,7 +26657,11 @@ var qrcode = (function() {
       }
       var savedFragment = document.createDocumentFragment();
       for (var cIdx = 0; cIdx < btnEl.childNodes.length; cIdx++) {
-        savedFragment.appendChild(btnEl.childNodes[cIdx].cloneNode(true));
+        var cn = btnEl.childNodes[cIdx];
+        if (cn && cn.nodeType === 1 && cn.classList && (cn.classList.contains('pb-click-ripple') || cn.classList.contains('pb-spark-dot'))) {
+          continue;
+        }
+        savedFragment.appendChild(cn.cloneNode(true));
       }
       var origDisabled = Boolean(btnEl.disabled);
       if (btnEl.dataset) btnEl.dataset.pbBusy = '1';
@@ -45126,6 +45130,10 @@ var qrcode = (function() {
       function beginAsyncProgress(btn, opt_busyText) {
         if (!btn) return;
         var spec = (btn.id && STANDOUT_BTN_BY_ID[btn.id]) || {};
+        var staleFx = btn.querySelectorAll('.pb-click-ripple, .pb-spark-dot');
+        for (var s = 0; s < staleFx.length; s++) {
+          if (staleFx[s].parentNode) staleFx[s].parentNode.removeChild(staleFx[s]);
+        }
         if (!btn._pbOrigSnapshot) {
           btn._pbOrigSnapshot = btn.innerHTML;
         }

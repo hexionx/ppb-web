@@ -22264,9 +22264,14 @@
     z-index: 0;
   }
 
-  .btn > * {
+  .btn > *:not(.pb-click-ripple):not(.pb-spark-dot) {
     position: relative;
     z-index: 2;
+  }
+
+  .pb-click-ripple,
+  .pb-spark-dot {
+    position: absolute !important;
   }
 
   .btn.is-pb-async-success {
