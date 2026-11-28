@@ -4726,7 +4726,7 @@
         if (!desc) return false;
         // On fresh login, always route Students -> My Profile and Admins -> Admin Dashboard
         // unless an explicit protected course/exam deep-link was requested prior to sign-in.
-        if (opt_restoreStatus === 'FRESH_LOGIN') {
+        if (opt_restoreStatus === 'FRESH_LOGIN' || opt_restoreStatus === 'PRIVACY_ACKNOWLEDGED') {
           var isDeepItemLink = hadExplicitPending && (desc.view === 'courseDetail' || desc.view === 'examWorkspace');
           if (!isDeepItemLink) {
             return false;
@@ -5779,6 +5779,9 @@
       if (usr.requiresPrivacyAck) {
         showSectionView(targetAuthView);
         scrollToTopOfActiveView(targetAuthView, true);
+        if (typeof PBPortalRouter === 'object' && PBPortalRouter && typeof PBPortalRouter.syncHashForCurrentState === 'function') {
+          PBPortalRouter.syncHashForCurrentState(true);
+        }
         openPrivacyNoticeGateForUser(usr);
         return;
       }
