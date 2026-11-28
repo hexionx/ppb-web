@@ -13913,7 +13913,7 @@
 
       function looksLikeMathOrFormula(str) {
         if (!str) return false;
-        return /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\\(?:frac|dfrac|tfrac|sqrt|ce|text|mathrm|mathbf|mathit|left|right|alpha|beta|gamma|delta|epsilon|theta|lambda|mu|pi|rho|sigma|phi|omega|Delta|Sigma|Omega|times|cdot|div|pm|mp|leq?|geq?|neq?|approx|equiv|infty|sum|prod|int|rightarrow|to|leftarrow|leftrightarrow|rightleftharpoons|Rightarrow)|[A-Za-z0-9)\]\u0391-\u03C9][_^](?:\{[^{}]*\}|[A-Za-z0-9+\-]+)|[\u2070\u00B9\u00B2\u00B3\u2074-\u208E])/.test(str);
+        return /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\\(?:frac|dfrac|tfrac|sqrt|ce|text|mathrm|mathbf|mathit|left|right|circ|degree|prime|alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega|times|cdot|div|pm|mp|leq?|geq?|neq?|approx|equiv|sim|propto|infty|partial|nabla|sum|prod|int|rightarrow|to|longrightarrow|leftarrow|leftrightarrow|rightleftharpoons|leftrightharpoons|Rightarrow|Leftrightarrow)|[A-Za-z0-9)\]\u0391-\u03C9]\s*\^(?:\{[^{}]*\}|\\(?:circ|degree|prime)|[+\-]?\d+|[A-Za-z](?![A-Za-z0-9_]))|[A-Za-z0-9)\]\u0391-\u03C9]_(?:\{[^{}]*\}|\d+|[A-Za-z](?![A-Za-z0-9_]))|[\u2070\u00B9\u00B2\u00B3\u2074-\u208E])/.test(str);
       }
 
       function expandChemFormula(chemStr) {
@@ -14027,9 +14027,13 @@
                 continue;
               }
               if (Object.prototype.hasOwnProperty.call(TEX_SYMBOLS, cmd)) {
-                pushSpan(out, TEX_SYMBOLS[cmd], fmt);
+                var symVal = TEX_SYMBOLS[cmd];
+                pushSpan(out, symVal, fmt);
                 i = afterCmd;
-                if (s.charAt(i) === ' ' && /^[A-Za-z]/.test(s.charAt(i + 1))) i++;
+                var isSpacingOp = /^[\u2190-\u21FF\u00D7\u00F7\u00B1\u2213\u2264\u2265\u2260\u2248\u2261\u223C\u221D]$/.test(symVal);
+                if (!isSpacingOp && s.charAt(i) === ' ' && /^[A-Za-z]/.test(s.charAt(i + 1)) && s.charAt(Math.max(0, i - cmd.length - 2)) !== ' ') {
+                  i++;
+                }
                 continue;
               }
               pushSpan(out, cmd, fmt);
@@ -14069,12 +14073,19 @@
               var degLen = s.slice(subSupStart).indexOf('\\degree') === 0 ? 7 : 5;
               pushSpan(out, '\u00B0', fmt);
               i = subSupStart + degLen;
+              if (s.charAt(i) === ' ' && /^[CFK]\b/.test(s.slice(i + 1))) i++;
               continue;
             }
-            var tokM = s.slice(subSupStart).match(/^([+\-]?\d+|[A-Za-z])(?![A-Za-z_])/);
-            if (tokM) {
-              parseMathSegment(tokM[1], cloneFmt(fmt, isSup ? { sup: true } : { sub: true }), out);
-              i = subSupStart + tokM[1].length;
+            var numSubSupM = s.slice(subSupStart).match(/^([+\-]?\d+)/);
+            if (numSubSupM) {
+              parseMathSegment(numSubSupM[1], cloneFmt(fmt, isSup ? { sup: true } : { sub: true }), out);
+              i = subSupStart + numSubSupM[1].length;
+              continue;
+            }
+            var charSubSupM = s.slice(subSupStart).match(/^([A-Za-z])(?![A-Za-z0-9_])/);
+            if (charSubSupM && !(ch === '_' && i > 0 && /[A-Za-z]{2}$/.test(s.slice(0, i)))) {
+              parseMathSegment(charSubSupM[1], cloneFmt(fmt, isSup ? { sup: true } : { sub: true }), out);
+              i = subSupStart + charSubSupM[1].length;
               continue;
             }
           }
