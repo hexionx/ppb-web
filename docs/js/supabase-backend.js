@@ -322,13 +322,55 @@
     };
   }
 
+  var _sessionValidationCache = {};
+  var _sessionValidationInFlight = {};
+  var SESSION_VALIDATION_TTL_MS = 5000;
+
+  function clearSessionValidationCache() {
+    _sessionValidationCache = {};
+    _sessionValidationInFlight = {};
+  }
+
+  function checkAllowedSessionRoles(sesData, allowedRoles) {
+    if (Array.isArray(allowedRoles) && allowedRoles.length > 0) {
+      var role = sesData && sesData.role ? String(sesData.role) : '';
+      if (allowedRoles.indexOf(role) === -1) {
+        throw pbError('ERR_FORBIDDEN_ROLE', 'Access denied: insufficient privileges.');
+      }
+    }
+    return sesData;
+  }
+
   async function requireSession(sessionToken, allowedRoles) {
+    var tokKey = String(sessionToken || '').trim().toLowerCase();
+    var nowMs = Date.now();
+    if (tokKey && _sessionValidationCache[tokKey] && (nowMs - _sessionValidationCache[tokKey].ts) < SESSION_VALIDATION_TTL_MS) {
+      return checkAllowedSessionRoles(_sessionValidationCache[tokKey].data, allowedRoles);
+    }
+    if (tokKey && _sessionValidationInFlight[tokKey]) {
+      var sharedData = await _sessionValidationInFlight[tokKey];
+      return checkAllowedSessionRoles(sharedData, allowedRoles);
+    }
     var sb = getSupabase();
-    var res = await sb.rpc('pb_validate_session', {
+    var p = sb.rpc('pb_validate_session', {
       p_session_token: sessionToken || '',
-      p_allowed_roles: allowedRoles || ['STUDENT', 'ADMIN']
+      p_allowed_roles: ['STUDENT', 'ADMIN']
+    }).then(function (res) {
+      delete _sessionValidationInFlight[tokKey];
+      var unwrapped = unwrapRpcResult(res);
+      if (tokKey && unwrapped && unwrapped.userId) {
+        _sessionValidationCache[tokKey] = { ts: Date.now(), data: unwrapped };
+      }
+      return unwrapped;
+    }, function (err) {
+      delete _sessionValidationInFlight[tokKey];
+      throw err;
     });
-    return unwrapRpcResult(res);
+    if (tokKey) {
+      _sessionValidationInFlight[tokKey] = p;
+    }
+    var verified = await p;
+    return checkAllowedSessionRoles(verified, allowedRoles);
   }
 
   async function writeAuditEvent(actorUserId, actorRole, eventType, targetType, targetId, summaryObj) {
@@ -2392,6 +2434,7 @@
       } else if (action === 'public.getBootstrap') {
         data = await handlePublicGetBootstrap(payload, token);
       } else if (action === 'auth.login') {
+        clearSessionValidationCache();
         data = unwrapRpcResult(await getSupabase().rpc('pb_auth_login', {
           p_username: payload.username || '',
           p_password: payload.password || '',
@@ -2401,12 +2444,14 @@
           setActiveSessionToken(data.sessionToken || data.authToken);
         }
       } else if (action === 'auth.logout') {
+        clearSessionValidationCache();
         data = unwrapRpcResult(await getSupabase().rpc('pb_auth_logout', { p_session_token: token }));
         setActiveSessionToken('');
         if (global.PB_DRIVE && typeof global.PB_DRIVE.clearTokenCache === 'function') {
           global.PB_DRIVE.clearTokenCache();
         }
       } else if (action === 'auth.changeOwnPassword' || action === 'user.changeOwnPassword') {
+        clearSessionValidationCache();
         data = unwrapRpcResult(await getSupabase().rpc('pb_user_change_own_password', {
           p_session_token: token,
           p_current_password: payload.currentPassword || '',
@@ -2417,6 +2462,7 @@
       } else if (action === 'auth.getIntegrityLockStatus') {
         data = unwrapRpcResult(await getSupabase().rpc('pb_get_integrity_lock_status', { p_username: payload.username || '' }));
       } else if (action === 'privacy.acknowledge') {
+        clearSessionValidationCache();
         data = unwrapRpcResult(await getSupabase().rpc('pb_privacy_acknowledge', {
           p_session_token: token,
           p_notice_version: payload.noticeVersion || '',
@@ -2424,6 +2470,7 @@
           p_marketing_opt_in: Boolean(payload.marketingOptIn)
         }));
       } else if (action === 'privacy.updateMarketing') {
+        clearSessionValidationCache();
         data = unwrapRpcResult(await getSupabase().rpc('pb_privacy_update_marketing', {
           p_session_token: token,
           p_marketing_opt_in: Boolean(payload.marketingOptIn)
@@ -2552,8 +2599,10 @@
           }
         });
       } else if (action === 'admin.createUser' || action === 'admin.updateUser' || action === 'admin.saveUser' || action === 'admin.createStudentAccount') {
+        clearSessionValidationCache();
         data = unwrapRpcResult(await getSupabase().rpc('pb_admin_save_user', { p_session_token: token, p_payload: payload }));
       } else if (action === 'admin.resetUserPassword') {
+        clearSessionValidationCache();
         data = unwrapRpcResult(await getSupabase().rpc('pb_admin_reset_password', {
           p_session_token: token,
           p_user_id: payload.userId || '',

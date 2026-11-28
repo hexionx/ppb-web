@@ -1074,8 +1074,10 @@
         </div>
       </div>
       <div class="pb-profile-header-actions">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-profile-open-change-password" aria-haspopup="dialog" aria-controls="modal-change-password">
+          <span id="profile-change-password-btn-label">Change Password</span>
+        </button>
         <button type="button" class="btn btn-outline btn-sm" id="btn-profile-open-release-notes">
-          <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
           <span>What&apos;s New</span>
         </button>
         <button type="button" class="btn btn-primary btn-sm hidden" id="btn-profile-open-admin-dashboard" data-nav-view="admin">
@@ -1348,69 +1350,6 @@
         <tbody id="profile-published-scores-tbody"></tbody>
       </table>
     </div>
-  </div>
-
-  <!-- Self-Service Password Change Card (#profile-password-change-card) -->
-  <div class="card" id="profile-password-change-card">
-    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;">
-      <div>
-        <span class="badge badge-ok">Account Security</span>
-        <h2 style="margin: 8px 0 4px 0; font-size: 1.22rem; color: var(--color-brand-deep);">
-          Change Account Password
-        </h2>
-      </div>
-    </div>
-    <p style="margin: 0 0 14px 0; font-size: 0.92rem; color: var(--color-text-secondary);">
-      Update your personal sign-in password at any time. Passwords must be at least 8 characters long; any other active sessions on other devices will be signed out automatically.
-    </p>
-    <form id="form-profile-change-password" novalidate style="max-width: 680px;">
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 12px;">
-        <div class="form-group" style="margin-bottom: 0;">
-          <label class="form-label" for="input-profile-current-password">Current Password *</label>
-          <input
-            type="password"
-            class="form-input"
-            id="input-profile-current-password"
-            autocomplete="current-password"
-            required
-            maxlength="128"
-            placeholder="Enter current password"
-          />
-        </div>
-        <div class="form-group" style="margin-bottom: 0;">
-          <label class="form-label" for="input-profile-new-password">New Password (min 8 chars) *</label>
-          <input
-            type="password"
-            class="form-input"
-            id="input-profile-new-password"
-            autocomplete="new-password"
-            required
-            minlength="8"
-            maxlength="128"
-            placeholder="At least 8 characters"
-          />
-        </div>
-        <div class="form-group" style="margin-bottom: 0;">
-          <label class="form-label" for="input-profile-confirm-password">Confirm New Password *</label>
-          <input
-            type="password"
-            class="form-input"
-            id="input-profile-confirm-password"
-            autocomplete="new-password"
-            required
-            minlength="8"
-            maxlength="128"
-            placeholder="Re-enter new password"
-          />
-        </div>
-      </div>
-      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-        <button type="submit" class="btn btn-primary btn-sm" id="btn-profile-change-password-submit">
-          Update Password
-        </button>
-        <span id="profile-password-change-status" role="status" aria-live="polite" style="font-size: 0.88rem; font-weight: 600;"></span>
-      </div>
-    </form>
   </div>
 </section>
 
@@ -4788,6 +4727,25 @@
       <button type="button" class="btn btn-primary btn-sm" id="btn-admin-open-exam-studio" data-nav-view="admin-exams">
         Open Exams &amp; Quizzes Studio &rarr;
       </button>
+    </div>
+
+    <!-- In-App Admin Security & Activity Alerts Banner (Populated when students change passwords) -->
+    <div id="admin-security-alerts-banner" class="pb-admin-security-alert-banner hidden" role="status" aria-live="polite">
+      <div class="pb-admin-security-alert-header">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span class="badge badge-danger" id="admin-security-alerts-count-badge">1 Unread Alert</span>
+          <strong style="color: #991B1B; font-size: 0.94rem;">Student Account Security Notification</strong>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-admin-security-alerts-view-all">
+            Open Notices Inbox
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-security-alerts-mark-all">
+            Mark All Read
+          </button>
+        </div>
+      </div>
+      <div id="admin-security-alerts-list" class="pb-admin-security-alert-list"></div>
     </div>
 
     <!-- Step 6 Admin Sub-Navigation Tabs -->
@@ -12455,5 +12413,89 @@
         <button type="button" class="btn btn-primary btn-sm" id="btn-math-modal-insert">Insert at Cursor</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     SELF-SERVICE CHANGE ACCOUNT PASSWORD MODAL (#modal-change-password)
+     ========================================================================== -->
+<div
+  id="modal-change-password"
+  class="modal-backdrop hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-hidden="true"
+  aria-labelledby="change-password-modal-title"
+>
+  <div class="modal-dialog pb-modal-dialog" style="max-width: 480px; width: 100%;" role="document">
+    <div class="modal-header pb-modal-header" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #E2E8F0;">
+      <div>
+        <span class="badge badge-ok" style="margin-bottom: 4px;">ACCOUNT SECURITY</span>
+        <h3 id="change-password-modal-title" style="margin: 0; font-size: 1.16rem; color: var(--color-brand-deep);">
+          Change Account Password
+        </h3>
+      </div>
+      <button type="button" class="modal-close-btn" id="btn-change-password-modal-close-x" aria-label="Close change password modal">&times;</button>
+    </div>
+
+    <form id="form-modal-change-password" novalidate style="display: flex; flex-direction: column; gap: 14px; padding-top: 12px;">
+      <div id="change-password-quota-banner" class="pb-pw-quota-banner">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
+          <strong style="font-size: 0.86rem; color: #0F172A;" id="change-password-quota-heading">Password Change Policy</strong>
+          <span class="badge badge-ok" id="change-password-quota-badge">3 of 3 changes remaining</span>
+        </div>
+        <p id="change-password-quota-note" style="margin: 0; font-size: 0.82rem; line-height: 1.45; color: #475569;">
+          Students may change their password up to 3 times. Updating your password sends an in-app notification to the administrator and signs out any other active sessions.
+        </p>
+      </div>
+
+      <div class="form-group" style="margin: 0;">
+        <label class="form-label" for="input-modal-current-password">Current Password *</label>
+        <input
+          type="password"
+          class="form-input"
+          id="input-modal-current-password"
+          autocomplete="current-password"
+          required
+          maxlength="128"
+          placeholder="Enter your current password"
+        />
+      </div>
+
+      <div class="form-group" style="margin: 0;">
+        <label class="form-label" for="input-modal-new-password">New Password (minimum 8 characters) *</label>
+        <input
+          type="password"
+          class="form-input"
+          id="input-modal-new-password"
+          autocomplete="new-password"
+          required
+          minlength="8"
+          maxlength="128"
+          placeholder="Enter at least 8 characters"
+        />
+      </div>
+
+      <div class="form-group" style="margin: 0;">
+        <label class="form-label" for="input-modal-confirm-password">Confirm New Password *</label>
+        <input
+          type="password"
+          class="form-input"
+          id="input-modal-confirm-password"
+          autocomplete="new-password"
+          required
+          minlength="8"
+          maxlength="128"
+          placeholder="Re-enter your new password"
+        />
+      </div>
+
+      <div id="modal-password-change-status" role="status" aria-live="polite" style="font-size: 0.85rem; font-weight: 600; min-height: 1.2em;"></div>
+
+      <div class="pb-modal-footer" style="display: flex; justify-content: flex-end; gap: 10px; padding-top: 10px; border-top: 1px solid #E2E8F0;">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-change-password-modal-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btn-modal-change-password-submit">Update Password</button>
+      </div>
+    </form>
   </div>
 </div>

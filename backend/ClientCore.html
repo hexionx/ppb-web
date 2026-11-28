@@ -4719,13 +4719,18 @@
       }
 
       function restoreFromLocationOrPending(user, opt_restoreStatus) {
+        var hadExplicitPending = Boolean(pendingPostAuthHash);
         var raw = pendingPostAuthHash || (typeof window !== 'undefined' && window.location ? window.location.hash : '');
         pendingPostAuthHash = '';
         var desc = parseHash(raw);
         if (!desc) return false;
-        // On fresh login without explicit deep-link, let role default route apply unless non-landing requested
-        if (opt_restoreStatus === 'FRESH_LOGIN' && desc.view === 'landing') {
-          return false;
+        // On fresh login, always route Students -> My Profile and Admins -> Admin Dashboard
+        // unless an explicit protected course/exam deep-link was requested prior to sign-in.
+        if (opt_restoreStatus === 'FRESH_LOGIN') {
+          var isDeepItemLink = hadExplicitPending && (desc.view === 'courseDetail' || desc.view === 'examWorkspace');
+          if (!isDeepItemLink) {
+            return false;
+          }
         }
         isRestoringRoute = true;
         var handled = false;
@@ -5099,9 +5104,76 @@
       if (profAdminCard) {
         profAdminCard.classList.toggle('hidden', !isAdminRole);
       }
+      syncChangePasswordQuotaUi(usr);
 
       if (!usr.requiresPrivacyAck && usr.role === 'STUDENT') {
         refreshStudentProfileCourses();
+      }
+    }
+
+    function syncChangePasswordQuotaUi(userObj) {
+      var u = userObj || (currentSessionMeta && currentSessionMeta.user) || null;
+      var isStudent = Boolean(u && String(u.role || '').toUpperCase() === 'STUDENT');
+      var limit = isStudent ? Number(u.passwordChangeLimit || 3) : 0;
+      var used = isStudent ? Math.max(0, Number(u.passwordChangeCount || 0)) : 0;
+      var rem = isStudent
+        ? (u.passwordChangesRemaining !== undefined && u.passwordChangesRemaining !== null
+            ? Math.max(0, Number(u.passwordChangesRemaining))
+            : Math.max(0, limit - used))
+        : 999;
+
+      var btnLbl = document.getElementById('profile-change-password-btn-label');
+      var openBtn = document.getElementById('btn-profile-open-change-password');
+      if (btnLbl) {
+        btnLbl.textContent = isStudent
+          ? 'Change Password (' + String(rem) + '/' + String(limit) + ' left)'
+          : 'Change Password';
+      }
+      if (openBtn) {
+        openBtn.title = isStudent
+          ? (rem > 0
+              ? 'Change your account password (' + String(rem) + ' of ' + String(limit) + ' changes remaining)'
+              : 'Password change limit reached (0 of 3 remaining)')
+          : 'Change your account password';
+      }
+
+      var banner = document.getElementById('change-password-quota-banner');
+      var badge = document.getElementById('change-password-quota-badge');
+      var note = document.getElementById('change-password-quota-note');
+      var curInp = document.getElementById('input-modal-current-password');
+      var newInp = document.getElementById('input-modal-new-password');
+      var cfmInp = document.getElementById('input-modal-confirm-password');
+      var subBtn = document.getElementById('btn-modal-change-password-submit');
+
+      if (isStudent) {
+        var locked = rem <= 0;
+        if (banner) banner.classList.toggle('is-limit-reached', locked);
+        if (badge) {
+          badge.className = 'badge ' + (locked ? 'badge-danger' : rem === 1 ? 'badge-warning' : 'badge-ok');
+          badge.textContent = String(rem) + ' of ' + String(limit) + ' changes remaining';
+        }
+        if (note) {
+          note.textContent = locked
+            ? 'You have used all ' + String(limit) + ' allowed password changes. Please contact an administrator if you need assistance.'
+            : 'Students may change their password up to ' + String(limit) + ' times (' + String(used) + ' used). Each password change sends an in-app notification to the administrator and signs out other active sessions.';
+        }
+        if (curInp) curInp.disabled = locked;
+        if (newInp) newInp.disabled = locked;
+        if (cfmInp) cfmInp.disabled = locked;
+        if (subBtn) subBtn.disabled = locked;
+      } else {
+        if (banner) banner.classList.remove('is-limit-reached');
+        if (badge) {
+          badge.className = 'badge badge-ok';
+          badge.textContent = 'Administrator Account';
+        }
+        if (note) {
+          note.textContent = 'Update your administrator sign-in password. Passwords must be at least 8 characters long; other active sessions will be signed out automatically.';
+        }
+        if (curInp) curInp.disabled = false;
+        if (newInp) newInp.disabled = false;
+        if (cfmInp) cfmInp.disabled = false;
+        if (subBtn) subBtn.disabled = false;
       }
     }
 
@@ -5481,6 +5553,7 @@
             if (mktCheckbox) {
               mktCheckbox.checked = Boolean(d.user.marketingOptIn);
             }
+            syncChangePasswordQuotaUi(d.user);
           }
           renderProfileAssignedCoursesList(
             d.assignedCourses || [],
@@ -5724,6 +5797,9 @@
       } else {
         showSectionView('profile');
         scrollToTopOfActiveView('profile', true);
+      }
+      if (typeof PBPortalRouter === 'object' && PBPortalRouter && typeof PBPortalRouter.syncHashForCurrentState === 'function') {
+        PBPortalRouter.syncHashForCurrentState(true);
       }
     }
 
@@ -6853,8 +6929,14 @@
     var PB_VECTOR_ICON_PATHS = {
       edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>',
       delete: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>',
+      trash: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>',
       preview: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>',
       duplicate: '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>',
+      copy: '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>',
+      'file-text': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>',
+      download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>',
+      lock: '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>',
+      refresh: '<polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>',
       up: '<polyline points="18 15 12 9 6 15"></polyline>',
       down: '<polyline points="6 9 12 15 18 9"></polyline>',
       archive: '<polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line>',
@@ -6878,15 +6960,15 @@
       } else if (labelText) {
         btn.title = String(labelText);
       }
-      var svgInner = PB_VECTOR_ICON_PATHS[iconName] || PB_VECTOR_ICON_PATHS.edit;
+      var svgInner = iconName && PB_VECTOR_ICON_PATHS[iconName] ? PB_VECTOR_ICON_PATHS[iconName] : '';
       var safeLabel = String(labelText || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
       btn.innerHTML =
-        '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" aria-hidden="true">' +
-        svgInner +
-        '</svg>' +
+        (svgInner
+          ? '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" aria-hidden="true">' + svgInner + '</svg>'
+          : '') +
         (safeLabel ? '<span>' + safeLabel + '</span>' : '');
     }
 
@@ -7898,10 +7980,8 @@
         loadAdminCoursesAndAssessmentsStep7();
         if (currentAdminTab === 'assessments') {
           loadAdminAssessmentScoresPhase6();
-          loadAdminQuestionBankPhase2(1);
           loadAdminExamSetsPhase3();
           loadAdminAttemptsQueuePhase6();
-          loadAdminIntegrityDashboardPhaseD();
         }
       } else if (currentAdminTab === 'exam-creation') {
         loadAdminCoursesAndAssessmentsStep7();
@@ -29233,8 +29313,8 @@ var qrcode = (function() {
 
           var editBtn = document.createElement('button');
           editBtn.type = 'button';
-          editBtn.className = 'btn btn-secondary btn-sm pb-action-full';
-          setBtnVectorIcon(editBtn, 'edit', 'Edit', 'Edit exam in Form Builder');
+          editBtn.className = 'btn btn-secondary btn-sm';
+          setBtnVectorIcon(editBtn, '', 'Edit', 'Edit exam in Form Builder');
           editBtn.addEventListener('click', function () {
             if (typeof openFormsExamBuilderWithExam === 'function') {
               openFormsExamBuilderWithExam(ex);
@@ -29348,7 +29428,7 @@ var qrcode = (function() {
           var copyExamBtn = document.createElement('button');
           copyExamBtn.type = 'button';
           copyExamBtn.className = 'btn btn-outline btn-sm pb-btn-duplicate-exam-row';
-          setBtnVectorIcon(copyExamBtn, 'copy', 'Make a Copy', 'Duplicate entire exam, header only, or specific sections');
+          setBtnVectorIcon(copyExamBtn, '', 'Copy', 'Duplicate entire exam, header only, or specific sections');
           copyExamBtn.addEventListener('click', function () {
             openAdminDuplicateExamModal(ex);
           });
@@ -29357,7 +29437,7 @@ var qrcode = (function() {
           var pdfBtn = document.createElement('button');
           pdfBtn.type = 'button';
           pdfBtn.className = 'btn btn-outline btn-sm pb-btn-export-pdf-row';
-          setBtnVectorIcon(pdfBtn, 'file-text', 'Export PDF', 'Export exam as printable A4 PDF (A-Level / POSN)');
+          setBtnVectorIcon(pdfBtn, '', 'Export PDF', 'Export exam as printable A4 PDF (A-Level / POSN)');
           pdfBtn.addEventListener('click', function () {
             openAdminExamPdfExportModal(ex);
           });
@@ -38863,18 +38943,73 @@ var qrcode = (function() {
         return initializeShell();
       });
 
-      var profilePwForm = document.getElementById('form-profile-change-password');
-      if (profilePwForm) {
-        profilePwForm.addEventListener('submit', function (evt) {
+      function openChangePasswordModal() {
+        var usr = currentSessionMeta && currentSessionMeta.user ? currentSessionMeta.user : null;
+        syncChangePasswordQuotaUi(usr);
+        var curInp = document.getElementById('input-modal-current-password');
+        var newInp = document.getElementById('input-modal-new-password');
+        var cfmInp = document.getElementById('input-modal-confirm-password');
+        var stSpan = document.getElementById('modal-password-change-status');
+        if (curInp) curInp.value = '';
+        if (newInp) newInp.value = '';
+        if (cfmInp) cfmInp.value = '';
+        if (stSpan) {
+          stSpan.textContent = '';
+          stSpan.style.color = '';
+        }
+        var isLockedStudent =
+          usr &&
+          String(usr.role || '').toUpperCase() === 'STUDENT' &&
+          Number(usr.passwordChangeCount || 0) >= Number(usr.passwordChangeLimit || 3);
+        openModalDialog(
+          'modal-change-password',
+          isLockedStudent ? 'btn-change-password-modal-cancel' : 'input-modal-current-password'
+        );
+      }
+
+      var openPwModalBtn = document.getElementById('btn-profile-open-change-password');
+      if (openPwModalBtn) {
+        openPwModalBtn.addEventListener('click', openChangePasswordModal);
+      }
+      var closePwModalX = document.getElementById('btn-change-password-modal-close-x');
+      if (closePwModalX) {
+        closePwModalX.addEventListener('click', function () {
+          closeModalDialog('modal-change-password');
+        });
+      }
+      var closePwModalCancel = document.getElementById('btn-change-password-modal-cancel');
+      if (closePwModalCancel) {
+        closePwModalCancel.addEventListener('click', function () {
+          closeModalDialog('modal-change-password');
+        });
+      }
+
+      var modalPwForm = document.getElementById('form-modal-change-password');
+      if (modalPwForm) {
+        modalPwForm.addEventListener('submit', function (evt) {
           if (evt && typeof evt.preventDefault === 'function') evt.preventDefault();
-          var curInp = document.getElementById('input-profile-current-password');
-          var newInp = document.getElementById('input-profile-new-password');
-          var cfmInp = document.getElementById('input-profile-confirm-password');
-          var subBtn = document.getElementById('btn-profile-change-password-submit');
-          var stSpan = document.getElementById('profile-password-change-status');
+          var curInp = document.getElementById('input-modal-current-password');
+          var newInp = document.getElementById('input-modal-new-password');
+          var cfmInp = document.getElementById('input-modal-confirm-password');
+          var subBtn = document.getElementById('btn-modal-change-password-submit');
+          var stSpan = document.getElementById('modal-password-change-status');
           var curVal = curInp ? curInp.value : '';
           var newVal = newInp ? newInp.value : '';
           var cfmVal = cfmInp ? cfmInp.value : '';
+
+          var usr = currentSessionMeta && currentSessionMeta.user ? currentSessionMeta.user : null;
+          if (
+            usr &&
+            String(usr.role || '').toUpperCase() === 'STUDENT' &&
+            Number(usr.passwordChangeCount || 0) >= Number(usr.passwordChangeLimit || 3)
+          ) {
+            if (stSpan) {
+              stSpan.style.color = '#B91C1C';
+              stSpan.textContent = 'You have reached the maximum limit of 3 password changes. Please contact an administrator.';
+            }
+            syncChangePasswordQuotaUi(usr);
+            return;
+          }
 
           if (!curVal) {
             if (stSpan) { stSpan.style.color = '#B91C1C'; stSpan.textContent = 'Please enter your current password.'; }
@@ -38899,19 +39034,45 @@ var qrcode = (function() {
             currentPassword: curVal,
             newPassword: newVal
           }, { suppressErrorBanner: true })
-            .then(function () {
+            .then(function (env) {
+              var d = (env && env.data) || {};
+              if (currentSessionMeta && currentSessionMeta.user) {
+                if (d.passwordChangeCount !== undefined) {
+                  currentSessionMeta.user.passwordChangeCount = Number(d.passwordChangeCount);
+                } else {
+                  currentSessionMeta.user.passwordChangeCount = Number(currentSessionMeta.user.passwordChangeCount || 0) + 1;
+                }
+                if (d.passwordChangeLimit !== undefined && d.passwordChangeLimit !== null) {
+                  currentSessionMeta.user.passwordChangeLimit = Number(d.passwordChangeLimit);
+                }
+                if (d.passwordChangesRemaining !== undefined && d.passwordChangesRemaining !== null) {
+                  currentSessionMeta.user.passwordChangesRemaining = Number(d.passwordChangesRemaining);
+                }
+                syncChangePasswordQuotaUi(currentSessionMeta.user);
+              }
               if (curInp) curInp.value = '';
               if (newInp) newInp.value = '';
               if (cfmInp) cfmInp.value = '';
               if (subBtn) subBtn.disabled = false;
-              if (stSpan) { stSpan.style.color = '#0D6832'; stSpan.textContent = 'Password updated! Other active sessions were signed out.'; }
+              var isStudentNow = currentSessionMeta && currentSessionMeta.user && String(currentSessionMeta.user.role || '').toUpperCase() === 'STUDENT';
+              var remNow = isStudentNow ? Math.max(0, Number(currentSessionMeta.user.passwordChangesRemaining !== undefined ? currentSessionMeta.user.passwordChangesRemaining : (3 - Number(currentSessionMeta.user.passwordChangeCount || 0)))) : null;
+              var toastBody = isStudentNow
+                ? 'Your password was updated (' + String(remNow) + ' of 3 changes remaining). An administrator has been notified.'
+                : 'Your account password has been changed.';
+              closeModalDialog('modal-change-password');
               if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-                PBNotify.toast('success', 'Password Updated', 'Your account password has been changed.');
+                PBNotify.toast('success', 'Password Updated', toastBody);
               }
             })
             .catch(function (err) {
-              if (subBtn) subBtn.disabled = false;
               var msg = (err && err.message) || 'Could not update password.';
+              if (err && err.code === 'ERR_PASSWORD_CHANGE_LIMIT_REACHED' && currentSessionMeta && currentSessionMeta.user) {
+                currentSessionMeta.user.passwordChangeCount = 3;
+                currentSessionMeta.user.passwordChangesRemaining = 0;
+                syncChangePasswordQuotaUi(currentSessionMeta.user);
+              } else if (subBtn) {
+                subBtn.disabled = false;
+              }
               if (stSpan) { stSpan.style.color = '#B91C1C'; stSpan.textContent = msg; }
             });
         });
@@ -38919,6 +39080,9 @@ var qrcode = (function() {
 
       /* Admin Dashboard Refresh & Forms */
       bindActionButton('btn-admin-refresh', function () {
+        if (typeof PBAnnouncementsManager === 'object' && PBAnnouncementsManager && typeof PBAnnouncementsManager.loadAdminNotifications === 'function') {
+          PBAnnouncementsManager.loadAdminNotifications();
+        }
         return refreshAdminDashboardSummary();
       });
 
@@ -42921,35 +43085,35 @@ var qrcode = (function() {
 
       var CHANGELOG_TEMPLATE = {
         adminUpdated: [
-          'Added Google Forms-style "Make a Copy" exam duplication (from both the Exam Catalog and Form Builder) with 3 selectable scopes: Entire Exam (deep-copied questions & answer keys), Header & Details Only, or Specific Sections Only.',
-          'Pinned the Word & Math Formatting Toolbar permanently at the top of the Exam Creation page with a live active-field badge (e.g., "Editing: Option C"), eliminating scroll-back when formatting lower multiple-choice options.',
-          'Enabled direct Ctrl+V pasting of mathematical & chemical equations (LaTeX/TeX, MathML, KaTeX, Word superscripts/subscripts, fractions, roots, Greek symbols, reaction arrows, and H_2O / C_6H_{12}O_6 formulas) plus a quick "∑ Equation" live-preview builder.',
-          'Added automatic Thai numeral (๐–๙) to Arabic numeral (0–9) conversion whenever exams are loaded, edited, pasted, previewed, or exported.',
-          'Added Template-Based Printable A4 Exam PDF Export (official A-Level & POSN layouts) with auto-paginated section tables, scannable QR codes, multi-column teacher answer keys, and saved per-exam pdf_config slots.'
+          'Added in-app Administrator Security Notifications whenever a student changes their password, surfaced on both the Admin Dashboard alert bar and the top-bar Notices badge.',
+          'Streamlined action button layouts and removed redundant vector icons across Exam Catalog, Question Bank, and Users tables, plus aligned multi-column Settings form fields cleanly.',
+          'Set Admin Dashboard as the default landing page upon administrator sign-in (and My Profile for students).',
+          'Added Google Forms-style "Make a Copy" exam duplication (Entire Exam, Header & Details Only, or Specific Sections Only), a pinned top Math & Word Toolbar, direct Ctrl+V math/chemical equation pasting, and automatic Thai-to-Arabic numeral conversion.',
+          'Added Template-Based Printable A4 Exam PDF Export (official A-Level & POSN layouts) with auto-paginated section tables, scannable QR codes, and multi-column teacher answer keys.'
         ],
         adminImproved: [
-          'Hardened Supabase Row-Level Security (RLS) across all 31 tables, added 13 foreign-key performance indexes, and moved Google Drive upload token minting into a server-side Supabase Edge Function (zero client-exposed secrets).',
-          'Fixed live student exam autosave ("Save Now"), Review & Submit readiness counts, Admin Dashboard KPI totals, enrolled student rosters in Course Editor, and mobile 390px viewport layout.',
-          'Centered toast notifications at the top of the screen so action buttons and modal footers are never obstructed.'
+          'Eliminated Supabase PostgREST statement timeouts under concurrent tab switching by throttling session heartbeat row locks, wrapping RLS checks in single-evaluation InitPlans, and coalescing client session/question-bank fetches.',
+          'Hardened Supabase Row-Level Security (RLS) across all 31 tables and moved Google Drive upload token minting into a server-side Supabase Edge Function.',
+          'Centered toast notifications at the top of the screen and fixed active navbar pill focus outlines and form placeholder contrast.'
         ],
         adminPros: [
-          'Rapidly spin up new mock exam sets, retakes, or section-specific quizzes in one click without mutating original Question Bank items.',
-          'Format subscripts, superscripts, and scientific equations across 40+ questions and choices directly from the pinned top bar or via direct Ctrl+V paste.',
-          'Consistent Arabic numerals (0–9) across all online exams and printable A-Level / POSN PDF booklets automatically.'
+          'Instant visibility when students change credentials without noisy external emails, paired with a server-enforced 3-change student limit.',
+          'Cleaner, faster-scanning table action rows with zero misleading duplicate icons or uneven button wrapping.',
+          'Rapidly duplicate exams, paste LaTeX/MathML/Word equations, and export official A-Level or POSN PDFs in seconds.'
         ],
         adminCons: [
-          'Duplicating an exam with sections deep-clones its questions into independent Question Bank entries so edits stay isolated; deleting a copied exam set also cleans up its cloned questions.',
-          'Complex multi-story stacked display matrices are flattened into clean inline fraction/root/sub-sup rich text compatible with both web exams and A4 PDF export.',
-          'Printable A4 PDF export relies on the browser Print / Save as PDF dialog (set Margins to Default/None and Paper Size to A4 for exact 1:1 pagination).'
+          'Students who exhaust all 3 self-service password changes must request an administrator password reset via Users & Enrollments.',
+          'Duplicating an exam with sections deep-clones its questions into independent Question Bank entries so edits stay isolated.',
+          'Printable A4 PDF export uses the browser Save as PDF dialog (set Paper Size to A4 and Margins to Default/None).'
         ],
         studentUpdated: [
-          'Added a self-service "Change Account Password" card directly on My Profile so you can update your password anytime.',
-          'Improved live exam reliability: instant "Save Now" / server autosave confirmation timestamps and accurate Answered vs. Unanswered counts before submitting.',
-          'Clearer scientific formulas, chemical equations, subscripts/superscripts, and standardized Arabic numerals (0–9) across all quizzes, mock exams, and explanations.'
+          'Set My Profile as your automatic home page immediately upon signing in.',
+          'Replaced the inline password form with a compact "Change Password" button and pop-up dialog on My Profile (up to 3 password changes allowed, with an automatic in-app alert sent to the administrator).',
+          'Improved live exam reliability ("Save Now" timestamps and Review & Submit counts) and clearer scientific/math formulas with standardized Arabic numerals (0–9).'
         ],
         studentImproved: [
-          'Smoother mobile and tablet layout with zero horizontal cutoff on sign-in, course cards, payments, and calendar views.',
-          'Non-blocking top-center notifications and immediate course progress refresh after completing an exam.'
+          'Cleaner layout, button spacing, and readability across desktop, tablet, and mobile screens.',
+          'Faster page transitions and non-blocking top-center status notifications.'
         ]
       };
 
@@ -43427,7 +43591,8 @@ var qrcode = (function() {
         NEW_COURSE: { label: 'New Course / Lessons', badgeCls: 'badge-ok' },
         STUDY_LINK: { label: 'Study Resource Link', badgeCls: 'badge-incomplete' },
         BILLING: { label: 'Tuition & Financial Update', badgeCls: 'badge-incomplete' },
-        GENERAL: { label: 'School Announcement', badgeCls: 'badge-ok' }
+        GENERAL: { label: 'School Announcement', badgeCls: 'badge-ok' },
+        SECURITY_ALERT: { label: 'Security Alert', badgeCls: 'badge-danger' }
       };
 
       function isDeliverableEmail(emailStr) {
@@ -43610,13 +43775,20 @@ var qrcode = (function() {
 
         adminHistoryCache.forEach(function (ann) {
           var catInfo = CATEGORY_META[ann.category] || CATEGORY_META.GENERAL;
+          var isUnreadTarget = Boolean(ann.isTargetedToMe && !ann.isRead);
           var card = document.createElement('div');
-          card.className = 'pb-announcement-card';
+          card.className = 'pb-announcement-card' + (isUnreadTarget ? ' is-unread' : '');
 
           var top = document.createElement('div');
           top.className = 'pb-announcement-card-top';
           var badgesLeft = document.createElement('div');
           badgesLeft.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
+          if (isUnreadTarget) {
+            var newB = document.createElement('span');
+            newB.className = 'badge badge-danger';
+            newB.textContent = 'NEW ALERT';
+            badgesLeft.appendChild(newB);
+          }
           var catBadge = document.createElement('span');
           catBadge.className = 'badge ' + catInfo.badgeCls;
           catBadge.textContent = catInfo.label;
@@ -43657,6 +43829,21 @@ var qrcode = (function() {
           if (linkEl) leftFt.appendChild(linkEl);
           footer.appendChild(leftFt);
 
+          var rightFt = document.createElement('div');
+          rightFt.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+          if (isUnreadTarget) {
+            var markBtn = document.createElement('button');
+            markBtn.type = 'button';
+            markBtn.className = 'btn btn-secondary btn-sm';
+            markBtn.textContent = 'Mark Read';
+            markBtn.addEventListener('click', function () {
+              rpcCallEnvelope('portal.markAnnouncementRead', { announcementId: ann.announcementId }, { suppressErrorBanner: true, keepSessionOnAuthError: true })
+                .then(function () { return loadAdminTab(); })
+                .catch(function () {});
+            });
+            rightFt.appendChild(markBtn);
+          }
+
           var delBtn = document.createElement('button');
           delBtn.type = 'button';
           delBtn.className = 'btn btn-outline btn-sm pb-btn-danger-outline';
@@ -43667,7 +43854,7 @@ var qrcode = (function() {
               title: 'Delete Published Announcement?',
               targetLabel: 'Announcement',
               targetDetail: ann.title || ann.announcementId,
-              message: 'This removes the announcement from all recipient student portals. Emails already delivered cannot be recalled.',
+              message: 'This removes the announcement from portal history.',
               confirmText: 'Delete Announcement',
               onConfirm: function () {
                 return rpcCallEnvelope('admin.deleteAnnouncement', { announcementId: ann.announcementId })
@@ -43678,7 +43865,8 @@ var qrcode = (function() {
               }
             });
           });
-          footer.appendChild(delBtn);
+          rightFt.appendChild(delBtn);
+          footer.appendChild(rightFt);
           card.appendChild(footer);
           host.appendChild(card);
         });
@@ -43801,6 +43989,74 @@ var qrcode = (function() {
           .catch(function () {});
       }
 
+      function renderAdminSecurityAlertsBanner(list, unreadCount) {
+        updateHeaderBadges(Number(unreadCount || 0));
+        var banner = document.getElementById('admin-security-alerts-banner');
+        var listEl = document.getElementById('admin-security-alerts-list');
+        var cntBadge = document.getElementById('admin-security-alerts-count-badge');
+        if (!banner || !listEl) return;
+
+        var unreadAlerts = (Array.isArray(list) ? list : []).filter(function (a) {
+          return a && a.isTargetedToMe && !a.isRead;
+        });
+
+        while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+        if (unreadAlerts.length === 0) {
+          banner.classList.add('hidden');
+          return;
+        }
+
+        if (cntBadge) {
+          cntBadge.textContent = String(unreadAlerts.length) + (unreadAlerts.length === 1 ? ' Unread Alert' : ' Unread Alerts');
+        }
+        unreadAlerts.slice(0, 4).forEach(function (ann) {
+          var row = document.createElement('div');
+          row.className = 'pb-admin-security-alert-item';
+
+          var txtWrap = document.createElement('div');
+          txtWrap.style.cssText = 'flex:1 1 260px;min-width:0;';
+          var strong = document.createElement('strong');
+          strong.style.cssText = 'display:block;color:#991B1B;font-size:0.86rem;';
+          strong.textContent = ann.title || 'Security Notification';
+          var sub = document.createElement('span');
+          sub.style.cssText = 'display:block;color:#475569;font-size:0.81rem;margin-top:2px;';
+          sub.textContent = ann.bodyText || '';
+          txtWrap.appendChild(strong);
+          txtWrap.appendChild(sub);
+
+          var ackBtn = document.createElement('button');
+          ackBtn.type = 'button';
+          ackBtn.className = 'btn btn-outline btn-sm';
+          ackBtn.textContent = 'Dismiss';
+          ackBtn.addEventListener('click', function () {
+            rpcCallEnvelope('portal.markAnnouncementRead', { announcementId: ann.announcementId }, { suppressErrorBanner: true, keepSessionOnAuthError: true })
+              .then(function () { return loadAdminNotifications(); })
+              .catch(function () {});
+          });
+
+          row.appendChild(txtWrap);
+          row.appendChild(ackBtn);
+          listEl.appendChild(row);
+        });
+        banner.classList.remove('hidden');
+      }
+
+      function loadAdminNotifications() {
+        if (!inMemorySessionToken || !currentSessionMeta || !currentSessionMeta.user || currentSessionMeta.user.role !== 'ADMIN') {
+          return Promise.resolve();
+        }
+        return rpcCallEnvelope('portal.listAnnouncements', { limit: 40 }, { suppressErrorBanner: true, keepSessionOnAuthError: true })
+          .then(function (env) {
+            var d = (env && env.data) || {};
+            adminHistoryCache = Array.isArray(d.announcements) ? d.announcements : [];
+            renderAdminSecurityAlertsBanner(adminHistoryCache, Number(d.unreadCount || 0));
+            if (currentAdminTab === 'announcements') {
+              renderAdminHistory();
+            }
+          })
+          .catch(function () {});
+      }
+
       function loadAdminTab() {
         if (!inMemorySessionToken || !currentSessionMeta || !currentSessionMeta.user || currentSessionMeta.user.role !== 'ADMIN') {
           return Promise.resolve();
@@ -43810,7 +44066,7 @@ var qrcode = (function() {
           rpcCallEnvelope('admin.listUsers', { roleFilter: 'ALL', statusFilter: 'ACTIVE', limit: 500 }, { suppressErrorBanner: true }),
           rpcCallEnvelope('admin.listCourses', {}, { suppressErrorBanner: true }),
           rpcCallEnvelope('portal.listAnnouncements', { limit: 50 }, { suppressErrorBanner: true, keepSessionOnAuthError: true }).catch(function () {
-            return { data: { announcements: adminHistoryCache, _preserveExisting: true } };
+            return { data: { announcements: adminHistoryCache, unreadCount: 0, _preserveExisting: true } };
           })
         ]).then(function (results) {
           if (mySeq !== adminTabLoadSeq) return;
@@ -43821,6 +44077,7 @@ var qrcode = (function() {
           coursesCache = Array.isArray(cData.courses) ? cData.courses : [];
           if (!aData._preserveExisting) {
             adminHistoryCache = Array.isArray(aData.announcements) ? aData.announcements : [];
+            renderAdminSecurityAlertsBanner(adminHistoryCache, Number(aData.unreadCount || 0));
           }
           populateCourseDropdowns();
           renderRecipientChecklist();
@@ -43972,6 +44229,19 @@ var qrcode = (function() {
         var mobAnnBtn = document.getElementById('nav-mobile-announcements');
         if (hdrAnnBtn) hdrAnnBtn.addEventListener('click', openNoticesHandler);
         if (mobAnnBtn) mobAnnBtn.addEventListener('click', openNoticesHandler);
+
+        var secViewAllBtn = document.getElementById('btn-admin-security-alerts-view-all');
+        if (secViewAllBtn) {
+          secViewAllBtn.addEventListener('click', openNoticesHandler);
+        }
+        var secMarkAllBtn = document.getElementById('btn-admin-security-alerts-mark-all');
+        if (secMarkAllBtn) {
+          secMarkAllBtn.addEventListener('click', function () {
+            rpcCallEnvelope('portal.markAnnouncementRead', {}, { suppressErrorBanner: true, keepSessionOnAuthError: true })
+              .then(function () { return loadAdminNotifications(); })
+              .catch(function () {});
+          });
+        }
       }
 
       function reset() {
@@ -43981,12 +44251,15 @@ var qrcode = (function() {
         adminHistoryCache = [];
         studentFeedCache = [];
         updateHeaderBadges(0);
+        var secBanner = document.getElementById('admin-security-alerts-banner');
+        if (secBanner) secBanner.classList.add('hidden');
       }
 
       return Object.freeze({
         bind: bind,
         reset: reset,
         loadAdminTab: loadAdminTab,
+        loadAdminNotifications: loadAdminNotifications,
         loadStudentFeed: loadStudentFeed
       });
     })();
@@ -44017,6 +44290,7 @@ var qrcode = (function() {
         PBReleaseNotesManager.checkAndPresentOnce(user);
         if (String(user.role || '').toUpperCase() === 'ADMIN' && (source === 'RESTORED' || source === 'FRESH_LOGIN' || source === 'PRIVACY_ACKNOWLEDGED')) {
           PBAdminConfigAdvisor.checkAdminSettingsPrompt();
+          PBAnnouncementsManager.loadAdminNotifications();
         } else if (source === 'RESTORED' || source === 'FRESH_LOGIN' || source === 'PRIVACY_ACKNOWLEDGED') {
           PBAnnouncementsManager.loadStudentFeed();
         }

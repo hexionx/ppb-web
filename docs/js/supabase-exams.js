@@ -660,33 +660,67 @@
     return { stimulus: projectStimulusDto(saved), stimuli: (await handleAdminListStimuli({}, token)).stimuli };
   }
 
+  var _qbBundleCache = {};
+  var _qbBundleInFlight = {};
+  var QB_BUNDLE_CACHE_TTL_MS = 4000;
+
+  function invalidateQuestionBankBundleCache() {
+    _qbBundleCache = {};
+    _qbBundleInFlight = {};
+  }
+
   async function loadQuestionBankBundle(opt_qvIds, opt_sessionToken, opt_attemptId, opt_includePrivate) {
-    var qbRows = [], qvRows = [], qoRows = [], stRows = [];
     if (Array.isArray(opt_qvIds) && opt_qvIds.length === 0) {
       return { qbRows: [], qbById: {}, qvRows: [], qvById: {}, qoByQvId: {}, stRows: [], stById: {} };
     }
     var activeTok = opt_sessionToken || (B().getActiveSessionToken ? B().getActiveSessionToken() : '');
-    var rpcRes = await sb().rpc('pb_exam_load_questions_secure', {
-      p_session_token: activeTok || '',
-      p_question_version_ids: Array.isArray(opt_qvIds) ? opt_qvIds : null,
-      p_attempt_id: opt_attemptId || null,
-      p_include_private: opt_includePrivate !== undefined ? Boolean(opt_includePrivate) : true
-    });
-    var bundleData = B().unwrapRpcResult(rpcRes) || {};
-    qbRows = Array.isArray(bundleData.qbRows) ? bundleData.qbRows : [];
-    qvRows = Array.isArray(bundleData.qvRows) ? bundleData.qvRows : [];
-    qoRows = Array.isArray(bundleData.qoRows) ? bundleData.qoRows : [];
-    stRows = Array.isArray(bundleData.stRows) ? bundleData.stRows : [];
+    var includePriv = opt_includePrivate !== undefined ? Boolean(opt_includePrivate) : true;
+    var isCacheableFullLoad = !Array.isArray(opt_qvIds) && !opt_attemptId && Boolean(activeTok);
+    var cacheKey = isCacheableFullLoad ? (activeTok + '|' + String(includePriv)) : '';
 
-    var qbById = {}, qvById = {}, qoByQvId = {}, stById = {};
-    qbRows.forEach(function (r) { qbById[r.question_id] = r; });
-    qvRows.forEach(function (r) { qvById[r.question_version_id] = r; });
-    qoRows.forEach(function (r) {
-      if (!qoByQvId[r.question_version_id]) qoByQvId[r.question_version_id] = [];
-      qoByQvId[r.question_version_id].push(r);
-    });
-    stRows.forEach(function (r) { stById[r.stimulus_id] = r; });
-    return { qbRows: qbRows, qbById: qbById, qvRows: qvRows, qvById: qvById, qoByQvId: qoByQvId, stRows: stRows, stById: stById };
+    if (cacheKey && _qbBundleCache[cacheKey] && (Date.now() - _qbBundleCache[cacheKey].ts) < QB_BUNDLE_CACHE_TTL_MS) {
+      return _qbBundleCache[cacheKey].bundle;
+    }
+    if (cacheKey && _qbBundleInFlight[cacheKey]) {
+      return await _qbBundleInFlight[cacheKey];
+    }
+
+    var loaderPromise = (async function () {
+      var rpcRes = await sb().rpc('pb_exam_load_questions_secure', {
+        p_session_token: activeTok || '',
+        p_question_version_ids: Array.isArray(opt_qvIds) ? opt_qvIds : null,
+        p_attempt_id: opt_attemptId || null,
+        p_include_private: includePriv
+      });
+      var bundleData = B().unwrapRpcResult(rpcRes) || {};
+      var qbRows = Array.isArray(bundleData.qbRows) ? bundleData.qbRows : [];
+      var qvRows = Array.isArray(bundleData.qvRows) ? bundleData.qvRows : [];
+      var qoRows = Array.isArray(bundleData.qoRows) ? bundleData.qoRows : [];
+      var stRows = Array.isArray(bundleData.stRows) ? bundleData.stRows : [];
+
+      var qbById = {}, qvById = {}, qoByQvId = {}, stById = {};
+      qbRows.forEach(function (r) { qbById[r.question_id] = r; });
+      qvRows.forEach(function (r) { qvById[r.question_version_id] = r; });
+      qoRows.forEach(function (r) {
+        if (!qoByQvId[r.question_version_id]) qoByQvId[r.question_version_id] = [];
+        qoByQvId[r.question_version_id].push(r);
+      });
+      stRows.forEach(function (r) { stById[r.stimulus_id] = r; });
+      var built = { qbRows: qbRows, qbById: qbById, qvRows: qvRows, qvById: qvById, qoByQvId: qoByQvId, stRows: stRows, stById: stById };
+      if (cacheKey) {
+        _qbBundleCache[cacheKey] = { ts: Date.now(), bundle: built };
+      }
+      return built;
+    })();
+
+    if (cacheKey) {
+      _qbBundleInFlight[cacheKey] = loaderPromise;
+      loaderPromise.then(
+        function () { delete _qbBundleInFlight[cacheKey]; },
+        function () { delete _qbBundleInFlight[cacheKey]; }
+      );
+    }
+    return await loaderPromise;
   }
 
   async function handleAdminListQuestions(payload, token) {
@@ -4422,6 +4456,12 @@
   // ==================== EXAM DOMAIN DISPATCHER ====================
 
   async function dispatch(action, payload, token) {
+    if (
+      action &&
+      !/\.(list|preview|getInstructions|getAttempt|analytics|getPublishedResult|inspect)$/.test(action)
+    ) {
+      invalidateQuestionBankBundleCache();
+    }
     if (action === 'admin.stimuli.list') return await handleAdminListStimuli(payload, token);
     if (action === 'admin.stimuli.save') return await handleAdminSaveStimulus(payload, token);
     if (action === 'admin.questions.list') return await handleAdminListQuestions(payload, token);
