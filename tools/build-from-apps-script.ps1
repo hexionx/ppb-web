@@ -16,7 +16,7 @@
   powershell -ExecutionPolicy Bypass -File tools\build-from-apps-script.ps1 -SourceDir "D:\other\Web"
 #>
 param(
-  [string]$SourceDir = (Join-Path $env:USERPROFILE 'OneDrive\PPB\Web'),
+  [string]$SourceDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'src'),
   [string]$RepoRoot  = (Split-Path -Parent $PSScriptRoot)
 )
 
@@ -146,6 +146,10 @@ Write-Host ('Logo  : {0:N0} bytes -> docs/assets/logo.webp' -f $logoBytes.Length
 # Compute combined site build hash across generated assets + index.html and emit version.json
 $verSourceFiles = @(
   'css\styles.css',
+  'fonts\THSarabunPSK-Regular.ttf',
+  'fonts\THSarabunPSK-Bold.ttf',
+  'fonts\THSarabunPSK-Italic.ttf',
+  'fonts\THSarabunPSK-BoldItalic.ttf',
   'js\config.js',
   'js\drive-storage.js',
   'js\supabase-backend.js',

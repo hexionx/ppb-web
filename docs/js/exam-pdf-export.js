@@ -23,22 +23,31 @@
   var PRIVATE_FONT_MANIFEST = {
     alevel: {
       family: 'Angsana New',
-      fallbackStack: "'Angsana New', 'Cordia New', 'Sarabun', 'TH SarabunPSK', Tahoma, serif",
+      displayLabel: 'Angsana New',
+      fallbackStack: "'Angsana New', 'Cordia New', 'Sarabun', 'PB TH SarabunPSK', Tahoma, serif",
       files: [
         { path: 'AngsanaNew-Regular.woff2', weight: '400', style: 'normal' },
         { path: 'AngsanaNew-Bold.woff2', weight: '700', style: 'normal' },
         { path: 'AngsanaNew-Italic.woff2', weight: '400', style: 'italic' },
         { path: 'AngsanaNew-BoldItalic.woff2', weight: '700', style: 'italic' }
-      ]
+      ],
+      bundledFiles: []
     },
     posn: {
-      family: 'TH SarabunPSK',
-      fallbackStack: "'TH SarabunPSK', 'Sarabun', 'Angsana New', Tahoma, sans-serif",
+      family: 'PB TH SarabunPSK',
+      displayLabel: 'TH SarabunPSK',
+      fallbackStack: "'PB TH SarabunPSK', 'THSarabunPSK', 'TH Sarabun New', 'Sarabun', 'Angsana New', Tahoma, sans-serif",
       files: [
         { path: 'THSarabunPSK-Regular.woff2', weight: '400', style: 'normal' },
         { path: 'THSarabunPSK-Bold.woff2', weight: '700', style: 'normal' },
         { path: 'THSarabunPSK-Italic.woff2', weight: '400', style: 'italic' },
         { path: 'THSarabunPSK-BoldItalic.woff2', weight: '700', style: 'italic' }
+      ],
+      bundledFiles: [
+        { path: 'fonts/THSarabunPSK-Regular.ttf', weight: '400', style: 'normal', format: 'truetype' },
+        { path: 'fonts/THSarabunPSK-Bold.ttf', weight: '700', style: 'normal', format: 'truetype' },
+        { path: 'fonts/THSarabunPSK-Italic.ttf', weight: '400', style: 'italic', format: 'truetype' },
+        { path: 'fonts/THSarabunPSK-BoldItalic.ttf', weight: '700', style: 'italic', format: 'truetype' }
       ]
     }
   };
@@ -71,11 +80,44 @@
     return null;
   }
 
+  var UNICODE_SUP_TO_ASCII = {
+    '\u2070': '0', '\u00B9': '1', '\u00B2': '2', '\u00B3': '3', '\u2074': '4',
+    '\u2075': '5', '\u2076': '6', '\u2077': '7', '\u2078': '8', '\u2079': '9',
+    '\u207A': '+', '\u207B': '-', '\u207C': '=', '\u207D': '(', '\u207E': ')',
+    '\u207F': 'n', '\u2071': 'i'
+  };
+
+  var UNICODE_SUB_TO_ASCII = {
+    '\u2080': '0', '\u2081': '1', '\u2082': '2', '\u2083': '3', '\u2084': '4',
+    '\u2085': '5', '\u2086': '6', '\u2087': '7', '\u2088': '8', '\u2089': '9',
+    '\u208A': '+', '\u208B': '-', '\u208C': '=', '\u208D': '(', '\u208E': ')',
+    '\u2090': 'a', '\u2091': 'e', '\u2092': 'o', '\u2093': 'x', '\u2095': 'h',
+    '\u2096': 'k', '\u2097': 'l', '\u2098': 'm', '\u2099': 'n', '\u209A': 'p',
+    '\u209B': 's', '\u209C': 't'
+  };
+
   function toArabicNumerals(val) {
     if (val === undefined || val === null) return '';
-    return String(val).replace(/[\u0E50-\u0E59]/g, function (ch) {
-      return String(ch.charCodeAt(0) - 0x0E50);
-    });
+    return String(val)
+      .replace(/[\u0E50-\u0E59]/g, function (ch) {
+        return String(ch.charCodeAt(0) - 0x0E50);
+      })
+      .replace(/[\uFF10-\uFF19]/g, function (ch) {
+        return String(ch.charCodeAt(0) - 0xFF10);
+      });
+  }
+
+  function flattenUnicodeSubSupToArabic(val) {
+    var str = toArabicNumerals(val);
+    if (!str) return '';
+    var out = '';
+    for (var i = 0; i < str.length; i++) {
+      var ch = str.charAt(i);
+      if (UNICODE_SUP_TO_ASCII[ch] !== undefined) out += UNICODE_SUP_TO_ASCII[ch];
+      else if (UNICODE_SUB_TO_ASCII[ch] !== undefined) out += UNICODE_SUB_TO_ASCII[ch];
+      else out += ch;
+    }
+    return out;
   }
 
   function escHtml(val) {
@@ -85,6 +127,39 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function escHtmlWithArabicSubSup(val) {
+    var str = toArabicNumerals(val === undefined || val === null ? '' : val);
+    if (!str) return '';
+    var out = '';
+    var mode = 'normal'; // 'normal' | 'sup' | 'sub'
+    var buf = '';
+
+    function flush() {
+      if (!buf) return;
+      var escaped = escHtml(buf);
+      if (mode === 'sup') out += '<sup class="pb-pdf-sup">' + escaped + '</sup>';
+      else if (mode === 'sub') out += '<sub class="pb-pdf-sub">' + escaped + '</sub>';
+      else out += escaped;
+      buf = '';
+    }
+
+    for (var i = 0; i < str.length; i++) {
+      var ch = str.charAt(i);
+      if (UNICODE_SUP_TO_ASCII[ch] !== undefined) {
+        if (mode !== 'sup') { flush(); mode = 'sup'; }
+        buf += UNICODE_SUP_TO_ASCII[ch];
+      } else if (UNICODE_SUB_TO_ASCII[ch] !== undefined) {
+        if (mode !== 'sub') { flush(); mode = 'sub'; }
+        buf += UNICODE_SUB_TO_ASCII[ch];
+      } else {
+        if (mode !== 'normal') { flush(); mode = 'normal'; }
+        buf += ch;
+      }
+    }
+    flush();
+    return out;
   }
 
   function fmtNum(n) {
@@ -279,24 +354,55 @@
     var result = {
       key: key,
       family: spec.family,
+      displayLabel: spec.displayLabel || spec.family,
       fallbackStack: spec.fallbackStack,
       loadedCount: 0,
       totalCount: spec.files.length,
+      usedBundled: false,
       usedFallback: true,
       errors: [],
       done: false
     };
 
+    async function tryLoadBundledFonts() {
+      var bundled = Array.isArray(spec.bundledFiles) ? spec.bundledFiles : [];
+      if (bundled.length === 0 || typeof FontFace !== 'function') return 0;
+      var loaded = 0;
+      await Promise.all(bundled.map(async function (bf) {
+        try {
+          var fmt = bf.format || 'truetype';
+          var face = new FontFace(spec.family, 'url("' + bf.path + '") format("' + fmt + '")', {
+            weight: bf.weight,
+            style: bf.style,
+            display: 'swap'
+          });
+          var loadedFace = await face.load();
+          document.fonts.add(loadedFace);
+          loaded += 1;
+        } catch (eB) {
+          result.errors.push(bf.path + ': ' + ((eB && eB.message) || 'failed to load bundled font'));
+        }
+      }));
+      return loaded;
+    }
+
     var sb = getSb();
     if (!sb || !sb.storage || typeof FontFace !== 'function') {
-      result.errors.push('Supabase Storage client or FontFace API unavailable.');
+      var bundledCnt = await tryLoadBundledFonts();
+      if (bundledCnt > 0) {
+        result.loadedCount = bundledCnt;
+        result.usedBundled = true;
+        result.usedFallback = false;
+      } else {
+        result.errors.push('Supabase Storage client or FontFace API unavailable.');
+      }
       result.done = true;
       fontLoadCache[key] = result;
       return result;
     }
 
     // List available objects in `private-fonts` once so missing optional .woff2 files
-    // fall back cleanly to local/Google Thai fonts without firing 8x HTTP 400 sign requests.
+    // fall back cleanly to bundled Arabic-numeral TTFs without firing 8x HTTP 400 sign requests.
     if (!availableFontFilesPromise) {
       availableFontFilesPromise = sb.storage
         .from(FONT_BUCKET)
@@ -342,6 +448,13 @@
     });
 
     await Promise.all(tasks);
+    if (result.loadedCount === 0) {
+      var fallbackBundled = await tryLoadBundledFonts();
+      if (fallbackBundled > 0) {
+        result.loadedCount = fallbackBundled;
+        result.usedBundled = true;
+      }
+    }
     try {
       if (document.fonts && document.fonts.ready) {
         await document.fonts.ready;
@@ -596,9 +709,11 @@
     if (!Array.isArray(spans) || spans.length === 0) return '';
     return spans.map(function (s) {
       if (!s || s.text === undefined || s.text === null) return '';
-      var txt = escHtml(String(s.text));
-      if (!txt) return '';
-      var out = txt;
+      var rawStr = String(s.text);
+      var out = (s.sup || s.sub)
+        ? escHtml(flattenUnicodeSubSupToArabic(rawStr))
+        : escHtmlWithArabicSubSup(rawStr);
+      if (!out) return '';
       if (s.bold) out = '<strong>' + out + '</strong>';
       if (s.italic) out = '<em>' + out + '</em>';
       if (s.underline) out = '<u>' + out + '</u>';
@@ -632,14 +747,14 @@
         }).join('');
         if (lis) out.push('<' + tag + ' class="pb-pdf-list">' + lis + '</' + tag + '>');
       } else if (b.type === 'table' && Array.isArray(b.rows)) {
-        var capHtml = b.caption ? '<caption class="pb-pdf-tbl-cap">' + escHtml(b.caption) + '</caption>' : '';
+        var capHtml = b.caption ? '<caption class="pb-pdf-tbl-cap">' + escHtmlWithArabicSubSup(b.caption) + '</caption>' : '';
         var headHtml = '';
         if (Array.isArray(b.headers) && b.headers.length > 0) {
-          headHtml = '<thead><tr>' + b.headers.map(function (h) { return '<th>' + escHtml(h) + '</th>'; }).join('') + '</tr></thead>';
+          headHtml = '<thead><tr>' + b.headers.map(function (h) { return '<th>' + escHtmlWithArabicSubSup(h) + '</th>'; }).join('') + '</tr></thead>';
         }
         var bodyHtml = '<tbody>' + b.rows.map(function (row) {
           var cells = Array.isArray(row) ? row : [];
-          return '<tr>' + cells.map(function (c) { return '<td>' + escHtml(c) + '</td>'; }).join('') + '</tr>';
+          return '<tr>' + cells.map(function (c) { return '<td>' + escHtmlWithArabicSubSup(c) + '</td>'; }).join('') + '</tr>';
         }).join('') + '</tbody>';
         out.push('<table class="pb-pdf-data-table">' + capHtml + headHtml + bodyHtml + '</table>');
       } else if (b.type === 'image_attachment' && b.fileId) {
@@ -649,7 +764,7 @@
             ? ' style="width:' + Math.min(100, Math.max(20, Math.round(Number(b.widthPct)))) + '%;"'
             : '';
           var cap = b.caption && !/\.(png|jpe?g|webp|gif|svg|bmp)$/i.test(String(b.caption).trim())
-            ? '<figcaption class="pb-pdf-fig-cap">' + escHtml(b.caption) + '</figcaption>'
+            ? '<figcaption class="pb-pdf-fig-cap">' + escHtmlWithArabicSubSup(b.caption) + '</figcaption>'
             : '';
           out.push(
             '<figure class="pb-pdf-figure"' + wStyle + '>' +
@@ -697,7 +812,7 @@
       if (stimHtml || stimImg) {
         parts.push(
           '<div class="pb-pdf-stimulus-box">' +
-          (qp.stimulus.title ? '<div class="pb-pdf-stimulus-title">' + escHtml(qp.stimulus.title) + '</div>' : '') +
+          (qp.stimulus.title ? '<div class="pb-pdf-stimulus-title">' + escHtmlWithArabicSubSup(qp.stimulus.title) + '</div>' : '') +
           stimHtml + stimImg +
           '</div>'
         );
@@ -706,7 +821,7 @@
 
     var stemHtml = renderRichDocToHtml(qp.stemRichText, fileUrlMap, false);
     if (!stemHtml) {
-      stemHtml = '<p class="pb-pdf-p">' + escHtml(qp.title || item.title || '') + '</p>';
+      stemHtml = '<p class="pb-pdf-p">' + escHtmlWithArabicSubSup(qp.title || item.title || '') + '</p>';
     }
 
     // Attach standalone question image(s) if not already embedded via image_attachment
@@ -720,7 +835,7 @@
     var stemImgHtml = extraImgIds.map(function (fid) {
       var src = fileUrlMap[fid];
       if (!src) return '';
-      var cap = qp.imageCaption ? '<figcaption class="pb-pdf-fig-cap">' + escHtml(qp.imageCaption) + '</figcaption>' : '';
+      var cap = qp.imageCaption ? '<figcaption class="pb-pdf-fig-cap">' + escHtmlWithArabicSubSup(qp.imageCaption) + '</figcaption>' : '';
       return '<figure class="pb-pdf-figure"><img class="pb-pdf-q-img" src="' + escHtml(src) + '" alt="' + escHtml(qp.imageAltText || 'Question diagram') + '" referrerpolicy="no-referrer"/>' + cap + '</figure>';
     }).join('');
 
@@ -731,7 +846,7 @@
     if (qType === 'COMPLEX_MULTIPLE_CHOICE') {
       // Official A-Level Complex MCQ statement table (ข้อความ | ใช่ | ไม่ใช่)
       var rowsHtml = options.map(function (opt, idx) {
-        var cHtml = renderRichDocToHtml(opt.contentRichText, fileUrlMap, true) || escHtml(opt.plainText || '');
+        var cHtml = renderRichDocToHtml(opt.contentRichText, fileUrlMap, true) || escHtmlWithArabicSubSup(opt.plainText || '');
         var oImg = opt.imageFileId && fileUrlMap[opt.imageFileId]
           ? '<div><img class="pb-pdf-opt-img" src="' + escHtml(fileUrlMap[opt.imageFileId]) + '" alt="" referrerpolicy="no-referrer"/></div>'
           : '';
@@ -753,7 +868,7 @@
       var isMulti = qType === 'MULTIPLE_SELECT';
       var optItems = options.map(function (opt, idx) {
         var lbl = getChoiceLabel(idx, cfg, opt.optionKey);
-        var cHtml = renderRichDocToHtml(opt.contentRichText, fileUrlMap, true) || escHtml(opt.plainText || '');
+        var cHtml = renderRichDocToHtml(opt.contentRichText, fileUrlMap, true) || escHtmlWithArabicSubSup(opt.plainText || '');
         var oImg = opt.imageFileId && fileUrlMap[opt.imageFileId]
           ? '<div class="pb-pdf-opt-img-wrap"><img class="pb-pdf-opt-img" src="' + escHtml(fileUrlMap[opt.imageFileId]) + '" alt="' + escHtml(opt.imageAltText || '') + '" referrerpolicy="no-referrer"/></div>'
           : '';
@@ -765,10 +880,10 @@
         );
       }).join('');
       bodyHtml =
-        (isMulti && qp.selectionInstruction ? '<div class="pb-pdf-q-hint">' + escHtml(qp.selectionInstruction) + '</div>' : '') +
+        (isMulti && qp.selectionInstruction ? '<div class="pb-pdf-q-hint">' + escHtmlWithArabicSubSup(qp.selectionInstruction) + '</div>' : '') +
         '<ol class="pb-pdf-options-list">' + optItems + '</ol>';
     } else if (qType === 'NUMERIC_RESPONSE' || qType === 'SHORT_ANSWER') {
-      var unit = qp.unitLabel ? ' <span class="pb-pdf-unit-label">' + escHtml(qp.unitLabel) + '</span>' : '';
+      var unit = qp.unitLabel ? ' <span class="pb-pdf-unit-label">' + escHtmlWithArabicSubSup(qp.unitLabel) + '</span>' : '';
       bodyHtml =
         '<div class="pb-pdf-short-answer-line">' +
         '<span>คำตอบ : </span><span class="pb-pdf-dotted-fill"></span>' + unit +
@@ -1061,7 +1176,7 @@
         return (
           '<tr>' +
           '<td class="pb-pdf-ak-col-num">' + e.num + '</td>' +
-          '<td class="pb-pdf-ak-col-ans">' + escHtml(e.ans) + '</td>' +
+          '<td class="pb-pdf-ak-col-ans">' + escHtmlWithArabicSubSup(e.ans) + '</td>' +
           '<td class="pb-pdf-ak-col-pts">' + escHtml(e.pts) + '</td>' +
           '</tr>'
         );
@@ -1439,13 +1554,16 @@
       pill.textContent = 'Checking private fonts...';
       return;
     }
+    var dispName = fontRes.displayLabel || fontRes.family;
     if (!fontRes.usedFallback) {
       pill.className = 'badge badge-ok';
-      pill.textContent = fontRes.family + ' loaded (' + fontRes.loadedCount + '/' + fontRes.totalCount + ' weights from private-fonts)';
-      pill.title = 'Custom .woff2 web fonts loaded via Supabase signed URLs.';
+      pill.textContent = dispName + ' loaded (' + fontRes.loadedCount + '/' + fontRes.totalCount + ' weights — Arabic numerals)';
+      pill.title = fontRes.usedBundled
+        ? 'Loaded bundled Arabic-numeral ' + dispName + ' web fonts (immune to THSarabunIT9 Thai-digit substitution).'
+        : 'Custom .woff2 web fonts loaded via Supabase signed URLs.';
     } else {
       pill.className = 'badge badge-incomplete';
-      pill.textContent = 'Fallback font active — upload ' + fontRes.family + ' .woff2 to private-fonts';
+      pill.textContent = 'Fallback font active — upload ' + dispName + ' .woff2 to private-fonts';
       pill.title = (fontRes.errors || []).join('\n');
     }
   }
@@ -1472,7 +1590,7 @@
   function populateFormFromConfig(cfg) {
     function setVal(id, v) {
       var el = document.getElementById(id);
-      if (el) el.value = v === undefined || v === null ? '' : String(v);
+      if (el) el.value = v === undefined || v === null ? '' : toArabicNumerals(String(v));
     }
     function setChk(id, b) {
       var el = document.getElementById(id);
@@ -1521,7 +1639,7 @@
     var prev = state.config || {};
     function getVal(id, fb) {
       var el = document.getElementById(id);
-      return el ? String(el.value || '') : (fb || '');
+      return toArabicNumerals(el ? String(el.value || '') : (fb || ''));
     }
     function getChk(id, fb) {
       var el = document.getElementById(id);
