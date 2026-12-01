@@ -251,6 +251,12 @@
   width: min(368px, calc(100vw - 32px));
   pointer-events: none;
 }
+@media (min-width: 1024px) {
+  body.pb-cma-cbt-active #pbToastStack {
+    right: 296px;
+    bottom: 16px;
+  }
+}
 .pb-toast {
   position: absolute;
   bottom: 0;

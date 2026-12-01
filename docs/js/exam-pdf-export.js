@@ -52,8 +52,8 @@
     },
     cma: {
       family: 'PB TH SarabunPSK',
-      displayLabel: 'Clinical Serif + TH SarabunPSK',
-      fallbackStack: "'Times New Roman', 'PB TH SarabunPSK', 'THSarabunPSK', 'Sarabun', Georgia, serif",
+      displayLabel: 'TH SarabunPSK (CMA Standard)',
+      fallbackStack: "'PB TH SarabunPSK', 'THSarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif",
       files: [
         { path: 'THSarabunPSK-Regular.woff2', weight: '400', style: 'normal' },
         { path: 'THSarabunPSK-Bold.woff2', weight: '700', style: 'normal' },
@@ -1826,7 +1826,7 @@
     var p1No = startPageNo;
     var p2No = startPageNo + 1;
     var pageChem =
-      '<section class="pb-pdf-page pb-pdf-tpl-cma pb-cma-lab-page" id="cma-lab-reference">' +
+      '<section class="pb-pdf-page pb-pdf-tpl-cma pb-cma-lab-page" id="cma-pdf-lab-reference">' +
       wmHtml +
       '<div class="pb-pdf-q-flow">' + buildCmaLabChemInnerHtml() + '</div>' +
       '<footer class="pb-cma-page-footer">' +
@@ -1908,7 +1908,7 @@
     var includeLab = cfg.cmaIncludeLab !== false;
 
     var labJumpLineHtml = includeLab
-      ? '<div class="pb-cma-lab-link-line">The normal range of laboratory investigations (<a href="#cma-lab-reference" class="pb-cma-lab-jump-link">click here</a>).</div>'
+      ? '<div class="pb-cma-lab-link-line">The normal range of laboratory investigations (<a href="#cma-pdf-lab-reference" class="pb-cma-lab-jump-link">click here</a>).</div>'
       : '';
 
     var optionalCoverBoxHtml = '';
@@ -2406,8 +2406,16 @@
         var link = e.target && e.target.closest ? e.target.closest('a.pb-cma-lab-jump-link') : null;
         if (!link) return;
         e.preventDefault();
-        var labSec = previewStageEl.querySelector('#cma-lab-reference');
-        if (labSec && typeof labSec.scrollIntoView === 'function') {
+        var viewport = document.getElementById('pdf-export-preview-viewport');
+        var labSec = previewStageEl.querySelector('#cma-pdf-lab-reference, .pb-cma-lab-page, #cma-lab-reference');
+        if (viewport && labSec) {
+          var vpRect = viewport.getBoundingClientRect();
+          var labRect = labSec.getBoundingClientRect();
+          viewport.scrollTo({
+            top: Math.max(0, viewport.scrollTop + (labRect.top - vpRect.top) - 16),
+            behavior: 'smooth'
+          });
+        } else if (labSec && typeof labSec.scrollIntoView === 'function') {
           labSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       });

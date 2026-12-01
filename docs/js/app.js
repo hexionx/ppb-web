@@ -1013,6 +1013,7 @@
         if (!selectEl || selectEl.tagName !== 'SELECT') return null;
         if (selectEl.multiple || (selectEl.size && selectEl.size > 1)) return null;
         if (selectEl.getAttribute('data-no-enhance') === '1') return null;
+        if (selectEl.closest && selectEl.closest('#pb-cma-cbt-root')) return null;
         if (enhancedSet && enhancedSet.has(selectEl)) {
           syncSelectUi(selectEl);
           return instanceMap ? instanceMap.get(selectEl) : null;
@@ -40634,7 +40635,12 @@ var qrcode = (function() {
         if (typeof PBAnnouncementsManager === 'object' && PBAnnouncementsManager && typeof PBAnnouncementsManager.loadAdminNotifications === 'function') {
           PBAnnouncementsManager.loadAdminNotifications();
         }
-        return refreshAdminDashboardSummary();
+        return Promise.resolve(refreshAdminDashboardSummary()).then(function (res) {
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast('success', 'Dashboard Refreshed', 'Latest school metrics, alerts, and workspace summaries loaded.');
+          }
+          return res;
+        });
       });
 
       var adminSettingsForm = document.getElementById('form-admin-settings');
@@ -40688,7 +40694,12 @@ var qrcode = (function() {
 
       bindActionButton('btn-admin-reload-settings', function () {
         setAdminSettingsAlert('hidden');
-        return loadAdminSettingsStep6();
+        return Promise.resolve(loadAdminSettingsStep6()).then(function (res) {
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast('info', 'Settings Reloaded', 'School configuration and banking settings synced from Supabase.');
+          }
+          return res;
+        });
       });
 
       bindActionButton('btn-test-settings-stale-version', function () {
@@ -42589,7 +42600,12 @@ var qrcode = (function() {
 
       bindActionButton('btn-admin-reload-invoices', function () {
         setAdminInvoicesAlert('hidden');
-        return loadAdminInvoicesStep10();
+        return Promise.resolve(loadAdminInvoicesStep10()).then(function (res) {
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast('info', 'Billing Data Reloaded', 'Tuition invoices, receipt queue, and revenue metrics updated.');
+          }
+          return res;
+        });
       });
 
       bindActionButton('btn-admin-invoices-apply-filter', function () {

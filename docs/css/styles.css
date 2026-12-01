@@ -203,7 +203,7 @@
     border: 2px solid #FFFFFF;
   }
 
-  /* Official School Logo Image Rules: preserve aspect ratio, transparency, and prevent stretching/cropping */
+  /* Official School Logo Image Rules: preserve aspect ratio, pure transparency, and prevent stretching/cropping */
   .brand-logo-img {
     display: block;
     width: auto;
@@ -211,9 +211,10 @@
     max-height: 44px;
     max-width: 185px;
     object-fit: contain;
-    background-color: rgba(255, 255, 255, 0.96);
-    padding: 3px 8px;
-    border-radius: 6px;
+    background: transparent !important;
+    background-color: transparent !important;
+    padding: 0;
+    border-radius: 0;
     flex-shrink: 0;
   }
 
@@ -10670,6 +10671,11 @@
     opacity: 0.92 !important;
   }
 
+  button[aria-busy="true"]:not([data-pb-anim^="refresh-spin"]) svg.pb-icon,
+  .btn.is-btn-loading:not([data-pb-anim^="refresh-spin"]) svg.pb-icon {
+    display: none !important;
+  }
+
   button[aria-busy="true"]::before,
   .btn.is-btn-loading::before {
     content: "";
@@ -19534,10 +19540,10 @@
     margin-bottom: 10px;
   }
   .pb-ann-rec-checklist {
-    max-height: 250px;
+    max-height: 260px;
     overflow-y: auto;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
     gap: 8px;
     padding: 4px 2px;
   }
@@ -19550,6 +19556,8 @@
     border: 1px solid #CBD5E1;
     background: #FFFFFF;
     cursor: pointer;
+    overflow: hidden;
+    box-sizing: border-box;
     transition: border-color 0.14s ease, background-color 0.14s ease;
   }
   .pb-ann-rec-item.is-selected {
@@ -19565,20 +19573,25 @@
   }
   .pb-ann-rec-meta {
     min-width: 0;
-    flex: 1;
+    flex: 1 1 0%;
+    overflow: hidden;
   }
   .pb-ann-rec-name {
     display: block;
     font-size: 0.86rem;
     font-weight: 700;
     color: var(--color-brand-deep);
+    overflow-wrap: anywhere;
     word-break: break-word;
   }
   .pb-ann-rec-sub {
     display: block;
-    font-size: 0.77rem;
+    font-size: 0.76rem;
+    line-height: 1.35;
     color: var(--color-text-muted);
-    word-break: break-all;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
   }
 
   .pb-announcements-feed-list {
@@ -20491,9 +20504,9 @@
   }
 
   .pb-pdf-tpl-cma {
-    font-family: 'Times New Roman', 'PB TH SarabunPSK', 'THSarabunPSK', 'Sarabun', Georgia, serif;
-    font-size: 12pt;
-    line-height: 1.44;
+    font-family: 'PB TH SarabunPSK', 'THSarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif;
+    font-size: 15.5pt;
+    line-height: 1.38;
     color: #111111;
     font-variant-numeric: lining-nums;
   }
@@ -20501,14 +20514,14 @@
     padding: 16mm 18mm 15mm 18mm;
   }
   .pb-cma-doc-title {
-    font-size: 14.5pt;
+    font-size: 17.5pt;
     font-weight: 700;
     color: #000000;
     margin: 0 0 6px 0;
     line-height: 1.25;
   }
   .pb-cma-lab-link-line {
-    font-size: 11.5pt;
+    font-size: 14.5pt;
     color: #111111;
     margin: 0 0 12px 0;
     line-height: 1.35;
@@ -20524,7 +20537,7 @@
     padding: 8px 12px;
     margin-bottom: 10px;
     background: #F8FAFC;
-    font-size: 10.5pt;
+    font-size: 13.5pt;
   }
   .pb-cma-cover-top {
     display: flex;
@@ -20542,37 +20555,38 @@
   }
   .pb-cma-cover-logo {
     max-height: 13mm;
-    max-width: 24mm;
+    max-width: 32mm;
     object-fit: contain;
+    background: transparent !important;
   }
   .pb-cma-cover-examinee-grid {
     display: grid;
     grid-template-columns: 1.2fr 1fr 0.8fr;
     gap: 8px 14px;
-    font-size: 10pt;
+    font-size: 13pt;
   }
   .pb-cma-question-item {
-    margin: 0 0 12px 0;
+    margin: 0 0 11px 0;
     break-inside: avoid;
     page-break-inside: avoid;
   }
   .pb-cma-question-row {
     display: grid;
-    grid-template-columns: 74px minmax(0, 1fr);
+    grid-template-columns: 76px minmax(0, 1fr);
     column-gap: 8px;
     align-items: start;
   }
   .pb-cma-item-label {
     font-weight: 700;
-    font-size: 12pt;
+    font-size: 15.5pt;
     white-space: nowrap;
     color: #000000;
-    line-height: 1.44;
+    line-height: 1.38;
   }
   .pb-cma-item-body {
     min-width: 0;
-    font-size: 12pt;
-    line-height: 1.44;
+    font-size: 15.5pt;
+    line-height: 1.38;
   }
   .pb-cma-item-body .pb-pdf-options-list {
     padding-left: 16px;
@@ -20604,8 +20618,8 @@
     padding: 5px 8px;
     border-left: 3px solid #0D9488;
     background: #F8FAFC;
-    font-size: 10.5pt;
-    line-height: 1.38;
+    font-size: 13.5pt;
+    line-height: 1.36;
     color: #1E293B;
   }
   .pb-cma-page-footer {
@@ -20616,14 +20630,14 @@
     border-top: 0.75px solid #CBD5E1;
     display: flex;
     justify-content: space-between;
-    font-size: 9.5pt;
+    font-size: 12pt;
     color: #475569;
   }
-  /* CMA Clinical Laboratory Normal Range Appendix (Matches test.pdf pp. 5-6) */
+  /* CMA Clinical Laboratory Normal Range Appendix (Harmonized TH SarabunPSK scale) */
   .pb-cma-lab-wrap {
-    font-family: 'Times New Roman', 'PB TH SarabunPSK', 'THSarabunPSK', 'Sarabun', serif;
+    font-family: 'PB TH SarabunPSK', 'THSarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif;
     color: #000000;
-    font-size: 9.4pt;
+    font-size: 12pt;
     line-height: 1.24;
   }
   .pb-cma-lab-main-header {
@@ -20632,7 +20646,7 @@
     background: #F1F5F9;
     text-align: center;
     font-weight: 700;
-    font-size: 12pt;
+    font-size: 14.5pt;
     padding: 4px 8px;
   }
   .pb-cma-lab-sub-header {
@@ -20640,7 +20654,7 @@
     background: #F8FAFC;
     text-align: center;
     font-weight: 700;
-    font-size: 11pt;
+    font-size: 13.5pt;
     padding: 3px 8px;
   }
   .pb-cma-lab-grid-3col {
@@ -20669,7 +20683,7 @@
     border-top: 1px solid #000000;
     border-bottom: 1px solid #000000;
     padding: 2.5px 6px;
-    font-size: 9.6pt;
+    font-size: 12.2pt;
   }
   .pb-cma-lab-col > .pb-cma-lab-sec-title:first-child {
     border-top: none;
@@ -20677,8 +20691,8 @@
   .pb-cma-lab-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 9pt;
-    line-height: 1.22;
+    font-size: 11.4pt;
+    line-height: 1.2;
   }
   .pb-cma-lab-table td {
     padding: 1.8px 5px;
@@ -22625,6 +22639,8 @@
     position: relative;
     display: inline-flex;
     align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
     flex-wrap: nowrap;
     gap: 2px;
     background: #F1F5F9;
@@ -24319,4 +24335,133 @@
     font-variant-numeric: tabular-nums !important;
     padding-left: 6px !important;
     padding-right: 6px !important;
+  }
+
+  /* ========================================================================
+   * RESPONSIVE NAVBAR FIT (901px–1260px), TABLE CONTAINMENT & MOBILE POLISH
+   * ======================================================================== */
+  .modal-logo-img,
+  .portal-section-logo-img,
+  .pb-al-slot1-logo,
+  .pb-al-header-logo,
+  .pb-posn-emblem {
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+
+  @media (min-width: 901px) and (max-width: 1260px) {
+    .site-header .header-inner {
+      padding: 8px 14px !important;
+      gap: 10px !important;
+    }
+    .site-header .brand-logo-img {
+      max-height: 40px !important;
+      max-width: 158px !important;
+    }
+    .site-header .desktop-nav {
+      gap: 6px !important;
+      overflow: visible !important;
+    }
+    .site-header .desktop-nav .pb-nav-pill-track {
+      padding: 3px !important;
+      gap: 1px !important;
+    }
+    .site-header .desktop-nav .pb-nav-pill-track .nav-link {
+      padding: 5px 8px !important;
+      min-height: 32px !important;
+      font-size: 0.78rem !important;
+      gap: 5px !important;
+    }
+    .site-header .desktop-nav #btn-header-logout {
+      margin-left: 4px !important;
+      padding: 5px 10px !important;
+      min-height: 34px !important;
+      font-size: 0.78rem !important;
+    }
+  }
+
+  @media (min-width: 901px) and (max-width: 1100px) {
+    .site-header .header-inner {
+      padding: 8px 12px !important;
+      gap: 8px !important;
+    }
+    .site-header .brand-logo-img {
+      max-height: 35px !important;
+      max-width: 132px !important;
+    }
+    .site-header .desktop-nav .pb-nav-pill-track .nav-link {
+      padding: 4px 6.5px !important;
+      min-height: 31px !important;
+      font-size: 0.745rem !important;
+      gap: 4px !important;
+    }
+    .site-header .desktop-nav .pb-nav-pill-track .nav-link svg.pb-icon {
+      width: 14px !important;
+      height: 14px !important;
+    }
+    .site-header .desktop-nav #btn-header-announcements.pb-header-ann-btn {
+      min-width: 34px !important;
+      min-height: 34px !important;
+      width: 34px !important;
+      height: 34px !important;
+    }
+    .site-header .desktop-nav #btn-header-logout {
+      margin-left: 2px !important;
+      padding: 4px 8px !important;
+      min-height: 34px !important;
+      font-size: 0.745rem !important;
+    }
+  }
+
+  /* Users & Enrollments Table Containment (No card overflow) */
+  #admin-panel-users,
+  #admin-panel-users .card {
+    max-width: 100%;
+    overflow: hidden;
+  }
+  #admin-panel-users .table-responsive {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box;
+  }
+  #form-admin-users-filter .form-label {
+    white-space: normal !important;
+    line-height: 1.3 !important;
+  }
+
+  /* Mobile (< 640px) Calendar Filter Pills & Admin Sub-Tabs (Zero Right-Edge Clipping) */
+  @media (max-width: 640px) {
+    #calendar-scope-filter-group.pb-mcal-filter-pills {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      gap: 6px !important;
+      overflow: visible !important;
+    }
+    #calendar-scope-filter-group.pb-mcal-filter-pills > button {
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      justify-content: center !important;
+      padding: 6px 10px !important;
+      font-size: 0.78rem !important;
+    }
+    #view-admin .admin-subnav {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 6px !important;
+      overflow: visible !important;
+      white-space: normal !important;
+      padding: 6px !important;
+    }
+    #view-admin .admin-subnav .admin-subnav-btn {
+      width: 100% !important;
+      min-width: 0 !important;
+      justify-content: center !important;
+      text-align: center !important;
+      white-space: normal !important;
+      line-height: 1.25 !important;
+      padding: 8px 8px !important;
+      font-size: 0.79rem !important;
+    }
   }

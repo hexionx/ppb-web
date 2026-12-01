@@ -11,7 +11,7 @@
   flex-direction: column;
   background: #e2e8f0;
   color: #0f172a;
-  font-family: 'Plus Jakarta Sans', 'Sarabun', system-ui, -apple-system, sans-serif;
+  font-family: 'Sarabun', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   overflow: hidden;
 }
 #pb-cma-cbt-root.hidden {
@@ -34,34 +34,36 @@
 .cma-brand-group {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 .cma-brand-logo {
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
+  width: auto;
+  height: 36px;
+  max-width: 148px;
+  border-radius: 0;
   object-fit: contain;
-  background: #ffffff;
-  padding: 2px;
+  background: transparent !important;
+  padding: 0;
   flex-shrink: 0;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.42));
 }
 .cma-brand-org {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #99f6e4;
-  letter-spacing: 0.02em;
-  line-height: 1.2;
+  letter-spacing: 0.015em;
+  line-height: 1.25;
 }
 .cma-brand-sub {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: #ffffff;
-  line-height: 1.25;
+  line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 320px;
+  max-width: min(460px, 42vw);
 }
 .cma-examinee-strip {
   display: flex;
@@ -124,7 +126,7 @@
 .cma-save-dot.is-saving { background: #f59e0b; }
 .cma-save-dot.is-error  { background: #ef4444; }
 
-/* Row 2: Official CMA EasyExam Toolbar */
+/* Row 2: Official CMA EasyExam Toolbar (Single-Row Desktop Layout) */
 .cma-toolbar {
   background: #f8fafc;
   border-bottom: 1px solid #cbd5e1;
@@ -133,16 +135,22 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
   flex-shrink: 0;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+.cma-toolbar::-webkit-scrollbar {
+  display: none;
 }
 .cma-toolbar-left,
 .cma-toolbar-right {
   display: flex;
   align-items: center;
   gap: 5px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 .cma-tb-sep {
   width: 1px;
@@ -201,13 +209,24 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+#pb-cma-cbt-root .pb-select-wrap {
+  width: auto !important;
+  min-width: 74px !important;
+  max-width: 92px !important;
+  flex: 0 0 auto !important;
+}
 .cma-pen-size-select {
-  height: 34px;
-  padding: 0 6px;
-  border-radius: 8px;
+  width: auto !important;
+  min-width: 72px;
+  max-width: 86px;
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 9px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
-  font-size: 12px;
+  font-family: inherit;
+  font-size: 12.5px;
   font-weight: 700;
   color: #0f172a;
   cursor: pointer;
@@ -289,19 +308,67 @@
   transform-origin: top center;
 }
 .cma-paper-sheet.is-tpl-cma {
-  font-family: 'Times New Roman', 'PB TH SarabunPSK', 'THSarabunPSK', 'Sarabun', Georgia, serif;
-  font-size: 16px;
-  line-height: 1.5;
+  font-family: 'PB TH SarabunPSK', 'THSarabunPSK', 'Sarabun', sans-serif;
+  font-size: 21px;
+  line-height: 1.42;
+  font-variant-numeric: lining-nums;
 }
 .cma-paper-sheet.is-tpl-alevel {
-  font-family: 'Angsana New', 'Cordia New', 'Sarabun', 'PB TH SarabunPSK', serif;
-  font-size: 20px;
+  font-family: 'Angsana New', 'PB TH SarabunPSK', 'THSarabunPSK', 'Sarabun', serif;
+  font-size: 21px;
   line-height: 1.38;
+  font-variant-numeric: lining-nums;
 }
 .cma-paper-sheet.is-tpl-posn {
   font-family: 'PB TH SarabunPSK', 'THSarabunPSK', 'Sarabun', sans-serif;
-  font-size: 20px;
-  line-height: 1.4;
+  font-size: 21px;
+  line-height: 1.42;
+  font-variant-numeric: lining-nums;
+}
+.cma-paper-sheet .pb-cma-lab-wrap {
+  font-family: 'PB TH SarabunPSK', 'THSarabunPSK', 'Sarabun', sans-serif;
+  font-size: 16.5px;
+  line-height: 1.28;
+}
+.cma-paper-sheet .pb-cma-lab-main-header {
+  font-size: 19px;
+}
+.cma-paper-sheet .pb-cma-lab-sub-header {
+  font-size: 17.5px;
+}
+.cma-paper-sheet .pb-cma-lab-sec-title {
+  font-size: 16.5px;
+}
+.cma-paper-sheet .pb-cma-lab-table {
+  font-size: 15.5px;
+  line-height: 1.26;
+}
+.cma-lab-appendix-section {
+  margin-top: 30px;
+  padding-top: 18px;
+  border-top: 2px solid #cbd5e1;
+  border-radius: 6px;
+  transition: background-color 0.35s ease;
+}
+.cma-lab-appendix-section.cma-q-flash {
+  background: #fef9c3;
+}
+.cma-lab-back-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-family: 'Sarabun', system-ui, sans-serif;
+  font-size: 14px;
+  color: #0f172a;
+}
+.cma-lab-back-btn {
+  font-family: 'Sarabun', system-ui, sans-serif !important;
+  font-size: 12.5px !important;
+  padding: 5px 12px !important;
+  min-height: 32px !important;
 }
 
 .cma-paper-doc-title {
@@ -790,10 +857,13 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--seg-cols, 2), minmax(0, 1fr));
+  align-items: stretch;
+  min-height: 46px;
   padding: 4px;
   background: #e2e8f0;
   border-radius: 12px;
   gap: 4px;
+  box-sizing: border-box;
 }
 .pb-lobby-seg-btn {
   position: relative;
@@ -802,19 +872,32 @@
   border: none;
   background: transparent;
   border-radius: 9px;
-  padding: 9px 12px;
-  font-size: 0.84rem;
+  min-height: 38px;
+  padding: 7px 10px;
+  font-family: 'Sarabun', system-ui, sans-serif;
+  font-size: 0.82rem;
   font-weight: 700;
+  line-height: 1.2;
   color: #334155;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  text-align: center;
+  white-space: nowrap;
+  gap: 6px;
   transition: background 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
 }
 .pb-lobby-seg-btn.is-active {
   background: #059669;
   color: #ffffff;
   box-shadow: 0 4px 12px -2px rgba(5, 150, 105, 0.35);
+}
+#exam-lobby-lab-toggle-row input[type="checkbox"],
+#modal-exam-pdf-export input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #059669;
+  cursor: pointer;
+  flex-shrink: 0;
 }

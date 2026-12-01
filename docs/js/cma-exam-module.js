@@ -158,11 +158,11 @@
     }).join('');
 
     root.innerHTML =
-      // Row 1: Top Header
-      '<header class="cma-top-header">' +
+      // Row 1: Top Header (div role="region" so global <header> remains unique)
+      '<div class="cma-top-header" role="region" aria-label="CMA Examinee Header">' +
         '<div class="cma-brand-group">' +
-          '<img src="assets/logo.webp" alt="Logo" class="cma-brand-logo" onerror="this.style.display=\'none\'"/>' +
-          '<div>' +
+          '<img src="assets/logo.webp" alt="Pattanabhumi Biology" class="cma-brand-logo" onerror="this.style.display=\'none\'"/>' +
+          '<div style="min-width:0;">' +
             '<div class="cma-brand-org">ศูนย์ประเมินและรับรองความรู้ความสามารถฯ (ศรว. / CMA CBT)</div>' +
             '<div class="cma-brand-sub" id="cma-hdr-subject">รายวิชาสอบ</div>' +
           '</div>' +
@@ -180,7 +180,7 @@
           '<span class="cma-clock-pill">เวลาปัจจุบัน: <strong id="cma-hdr-now-clock">--:--:--</strong></span>' +
           '<span class="cma-clock-pill is-countdown" id="cma-hdr-rem-pill">เวลาที่เหลือ: <span id="cma-hdr-rem-clock">--:--:--</span></span>' +
         '</div>' +
-      '</header>' +
+      '</div>' +
 
       // Row 2: Official CMA Toolbar
       '<div class="cma-toolbar" role="toolbar" aria-label="CMA Examination Tools">' +
@@ -194,7 +194,7 @@
           '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-eraser" id="cma-btn-tool-eraser" aria-label="Eraser Tool" title="Eraser (Drag over strokes to erase)" data-tip="Eraser">' + iconSvg('tool-eraser') + '</button>' +
           '<span class="cma-tb-sep" aria-hidden="true"></span>' +
           '<button type="button" class="cma-tool-btn pb-anim-wiggle" id="cma-btn-tool-pen" title="Pen Tool">' + iconSvg('edit') + '<span>Pen</span></button>' +
-          '<select class="cma-pen-size-select" id="cma-select-pen-size" aria-label="Pen stroke size">' + penOptsHtml + '</select>' +
+          '<select class="cma-pen-size-select" id="cma-select-pen-size" data-no-enhance="1" aria-label="Pen stroke size">' + penOptsHtml + '</select>' +
           '<div class="cma-swatch-group" role="group" aria-label="Pen colors">' + penSwatchesHtml + '</div>' +
           '<span class="cma-tb-sep" aria-hidden="true"></span>' +
           '<button type="button" class="cma-tool-btn pb-anim-wiggle" id="cma-btn-tool-hl" title="Highlighter Tool">' + iconSvg('tool-highlight') + '<span>Highlight</span></button>' +
@@ -431,11 +431,23 @@
     syncToolButtonsUi();
   }
 
+  function scrollLeftPaneToTarget(targetEl, blockMode) {
+    var leftPane = document.getElementById('cma-left-pane');
+    if (!leftPane || !targetEl) return;
+    var paneRect = leftPane.getBoundingClientRect();
+    var targetRect = targetEl.getBoundingClientRect();
+    var offsetInPane = targetRect.top - paneRect.top;
+    var desiredTop = blockMode === 'center'
+      ? leftPane.scrollTop + offsetInPane - Math.max(24, (paneRect.height - targetRect.height) * 0.35)
+      : leftPane.scrollTop + offsetInPane - 16;
+    leftPane.scrollTo({ top: Math.max(0, desiredTop), behavior: 'smooth' });
+  }
+
   function scrollToQuestionNumber(qNum) {
     if (st.isRuleOpen) toggleRulePanel(false);
     var target = document.getElementById('cma-item-row-' + qNum);
     if (!target) return;
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    scrollLeftPaneToTarget(target, 'center');
     target.classList.remove('cma-q-flash');
     void target.offsetWidth;
     target.classList.add('cma-q-flash');
@@ -554,8 +566,13 @@
     var labAppendixHtml = '';
     if (st.includeLabTable && global.PBExamPdfExport && typeof global.PBExamPdfExport.buildCmaLabReferenceInnerHtml === 'function') {
       labAppendixHtml =
-        '<hr style="margin:28px 0 22px 0;border:none;border-top:1.5px solid #cbd5e1;"/>' +
-        global.PBExamPdfExport.buildCmaLabReferenceInnerHtml();
+        '<div id="cma-lab-reference-anchor" class="cma-lab-appendix-section">' +
+          '<div class="cma-lab-back-bar">' +
+            '<strong>Normal Range of Laboratory Investigations (ตารางค่าปกติทางห้องปฏิบัติการ)</strong>' +
+            '<button type="button" class="btn btn-outline btn-sm cma-lab-back-btn" id="cma-btn-back-from-lab">&uarr; กลับไปยังข้อสอบ (Back to Questions)</button>' +
+          '</div>' +
+          global.PBExamPdfExport.buildCmaLabReferenceInnerHtml() +
+        '</div>';
     }
 
     host.innerHTML = headerHtml + itemsHtml + labAppendixHtml;
@@ -563,8 +580,27 @@
     var jumpLabBtn = document.getElementById('cma-btn-jump-lab');
     if (jumpLabBtn) {
       jumpLabBtn.addEventListener('click', function () {
-        var labEl = host.querySelector('#cma-lab-reference');
-        if (labEl) labEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (st.isRuleOpen) toggleRulePanel(false);
+        var leftPane = document.getElementById('cma-left-pane');
+        if (leftPane) st.preLabScrollTop = leftPane.scrollTop || 0;
+        var labEl = document.getElementById('cma-lab-reference-anchor') || host.querySelector('#cma-lab-reference');
+        if (labEl) {
+          scrollLeftPaneToTarget(labEl, 'start');
+          labEl.classList.remove('cma-q-flash');
+          void labEl.offsetWidth;
+          labEl.classList.add('cma-q-flash');
+          setTimeout(function () { labEl.classList.remove('cma-q-flash'); }, 1300);
+        }
+      });
+    }
+
+    var backLabBtn = document.getElementById('cma-btn-back-from-lab');
+    if (backLabBtn) {
+      backLabBtn.addEventListener('click', function () {
+        var leftPane = document.getElementById('cma-left-pane');
+        if (leftPane) {
+          leftPane.scrollTo({ top: Math.max(0, st.preLabScrollTop || 0), behavior: 'smooth' });
+        }
       });
     }
 
@@ -991,6 +1027,36 @@
     });
   }
 
+  function setGlobalChromeLockdown(locked) {
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('pb-cma-cbt-active', Boolean(locked));
+      if (locked) {
+        document.body.classList.add('pb-exam-lockdown-active');
+      } else if (document.body.getAttribute('data-active-view') !== 'examWorkspace') {
+        document.body.classList.remove('pb-exam-lockdown-active');
+      }
+    }
+    var keepLocked = Boolean(locked) || (document.body && document.body.getAttribute('data-active-view') === 'examWorkspace');
+    var chromeEls = [
+      document.getElementById('site-header-navbar') || document.querySelector('header.site-header'),
+      document.getElementById('site-footer-bar') || document.querySelector('footer.site-footer')
+    ];
+    for (var i = 0; i < chromeEls.length; i++) {
+      var el = chromeEls[i];
+      if (!el) continue;
+      el.classList.toggle('hidden', keepLocked);
+      if (keepLocked) {
+        el.setAttribute('aria-hidden', 'true');
+        el.setAttribute('inert', '');
+        try { el.inert = true; } catch (_e) {}
+      } else {
+        el.removeAttribute('aria-hidden');
+        el.removeAttribute('inert');
+        try { el.inert = false; } catch (_e2) {}
+      }
+    }
+  }
+
   async function open(options) {
     var o = options || {};
     st.autosaveEngine = o.autosaveEngine || global.PBExamAutosaveEngine;
@@ -1054,6 +1120,7 @@
       } catch (_eImg) {}
     }
 
+    setGlobalChromeLockdown(true);
     root.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
     st.isOpen = true;
@@ -1084,6 +1151,7 @@
     if (bd) bd.classList.add('hidden');
     if (st.rootEl) st.rootEl.classList.add('hidden');
     document.body.style.overflow = '';
+    setGlobalChromeLockdown(false);
   }
 
   global.CMAExamModule = {
