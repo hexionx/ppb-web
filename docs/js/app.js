@@ -598,19 +598,27 @@
       });
 
       function create(iconName, opt_sizeClass) {
-        var shapes = ICON_DEFS[iconName] || ICON_DEFS['info-circle'];
         var svg = document.createElementNS(SVG_NS, 'svg');
         var cls = 'pb-icon' + (opt_sizeClass ? ' ' + opt_sizeClass : '');
         svg.setAttribute('class', cls);
         svg.setAttribute('viewBox', '0 0 24 24');
         svg.setAttribute('fill', 'none');
         svg.setAttribute('stroke', 'currentColor');
-        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-width', '1.85');
         svg.setAttribute('stroke-linecap', 'round');
         svg.setAttribute('stroke-linejoin', 'round');
         svg.setAttribute('aria-hidden', 'true');
         svg.setAttribute('focusable', 'false');
 
+        if (typeof window !== 'undefined' && typeof window.resolvePbIconPaths === 'function') {
+          var regPaths = window.resolvePbIconPaths(iconName);
+          if (regPaths) {
+            svg.innerHTML = regPaths;
+            return svg;
+          }
+        }
+
+        var shapes = ICON_DEFS[iconName] || ICON_DEFS['info-circle'];
         for (var i = 0; i < shapes.length; i++) {
           var def = shapes[i];
           var node = document.createElementNS(SVG_NS, def.tag);
@@ -1571,6 +1579,9 @@
       }
 
       function toast(options, opt_title, opt_message) {
+        if (window.PBNotify && typeof window.PBNotify.toast === 'function') {
+          return window.PBNotify.toast(options, opt_title, opt_message);
+        }
         var opts;
         if (typeof options === 'string' && (opt_title !== undefined || opt_message !== undefined)) {
           opts = {
@@ -1875,20 +1886,57 @@
         }
       }
 
-      return Object.freeze({
+      var notifyFacade = {
         toast: toast,
+        promise: function (p, msgs) {
+          if (window.PBNotify && typeof window.PBNotify.promise === 'function') {
+            return window.PBNotify.promise(p, msgs);
+          }
+          return Promise.resolve(typeof p === 'function' ? p() : p);
+        },
+        showTopBanner: function (container, opts) {
+          if (window.PBNotify && typeof window.PBNotify.showTopBanner === 'function') {
+            return window.PBNotify.showTopBanner(container, opts);
+          }
+          return null;
+        },
+        renderInlineBanner: function (container, opts) {
+          if (window.PBNotify && typeof window.PBNotify.renderInlineBanner === 'function') {
+            return window.PBNotify.renderInlineBanner(container, opts);
+          }
+          return null;
+        },
+        dismiss: function (id) {
+          if (window.PBNotify && typeof window.PBNotify.dismiss === 'function') {
+            return window.PBNotify.dismiss(id);
+          }
+        },
         setFieldError: setFieldError,
         clearFieldError: clearFieldError,
         clearAllFieldErrors: clearAllFieldErrors,
         clearAllToasts: function () {
+          if (window.PBNotify && typeof window.PBNotify.clearAllToasts === 'function') {
+            window.PBNotify.clearAllToasts();
+          }
           while (activeToasts.length > 0) {
             dismissToastEntry(activeToasts[0]);
           }
         },
         getActiveCount: function () {
+          if (window.PBNotify && typeof window.PBNotify.getActiveCount === 'function') {
+            return window.PBNotify.getActiveCount();
+          }
           return activeToasts.length;
         }
-      });
+      };
+      if (window.PBNotify) {
+        window.PBNotify.setFieldError = setFieldError;
+        window.PBNotify.clearFieldError = clearFieldError;
+        window.PBNotify.clearAllFieldErrors = clearAllFieldErrors;
+      } else {
+        window.PBNotify = notifyFacade;
+      }
+      return Object.freeze(notifyFacade);
     })();
 
     /* ========================================================================
@@ -4956,6 +5004,11 @@
         }
       }
 
+      if (!isSignedIn) {
+        var globalBannerSlot = document.getElementById('pb-global-top-banner-slot');
+        if (globalBannerSlot) globalBannerSlot.innerHTML = '';
+      }
+
       /* Authenticated controls (Students & Admins) */
       toggleHidden('nav-desktop-profile', !isSignedIn);
       toggleHidden('nav-mobile-profile', !isSignedIn);
@@ -5436,7 +5489,7 @@
             var watermark = document.createElement('div');
             watermark.className = 'pb-course-cover-watermark';
             watermark.innerHTML =
-              '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" aria-hidden="true">' +
+              '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
               '<path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path>' +
               '</svg><span>Biology Course Curriculum</span>';
             coverDiv.appendChild(watermark);
@@ -5522,7 +5575,7 @@
             timeSpan.className = 'pb-course-card-updated';
             timeSpan.title = 'Updated (Asia/Bangkok): ' + rawUpdated;
             timeSpan.innerHTML =
-              '<svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" aria-hidden="true">' +
+              '<svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
               '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>' +
               '</svg>';
             var timeTxt = document.createElement('span');
@@ -5538,7 +5591,7 @@
           openBtn.className = 'btn btn-primary student-course-cta';
           openBtn.innerHTML =
             '<span>Open Course</span>' +
-            '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" aria-hidden="true">' +
+            '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
             '<line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline>' +
             '</svg>';
           openBtn.setAttribute('data-open-course-id', c.courseId);
@@ -7118,14 +7171,47 @@
       'homepage-cms': 'grid-tilt'
     };
 
+    function resolveUnifiedPbIconPaths(iconName) {
+      if (!iconName) return '';
+      if (typeof window !== 'undefined' && typeof window.resolvePbIconPaths === 'function') {
+        var fromRegistry = window.resolvePbIconPaths(iconName);
+        if (fromRegistry) return fromRegistry;
+      }
+      return PB_VECTOR_ICON_PATHS[iconName] || '';
+    }
+
     function buildMinimalistSvgHtml(iconName) {
-      var svgInner = iconName && PB_VECTOR_ICON_PATHS[iconName] ? PB_VECTOR_ICON_PATHS[iconName] : '';
+      var svgInner = resolveUnifiedPbIconPaths(iconName);
       if (!svgInner) return '';
       return (
         '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
         svgInner +
         '</svg>'
       );
+    }
+
+    function flashCopyIconButton(btnEl) {
+      if (!btnEl) return;
+      var checkHtml = buildMinimalistSvgHtml('check');
+      var copyHtml = buildMinimalistSvgHtml('copy');
+      if (!checkHtml || !copyHtml) return;
+      btnEl.classList.add('is-copied');
+      var svgEl = btnEl.querySelector('svg');
+      if (svgEl) {
+        svgEl.outerHTML = checkHtml;
+      } else {
+        btnEl.innerHTML = checkHtml;
+      }
+      clearTimeout(btnEl._pbCopyResetTimer);
+      btnEl._pbCopyResetTimer = setTimeout(function () {
+        btnEl.classList.remove('is-copied');
+        var curSvg = btnEl.querySelector('svg');
+        if (curSvg) {
+          curSvg.outerHTML = copyHtml;
+        } else {
+          btnEl.innerHTML = copyHtml;
+        }
+      }, 1800);
     }
 
     function setBtnVectorIcon(btn, iconName, labelText, opt_tooltip, opt_placement) {
@@ -30279,14 +30365,35 @@ var qrcode = (function() {
       return map[s] || s.replace(/_/g, ' ');
     }
 
-    function createExamMetricBoxDom(label, value) {
+    function syncStudentExamHubMorphSlider() {
+      var bar = document.getElementById('student-exam-mode-quick-tabs');
+      var slider = document.getElementById('student-exam-hub-slider');
+      if (!bar || !slider) return;
+      var activeTab = bar.querySelector('.pb-exam-mode-tab.is-active') || bar.querySelector('.pb-exam-mode-tab');
+      if (!activeTab) return;
+      var color = activeTab.getAttribute('data-hub-color') || '#0f172a';
+      var leftPx = activeTab.offsetLeft;
+      var widthPx = activeTab.offsetWidth;
+      if (widthPx > 0) {
+        slider.style.width = widthPx + 'px';
+        slider.style.transform = 'translateX(' + leftPx + 'px)';
+        slider.style.backgroundColor = color;
+      }
+    }
+
+    function createExamMetricBoxDom(label, value, opt_iconName) {
       var box = document.createElement('div');
-      box.className = 'pb-exam-meta-box';
+      box.className = 'pb-exam-meta-box pb-exam-stat-tile';
       var lbl = document.createElement('span');
-      lbl.className = 'pb-exam-meta-label';
-      lbl.textContent = label;
+      lbl.className = 'pb-exam-meta-label pb-exam-stat-tile-lbl';
+      if (opt_iconName && typeof PBIcons === 'object' && PBIcons) {
+        lbl.appendChild(PBIcons.create(opt_iconName, 'pb-icon-xs'));
+      }
+      var lblTxt = document.createElement('span');
+      lblTxt.textContent = label;
+      lbl.appendChild(lblTxt);
       var val = document.createElement('span');
-      val.className = 'pb-exam-meta-val';
+      val.className = 'pb-exam-meta-val pb-exam-stat-tile-val';
       val.textContent = value;
       box.appendChild(lbl);
       box.appendChild(val);
@@ -30343,6 +30450,7 @@ var qrcode = (function() {
 
       if (emptyBox) emptyBox.classList.add('hidden');
       gridEl.classList.remove('hidden');
+      setTimeout(syncStudentExamHubMorphSlider, 20);
 
       for (var i = 0; i < exams.length; i++) {
         (function (exam) {
@@ -30351,12 +30459,12 @@ var qrcode = (function() {
 
           var card = document.createElement('article');
           card.className =
-            'pb-exam-set-card ' +
+            'pb-exam-set-card pb-student-exam-card pb-themed-exam-card ' +
             (isPractice
-              ? 'is-practice-quiz'
+              ? 'is-practice-quiz is-theme-practice'
               : isMock
-              ? 'is-mock-exam'
-              : 'is-assigned-exam');
+              ? 'is-mock-exam is-theme-mock'
+              : 'is-assigned-exam is-theme-assigned');
 
           var headerWrap = document.createElement('div');
           headerWrap.className = 'pb-exam-set-card-header';
@@ -30410,24 +30518,22 @@ var qrcode = (function() {
           rightBadges.style.gap = '6px';
           rightBadges.style.flexWrap = 'wrap';
 
+          var isOpenAvail = exam.availabilityState === 'AVAILABLE' || exam.availabilityState === 'IN_PROGRESS_RESUMABLE';
           var availBadge = document.createElement('span');
-          availBadge.className =
-            exam.availabilityState === 'AVAILABLE' || exam.availabilityState === 'IN_PROGRESS_RESUMABLE'
-              ? 'badge badge-ok'
-              : exam.availabilityState === 'UPCOMING'
-              ? 'badge badge-warning'
-              : 'badge badge-incomplete';
-          availBadge.textContent = formatFriendlyExamBadgeText(exam.availabilityState);
+          availBadge.className = 'pb-exam-status-pill ' + (isOpenAvail ? 'is-open' : 'is-exhausted');
+          availBadge.appendChild(PBIcons.create(isOpenAvail ? 'badge-open-now' : 'badge-attempts-exhausted', 'pb-icon-xs'));
+          var availTxt = document.createElement('span');
+          availTxt.textContent = formatFriendlyExamBadgeText(exam.availabilityState);
+          availBadge.appendChild(availTxt);
           rightBadges.appendChild(availBadge);
 
+          var isDoneComp = exam.completionState === 'COMPLETED';
           var compBadge = document.createElement('span');
-          compBadge.className =
-            exam.completionState === 'COMPLETED'
-              ? 'badge badge-ok'
-              : exam.completionState === 'IN_PROGRESS'
-              ? 'badge badge-warning'
-              : 'badge';
-          compBadge.textContent = formatFriendlyExamBadgeText(exam.completionState);
+          compBadge.className = 'pb-exam-status-pill ' + (isDoneComp ? 'is-completed' : 'is-incomplete');
+          compBadge.appendChild(PBIcons.create(isDoneComp ? 'badge-completed' : 'badge-incomplete', 'pb-icon-xs'));
+          var compTxt = document.createElement('span');
+          compTxt.textContent = formatFriendlyExamBadgeText(exam.completionState);
+          compBadge.appendChild(compTxt);
           rightBadges.appendChild(compBadge);
 
           topRow.appendChild(leftBadges);
@@ -30472,22 +30578,25 @@ var qrcode = (function() {
             createExamMetricBoxDom(
               'Questions',
               String(exam.questionCount || 0) +
-                (exam.questionCount === 1 ? ' Question' : ' Questions')
+                (exam.questionCount === 1 ? ' Question' : ' Questions'),
+              'stat-questions'
             )
           );
           metaGrid.appendChild(
-            createExamMetricBoxDom('Total Score', exam.maxPointsDisplay || '0 pts')
+            createExamMetricBoxDom('Total Score', exam.maxPointsDisplay || '0 pts', 'stat-score')
           );
           metaGrid.appendChild(
             createExamMetricBoxDom(
               'Time Limit',
-              exam.durationLabel || (isPractice ? 'Untimed (Self-Paced)' : 'Untimed')
+              exam.durationLabel || (isPractice ? 'Untimed (Self-Paced)' : 'Untimed'),
+              'stat-time'
             )
           );
           metaGrid.appendChild(
             createExamMetricBoxDom(
               'Attempts',
-              String(exam.attemptsUsed || 0) + ' / ' + (exam.allowedAttemptsDisplay || 'Unlimited')
+              String(exam.attemptsUsed || 0) + ' / ' + (exam.allowedAttemptsDisplay || 'Unlimited'),
+              'stat-attempts'
             )
           );
 
@@ -30510,7 +30619,13 @@ var qrcode = (function() {
               ? 'No Closing Deadline'
               : 'Closes ' + exam.closeAtBangkok;
           var winLine = document.createElement('div');
-          winLine.textContent = 'Schedule: ' + openLabel + '  •  ' + closeLabel;
+          winLine.style.display = 'flex';
+          winLine.style.alignItems = 'center';
+          winLine.style.gap = '6px';
+          winLine.appendChild(PBIcons.create('calendar', 'pb-icon-xs'));
+          var winSpan = document.createElement('span');
+          winSpan.textContent = 'Schedule: ' + openLabel + '  •  ' + closeLabel;
+          winLine.appendChild(winSpan);
           schedBox.appendChild(winLine);
 
           if (isPractice) {
@@ -31130,6 +31245,39 @@ var qrcode = (function() {
         }
         var loadOverlayDone = document.getElementById('exam-inst-loading-overlay');
         if (loadOverlayDone) loadOverlayDone.classList.add('hidden');
+
+        // Sync Exam Lobby Mode & Paper Template Selectors
+        var lobbyCard = document.getElementById('exam-inst-cma-lobby-card');
+        if (lobbyCard) {
+          var combinedTitleCode = String(ex.title || '') + ' ' + String(ex.examCode || '');
+          var isCmaDefault = Boolean((ex.pdfConfig && ex.pdfConfig.template === 'cma') || /ศรว|cma\b|nle\b|easyexam/i.test(combinedTitleCode));
+          var isPosnDefault = !isCmaDefault && Boolean((ex.pdfConfig && ex.pdfConfig.template === 'posn') || /สอวน|posn/i.test(combinedTitleCode));
+          var savedAttemptPrefs = (ex.activeAttemptId && window.CMAExamModule && typeof window.CMAExamModule.getSavedAttemptPrefs === 'function')
+            ? window.CMAExamModule.getSavedAttemptPrefs(ex.activeAttemptId)
+            : null;
+          var initUiMode = savedAttemptPrefs ? 'cma' : (isCmaDefault ? 'cma' : 'standard');
+          var initPaperTpl = (savedAttemptPrefs && savedAttemptPrefs.paperTemplate)
+            ? savedAttemptPrefs.paperTemplate
+            : (isCmaDefault ? 'cma' : (isPosnDefault ? 'posn' : 'alevel'));
+
+          var uiBtns = lobbyCard.querySelectorAll('[data-lobby-ui-mode]');
+          for (var um = 0; um < uiBtns.length; um++) {
+            uiBtns[um].classList.toggle('is-active', uiBtns[um].getAttribute('data-lobby-ui-mode') === initUiMode);
+          }
+          var tplBtns = lobbyCard.querySelectorAll('[data-lobby-paper-tpl]');
+          for (var tp = 0; tp < tplBtns.length; tp++) {
+            tplBtns[tp].classList.toggle('is-active', tplBtns[tp].getAttribute('data-lobby-paper-tpl') === initPaperTpl);
+          }
+          var labChk = document.getElementById('chk-lobby-cma-include-lab');
+          if (labChk) {
+            labChk.checked = savedAttemptPrefs ? (savedAttemptPrefs.includeLabTable !== false) : true;
+          }
+          var expPdfBtn = document.getElementById('btn-exam-inst-export-pdf');
+          if (expPdfBtn) {
+            var canExportLobbyPdf = Boolean(effectiveAdminPrev || isCurrentSessionAdminUser());
+            expPdfBtn.classList.toggle('hidden', !canExportLobbyPdf);
+          }
+        }
       }
 
       return rpcCallEnvelope(
@@ -35698,6 +35846,7 @@ var qrcode = (function() {
             quickTabs[qt].classList.toggle('is-active', isAll);
             quickTabs[qt].setAttribute('aria-selected', isAll ? 'true' : 'false');
           }
+          syncStudentExamHubMorphSlider();
           loadStudentCourseExamsCatalogPhase3(currentStudentCourseId);
         });
       }
@@ -35715,11 +35864,65 @@ var qrcode = (function() {
               allTabs[k].classList.toggle('is-active', active);
               allTabs[k].setAttribute('aria-selected', active ? 'true' : 'false');
             }
+            syncStudentExamHubMorphSlider();
             var mSel = document.getElementById('select-student-exam-mode-filter');
             if (mSel) mSel.value = targetMode;
             loadStudentCourseExamsCatalogPhase3(currentStudentCourseId);
           });
         })(quickModeTabs[qm]);
+      }
+      window.addEventListener('resize', syncStudentExamHubMorphSlider);
+
+      // Exam Lobby UI Mode & Paper Template Segmented Controls
+      var lobbyCardBind = document.getElementById('exam-inst-cma-lobby-card');
+      if (lobbyCardBind && !lobbyCardBind.dataset.boundLobbySegs) {
+        lobbyCardBind.dataset.boundLobbySegs = '1';
+        lobbyCardBind.addEventListener('click', function (ev) {
+          var modeBtn = ev.target && ev.target.closest ? ev.target.closest('[data-lobby-ui-mode]') : null;
+          if (modeBtn) {
+            var chosenMode = modeBtn.getAttribute('data-lobby-ui-mode') || 'standard';
+            var mBtns = lobbyCardBind.querySelectorAll('[data-lobby-ui-mode]');
+            for (var mi = 0; mi < mBtns.length; mi++) {
+              mBtns[mi].classList.toggle('is-active', mBtns[mi] === modeBtn);
+            }
+            if (chosenMode === 'cma') {
+              var tBtns = lobbyCardBind.querySelectorAll('[data-lobby-paper-tpl]');
+              for (var ti = 0; ti < tBtns.length; ti++) {
+                tBtns[ti].classList.toggle('is-active', tBtns[ti].getAttribute('data-lobby-paper-tpl') === 'cma');
+              }
+              var lChk = document.getElementById('chk-lobby-cma-include-lab');
+              if (lChk) lChk.checked = true;
+            }
+            return;
+          }
+          var tplBtn = ev.target && ev.target.closest ? ev.target.closest('[data-lobby-paper-tpl]') : null;
+          if (tplBtn) {
+            var allTpl = lobbyCardBind.querySelectorAll('[data-lobby-paper-tpl]');
+            for (var tj = 0; tj < allTpl.length; tj++) {
+              allTpl[tj].classList.toggle('is-active', allTpl[tj] === tplBtn);
+            }
+          }
+        });
+      }
+
+      var lobbyExportPdfBtn = document.getElementById('btn-exam-inst-export-pdf');
+      if (lobbyExportPdfBtn && !lobbyExportPdfBtn.dataset.boundLobbyPdf) {
+        lobbyExportPdfBtn.dataset.boundLobbyPdf = '1';
+        lobbyExportPdfBtn.addEventListener('click', function () {
+          if (!currentSelectedInstructionExamPhase3 || !window.PBExamPdfExport) return;
+          var tplBtnAct = document.querySelector('#exam-inst-cma-lobby-card [data-lobby-paper-tpl].is-active');
+          var chosenTpl = tplBtnAct ? tplBtnAct.getAttribute('data-lobby-paper-tpl') : 'cma';
+          var incLab = Boolean((document.getElementById('chk-lobby-cma-include-lab') || {}).checked);
+          var exId = currentSelectedInstructionExamPhase3.examSetId;
+          var fullAdminExam = (currentAdminExamsListPhase3 || []).find(function (x) { return x && x.examSetId === exId; }) || currentSelectedInstructionExamPhase3;
+          closeStudentExamInstructionsModalPhase3();
+          window.PBExamPdfExport.openModal(fullAdminExam, {
+            configOverrides: {
+              template: chosenTpl,
+              cmaIncludeLab: incLab
+            }
+          });
+        });
       }
 
       var closeInstBtn1 = document.getElementById('btn-exam-inst-header-close');
@@ -35730,6 +35933,14 @@ var qrcode = (function() {
       var startAttemptBtn = document.getElementById('btn-exam-inst-start-attempt');
       if (startAttemptBtn) {
         startAttemptBtn.addEventListener('click', function () {
+          var lobbyUiBtn = document.querySelector('#exam-inst-cma-lobby-card [data-lobby-ui-mode].is-active');
+          var lobbyTplBtn = document.querySelector('#exam-inst-cma-lobby-card [data-lobby-paper-tpl].is-active');
+          var lobbyLabChk = document.getElementById('chk-lobby-cma-include-lab');
+          window.__pbSelectedExamLaunchPrefs = {
+            uiMode: lobbyUiBtn ? (lobbyUiBtn.getAttribute('data-lobby-ui-mode') || 'standard') : 'standard',
+            paperTemplate: lobbyTplBtn ? (lobbyTplBtn.getAttribute('data-lobby-paper-tpl') || 'cma') : 'cma',
+            includeLabTable: lobbyLabChk ? Boolean(lobbyLabChk.checked) : true
+          };
           if (typeof handleStartOrResumeExamAttemptPhase4 === 'function' && currentSelectedInstructionExamPhase3) {
             handleStartOrResumeExamAttemptPhase4(currentSelectedInstructionExamPhase3);
           } else {
@@ -36368,6 +36579,61 @@ var qrcode = (function() {
       if (!snap || !snap.attempt) return;
       if (!currentStudentCourseId && ((snap.attempt && snap.attempt.courseId) || (snap.exam && snap.exam.courseId))) {
         currentStudentCourseId = (snap.attempt && snap.attempt.courseId) || (snap.exam && snap.exam.courseId);
+      }
+
+      // Route to standalone Official CMA (ศรว. / EasyExam) Split-Screen CBT Module when selected in Exam Lobby
+      var lobbyPrefs = window.__pbSelectedExamLaunchPrefs || null;
+      var savedCmaPrefs = (window.CMAExamModule && typeof window.CMAExamModule.getSavedAttemptPrefs === 'function')
+        ? window.CMAExamModule.getSavedAttemptPrefs(snap.attempt.attemptId)
+        : null;
+      var shouldOpenCmaCbt = lobbyPrefs
+        ? lobbyPrefs.uiMode === 'cma'
+        : Boolean(savedCmaPrefs);
+      if (lobbyPrefs && lobbyPrefs.uiMode === 'standard' && snap.attempt.attemptId) {
+        try { localStorage.removeItem('pb_cma_mode_attempt_' + snap.attempt.attemptId); } catch (_eRm) {}
+      }
+      window.__pbSelectedExamLaunchPrefs = null;
+
+      if (shouldOpenCmaCbt && window.CMAExamModule && typeof window.CMAExamModule.open === 'function') {
+        var activePrefs = lobbyPrefs || savedCmaPrefs || { uiMode: 'cma', paperTemplate: 'cma', includeLabTable: true };
+        if (typeof window.PBExamIntegrityGuard === 'object' && window.PBExamIntegrityGuard) {
+          window.PBExamIntegrityGuard.attachToWorkspaceBundle(workspaceBundle);
+        }
+        window.CMAExamModule.open({
+          workspaceBundle: workspaceBundle,
+          autosaveEngine: window.PBExamAutosaveEngine,
+          sessionUser: (currentSessionMeta && currentSessionMeta.user) || {},
+          launchPrefs: activePrefs,
+          onSubmitExam: function (attemptId, isAdmPrev, finalSnap) {
+            if (isAdmPrev && isCurrentSessionAdminUser()) {
+              showSectionView('admin');
+              updateNavbarActiveForExamStudio(isExamStudioModeActive);
+              PBNotify.toast('success', 'Admin Preview Completed', 'CMA CBT preview finished (' + (finalSnap ? finalSnap.answeredLocalCount : 0) + ' answered).');
+              return;
+            }
+            if (typeof handleConfirmAndSubmitExamAttemptPhase6 === 'function') {
+              handleConfirmAndSubmitExamAttemptPhase6(attemptId);
+            }
+          },
+          onAutoSubmitExpired: function (attemptId) {
+            handleExamDeadlineAutoExpiryPhase5();
+          },
+          onExitExam: function (isPreview) {
+            if (isPreview && isCurrentSessionAdminUser()) {
+              showSectionView('admin');
+              updateNavbarActiveForExamStudio(isExamStudioModeActive);
+            } else if (currentStudentCourseId) {
+              showSectionView('courseDetail');
+              loadStudentCourseExamsCatalogPhase3(currentStudentCourseId);
+            } else {
+              showSectionView('profile');
+            }
+          }
+        });
+        if (snap.pendingDirtyCount > 0) {
+          window.PBExamAutosaveEngine.flushPendingSaves(false).catch(function () {});
+        }
+        return;
       }
 
       currentExamWorkspaceQuestionIndexPhase5 = 0;
@@ -37645,7 +37911,14 @@ var qrcode = (function() {
             for (var i = 0; i < items.length; i++) {
               var it = items[i];
               var card = document.createElement('div');
-              card.className = 'status-item';
+              card.className = 'status-item pb-result-review-card';
+              var srCheck = it.studentResponse || {};
+              var isUnans = !formatStudentResponseSummaryText(srCheck, it.question || null, '');
+              var normState = isUnans
+                ? 'UNANSWERED'
+                : (it.correctnessState === 'CORRECT' ? 'CORRECT' : 'INCORRECT');
+              card.setAttribute('data-result-state', normState);
+              card.setAttribute('data-result-flagged', it.isFlagged ? 'true' : 'false');
 
               var topRow = document.createElement('div');
               topRow.style.display = 'flex';
@@ -37729,6 +38002,105 @@ var qrcode = (function() {
 
               itemsHost.appendChild(card);
             }
+          }
+
+          // Wire Result Review Filter Pills (All / Correct / Incorrect / Unanswered / Flagged)
+          var revFilterBar = document.getElementById('exam-result-review-filter-bar');
+          if (revFilterBar) {
+            var fBtns = revFilterBar.querySelectorAll('[data-result-filter]');
+            for (var fb = 0; fb < fBtns.length; fb++) {
+              fBtns[fb].className = fBtns[fb].getAttribute('data-result-filter') === 'ALL'
+                ? 'btn btn-secondary btn-sm is-active'
+                : 'btn btn-outline btn-sm';
+              fBtns[fb].onclick = (function (btnEl) {
+                return function () {
+                  var flt = btnEl.getAttribute('data-result-filter') || 'ALL';
+                  for (var x = 0; x < fBtns.length; x++) {
+                    fBtns[x].className = fBtns[x] === btnEl ? 'btn btn-secondary btn-sm is-active' : 'btn btn-outline btn-sm';
+                  }
+                  var cardsAll = document.querySelectorAll('#exam-result-items-container .pb-result-review-card');
+                  for (var cIdx = 0; cIdx < cardsAll.length; cIdx++) {
+                    var cNode = cardsAll[cIdx];
+                    var stVal = cNode.getAttribute('data-result-state') || '';
+                    var flgVal = cNode.getAttribute('data-result-flagged') === 'true';
+                    var show = flt === 'ALL'
+                      ? true
+                      : (flt === 'FLAGGED' ? flgVal : stVal === flt);
+                    cNode.classList.toggle('hidden', !show);
+                  }
+                };
+              })(fBtns[fb]);
+            }
+          }
+
+          // Wire Retake Exam & Export Student Review PDF Buttons
+          var matchedCatExam = null;
+          if (Array.isArray(currentStudentCourseExamsCatalogPhase3)) {
+            for (var mc = 0; mc < currentStudentCourseExamsCatalogPhase3.length; mc++) {
+              if (currentStudentCourseExamsCatalogPhase3[mc] && currentStudentCourseExamsCatalogPhase3[mc].examSetId === d.examSetId) {
+                matchedCatExam = currentStudentCourseExamsCatalogPhase3[mc];
+                break;
+              }
+            }
+          }
+          var retakeResBtn = document.getElementById('btn-exam-result-retake');
+          if (retakeResBtn) {
+            var canRetakeNow = Boolean(matchedCatExam && matchedCatExam.canStartNewAttempt);
+            retakeResBtn.classList.toggle('hidden', !canRetakeNow);
+            retakeResBtn.onclick = canRetakeNow ? function () {
+              closeModalDialog('modal-student-exam-result');
+              openStudentExamInstructionsModalPhase3(d.examSetId, isCurrentSessionAdminUser());
+            } : null;
+          }
+
+          var expRevPdfBtn = document.getElementById('btn-exam-result-export-pdf');
+          if (expRevPdfBtn) {
+            var canExportReview = Boolean(window.PBExamPdfExport && Array.isArray(d.items) && d.items.length > 0);
+            expRevPdfBtn.classList.toggle('hidden', !canExportReview);
+            expRevPdfBtn.onclick = canExportReview ? function () {
+              var revItemMap = {};
+              var revItemsForPdf = (d.items || []).map(function (itObj, idxNum) {
+                var qObj = itObj.question || {};
+                var qKey = qObj.questionId || String(itObj.displayNumber || (idxNum + 1));
+                var srObj = itObj.studentResponse || {};
+                revItemMap[qKey] = {
+                  selectedOptionIds: srObj.selectedOptionId ? [srObj.selectedOptionId] : (srObj.selectedOptionIds || []),
+                  studentAnswerDisplay: formatStudentResponseSummaryText(srObj, qObj, 'Unanswered'),
+                  isFlagged: Boolean(itObj.isFlagged),
+                  scoreDisplay: (itObj.awardedPointsDisplay || '0') + ' / ' + (itObj.maxPointsDisplay || '1')
+                };
+                return {
+                  questionId: qKey,
+                  pointsBp: 100,
+                  questionPreview: Object.assign({}, qObj, {
+                    explanationRichText: d.explanationsReleased ? itObj.explanationRichText : null
+                  })
+                };
+              });
+              var reviewExamDto = {
+                examSetId: d.examSetId || examSetId,
+                examCode: d.examCode || 'REVIEW',
+                title: d.examTitle || 'Examination Review',
+                courseId: resCourseId,
+                durationMinutes: Number((matchedCatExam && matchedCatExam.durationMinutes) || 90),
+                sections: [{ title: 'Examination Review', items: revItemsForPdf }]
+              };
+              var usrNow = (currentSessionMeta && currentSessionMeta.user) || {};
+              closeModalDialog('modal-student-exam-result');
+              window.PBExamPdfExport.openModal(reviewExamDto, {
+                configOverrides: {
+                  template: 'cma',
+                  exportMode: 'student_review'
+                },
+                studentReview: {
+                  studentName: usrNow.fullName || usrNow.username || 'Student',
+                  scoreLabel: d.scoreSummary ? d.scoreSummary.scoreDisplay : '-',
+                  percentageLabel: d.scoreSummary ? d.scoreSummary.percentageFormatted : '',
+                  passedLabel: d.scoreSummary && d.scoreSummary.passedFlag ? 'PASSED' : 'SUBMITTED',
+                  itemMap: revItemMap
+                }
+              });
+            } : null;
           }
         })
         .catch(function (err) {
@@ -42757,6 +43129,7 @@ var qrcode = (function() {
               activePaymentSessionDto.recipientSnapshot &&
               activePaymentSessionDto.recipientSnapshot.bankAccountNumber) ||
             document.getElementById('payment-bank-account-number-display').textContent;
+          flashCopyIconButton(btnCopyAcct);
           handleBankCopyWithFallbackStep11(
             acct,
             'Bank Account Number',
@@ -42771,6 +43144,7 @@ var qrcode = (function() {
           var amt =
             (activePaymentSessionDto && activePaymentSessionDto.totalAmountThb) ||
             document.getElementById('input-bank-manual-copy-amount').value;
+          flashCopyIconButton(btnCopyAmt);
           handleBankCopyWithFallbackStep11(
             amt,
             'Exact THB Amount',
@@ -43671,7 +44045,7 @@ var qrcode = (function() {
       });
 
 
-      /* Phase 5: Contact Page Copy Buttons */
+      /* Phase 5: Contact Page Copy Buttons (Icon-Only Copy -> Check Morph 1.8s) */
       var contactCopyBtns = document.querySelectorAll('[data-copy-contact-val]');
       for (var ccIdx = 0; ccIdx < contactCopyBtns.length; ccIdx++) {
         contactCopyBtns[ccIdx].addEventListener('click', function () {
@@ -43680,17 +44054,21 @@ var qrcode = (function() {
           var lbl = btnEl.getAttribute('data-copy-contact-label') || 'Contact Detail';
           Promise.resolve(copyContactChannelValuePhase5(val, lbl)).then(function (outcome) {
             if (outcome && outcome.copiedViaClipboard) {
-              var spanEl = btnEl.querySelector('span');
-              if (spanEl) {
-                var origTxt = btnEl.dataset.pbCopyOrig || spanEl.textContent || 'Copy';
-                btnEl.dataset.pbCopyOrig = origTxt;
-                spanEl.textContent = 'Copied!';
-                btnEl.classList.add('is-copied');
-                clearTimeout(btnEl._pbCopyResetTimer);
-                btnEl._pbCopyResetTimer = setTimeout(function () {
-                  spanEl.textContent = origTxt;
-                  btnEl.classList.remove('is-copied');
-                }, 1600);
+              if (btnEl.classList.contains('pb-icon-only-btn')) {
+                flashCopyIconButton(btnEl);
+              } else {
+                var spanEl = btnEl.querySelector('span');
+                if (spanEl) {
+                  var origTxt = btnEl.dataset.pbCopyOrig || spanEl.textContent || 'Copy';
+                  btnEl.dataset.pbCopyOrig = origTxt;
+                  spanEl.textContent = 'Copied!';
+                  btnEl.classList.add('is-copied');
+                  clearTimeout(btnEl._pbCopyResetTimer);
+                  btnEl._pbCopyResetTimer = setTimeout(function () {
+                    spanEl.textContent = origTxt;
+                    btnEl.classList.remove('is-copied');
+                  }, 1800);
+                }
               }
             }
           });
@@ -44901,6 +45279,17 @@ var qrcode = (function() {
           box.classList.add('hidden');
           return;
         }
+        if (window.PBNotify && typeof window.PBNotify.renderInlineBanner === 'function') {
+          box.className = '';
+          window.PBNotify.renderInlineBanner(box, {
+            type: variant || 'info',
+            title: title || 'Announcement Status',
+            desc: msg || '',
+            clearFirst: true,
+            dismissible: true
+          });
+          return;
+        }
         box.className = 'banner banner-' + (variant || 'info');
         setText('admin-ann-status-title', title || 'Announcement Status');
         setText('admin-ann-status-message', msg || '');
@@ -45183,6 +45572,47 @@ var qrcode = (function() {
         var cardWrap = document.getElementById('profile-announcements-card');
         var host = document.getElementById('profile-announcements-list');
         updateHeaderBadges(unreadCount);
+
+        var topSlot = document.getElementById('pb-global-top-banner-slot');
+        if (topSlot && window.PBNotify && typeof window.PBNotify.showTopBanner === 'function') {
+          var newestUnread = null;
+          for (var uIdx = 0; uIdx < studentFeedCache.length; uIdx++) {
+            if (studentFeedCache[uIdx] && !studentFeedCache[uIdx].isRead) {
+              newestUnread = studentFeedCache[uIdx];
+              break;
+            }
+          }
+          if (newestUnread && newestUnread.announcementId) {
+            var uCat = CATEGORY_META[newestUnread.category] || CATEGORY_META.GENERAL;
+            var uVar = (newestUnread.category === 'BILLING' || newestUnread.category === 'SECURITY_ALERT')
+              ? 'warning'
+              : ((newestUnread.category === 'GRADES' || newestUnread.category === 'NEW_COURSE' || newestUnread.category === 'STUDY_LINK') ? 'exam' : '');
+            var summaryTxt = String(newestUnread.title || '') + (newestUnread.bodyText ? ' — ' + String(newestUnread.bodyText).slice(0, 110) : '');
+            window.PBNotify.showTopBanner(topSlot, {
+              id: 'ann_' + String(newestUnread.announcementId),
+              variant: uVar,
+              badge: uCat.label,
+              text: summaryTxt,
+              ctaLabel: newestUnread.linkLabel || 'View Notice',
+              onCta: function () {
+                var targetUrl = String(newestUnread.linkUrl || '').trim();
+                if (/^#\/[a-z0-9/_-]+$/i.test(targetUrl)) {
+                  window.location.hash = targetUrl;
+                } else if (/^https?:\/\//i.test(targetUrl)) {
+                  window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                } else {
+                  var annCard = document.getElementById('profile-announcements-card');
+                  if (annCard && typeof annCard.scrollIntoView === 'function') {
+                    annCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }
+              }
+            });
+          } else {
+            topSlot.innerHTML = '';
+          }
+        }
+
         if (!cardWrap || !host) return;
         var isAdmin = currentSessionMeta && currentSessionMeta.user && String(currentSessionMeta.user.role || '').toUpperCase() === 'ADMIN';
         cardWrap.classList.toggle('hidden', isAdmin && studentFeedCache.length === 0);
@@ -45709,38 +46139,37 @@ var qrcode = (function() {
       var EXACT_ID_ICON_MAP = {
         'nav-mobile-landing': { icon: 'home', pos: 'left' },
         'nav-mobile-sec-benefits': { icon: 'whats-new', pos: 'left' },
-        'nav-mobile-sec-login-steps': { icon: 'open-examination', pos: 'left' },
+        'nav-mobile-sec-login-steps': { icon: 'login', pos: 'left' },
         'nav-mobile-sec-about': { icon: 'about-us', pos: 'left' },
         'nav-mobile-sec-instructor': { icon: 'instructor', pos: 'left' },
         'nav-mobile-contact': { icon: 'contact', pos: 'left' },
         'nav-mobile-admin': { icon: 'admin-dashboard', pos: 'left' },
         'nav-mobile-exams': { icon: 'open-examination', pos: 'left' },
-        'nav-mobile-profile': { icon: 'instructor', pos: 'left' },
-        'nav-mobile-payments': { icon: 'save-settings', pos: 'left' },
-        'nav-mobile-calendar': { icon: 'go-to-month', pos: 'left' },
-        'nav-mobile-announcements': { icon: 'remind-later', pos: 'left' },
+        'nav-mobile-profile': { icon: 'user-profile', pos: 'left' },
+        'nav-mobile-payments': { icon: 'pay-tuition', pos: 'left' },
+        'nav-mobile-calendar': { icon: 'calendar', pos: 'left' },
+        'nav-mobile-announcements': { icon: 'notices', pos: 'left' },
         'btn-mobile-device-tip-dismiss': { icon: 'got-it-continue', pos: 'left' },
         'btn-dismiss-rpc-error': { icon: 'apply', pos: 'left' },
         'btn-fatal-retry': { icon: 'refresh-list', pos: 'left' },
         'btn-landing-scroll-instructor': { icon: 'instructor', pos: 'left' },
-        'btn-landing-scroll-login-guide': { icon: 'open-examination', pos: 'left' },
+        'btn-landing-scroll-login-guide': { icon: 'login', pos: 'left' },
         'btn-landing-open-contact': { icon: 'contact', pos: 'left' },
         'btn-profile-open-change-password': { icon: 'change-password', pos: 'left' },
         'btn-profile-open-release-notes': { icon: 'whats-new', pos: 'left' },
         'btn-admin-open-release-notes': { icon: 'whats-new', pos: 'left' },
         'btn-footer-release-notes': { icon: 'whats-new', pos: 'left' },
         'btn-profile-open-admin-dashboard': { icon: 'admin-dashboard', pos: 'left' },
-        'btn-profile-refresh': { icon: 'refresh-profile', pos: 'left' },
         'btn-profile-admin-jump-settings': { icon: 'homepage-cms', pos: 'left' },
-        'btn-profile-admin-jump-users': { icon: 'assign', pos: 'left' },
-        'btn-profile-admin-jump-courses': { icon: 'reading-material', pos: 'left' },
+        'btn-profile-admin-jump-users': { icon: 'admin-users', pos: 'left' },
+        'btn-profile-admin-jump-courses': { icon: 'admin-courses', pos: 'left' },
         'btn-profile-admin-jump-assessments': { icon: 'inspect-grade', pos: 'left' },
         'btn-profile-admin-jump-exam-creation': { icon: 'open-examination', pos: 'left' },
         'btn-profile-admin-jump-exam-integrity': { icon: 'scan-files', pos: 'left' },
-        'btn-profile-admin-jump-invoices': { icon: 'save-settings', pos: 'left' },
-        'btn-profile-admin-jump-calendar': { icon: 'go-to-month', pos: 'left' },
+        'btn-profile-admin-jump-invoices': { icon: 'pay-tuition', pos: 'left' },
+        'btn-profile-admin-jump-calendar': { icon: 'calendar', pos: 'left' },
         'btn-profile-admin-jump-unavailability': { icon: 'report-absence', pos: 'left' },
-        'btn-profile-admin-jump-announcements': { icon: 'contact', pos: 'left' },
+        'btn-profile-admin-jump-announcements': { icon: 'announcements', pos: 'left' },
         'btn-modal-change-password-submit': { icon: 'change-password', pos: 'left' },
         'btn-modal-change-password-cancel': { icon: 'revert-to-draft', pos: 'left' },
         'btn-admin-open-exam-studio': { icon: 'open-course', pos: 'right' },
@@ -45749,11 +46178,8 @@ var qrcode = (function() {
         'btn-calendar-open-unavailability-modal': { icon: 'report-absence', pos: 'left' },
         'btn-calendar-inspector-report-unavail': { icon: 'report-absence', pos: 'left' },
         'btn-calendar-admin-open-add-event': { icon: 'new-question', pos: 'left' },
-        'btn-calendar-load-month': { icon: 'go-to-month', pos: 'left' },
-        'btn-calendar-refresh': { icon: 'refresh-list', pos: 'left' },
-        'btn-gcal-header-today': { icon: 'go-to-month', pos: 'left' },
-        'btn-course-detail-refresh': { icon: 'refresh-list', pos: 'left' },
-        'btn-admin-refresh': { icon: 'refresh-list', pos: 'left' },
+        'btn-calendar-load-month': { icon: 'calendar', pos: 'left' },
+        'btn-gcal-header-today': { icon: 'calendar', pos: 'left' },
         'btn-admin-upload-logo-file': { icon: 'upload-logo', pos: 'left' },
         'btn-admin-use-default-logo': { icon: 'reset-default', pos: 'left' },
         'btn-admin-remove-logo-ref': { icon: 'remove-files', pos: 'left' },
@@ -45838,7 +46264,8 @@ var qrcode = (function() {
       }
 
       function applyIconToButton(btn, spec) {
-        if (!btn || !spec || !spec.icon || !PB_VECTOR_ICON_PATHS[spec.icon]) return;
+        var resolvedPaths = spec && spec.icon ? resolveUnifiedPbIconPaths(spec.icon) : '';
+        if (!btn || !spec || !spec.icon || !resolvedPaths) return;
         if (btn.dataset && (btn.dataset.pbBusy === '1' || btn.dataset.pbAsyncLock === '1')) return;
         var posKey = spec.pos === 'right' ? 'right' : 'left';
         var sig = spec.icon + ':' + posKey;
@@ -45849,6 +46276,9 @@ var qrcode = (function() {
         btn.setAttribute('data-pb-decorated', sig);
         if (PB_ICON_ANIM_BY_KEY[spec.icon]) {
           btn.setAttribute('data-pb-anim', PB_ICON_ANIM_BY_KEY[spec.icon]);
+        }
+        if (typeof window !== 'undefined' && window.PB_ICON_ANIMS && window.PB_ICON_ANIMS[spec.icon]) {
+          btn.classList.add(window.PB_ICON_ANIMS[spec.icon]);
         }
 
         var existingSvg = btn.querySelector(':scope > svg.pb-icon, :scope > svg');
@@ -45862,7 +46292,9 @@ var qrcode = (function() {
           existingSvg.setAttribute('stroke-width', '1.85');
           existingSvg.setAttribute('stroke-linecap', 'round');
           existingSvg.setAttribute('stroke-linejoin', 'round');
-          existingSvg.innerHTML = PB_VECTOR_ICON_PATHS[spec.icon];
+          existingSvg.setAttribute('aria-hidden', 'true');
+          existingSvg.setAttribute('focusable', 'false');
+          existingSvg.innerHTML = resolvedPaths;
           if (posKey === 'right' && btn.lastElementChild !== existingSvg) {
             btn.appendChild(existingSvg);
           } else if (posKey !== 'right' && btn.firstElementChild !== existingSvg) {
@@ -45906,7 +46338,7 @@ var qrcode = (function() {
           var btns = document.querySelectorAll('button.btn, button.mobile-nav-link, button.admin-subnav-btn');
           for (var i = 0; i < btns.length; i++) {
             var b = btns[i];
-            if (!b || b.classList.contains('modal-close-btn') || b.classList.contains('pb-word-fmt-btn') || b.classList.contains('pb-mcal-seg-btn') || b.classList.contains('pb-mcal-filter-pill') || b.classList.contains('section-selector-card')) {
+            if (!b || b.classList.contains('pb-icon-only-btn') || b.classList.contains('modal-close-btn') || b.classList.contains('pb-word-fmt-btn') || b.classList.contains('pb-mcal-seg-btn') || b.classList.contains('pb-mcal-filter-pill') || b.classList.contains('section-selector-card')) {
               continue;
             }
             var spec = (b.id && EXACT_ID_ICON_MAP[b.id]) || resolveIconSpecByLabel(b.textContent, b);
@@ -46041,7 +46473,7 @@ var qrcode = (function() {
         btn.classList.remove('is-pb-async-progress');
         btn.classList.add('is-pb-async-success');
         btn.innerHTML =
-          '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="pb-check-draw-path" d="M20 6 9 17l-5-5"/></svg>' +
+          '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="pb-check-draw-path" d="M20 6 9 17l-5-5"/></svg>' +
           '<span class="pb-btn-label">' + doneText + '</span>';
         spawnSparkBurst(btn);
         clearTimeout(btn._pbAsyncRestoreTimer);
@@ -46074,7 +46506,7 @@ var qrcode = (function() {
         btn.classList.remove('is-btn-loading', 'is-pb-async-progress');
         btn.classList.add('is-pb-async-success');
         btn.innerHTML =
-          '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="pb-check-draw-path" d="M20 6 9 17l-5-5"/></svg>' +
+          '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="pb-check-draw-path" d="M20 6 9 17l-5-5"/></svg>' +
           '<span class="pb-btn-label">' + String(doneText || 'Saved!') + '</span>';
         spawnSparkBurst(btn);
         setTimeout(function () {
@@ -46088,6 +46520,15 @@ var qrcode = (function() {
       function bindClickRipple() {
         document.addEventListener('pointerdown', function (evt) {
           if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          var iconBtn = evt.target && evt.target.closest ? evt.target.closest('.pb-icon-only-btn') : null;
+          if (iconBtn && !iconBtn.disabled && (iconBtn.getAttribute('data-pb-icon') === 'rotate-cw' || iconBtn.getAttribute('data-pb-icon') === 'refresh-sync')) {
+            iconBtn.classList.remove('is-spinning');
+            void iconBtn.offsetWidth;
+            iconBtn.classList.add('is-spinning');
+            setTimeout(function () {
+              iconBtn.classList.remove('is-spinning');
+            }, 680);
+          }
           var target = evt.target && evt.target.closest ? evt.target.closest('.btn, .pb-mcal-filter-pill, .pb-mcal-seg-btn') : null;
           if (!target || target.disabled) return;
           var rect = target.getBoundingClientRect();

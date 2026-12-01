@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <g class="eraser-body"><path d="m7 20-3.8-3.8a2 2 0 0 1 0-2.8L12.6 4a2 2 0 0 1 2.8 0l4.6 4.6a2 2 0 0 1 0 2.8L12.4 19"/><path d="m6 10.5 7.5 7.5"/></g><line class="eraser-line" x1="5" y1="21" x2="21" y2="21"/><circle class="eraser-crumb eraser-crumb-1" cx="7" cy="18" r="0.9" fill="currentColor" stroke="none"/><circle class="eraser-crumb eraser-crumb-2" cx="15" cy="18.5" r="0.8" fill="currentColor" stroke="none"/>
+</svg>

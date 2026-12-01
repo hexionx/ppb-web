@@ -49,6 +49,23 @@
         { path: 'fonts/THSarabunPSK-Italic.ttf', weight: '400', style: 'italic', format: 'truetype' },
         { path: 'fonts/THSarabunPSK-BoldItalic.ttf', weight: '700', style: 'italic', format: 'truetype' }
       ]
+    },
+    cma: {
+      family: 'PB TH SarabunPSK',
+      displayLabel: 'Clinical Serif + TH SarabunPSK',
+      fallbackStack: "'Times New Roman', 'PB TH SarabunPSK', 'THSarabunPSK', 'Sarabun', Georgia, serif",
+      files: [
+        { path: 'THSarabunPSK-Regular.woff2', weight: '400', style: 'normal' },
+        { path: 'THSarabunPSK-Bold.woff2', weight: '700', style: 'normal' },
+        { path: 'THSarabunPSK-Italic.woff2', weight: '400', style: 'italic' },
+        { path: 'THSarabunPSK-BoldItalic.woff2', weight: '700', style: 'italic' }
+      ],
+      bundledFiles: [
+        { path: 'fonts/THSarabunPSK-Regular.ttf', weight: '400', style: 'normal', format: 'truetype' },
+        { path: 'fonts/THSarabunPSK-Bold.ttf', weight: '700', style: 'normal', format: 'truetype' },
+        { path: 'fonts/THSarabunPSK-Italic.ttf', weight: '400', style: 'italic', format: 'truetype' },
+        { path: 'fonts/THSarabunPSK-BoldItalic.ttf', weight: '700', style: 'italic', format: 'truetype' }
+      ]
     }
   };
 
@@ -68,7 +85,8 @@
     previewTimer: null,
     isPrinting: false,
     modalBound: false,
-    onConfigSaved: null
+    onConfigSaved: null,
+    studentReview: null
   };
 
   // ==================== UTILITIES ====================
@@ -217,10 +235,15 @@
   }
 
   function buildCleanPdfFilename(examDto, cfg) {
-    var tplPrefix = cfg && cfg.template === 'posn' ? 'POSN' : 'A-Level';
+    var tplPrefix = cfg && cfg.template === 'cma'
+      ? 'CMA'
+      : (cfg && cfg.template === 'posn' ? 'POSN' : 'A-Level');
     var codePart = String((cfg && cfg.subjectCode) || (examDto && examDto.examCode) || 'Exam').trim();
     var titlePart = String((examDto && examDto.title) || (cfg && cfg.subjectName) || 'Biology').trim();
-    var raw = [tplPrefix, codePart, titlePart].filter(Boolean).join('_');
+    var modeSuffix = cfg && cfg.exportMode === 'answer_key'
+      ? 'AnswerKey'
+      : (cfg && cfg.exportMode === 'student_review' ? 'StudentReview' : '');
+    var raw = [tplPrefix, codePart, titlePart, modeSuffix].filter(Boolean).join('_');
     var cleaned = raw
       .replace(/[\\/:*?"<>|\x00-\x1F]+/g, '_')
       .replace(/\s+/g, '_')
@@ -274,7 +297,9 @@
     var sm = schoolMeta || {};
     var dt = getThaiBuddhistDateDefaults();
     var titleLower = String(ex.title || '').toLowerCase();
-    var isPosnHint = /สอวน|posn|ค่าย\s*1|olympiad/i.test(String(ex.title || '') + ' ' + String(ex.examCode || ''));
+    var combinedHint = String(ex.title || '') + ' ' + String(ex.examCode || '');
+    var isCmaHint = /ศรว|cma\b|nle\b|easyexam|medical\s*licens/i.test(combinedHint);
+    var isPosnHint = !isCmaHint && /สอวน|posn|ค่าย\s*1|olympiad/i.test(combinedHint);
     var schoolName = sm.schoolName || 'Pattanabhumi Biology';
     var saved = ex.pdfConfig && typeof ex.pdfConfig === 'object' ? ex.pdfConfig : {};
     var baseUrl = '';
@@ -287,7 +312,11 @@
     var durationMin = Number(ex.durationMinutes) > 0 ? Number(ex.durationMinutes) : 90;
 
     var defaults = {
-      template: isPosnHint ? 'posn' : 'alevel',
+      template: isCmaHint ? 'cma' : (isPosnHint ? 'posn' : 'alevel'),
+      exportMode: 'clean',
+      cmaIncludeLab: true,
+      cmaCoverHeader: false,
+      cmaOmrSheet: false,
       // Slot 1: Brand / Logo / Watermark
       logoUrl: DEFAULT_LOGO_PATH,
       bannerOrgName: schoolName,
@@ -329,9 +358,15 @@
     };
 
     var merged = Object.assign({}, defaults, saved);
-    if (merged.template !== 'alevel' && merged.template !== 'posn') {
+    if (merged.template !== 'alevel' && merged.template !== 'posn' && merged.template !== 'cma') {
       merged.template = defaults.template;
     }
+    if (merged.exportMode !== 'clean' && merged.exportMode !== 'answer_key' && merged.exportMode !== 'student_review') {
+      merged.exportMode = 'clean';
+    }
+    merged.cmaIncludeLab = merged.cmaIncludeLab !== false;
+    merged.cmaCoverHeader = Boolean(merged.cmaCoverHeader);
+    merged.cmaOmrSheet = Boolean(merged.cmaOmrSheet);
     // Normalize any legacy malformed "พฤศ." month abbreviation saved in old pdf_config
     if (merged.bannerRoundText && merged.bannerRoundText.indexOf('พฤศ.') !== -1) {
       merged.bannerRoundText = merged.bannerRoundText.replace(/พฤศ\./g, 'พ.ย.');
@@ -344,7 +379,7 @@
   // ==================== PRIVATE FONT LOADER (SUPABASE STORAGE) ====================
 
   async function loadPrivateFonts(templateKey) {
-    var key = templateKey === 'posn' ? 'posn' : 'alevel';
+    var key = (templateKey === 'posn' || templateKey === 'cma') ? templateKey : 'alevel';
     var spec = PRIVATE_FONT_MANIFEST[key];
     if (!spec) return { loadedCount: 0, totalCount: 0, family: 'Sarabun', usedFallback: true, errors: [] };
     if (fontLoadCache[key] && fontLoadCache[key].done) {
@@ -542,6 +577,8 @@
         var qp = it && it.questionPreview;
         if (!qp) return;
         collectFromRichDoc(qp.stemRichText);
+        collectFromRichDoc(qp.explanationRichText);
+        if (qp.privateGradingData) collectFromRichDoc(qp.privateGradingData.explanationRichText);
         if (qp.imageFileId) fileIds.add(qp.imageFileId);
         if (Array.isArray(qp.imageFileIds)) {
           qp.imageFileIds.forEach(function (id) { if (id) fileIds.add(id); });
@@ -866,15 +903,39 @@
         '</table>';
     } else if (qType === 'SINGLE_CHOICE' || qType === 'MULTIPLE_SELECT' || qType === 'TRUE_FALSE') {
       var isMulti = qType === 'MULTIPLE_SELECT';
+      var gSpecOpt = (qp.privateGradingData && qp.privateGradingData.gradingSpec) || qp.gradingSpecPrivate || {};
+      var corrIds = Array.isArray(gSpecOpt.correctOptionIds) ? gSpecOpt.correctOptionIds : [];
+      var corrKeys = Array.isArray(gSpecOpt.correctOptionKeys) ? gSpecOpt.correctOptionKeys : [];
+      var showGrading = cfg.exportMode === 'answer_key' || cfg.exportMode === 'student_review';
+      var stuItemMap = (state.studentReview && state.studentReview.itemMap) || {};
+      var stuRec = stuItemMap[item.questionId || qp.questionId || String(qNumber)] || null;
+      var stuSelectedIds = (stuRec && Array.isArray(stuRec.selectedOptionIds)) ? stuRec.selectedOptionIds : [];
+
       var optItems = options.map(function (opt, idx) {
         var lbl = getChoiceLabel(idx, cfg, opt.optionKey);
         var cHtml = renderRichDocToHtml(opt.contentRichText, fileUrlMap, true) || escHtmlWithArabicSubSup(opt.plainText || '');
         var oImg = opt.imageFileId && fileUrlMap[opt.imageFileId]
           ? '<div class="pb-pdf-opt-img-wrap"><img class="pb-pdf-opt-img" src="' + escHtml(fileUrlMap[opt.imageFileId]) + '" alt="' + escHtml(opt.imageAltText || '') + '" referrerpolicy="no-referrer"/></div>'
           : '';
+        var isOptCorrect = Boolean(opt.isCorrect || opt.isCorrectPrivate || opt.is_correct_private ||
+          (opt.optionId && corrIds.indexOf(opt.optionId) !== -1) ||
+          (opt.optionKey && corrKeys.indexOf(opt.optionKey) !== -1));
+        var isStudentPicked = Boolean(opt.optionId && stuSelectedIds.indexOf(opt.optionId) !== -1) ||
+          Boolean(stuRec && stuRec.selectedChoiceIndex === idx);
+        var optCls = 'pb-pdf-option-item';
+        var markPrefix = '';
+        if (showGrading) {
+          if (isOptCorrect) {
+            optCls += ' is-correct-opt';
+            markPrefix = '✓ ';
+          } else if (cfg.exportMode === 'student_review' && isStudentPicked) {
+            optCls += ' is-wrong-student-opt';
+            markPrefix = '✗ ';
+          }
+        }
         return (
-          '<li class="pb-pdf-option-item">' +
-          '<span class="pb-pdf-option-key">' + (isMulti ? '☐ ' : '') + escHtml(lbl) + '</span>' +
+          '<li class="' + optCls + '">' +
+          '<span class="pb-pdf-option-key">' + markPrefix + (isMulti ? '☐ ' : '') + escHtml(lbl) + '</span>' +
           '<div class="pb-pdf-option-content">' + cHtml + oImg + '</div>' +
           '</li>'
         );
@@ -898,14 +959,49 @@
         '</div>';
     }
 
-    parts.push(
-      '<div class="pb-pdf-question-item">' +
-      '<div class="pb-pdf-question-row">' +
-      '<span class="pb-pdf-q-num">' + qNumber + '.</span>' +
-      '<div class="pb-pdf-q-body">' + stemHtml + stemImgHtml + bodyHtml + '</div>' +
-      '</div>' +
-      '</div>'
-    );
+    var reviewMetaHtml = '';
+    if (cfg.exportMode === 'answer_key' || cfg.exportMode === 'student_review') {
+      var ansTxt = resolveCorrectAnswerDisplay(item, cfg);
+      var expDoc = qp.explanationRichText || (qp.privateGradingData && qp.privateGradingData.explanationRichText) || null;
+      var expHtml = renderRichDocToHtml(expDoc, fileUrlMap, false);
+      var stuLine = '';
+      if (cfg.exportMode === 'student_review') {
+        var sMap = (state.studentReview && state.studentReview.itemMap) || {};
+        var sRec = sMap[item.questionId || qp.questionId || String(qNumber)] || null;
+        if (sRec) {
+          stuLine = '<div><strong>คำตอบของผู้เข้าสอบ:</strong> ' + escHtml(sRec.studentAnswerDisplay || 'ไม่ได้ตอบ') +
+            (sRec.isFlagged ? ' &nbsp;[★ Flagged]' : '') +
+            (sRec.scoreDisplay ? ' &nbsp;|&nbsp; คะแนนที่ได้: ' + escHtml(sRec.scoreDisplay) : '') + '</div>';
+        }
+      }
+      reviewMetaHtml =
+        '<div class="pb-pdf-item-review-box">' +
+        stuLine +
+        '<div><strong>เฉลยคำตอบ:</strong> ' + escHtmlWithArabicSubSup(ansTxt) + '</div>' +
+        (expHtml ? '<div style="margin-top:3px;"><strong>คำอธิบาย:</strong> ' + expHtml + '</div>' : '') +
+        '</div>';
+    }
+
+    if (cfg.template === 'cma') {
+      var paddedItemNo = String(qNumber).padStart(3, '0');
+      parts.push(
+        '<div class="pb-pdf-question-item pb-cma-question-item" id="cma-q-' + qNumber + '">' +
+        '<div class="pb-cma-question-row">' +
+        '<div class="pb-cma-item-label">Item: ' + paddedItemNo + '</div>' +
+        '<div class="pb-cma-item-body">' + stemHtml + stemImgHtml + bodyHtml + reviewMetaHtml + '</div>' +
+        '</div>' +
+        '</div>'
+      );
+    } else {
+      parts.push(
+        '<div class="pb-pdf-question-item">' +
+        '<div class="pb-pdf-question-row">' +
+        '<span class="pb-pdf-q-num">' + qNumber + '.</span>' +
+        '<div class="pb-pdf-q-body">' + stemHtml + stemImgHtml + bodyHtml + reviewMetaHtml + '</div>' +
+        '</div>' +
+        '</div>'
+      );
+    }
     return parts.join('');
   }
 
@@ -937,15 +1033,17 @@
     var host = document.createElement('div');
     host.id = 'pb-pdf-measure-host';
     host.className = 'pb-pdf-doc pb-pdf-tpl-' + cfg.template;
+    var measureWidthMm = cfg.template === 'cma' ? 174 : 180;
+    var measureFontPt = cfg.template === 'cma' ? 12 : (Number(cfg.fontSizePt) || 16);
     host.style.cssText = [
       'position:fixed',
       'left:-99999px',
       'top:0',
-      'width:180mm',
+      'width:' + measureWidthMm + 'mm',
       'visibility:hidden',
       'pointer-events:none',
       'z-index:-1',
-      'font-size:' + (Number(cfg.fontSizePt) || 16) + 'pt'
+      'font-size:' + measureFontPt + 'pt'
     ].join(';');
     document.body.appendChild(host);
     return host;
@@ -990,15 +1088,18 @@
       var secTitle = sec.title || ('ตอนที่ ' + (sIdx + 1));
       var secSummary = 'จำนวนรวม ' + items.length + ' ข้อ' +
         (Number(sec.sectionMaxPointsBp) > 0 ? ' (คะแนนเต็ม ' + fmtNum(Number(sec.sectionMaxPointsBp) / 100) + ' คะแนน)' : '');
-      blocks.push({
-        kind: 'section_header',
-        sectionIdx: sIdx,
-        html:
-          '<div class="pb-pdf-section-banner">' +
-          '<div class="pb-pdf-section-banner-title">' + escHtml(secTitle) + ' — ' + escHtml(secSummary) + '</div>' +
-          (secInstHtml ? '<div class="pb-pdf-section-banner-inst">' + secInstHtml + '</div>' : '') +
-          '</div>'
-      });
+      var skipCmaSingleSectionBanner = cfg.template === 'cma' && sections.length <= 1 && !secInstHtml;
+      if (!skipCmaSingleSectionBanner) {
+        blocks.push({
+          kind: 'section_header',
+          sectionIdx: sIdx,
+          html:
+            '<div class="pb-pdf-section-banner">' +
+            '<div class="pb-pdf-section-banner-title">' + escHtml(secTitle) + ' — ' + escHtml(secSummary) + '</div>' +
+            (secInstHtml ? '<div class="pb-pdf-section-banner-inst">' + secInstHtml + '</div>' : '') +
+            '</div>'
+        });
+      }
       items.forEach(function (it) {
         qCounter += 1;
         var qHtml = buildQuestionBlockHtml(it, qCounter, cfg, fileUrlMap, seenStim);
@@ -1023,7 +1124,7 @@
 
     // Measure exact rendered heights in active template typography
     var host = createMeasurementHost(cfg);
-    var usableHeightMm = cfg.template === 'alevel' ? 238 : 248;
+    var usableHeightMm = cfg.template === 'alevel' ? 238 : (cfg.template === 'cma' ? 246 : 248);
     var maxPagePx = mmToPx(usableHeightMm);
 
     var measured = blocks.map(function (blk) {
@@ -1061,7 +1162,7 @@
     }
 
     // Track per-section page ranges
-    var startOffset = cfg.template === 'alevel' ? 3 : 2;
+    var startOffset = cfg.template === 'alevel' ? 3 : (cfg.template === 'cma' ? 1 : 2);
     var sectionPageRanges = {};
     pages.forEach(function (pgItems, pIdx) {
       var pgNo = startOffset + pIdx;
@@ -1427,7 +1528,7 @@
     });
 
     var allPages = [page1, page2].concat(qPagesHtml);
-    if (cfg.includeAnswerKey) {
+    if (cfg.includeAnswerKey || cfg.exportMode === 'answer_key') {
       allPages = allPages.concat(buildAnswerKeyPagesHtml(examDto, cfg, totalExamPages + 1));
     }
     return {
@@ -1534,13 +1635,363 @@
     });
 
     var allPages = [page1].concat(qPagesHtml);
-    if (cfg.includeAnswerKey) {
+    if (cfg.includeAnswerKey || cfg.exportMode === 'answer_key') {
       allPages = allPages.concat(buildAnswerKeyPagesHtml(examDto, cfg, contentPages + 1));
     }
     return {
       pagesHtml: allPages,
       totalPages: 1 + contentPages,
       contentPages: contentPages
+    };
+  }
+
+  // ---- TEMPLATE 3: CMA / ศรว. (MEDICAL LICENSING & CLINICAL VIGNETTES) ----
+
+  function renderCmaLabSubTable(rows) {
+    return (
+      '<table class="pb-cma-lab-table"><tbody>' +
+      rows.map(function (r) {
+        return (
+          '<tr>' +
+          '<td>' + r[0] + '</td>' +
+          '<td class="pb-cma-lab-val">' + r[1] + '</td>' +
+          '<td class="pb-cma-lab-unit">' + (r[2] || '') + '</td>' +
+          '</tr>'
+        );
+      }).join('') +
+      '</tbody></table>'
+    );
+  }
+
+  function buildCmaLabChemInnerHtml() {
+    var col1 =
+      '<div class="pb-cma-lab-col">' +
+        '<div class="pb-cma-lab-sec-title">Renal Profile</div>' +
+        renderCmaLabSubTable([
+          ['BUN', '7 - 20', 'mg/dL'],
+          ['Creatinine', '0.5 - 1.5', 'mg/dL']
+        ]) +
+        '<div class="pb-cma-lab-sec-title">Electrolytes</div>' +
+        renderCmaLabSubTable([
+          ['Sodium', '135 - 145', 'mEq/L'],
+          ['Potassium', '3.5 - 5.0', 'mEq/L'],
+          ['Chloride', '98 - 107', 'mEq/L'],
+          ['Bicarbonate', '21 - 34', 'mEq/L']
+        ]) +
+        '<div class="pb-cma-lab-sec-title">Lipid Profile</div>' +
+        renderCmaLabSubTable([
+          ['Cholesterol', '100 - 200', 'mg/dL'],
+          ['Triglyceride', '50 - 200', 'mg/dL'],
+          ['HDL-Cholesterol', '35 - 100', 'mg/dL'],
+          ['LDL-Cholesterol', '70 - 160', 'mg/dL']
+        ]) +
+      '</div>';
+
+    var col2 =
+      '<div class="pb-cma-lab-col">' +
+        '<div class="pb-cma-lab-sec-title">Liver Function</div>' +
+        renderCmaLabSubTable([
+          ['Total bilirubin', '0.3 - 1.2', 'mg/dL'],
+          ['Direct bilirubin', '0.0 - 0.5', 'mg/dL'],
+          ['AST (SGOT)', '0 - 37', 'U/L'],
+          ['ALT (SGLT)', '0 - 40', 'U/L'],
+          ['ALP (Alkaline phosphatase)', '39 - 117', 'U/L'],
+          ['Gamma GT (GGT)', '7 - 50', 'U/L'],
+          ['Albumin', '3.5 - 5.5', 'g/dL'],
+          ['Total protein', '6.6 - 8.7', 'g/dL']
+        ]) +
+        '<div class="pb-cma-lab-sec-title">Thyroid Function</div>' +
+        renderCmaLabSubTable([
+          ['T3', '80 - 180', 'ng/dL'],
+          ['T4', '4.5 - 11.7', '&micro;g/dL'],
+          ['TSH (Thyroid stimulating hormone)', '0.3 - 3.04', 'mIU/L'],
+          ['Free T3', '2.3 - 4.2', 'pg/mL'],
+          ['Free T4', '0.9 - 1.9', 'ng/dL']
+        ]) +
+      '</div>';
+
+    var col3 =
+      '<div class="pb-cma-lab-col">' +
+        '<div class="pb-cma-lab-sec-title">Others</div>' +
+        renderCmaLabSubTable([
+          ['Glucose', '76 - 110', 'mg/dL'],
+          ['HbA1C', '4.8 - 6.0', '%'],
+          ['Calcium (total)', '8.1 - 10.4', 'mg/dL'],
+          ['Phosphorus', '2.2 - 5.0', 'mg/dL'],
+          ['Magnesium', '1.9 - 2.6', 'mg/dL'],
+          ['Uric acid', '2.4 - 7.0', 'mg/dL'],
+          ['CPK', '20 - 195', 'U/L'],
+          ['Amylase', '0 - 220', 'U/L'],
+          ['Lipase', '30 - 190', 'U/L'],
+          ['Haptoglobin', '30 - 200', 'mg/dL'],
+          ['LDH', '225 - 450', 'U/L']
+        ]) +
+        '<div class="pb-cma-lab-sec-title">Arterial blood gases</div>' +
+        renderCmaLabSubTable([
+          ['pH', '7.35 - 7.45', ''],
+          ['pCO<sub>2</sub>', '35 - 45', 'mmHg'],
+          ['pO<sub>2</sub>', '80 - 100', 'mmHg'],
+          ['HCO<sub>3</sub>', '21 - 34', 'mEq/L']
+        ]) +
+      '</div>';
+
+    return (
+      '<div class="pb-cma-lab-wrap">' +
+        '<div class="pb-cma-lab-main-header">ตารางแสดงชื่อและค่าปกติของการตรวจวิเคราะห์ทางห้องปฏิบัติการ</div>' +
+        '<div class="pb-cma-lab-sub-header">การตรวจเคมีคลินิก</div>' +
+        '<div class="pb-cma-lab-grid-3col">' + col1 + col2 + col3 + '</div>' +
+      '</div>'
+    );
+  }
+
+  function buildCmaLabHemeInnerHtml() {
+    var leftCol =
+      '<div class="pb-cma-lab-col">' +
+        '<div class="pb-cma-lab-sec-title">Hematology &mdash; CBC</div>' +
+        renderCmaLabSubTable([
+          ['Hemoglobin', '12.0 - 18.0', 'g/dL'],
+          ['Hematocrit', '36 - 52', '%'],
+          ['Red blood cell count', '4.2 - 5.4 &times; 10<sup>6</sup>', '/cu.mm'],
+          ['MCV', '80 - 99', 'fL'],
+          ['MCH', '27 - 31', 'pg'],
+          ['MCHC', '31 - 35', 'g/dL'],
+          ['RDW', '11.6 - 14.5', '%'],
+          ['Reticulocyte Count', '0.5 - 2', '%']
+        ]) +
+        '<div class="pb-cma-lab-sec-title">ESR &amp; CD4</div>' +
+        renderCmaLabSubTable([
+          ['ESR (female)', '0 - 20', 'mm/hr'],
+          ['ESR (male)', '0 - 15', 'mm/hr'],
+          ['CD4 T-lymphocyte', '24.10 - 50.70', '%'],
+          ['CD4 T-lymphocyte (absolute)', '470 - 1404', '/cu.mm']
+        ]) +
+        '<div class="pb-cma-lab-sec-title">Cerebrospinal fluid</div>' +
+        renderCmaLabSubTable([
+          ['Sugar', '45 - 80', 'mg/dL'],
+          ['Protein', '15 - 45', 'mg/dL'],
+          ['Cell (mostly lymphocyte)', '0 - 5', '/cu.mm']
+        ]) +
+      '</div>';
+
+    var rightCol =
+      '<div class="pb-cma-lab-col">' +
+        '<div class="pb-cma-lab-sec-title">Hematology &mdash; Differential &amp; Platelets</div>' +
+        renderCmaLabSubTable([
+          ['White blood cell count', '4,500 - 11,000', '/cu.mm'],
+          ['Neutrophil', '40 - 74', '%'],
+          ['Lymphocyte', '19 - 48', '%'],
+          ['Monocyte', '3 - 9', '%'],
+          ['Eosinophil', '0 - 7', '%'],
+          ['Basophil', '0 - 1', '%'],
+          ['Platelet count', '150,000 - 440,000', '/cu.mm']
+        ]) +
+        '<div class="pb-cma-lab-sec-title">Coagulation</div>' +
+        renderCmaLabSubTable([
+          ['Bleeding time', '2.5 - 7', 'min.'],
+          ['Venous (whole blood) clotting time', '5 - 15', 'min.'],
+          ['aPTT', '22 - 30', 'sec.'],
+          ['PT', '10 - 13', 'sec.']
+        ]) +
+        '<div class="pb-cma-lab-sec-title">Serology</div>' +
+        renderCmaLabSubTable([
+          ['Anti-microsomal antibody', '&lt; 1:100', ''],
+          ['PSA', '0 - 4', 'ng/ml']
+        ]) +
+        '<div class="pb-cma-lab-sec-title">Osmolality</div>' +
+        renderCmaLabSubTable([
+          ['Serum osmolality', '275 - 295', 'mOsm/kg'],
+          ['Urine osmolality', '50 - 1,200', 'mOsm/kg']
+        ]) +
+      '</div>';
+
+    return (
+      '<div class="pb-cma-lab-wrap">' +
+        '<div class="pb-cma-lab-main-header">ตารางแสดงชื่อและค่าปกติของการตรวจวิเคราะห์ทางห้องปฏิบัติการ (ต่อ)</div>' +
+        '<div class="pb-cma-lab-grid-2col">' + leftCol + rightCol + '</div>' +
+      '</div>'
+    );
+  }
+
+  function buildCmaLabReferenceInnerHtml() {
+    return (
+      '<section id="cma-lab-reference" class="pb-cma-lab-appendix-block">' +
+      buildCmaLabChemInnerHtml() +
+      '<div style="height:14px;"></div>' +
+      buildCmaLabHemeInnerHtml() +
+      '</section>'
+    );
+  }
+
+  function buildCmaLabReferencePagesHtml(cfg, wmHtml, startPageNo, examTitleLabel) {
+    var p1No = startPageNo;
+    var p2No = startPageNo + 1;
+    var pageChem =
+      '<section class="pb-pdf-page pb-pdf-tpl-cma pb-cma-lab-page" id="cma-lab-reference">' +
+      wmHtml +
+      '<div class="pb-pdf-q-flow">' + buildCmaLabChemInnerHtml() + '</div>' +
+      '<footer class="pb-cma-page-footer">' +
+        '<span>' + escHtml(examTitleLabel) + ' &mdash; Laboratory Reference Values (1/2)</span>' +
+        '<span>Page ' + p1No + '</span>' +
+      '</footer>' +
+      '</section>';
+
+    var pageHeme =
+      '<section class="pb-pdf-page pb-pdf-tpl-cma pb-cma-lab-page">' +
+      wmHtml +
+      '<div class="pb-pdf-q-flow">' + buildCmaLabHemeInnerHtml() + '</div>' +
+      '<footer class="pb-cma-page-footer">' +
+        '<span>' + escHtml(examTitleLabel) + ' &mdash; Laboratory Reference Values (2/2)</span>' +
+        '<span>Page ' + p2No + '</span>' +
+      '</footer>' +
+      '</section>';
+
+    return [pageChem, pageHeme];
+  }
+
+  function buildCmaOmrSheetPagesHtml(totalQuestions, cfg, wmHtml, startPageNo, examTitleLabel) {
+    var count = Math.max(10, Number(totalQuestions) || 50);
+    var perCol = Math.max(10, Math.ceil(Math.min(count, 100) / 4));
+    var cols = [];
+    for (var c = 0; c < 4; c++) {
+      var startQ = c * perCol + 1;
+      var endQ = Math.min(count, (c + 1) * perCol);
+      if (startQ > count) break;
+      var trs = [];
+      for (var q = startQ; q <= endQ; q++) {
+        trs.push(
+          '<tr>' +
+          '<td style="font-weight:700;">' + q + '</td>' +
+          '<td><span class="pb-cma-omr-circle">1</span></td>' +
+          '<td><span class="pb-cma-omr-circle">2</span></td>' +
+          '<td><span class="pb-cma-omr-circle">3</span></td>' +
+          '<td><span class="pb-cma-omr-circle">4</span></td>' +
+          '<td><span class="pb-cma-omr-circle">5</span></td>' +
+          '</tr>'
+        );
+      }
+      cols.push(
+        '<table class="pb-cma-omr-print-table">' +
+        '<thead><tr><th>ข้อ</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>' +
+        '<tbody>' + trs.join('') + '</tbody>' +
+        '</table>'
+      );
+    }
+    var pageOmr =
+      '<section class="pb-pdf-page pb-pdf-tpl-cma pb-cma-omr-page">' +
+      wmHtml +
+      '<div class="pb-pdf-q-flow">' +
+        '<div class="pb-cma-doc-title">กระดาษคำตอบ (OMR Answer Sheet) &mdash; ' + escHtml(examTitleLabel) + '</div>' +
+        '<div class="pb-cma-cover-banner" style="margin-bottom:8px;">' +
+          '<div class="pb-cma-cover-examinee-grid">' +
+            '<div><strong>ชื่อ–นามสกุล:</strong> ......................................................</div>' +
+            '<div><strong>เลขประจำตัวสอบ:</strong> ....................................</div>' +
+            '<div><strong>เลขที่นั่งสอบ:</strong> ........................</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="pb-cma-omr-print-grid">' + cols.join('') + '</div>' +
+      '</div>' +
+      '<footer class="pb-cma-page-footer">' +
+        '<span>' + escHtml(examTitleLabel) + ' &mdash; OMR Answer Sheet</span>' +
+        '<span>Page ' + startPageNo + '</span>' +
+      '</footer>' +
+      '</section>';
+    return [pageOmr];
+  }
+
+  function buildCmaDocumentHtml(examDto, cfg, assets, paged) {
+    var totalQuestions = paged.totalQuestions || Number(examDto && examDto.totalQuestionsCount) || 0;
+    var examTitle = String((examDto && examDto.title) || cfg.bannerMainTitle || cfg.subjectName || 'Medical Examination').trim();
+    var durationMin = Number(cfg.durationMinutesOverride) > 0
+      ? Number(cfg.durationMinutesOverride)
+      : (Number(examDto && examDto.durationMinutes) || 90);
+    var wmHtml = buildWatermarkHtml(cfg, assets.watermarkSrc);
+    var includeLab = cfg.cmaIncludeLab !== false;
+
+    var labJumpLineHtml = includeLab
+      ? '<div class="pb-cma-lab-link-line">The normal range of laboratory investigations (<a href="#cma-lab-reference" class="pb-cma-lab-jump-link">click here</a>).</div>'
+      : '';
+
+    var optionalCoverBoxHtml = '';
+    if (cfg.cmaCoverHeader) {
+      var logoImg = assets.logoSrc
+        ? '<img class="pb-cma-cover-logo" src="' + escHtml(assets.logoSrc) + '" alt="Logo" referrerpolicy="no-referrer"/>'
+        : '';
+      optionalCoverBoxHtml =
+        '<div class="pb-cma-cover-banner">' +
+          '<div class="pb-cma-cover-top">' +
+            '<div class="pb-cma-cover-brand">' +
+              logoImg +
+              '<div>' +
+                '<div style="font-weight:700;font-size:11.5pt;">' + escHtml(cfg.bannerOrgName || 'ศูนย์ประเมินและรับรองความรู้ความสามารถในการประกอบวิชาชีพเวชกรรม (ศรว.)') + '</div>' +
+                '<div>รหัสชุดข้อสอบ: <strong>' + escHtml(cfg.subjectCode || examDto.examCode || 'CMA-01') + '</strong> &nbsp;|&nbsp; เวลาสอบ ' + durationMin + ' นาที &nbsp;|&nbsp; ' + escHtml(cfg.examDateText) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:8px;">' +
+              buildCode39Svg(cfg.barcodeValue || cfg.subjectCode || 'CMA01') +
+              (cfg.qrUrl ? buildQrCodeSvg(cfg.qrUrl) : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="pb-cma-cover-examinee-grid">' +
+            '<div><strong>ชื่อ–นามสกุล:</strong> .....................................................</div>' +
+            '<div><strong>เลขประจำตัวสอบ:</strong> ...................................</div>' +
+            '<div><strong>เลขที่นั่งสอบ:</strong> .......................</div>' +
+          '</div>' +
+        '</div>';
+    }
+
+    var studentReviewHeaderHtml = '';
+    if (cfg.exportMode === 'student_review' && state.studentReview) {
+      var sr = state.studentReview;
+      studentReviewHeaderHtml =
+        '<div class="pb-cma-cover-banner" style="background:#ECFDF5;border-color:#059669;">' +
+          '<div style="font-weight:700;color:#065F46;margin-bottom:3px;">Student Examination Review Summary</div>' +
+          '<div class="pb-cma-cover-examinee-grid">' +
+            '<div><strong>Examinee:</strong> ' + escHtml(sr.studentName || '-') + '</div>' +
+            '<div><strong>Score:</strong> ' + escHtml(sr.scoreLabel || '-') + (sr.percentageLabel ? ' (' + escHtml(sr.percentageLabel) + ')' : '') + '</div>' +
+            '<div><strong>Status:</strong> ' + escHtml(sr.passedLabel || 'Submitted') + '</div>' +
+          '</div>' +
+        '</div>';
+    }
+
+    var qPagesHtml = paged.questionPages.map(function (pgBlocks, pIdx) {
+      var pgNum = pIdx + 1;
+      var innerHtml = pgBlocks.map(function (b) { return b.html; }).join('');
+      var topHeadHtml = pIdx === 0
+        ? (
+            optionalCoverBoxHtml +
+            studentReviewHeaderHtml +
+            '<div class="pb-cma-doc-title">' + escHtml(examTitle) + ' (' + totalQuestions + ' items)</div>' +
+            labJumpLineHtml
+          )
+        : labJumpLineHtml;
+
+      return (
+        '<section class="pb-pdf-page pb-pdf-tpl-cma pb-cma-q-page">' +
+        wmHtml +
+        '<div class="pb-pdf-q-flow">' + topHeadHtml + innerHtml + '</div>' +
+        '<footer class="pb-cma-page-footer">' +
+          '<span>' + escHtml(examTitle) + ' (' + totalQuestions + ' items)</span>' +
+          '<span>Page ' + pgNum + '</span>' +
+        '</footer>' +
+        '</section>'
+      );
+    });
+
+    var allPages = qPagesHtml.slice();
+    if (includeLab) {
+      allPages = allPages.concat(buildCmaLabReferencePagesHtml(cfg, wmHtml, allPages.length + 1, examTitle));
+    }
+    if (cfg.cmaOmrSheet) {
+      allPages = allPages.concat(buildCmaOmrSheetPagesHtml(totalQuestions, cfg, wmHtml, allPages.length + 1, examTitle));
+    }
+    var baseExamPages = allPages.length;
+    if (cfg.includeAnswerKey || cfg.exportMode === 'answer_key') {
+      allPages = allPages.concat(buildAnswerKeyPagesHtml(examDto, cfg, allPages.length + 1));
+    }
+    return {
+      pagesHtml: allPages,
+      totalPages: baseExamPages,
+      contentPages: qPagesHtml.length
     };
   }
 
@@ -1569,21 +2020,27 @@
   }
 
   function syncTemplateFieldVisibility(tpl) {
-    var isAlevel = tpl === 'alevel';
-    var alOnly = document.querySelectorAll('[data-pdf-tpl-only="alevel"]');
-    var posnOnly = document.querySelectorAll('[data-pdf-tpl-only="posn"]');
-    for (var i = 0; i < alOnly.length; i++) alOnly[i].classList.toggle('hidden', !isAlevel);
-    for (var j = 0; j < posnOnly.length; j++) posnOnly[j].classList.toggle('hidden', isAlevel);
+    var activeTpl = (tpl === 'posn' || tpl === 'cma') ? tpl : 'alevel';
+    var scopedEls = document.querySelectorAll('[data-pdf-tpl-only]');
+    for (var i = 0; i < scopedEls.length; i++) {
+      var allowed = String(scopedEls[i].getAttribute('data-pdf-tpl-only') || '').split(/\s+/);
+      scopedEls[i].classList.toggle('hidden', allowed.indexOf(activeTpl) === -1);
+    }
 
     var btnAl = document.getElementById('btn-pdf-tpl-alevel');
     var btnPosn = document.getElementById('btn-pdf-tpl-posn');
+    var btnCma = document.getElementById('btn-pdf-tpl-cma');
     if (btnAl) {
-      btnAl.classList.toggle('is-active', isAlevel);
-      btnAl.setAttribute('aria-pressed', isAlevel ? 'true' : 'false');
+      btnAl.classList.toggle('is-active', activeTpl === 'alevel');
+      btnAl.setAttribute('aria-pressed', activeTpl === 'alevel' ? 'true' : 'false');
     }
     if (btnPosn) {
-      btnPosn.classList.toggle('is-active', !isAlevel);
-      btnPosn.setAttribute('aria-pressed', !isAlevel ? 'true' : 'false');
+      btnPosn.classList.toggle('is-active', activeTpl === 'posn');
+      btnPosn.setAttribute('aria-pressed', activeTpl === 'posn' ? 'true' : 'false');
+    }
+    if (btnCma) {
+      btnCma.classList.toggle('is-active', activeTpl === 'cma');
+      btnCma.setAttribute('aria-pressed', activeTpl === 'cma' ? 'true' : 'false');
     }
   }
 
@@ -1597,6 +2054,10 @@
       if (el) el.checked = Boolean(b);
     }
     syncTemplateFieldVisibility(cfg.template);
+    setVal('select-pdf-export-mode', cfg.exportMode || 'clean');
+    setChk('chk-pdf-cma-include-lab', cfg.cmaIncludeLab !== false);
+    setChk('chk-pdf-cma-cover-header', Boolean(cfg.cmaCoverHeader));
+    setChk('chk-pdf-cma-omr-sheet', Boolean(cfg.cmaOmrSheet));
     setVal('input-pdf-logo-url', cfg.logoUrl);
     setVal('input-pdf-banner-org', cfg.bannerOrgName);
     setVal('input-pdf-banner-title', cfg.bannerMainTitle);
@@ -1646,8 +2107,13 @@
       return el ? Boolean(el.checked) : Boolean(fb);
     }
     var op = Number(getVal('input-pdf-watermark-opacity', '10'));
+    var activeTpl = (prev.template === 'posn' || prev.template === 'cma') ? prev.template : 'alevel';
     return {
-      template: prev.template === 'posn' ? 'posn' : 'alevel',
+      template: activeTpl,
+      exportMode: getVal('select-pdf-export-mode', prev.exportMode || 'clean') || 'clean',
+      cmaIncludeLab: getChk('chk-pdf-cma-include-lab', prev.cmaIncludeLab !== false),
+      cmaCoverHeader: getChk('chk-pdf-cma-cover-header', Boolean(prev.cmaCoverHeader)),
+      cmaOmrSheet: getChk('chk-pdf-cma-omr-sheet', Boolean(prev.cmaOmrSheet)),
       logoUrl: getVal('input-pdf-logo-url').trim(),
       bannerOrgName: getVal('input-pdf-banner-org').trim(),
       bannerMainTitle: getVal('input-pdf-banner-title').trim(),
@@ -1721,9 +2187,11 @@
 
     var assets = await preloadAllExamImageUrls(state.exam, cfg);
     var paged = paginateQuestionBlocks(state.exam, cfg, assets.fileUrlMap);
-    var built = cfg.template === 'posn'
-      ? buildPosnDocumentHtml(state.exam, cfg, assets, paged)
-      : buildAlevelDocumentHtml(state.exam, cfg, assets, paged);
+    var built = cfg.template === 'cma'
+      ? buildCmaDocumentHtml(state.exam, cfg, assets, paged)
+      : (cfg.template === 'posn'
+          ? buildPosnDocumentHtml(state.exam, cfg, assets, paged)
+          : buildAlevelDocumentHtml(state.exam, cfg, assets, paged));
 
     state.lastPageCount = built.pagesHtml.length;
     state.lastContentPageCount = built.contentPages;
@@ -1925,6 +2393,25 @@
       syncTemplateFieldVisibility('posn');
       renderLivePreview(true);
     });
+    onClick('btn-pdf-tpl-cma', function () {
+      if (!state.config) return;
+      state.config.template = 'cma';
+      syncTemplateFieldVisibility('cma');
+      renderLivePreview(true);
+    });
+
+    var previewStageEl = document.getElementById('pdf-export-preview-stage');
+    if (previewStageEl) {
+      previewStageEl.addEventListener('click', function (e) {
+        var link = e.target && e.target.closest ? e.target.closest('a.pb-cma-lab-jump-link') : null;
+        if (!link) return;
+        e.preventDefault();
+        var labSec = previewStageEl.querySelector('#cma-lab-reference');
+        if (labSec && typeof labSec.scrollIntoView === 'function') {
+          labSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    }
 
     onClick('btn-pdf-use-school-logo', function () {
       var inp = document.getElementById('input-pdf-logo-url');
@@ -1938,13 +2425,18 @@
         var f = logoFileInp.files && logoFileInp.files[0];
         if (!f) return;
         try {
-          var uri = await uploadAssetToSupabase(f, 'logo');
+          var upPromise = uploadAssetToSupabase(f, 'logo');
+          var uri = (global.PBNotify && typeof global.PBNotify.promise === 'function')
+            ? await global.PBNotify.promise(upPromise, {
+                loading: 'Uploading exam logo...',
+                success: 'Logo uploaded to Supabase Storage',
+                error: 'Logo upload failed'
+              })
+            : await upPromise;
           var inp = document.getElementById('input-pdf-logo-url');
           if (inp) inp.value = uri;
           renderLivePreview(false);
-          if (global.PBNotify) global.PBNotify.toast('success', 'Logo Uploaded', 'Saved to Supabase exam-pdf-assets bucket.');
-        } catch (err) {
-          if (global.PBNotify) global.PBNotify.toast('danger', 'Logo Upload Failed', (err && err.message) || 'Upload error');
+        } catch (_err) {
         } finally {
           logoFileInp.value = '';
         }
@@ -1957,13 +2449,18 @@
         var f = wmFileInp.files && wmFileInp.files[0];
         if (!f) return;
         try {
-          var uri = await uploadAssetToSupabase(f, 'watermark');
+          var wmPromise = uploadAssetToSupabase(f, 'watermark');
+          var uri = (global.PBNotify && typeof global.PBNotify.promise === 'function')
+            ? await global.PBNotify.promise(wmPromise, {
+                loading: 'Uploading watermark image...',
+                success: 'Watermark uploaded to Supabase Storage',
+                error: 'Watermark upload failed'
+              })
+            : await wmPromise;
           var inp = document.getElementById('input-pdf-watermark-url');
           if (inp) inp.value = uri;
           renderLivePreview(false);
-          if (global.PBNotify) global.PBNotify.toast('success', 'Watermark Uploaded', 'Saved to Supabase exam-pdf-assets bucket.');
-        } catch (err) {
-          if (global.PBNotify) global.PBNotify.toast('danger', 'Watermark Upload Failed', (err && err.message) || 'Upload error');
+        } catch (_err) {
         } finally {
           wmFileInp.value = '';
         }
@@ -2047,7 +2544,11 @@
     state.exam = examDto;
     state.schoolMeta = o.schoolMeta || {};
     state.onConfigSaved = typeof o.onConfigSaved === 'function' ? o.onConfigSaved : null;
+    state.studentReview = o.studentReview || null;
     state.config = buildDefaultConfig(examDto, state.schoolMeta);
+    if (o.configOverrides && typeof o.configOverrides === 'object') {
+      Object.assign(state.config, o.configOverrides);
+    }
 
     var titleEl = document.getElementById('pdf-export-modal-exam-title');
     if (titleEl) {
@@ -2077,6 +2578,9 @@
     renderLivePreview: renderLivePreview,
     triggerPrintExport: triggerPrintExport,
     buildCleanPdfFilename: buildCleanPdfFilename,
+    buildCmaLabReferenceInnerHtml: buildCmaLabReferenceInnerHtml,
+    renderRichDocToHtml: renderRichDocToHtml,
+    preloadAllExamImageUrls: preloadAllExamImageUrls,
     PRIVATE_FONT_MANIFEST: PRIVATE_FONT_MANIFEST
   };
 })(window);
