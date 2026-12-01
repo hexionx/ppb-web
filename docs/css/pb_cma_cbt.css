@@ -211,25 +211,81 @@
 }
 #pb-cma-cbt-root .pb-select-wrap {
   width: auto !important;
-  min-width: 74px !important;
-  max-width: 92px !important;
+  min-width: 68px !important;
+  max-width: 88px !important;
   flex: 0 0 auto !important;
 }
 .cma-pen-size-select {
   width: auto !important;
-  min-width: 72px;
-  max-width: 86px;
+  min-width: 68px;
+  max-width: 82px;
   flex: 0 0 auto;
-  height: 36px;
-  padding: 0 8px;
+  height: 34px;
+  line-height: 32px;
+  padding: 0 6px;
   border-radius: 9px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
-  font-family: inherit;
-  font-size: 12.5px;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 12px;
   font-weight: 700;
   color: #0f172a;
+  vertical-align: middle;
   cursor: pointer;
+}
+
+@media (max-width: 1240px) {
+  .cma-toolbar {
+    padding: 5px 8px;
+    gap: 5px;
+    justify-content: flex-start;
+  }
+  .cma-toolbar-right {
+    margin-left: auto;
+  }
+  .cma-toolbar-left,
+  .cma-toolbar-right {
+    gap: 4px;
+  }
+  .cma-tb-sep {
+    margin: 0 1px;
+    height: 20px;
+  }
+  .cma-tool-btn {
+    min-height: 32px;
+    min-width: 32px;
+    padding: 4px 7px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  .cma-tool-btn.is-icon-only {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    padding: 4px !important;
+  }
+  .cma-zoom-readout {
+    min-width: 35px;
+    font-size: 11px;
+  }
+  .cma-pen-size-select {
+    min-width: 62px;
+    height: 32px;
+    line-height: 30px;
+    padding: 0 4px;
+    font-size: 11.5px;
+  }
+  .cma-swatch-group {
+    padding: 2px 5px;
+    gap: 3px;
+  }
+  .cma-color-swatch {
+    width: 15px;
+    height: 15px;
+  }
+  .cma-submit-btn {
+    padding: 4px 10px !important;
+  }
 }
 .cma-swatch-group {
   display: inline-flex;
