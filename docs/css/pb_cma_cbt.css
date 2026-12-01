@@ -302,8 +302,8 @@
 
 @media (max-width: 1240px) {
   .cma-toolbar {
-    padding: 5px 6px;
-    gap: 4px;
+    padding: 5px 5px;
+    gap: 3px;
     justify-content: flex-start;
   }
   .cma-toolbar-right {
@@ -311,7 +311,7 @@
   }
   .cma-toolbar-left,
   .cma-toolbar-right {
-    gap: 3px;
+    gap: 2.5px;
   }
   .cma-tb-sep {
     margin: 0 1px;
@@ -319,39 +319,39 @@
   }
   .cma-tool-btn {
     min-height: 30px;
-    min-width: 30px;
-    padding: 3px 6px;
-    font-size: 11px;
-    gap: 3.5px;
+    min-width: 28px;
+    padding: 3px 5px;
+    font-size: 10.75px;
+    gap: 3px;
     border-radius: 8px;
   }
   .cma-tool-btn.is-icon-only {
-    width: 29px;
-    min-width: 29px;
+    width: 28px;
+    min-width: 28px;
     height: 30px;
     padding: 3px !important;
   }
   .cma-zoom-readout {
-    min-width: 32px;
+    min-width: 30px;
     font-size: 10.5px;
   }
   .cma-pen-size-select {
-    min-width: 58px;
+    min-width: 54px;
     height: 30px;
     line-height: 28px;
-    padding: 0 3px;
-    font-size: 11px;
+    padding: 0 2px;
+    font-size: 10.75px;
   }
   .cma-swatch-group {
-    padding: 2px 4px;
-    gap: 2.5px;
+    padding: 2px 3.5px;
+    gap: 2px;
   }
   .cma-color-swatch {
-    width: 14px;
-    height: 14px;
+    width: 13.5px;
+    height: 13.5px;
   }
   .cma-submit-btn {
-    padding: 3px 8px !important;
+    padding: 3px 7px !important;
   }
 }
 .cma-swatch-group {
@@ -968,6 +968,14 @@
 .pb-exam-status-pill.is-completed { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
 .pb-exam-status-pill.is-incomplete { background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; }
 
+#cma-paper-content {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.cma-paper-sheet table {
+  max-width: 100%;
+}
+
 /* Exam Lobby Mode & Paper Template Segmented Controls */
 .pb-lobby-mode-card {
   background: #f8fafc;
@@ -975,6 +983,27 @@
   border-radius: 14px;
   padding: 14px 16px;
   margin-bottom: 14px;
+}
+.pb-lobby-admin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+#exam-lobby-paper-tpl-wrap {
+  grid-column: 1 / -1;
+}
+@media (max-width: 639px) {
+  .pb-lobby-admin-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pb-lobby-mode-card {
+    padding: 12px;
+  }
+  .pb-lobby-seg-btn {
+    padding: 6px 6px !important;
+    font-size: 0.75rem !important;
+    gap: 4px !important;
+  }
 }
 .pb-lobby-seg-group {
   position: relative;
