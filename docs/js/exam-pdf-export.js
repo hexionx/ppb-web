@@ -1663,7 +1663,8 @@
     );
   }
 
-  function buildCmaLabChemInnerHtml() {
+  function buildCmaLabChemInnerHtml(lang) {
+    var isEn = String(lang || '').toLowerCase() === 'en';
     var col1 =
       '<div class="pb-cma-lab-col">' +
         '<div class="pb-cma-lab-sec-title">Renal Profile</div>' +
@@ -1737,14 +1738,15 @@
 
     return (
       '<div class="pb-cma-lab-wrap">' +
-        '<div class="pb-cma-lab-main-header">ตารางแสดงชื่อและค่าปกติของการตรวจวิเคราะห์ทางห้องปฏิบัติการ</div>' +
-        '<div class="pb-cma-lab-sub-header">การตรวจเคมีคลินิก</div>' +
+        '<div class="pb-cma-lab-main-header">' + (isEn ? 'Normal Reference Ranges for Laboratory Investigations' : 'ตารางแสดงชื่อและค่าปกติของการตรวจวิเคราะห์ทางห้องปฏิบัติการ') + '</div>' +
+        '<div class="pb-cma-lab-sub-header">' + (isEn ? 'Clinical Chemistry' : 'การตรวจเคมีคลินิก') + '</div>' +
         '<div class="pb-cma-lab-grid-3col">' + col1 + col2 + col3 + '</div>' +
       '</div>'
     );
   }
 
-  function buildCmaLabHemeInnerHtml() {
+  function buildCmaLabHemeInnerHtml(lang) {
+    var isEn = String(lang || '').toLowerCase() === 'en';
     var leftCol =
       '<div class="pb-cma-lab-col">' +
         '<div class="pb-cma-lab-sec-title">Hematology &mdash; CBC</div>' +
@@ -1806,18 +1808,18 @@
 
     return (
       '<div class="pb-cma-lab-wrap">' +
-        '<div class="pb-cma-lab-main-header">ตารางแสดงชื่อและค่าปกติของการตรวจวิเคราะห์ทางห้องปฏิบัติการ (ต่อ)</div>' +
+        '<div class="pb-cma-lab-main-header">' + (isEn ? 'Normal Reference Ranges for Laboratory Investigations (Continued)' : 'ตารางแสดงชื่อและค่าปกติของการตรวจวิเคราะห์ทางห้องปฏิบัติการ (ต่อ)') + '</div>' +
         '<div class="pb-cma-lab-grid-2col">' + leftCol + rightCol + '</div>' +
       '</div>'
     );
   }
 
-  function buildCmaLabReferenceInnerHtml() {
+  function buildCmaLabReferenceInnerHtml(lang) {
     return (
       '<section id="cma-lab-reference" class="pb-cma-lab-appendix-block">' +
-      buildCmaLabChemInnerHtml() +
+      buildCmaLabChemInnerHtml(lang) +
       '<div style="height:14px;"></div>' +
-      buildCmaLabHemeInnerHtml() +
+      buildCmaLabHemeInnerHtml(lang) +
       '</section>'
     );
   }

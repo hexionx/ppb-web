@@ -278,3 +278,22 @@ window.pbIcon = function (name, opts) {
 window.renderPbIcon = function (name, sizeClass) {
   return window.pbIcon(name, { sizeClass: sizeClass || 'pb-icon-sm' });
 };
+
+// Trigger bespoke vector micro-animation burst on tap/click across all pointer types (Desktop, Touch & DevTools Toggle Panel)
+(function bindPbVectorBurstOnce() {
+  if (typeof document === 'undefined' || window.__pbVectorBurstBound) return;
+  window.__pbVectorBurstBound = true;
+  document.addEventListener('pointerdown', function (ev) {
+    var t = ev && ev.target;
+    if (!t || typeof t.closest !== 'function') return;
+    var ctrl = t.closest('button, a.btn, .pb-lobby-seg-btn, .pb-exam-mode-tab, .pb-pdf-tpl-card, .cma-tool-btn');
+    if (!ctrl || ctrl.disabled || !ctrl.querySelector('.pb-icon')) return;
+    ctrl.classList.remove('is-pb-anim-burst');
+    void ctrl.offsetWidth;
+    ctrl.classList.add('is-pb-anim-burst');
+    if (ctrl.__pbBurstTimer) clearTimeout(ctrl.__pbBurstTimer);
+    ctrl.__pbBurstTimer = setTimeout(function () {
+      ctrl.classList.remove('is-pb-anim-burst');
+    }, 760);
+  }, { passive: true });
+})();

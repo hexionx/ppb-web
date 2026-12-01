@@ -1,20 +1,219 @@
 /**
  * cma-exam-module.js — Standalone Official Thai CMA (ศรว. / EasyExam) Split-Screen CBT Module
  *
- * Completely decoupled from Standard Mode (#view-exam-workspace).
- * Connects directly to PBExamAutosaveEngine, localStorage backup, server deadlines,
- * PBExamPdfExport (Clinical Lab Reference Appendix & RichText renderer), and the existing
- * exams.submitAttempt & Result/Review pipeline.
+ * Completely decoupled from Standard Mode (#view-exam-workspace) while sharing
+ * 100% parity with PBExamAutosaveEngine, PBExamIntegrityGuard (Anti-Fraud Proctoring),
+ * PBExamPdfExport (Clinical Lab Reference Appendix & RichText renderer), and per-exam
+ * full-system English ('en') or Thai ('th') UI localization.
  */
 (function (global) {
   'use strict';
 
   var COLORS = [
-    { key: 'blue', hex: '#2563eb', label: 'Blue' },
-    { key: 'red', hex: '#dc2626', label: 'Red' },
-    { key: 'green', hex: '#16a34a', label: 'Green' },
-    { key: 'yellow', hex: '#eab308', label: 'Yellow' }
+    { key: 'blue', hex: '#2563eb', en: 'Blue', th: 'น้ำเงิน' },
+    { key: 'red', hex: '#dc2626', en: 'Red', th: 'แดง' },
+    { key: 'green', hex: '#16a34a', en: 'Green', th: 'เขียว' },
+    { key: 'yellow', hex: '#eab308', en: 'Yellow', th: 'เหลือง' }
   ];
+
+  var CMA_I18N = {
+    en: {
+      appAria: 'CMA Computer-Based Testing Workspace',
+      headerAria: 'CMA Examinee Header',
+      orgTitle: 'Center for Medical Competency Assessment (CMA CBT)',
+      defaultSubject: 'Examination Subject',
+      adminPreviewSuffix: ' (Admin Preview)',
+      examIdLabel: 'Examinee ID:',
+      fullNameLabel: 'Full Name:',
+      seatNoLabel: 'Seat No.:',
+      focusGuardFmt: 'Focus: {c}/{m}',
+      focusGuardReady: 'Focus Guard',
+      copyGuardFmt: 'Copy: {c}/{m}',
+      copyGuardFree: 'Practice Mode',
+      saveReady: 'Auto-Save Ready',
+      saveSaving: 'Saving...',
+      saveLocal: 'Saved Locally',
+      savePreview: 'Admin Preview',
+      saveSaved: 'Saved',
+      syncStatusTip: 'Server Sync Status',
+      nowClockLabel: 'Current Time:',
+      remClockLabel: 'Time Left:',
+      untimed: 'Untimed',
+      toolbarAria: 'CMA Examination Tools',
+      zoomInTip: 'Zoom In (+)',
+      zoomOutTip: 'Zoom Out (-)',
+      zoomFitTip: 'Zoom Fit (100%)',
+      arrowTip: 'Arrow (Scroll & double-click stroke to erase)',
+      arrowShortTip: 'Arrow',
+      eraserTip: 'Eraser (Drag over strokes to erase)',
+      eraserShortTip: 'Eraser',
+      penLabel: 'Pen',
+      penTip: 'Pen Tool',
+      penSizeAria: 'Pen stroke size',
+      sizePrefix: 'Size ',
+      penColorPrefix: 'Pen: ',
+      hlLabel: 'Highlight',
+      hlTip: 'Highlighter Tool',
+      hlColorPrefix: 'Highlight: ',
+      ruleLabel: 'Rule',
+      ruleTip: 'View Official Exam Rules & Security Policy',
+      hideLabel: 'Hide',
+      showLabel: 'SHOW',
+      hideTip: 'Hide Screen Privately',
+      clearNotesTip: 'Clear All Notes',
+      clearNotesShort: 'Clear Notes',
+      mobileOmrFmt: 'OMR {a}/{t}',
+      mobileOmrTip: 'Open OMR Answer Sheet',
+      submitLabel: 'Submit',
+      submitTip: 'Submit Examination',
+      exitTip: 'Exit Examination',
+      exitShort: 'Exit',
+      itemsCountFmt: '{n} items',
+      labJumpLead: 'The normal range of laboratory investigations (',
+      labJumpBtn: 'click here',
+      labJumpTrail: ').',
+      itemPrefix: 'Item: ',
+      inlinePlaceholder: 'Type your answer here...',
+      labBackTitle: 'Normal Reference Ranges for Laboratory Investigations',
+      labBackBtn: '\u2191 Back to Questions',
+      omrAria: 'OMR Answer Sheet',
+      omrTitle: 'Answer Sheet',
+      omrHint: 'Double-click "Item n" to jump \u2022 Click circle to answer',
+      omrColItem: 'Item',
+      omrRowFmt: 'Item {n}',
+      omrJumpTipFmt: 'Double-click to jump to Item {n}',
+      omrBubbleAriaFmt: 'Item {q} choice {c}',
+      curtainAria: 'Screen Hidden',
+      curtainTitle: 'Examination Screen Temporarily Hidden',
+      curtainDesc: 'Your examination paper and answer sheet are hidden for privacy. The examination countdown timer continues running normally. Click <strong>SHOW</strong> on the toolbar or the button below to resume.',
+      curtainBtn: 'SHOW \u2014 Return to Examination',
+      dialogCancel: 'Cancel',
+      dialogOk: 'OK',
+      noNotesTitle: 'No Annotations',
+      noNotesDesc: 'There are no pen or highlighter strokes on the exam paper.',
+      clearTitle: 'Clear All Annotations?',
+      clearDesc: 'Remove all pen and highlighter strokes from the examination paper? (All answers selected in the right-hand Answer Sheet remain intact.)',
+      clearConfirm: 'Clear All Notes',
+      warnToastTitle: 'CMA Time Alert',
+      warnDialogTitle: 'CMA Examination Time Warning',
+      warnConfirm: 'Continue Examination',
+      warn45: '45 minutes remaining in this examination.',
+      warn15: '15 minutes remaining in this examination.',
+      warn2: 'Final 2 minutes remaining! Please verify your Answer Sheet.',
+      subTitle: 'Confirm Examination Submission',
+      subAnswered: 'Answered:',
+      subUnanswered: 'Unanswered:',
+      subUnit: 'items',
+      subWarnFmt: 'Warning: You still have {n} unanswered item(s). Are you sure you want to submit your Answer Sheet now?',
+      subAllDone: 'All items have been answered. Submit your examination for official grading now?',
+      subCancel: 'Review Paper',
+      subConfirm: 'Submit Now',
+      exitLockedTitle: 'Exit Disabled During Exam',
+      exitLockedDesc: 'For timed examinations, please click Submit when finished, or click Hide to temporarily conceal your screen.',
+      exitTitle: 'Exit CMA Workspace?',
+      exitDesc: 'Your OMR answers are saved automatically (temporary pen/highlighter scratch notes will be cleared upon exit). Leave workspace now?',
+      exitConfirm: 'Exit Workspace',
+      rulesReturnBtn: 'Return to Examination Paper'
+    },
+    th: {
+      appAria: 'ห้องสอบคอมพิวเตอร์มาตรฐาน ศรว. (CMA CBT)',
+      headerAria: 'ข้อมูลผู้เข้าสอบ ศรว.',
+      orgTitle: 'ศูนย์ประเมินและรับรองความรู้ความสามารถในการประกอบวิชาชีพเวชกรรม (ศรว.)',
+      defaultSubject: 'รายวิชาสอบ',
+      adminPreviewSuffix: ' (โหมดตัวอย่างผู้ดูแลระบบ)',
+      examIdLabel: 'เลขประจำตัวสอบ:',
+      fullNameLabel: 'ชื่อ–สกุล:',
+      seatNoLabel: 'เลขที่นั่งสอบ:',
+      focusGuardFmt: 'สลับจอ: {c}/{m}',
+      focusGuardReady: 'ป้องกันสลับจอ',
+      copyGuardFmt: 'คัดลอก: {c}/{m}',
+      copyGuardFree: 'โหมดฝึกทำ',
+      saveReady: 'พร้อมบันทึกอัตโนมัติ',
+      saveSaving: 'กำลังบันทึก...',
+      saveLocal: 'บันทึกในเครื่องแล้ว',
+      savePreview: 'โหมดตัวอย่าง',
+      saveSaved: 'บันทึกแล้ว',
+      syncStatusTip: 'สถานะการบันทึกข้อมูลกับเซิร์ฟเวอร์',
+      nowClockLabel: 'เวลาปัจจุบัน:',
+      remClockLabel: 'เวลาที่เหลือ:',
+      untimed: 'ไม่จำกัดเวลา',
+      toolbarAria: 'แถบเครื่องมือการสอบ ศรว.',
+      zoomInTip: 'ขยายกระดาษ (+)',
+      zoomOutTip: 'ย่อกระดาษ (-)',
+      zoomFitTip: 'ขนาดมาตรฐาน (100%)',
+      arrowTip: 'ลูกศร (เลื่อนอ่านข้อสอบ / ดับเบิลคลิกที่เส้นเพื่อลบ)',
+      arrowShortTip: 'ลูกศร',
+      eraserTip: 'ยางลบ (ลากทับรอยขีดเขียนเพื่อลบ)',
+      eraserShortTip: 'ยางลบ',
+      penLabel: 'ปากกา',
+      penTip: 'ปากกาทดเลข/ขีดเขียน',
+      penSizeAria: 'ขนาดหัวปากกา',
+      sizePrefix: 'ขนาด ',
+      penColorPrefix: 'สีปากกา: ',
+      hlLabel: 'ไฮไลท์',
+      hlTip: 'ปากกาเน้นข้อความ',
+      hlColorPrefix: 'สีไฮไลท์: ',
+      ruleLabel: 'ระเบียบ',
+      ruleTip: 'ดูระเบียบการสอบและมาตรการป้องกันการทุจริต',
+      hideLabel: 'ซ่อนจอ',
+      showLabel: 'แสดงจอ',
+      hideTip: 'ซ่อนหน้าจอข้อสอบชั่วคราว',
+      clearNotesTip: 'ล้างรอยขีดเขียนทั้งหมด',
+      clearNotesShort: 'ล้างรอยทด',
+      mobileOmrFmt: 'คำตอบ {a}/{t}',
+      mobileOmrTip: 'เปิดกระดาษคำตอบ',
+      submitLabel: 'ส่งข้อสอบ',
+      submitTip: 'ยืนยันการส่งข้อสอบ',
+      exitTip: 'ออกจากห้องสอบ',
+      exitShort: 'ออก',
+      itemsCountFmt: 'จำนวน {n} ข้อ',
+      labJumpLead: 'ตารางแสดงชื่อและค่าปกติของการตรวจวิเคราะห์ทางห้องปฏิบัติการ (',
+      labJumpBtn: 'คลิกที่นี่',
+      labJumpTrail: ')',
+      itemPrefix: 'ข้อที่ ',
+      inlinePlaceholder: 'พิมพ์คำตอบของคุณที่นี่...',
+      labBackTitle: 'ตารางแสดงชื่อและค่าปกติของการตรวจวิเคราะห์ทางห้องปฏิบัติการ',
+      labBackBtn: '\u2191 กลับไปยังข้อสอบ',
+      omrAria: 'กระดาษคำตอบ',
+      omrTitle: 'กระดาษคำตอบ',
+      omrHint: 'ดับเบิลคลิก "ข้อ n" เพื่อข้ามข้อ \u2022 คลิกวงกลมเพื่อตอบ',
+      omrColItem: 'ข้อ',
+      omrRowFmt: 'ข้อ {n}',
+      omrJumpTipFmt: 'ดับเบิลคลิกเพื่อไปยังข้อที่ {n}',
+      omrBubbleAriaFmt: 'ข้อที่ {q} ตัวเลือกที่ {c}',
+      curtainAria: 'ซ่อนหน้าจอข้อสอบชั่วคราว',
+      curtainTitle: 'ซ่อนหน้าจอข้อสอบชั่วคราว',
+      curtainDesc: 'ระบบซ่อนกระดาษข้อสอบและกระดาษคำตอบเพื่อความเป็นส่วนตัว เวลาสอบยังคงนับถอยหลังตามปกติ คลิกปุ่ม <strong>แสดงจอ</strong> ด้านบนหรือปุ่มด้านล่างเพื่อทำข้อสอบต่อ',
+      curtainBtn: 'แสดงจอ \u2014 กลับสู่หน้าข้อสอบ',
+      dialogCancel: 'ยกเลิก',
+      dialogOk: 'ตกลง',
+      noNotesTitle: 'ไม่มีรอยขีดเขียน',
+      noNotesDesc: 'ยังไม่มีรอยปากกาหรือไฮไลท์บนกระดาษข้อสอบ',
+      clearTitle: 'ล้างรอยขีดเขียนทั้งหมดหรือไม่?',
+      clearDesc: 'ต้องการลบรอยปากกาและไฮไลท์ทั้งหมดบนกระดาษข้อสอบหรือไม่? (คำตอบที่เลือกไว้ในกระดาษคำตอบด้านขวาจะยังคงอยู่ครบถ้วน)',
+      clearConfirm: 'ล้างรอยขีดเขียน',
+      warnToastTitle: 'แจ้งเตือนเวลาสอบ',
+      warnDialogTitle: 'ประกาศแจ้งเตือนเวลาสอบ',
+      warnConfirm: 'รับทราบ ทำข้อสอบต่อ',
+      warn45: 'เหลือเวลาทำข้อสอบอีก 45 นาที',
+      warn15: 'เหลือเวลาทำข้อสอบอีก 15 นาที',
+      warn2: 'เหลือเวลาทำข้อสอบอีก 2 นาทีสุดท้าย กรุณาตรวจสอบกระดาษคำตอบให้เรียบร้อย',
+      subTitle: 'ยืนยันการส่งกระดาษคำตอบ',
+      subAnswered: 'ตอบแล้ว:',
+      subUnanswered: 'ยังไม่ได้ตอบ:',
+      subUnit: 'ข้อ',
+      subWarnFmt: 'คำเตือน: ยังมีข้อสอบที่ยังไม่ได้เลือกคำตอบจำนวน {n} ข้อ ยืนยันการส่งกระดาษคำตอบทันทีหรือไม่?',
+      subAllDone: 'คุณเลือกคำตอบครบทุกข้อแล้ว ยืนยันการส่งข้อสอบเข้าสู่ระบบตรวจคะแนนทันทีหรือไม่?',
+      subCancel: 'กลับไปตรวจทาน',
+      subConfirm: 'ยืนยันส่งข้อสอบ',
+      exitLockedTitle: 'ไม่อนุญาตให้ออกจากห้องสอบระหว่างเวลาสอบ',
+      exitLockedDesc: 'สำหรับการสอบจับเวลา กรุณากดปุ่ม "ส่งข้อสอบ" เมื่อทำเสร็จสิ้น หรือใช้ปุ่ม "ซ่อนจอ" เพื่อบังหน้าจอชั่วคราว',
+      exitTitle: 'ออกจากห้องสอบหรือไม่?',
+      exitDesc: 'คำตอบที่เลือกในกระดาษคำตอบถูกบันทึกอัตโนมัติแล้ว (รอยทดปากกาชั่วคราวจะถูกล้างเมื่อออกจากหน้านี้) ต้องการออกจากห้องสอบหรือไม่?',
+      exitConfirm: 'ออกจากห้องสอบ',
+      rulesReturnBtn: 'กลับสู่กระดาษข้อสอบ'
+    }
+  };
 
   var st = {
     isOpen: false,
@@ -22,6 +221,7 @@
     autosaveEngine: null,
     workspaceBundle: null,
     sessionUser: {},
+    lang: 'en', // 'en' | 'th' (configured per-exam by administrator)
     paperTemplate: 'cma',
     includeLabTable: true,
     zoom: 1,
@@ -41,10 +241,23 @@
     onSubmitExam: null,
     onAutoSubmitExpired: null,
     onExitExam: null,
-    renderRichTextToDom: null,
-    renderPrivateImage: null,
     autoSubmitted: false
   };
+
+  function normalizeLang(raw) {
+    return String(raw || '').trim().toLowerCase() === 'th' ? 'th' : 'en';
+  }
+
+  function tr(key, vars) {
+    var dict = CMA_I18N[st.lang] || CMA_I18N.en;
+    var s = dict[key] !== undefined ? dict[key] : (CMA_I18N.en[key] || '');
+    if (vars && typeof vars === 'object') {
+      Object.keys(vars).forEach(function (k) {
+        s = s.replace(new RegExp('\\{' + k + '\\}', 'g'), String(vars[k]));
+      });
+    }
+    return s;
+  }
 
   function iconSvg(name, extraCls) {
     if (typeof global.pbIcon === 'function') {
@@ -65,7 +278,7 @@
   }
 
   function formatHms(sec) {
-    if (sec === null || sec === undefined || !isFinite(Number(sec))) return 'Untimed';
+    if (sec === null || sec === undefined || !isFinite(Number(sec))) return tr('untimed');
     var s = Math.max(0, Math.floor(Number(sec)));
     var hh = Math.floor(s / 3600);
     var mm = Math.floor((s % 3600) / 60);
@@ -95,40 +308,65 @@
     return 'A-' + String(100 + sum);
   }
 
-  function getOfficialRulesHtml() {
+  function isIntegrityBlockedNow() {
+    return Boolean(st.rootEl && st.rootEl.getAttribute('data-integrity-blocked') === 'true');
+  }
+
+  function getOfficialRulesHtml(lang) {
+    if (normalizeLang(lang) === 'th') {
+      return (
+        '<div class="cma-rules-sheet">' +
+          '<h2>กฎระเบียบและคำแนะนำการสอบด้วยระบบคอมพิวเตอร์ (ศรว.)</h2>' +
+          '<p style="margin:0 0 12px 0;color:#475569;font-size:0.9rem;">อ้างอิงตามคู่มือการสอบด้วยระบบคอมพิวเตอร์ ศูนย์ประเมินและรับรองความรู้ความสามารถในการประกอบวิชาชีพเวชกรรม (ศรว.)</p>' +
+          '<h3>1. การใช้งานแถบเครื่องมือด้านบน</h3>' +
+          '<ol>' +
+            '<li><strong>ขยาย / ย่อ / ขนาดมาตรฐาน:</strong> ปรับขนาดกระดาษข้อสอบฝั่งซ้ายได้ตั้งแต่ 50% ถึง 200% หรือคลิกเพื่อคืนค่า 100%</li>' +
+            '<li><strong>ลูกศรและยางลบ:</strong> โหมดลูกศรใช้เลื่อนอ่านข้อสอบตามปกติ หากต้องการลบรอยขีดเขียนเฉพาะเส้น สามารถ<strong>ดับเบิลคลิก</strong>ที่เส้นนั้นได้ทันที หรือเลือกปุ่ม<strong>ยางลบ</strong>เพื่อลากถูลบรอยทด</li>' +
+            '<li><strong>ปากกาและไฮไลท์:</strong> เลือกขนาดหัวปากกาได้ตั้งแต่ระดับ <strong>1 ถึง 10</strong> และเลือกสีหมึกหรือสีเน้นข้อความได้ <strong>4 สี</strong> (น้ำเงิน, แดง, เขียว, เหลือง) สำหรับทดบนกระดาษข้อสอบฝั่งซ้าย</li>' +
+            '<li><strong>ระเบียบและซ่อนจอ:</strong> คลิกปุ่ม<strong>ระเบียบ</strong>เพื่อสลับดูคำแนะนำโดยรอยขีดเขียนเดิมไม่สูญหาย และคลิกปุ่ม<strong>ซ่อนจอ</strong>เพื่อบังหน้าจอชั่วคราว (เวลาสอบยังคงเดินตามปกติ)</li>' +
+          '</ol>' +
+          '<h3>2. การตอบคำถามในกระดาษคำตอบด้านขวา</h3>' +
+          '<ul>' +
+            '<li>คลิกวงกลมตัวเลือก (1–5) ใน<strong>กระดาษคำตอบ</strong>ด้านขวา เมื่อเลือกแล้วปุ่ม <strong>"ข้อ n"</strong> จะเปลี่ยนเป็น<strong>สีเขียว</strong> แสดงว่าบันทึกคำตอบแล้ว</li>' +
+            '<li>สามารถเปลี่ยนตัวเลือกใหม่ได้ตลอดเวลาก่อนหมดเวลาสอบ แต่เมื่อเลือกคำตอบในข้อนั้นแล้ว <strong>ไม่สามารถยกเลิกให้กลับเป็นข้อว่างได้</strong> ตามเกณฑ์มาตรฐาน ศรว.</li>' +
+            '<li><strong>ดับเบิลคลิก</strong>ที่ปุ่ม <strong>"ข้อ n"</strong> ในกระดาษคำตอบด้านขวา เพื่อเลื่อนไปยังข้อสอบข้อนั้นทันที</li>' +
+          '</ul>' +
+          '<h3>3. การแจ้งเตือนเวลาสอบและระบบป้องกันการทุจริต</h3>' +
+          '<ul>' +
+            '<li>ระบบจะแจ้งเตือนเวลาคงเหลืออัตโนมัติเมื่อเหลือเวลา <strong>45 นาที</strong>, <strong>15 นาที</strong> และ <strong>2 นาทีสุดท้าย</strong> และส่งข้อสอบอัตโนมัติทันทีเมื่อเวลาถึง <strong>00:00:00</strong></li>' +
+            '<li><strong>มาตรการป้องกันการทุจริต:</strong> ห้ามสลับแท็บ ออกนอกหน้าต่าง ออกจากโหมดเต็มจอ กดปุ่มจับภาพหน้าจอ หรือคัดลอกเนื้อหาข้อสอบ หากสลับออกนอกหน้าจอเกิน <strong>3 ครั้ง</strong> ระบบจะบังคับส่งข้อสอบทันที และหากพยายามคัดลอกเนื้อหาข้อสอบจะถูกระงับหน้าจอครั้งละ 5 วินาที (ครบ 6 ครั้งจะถูกตัดสิทธิ์การสอบ)</li>' +
+          '</ul>' +
+          '<div style="margin-top:20px;text-align:center;">' +
+            '<button type="button" class="btn btn-primary btn-sm pb-anim-pop" id="cma-btn-return-to-paper">' + esc(CMA_I18N.th.rulesReturnBtn) + '</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
     return (
       '<div class="cma-rules-sheet">' +
-        '<h2>กฎระเบียบและคำแนะนำการสอบด้วยระบบคอมพิวเตอร์ (CMA EasyExam CBT Rules)</h2>' +
-        '<p style="margin:0 0 12px 0;color:#475569;font-size:0.9rem;">อ้างอิงตามคู่มือการสอบ ศูนย์ประเมินและรับรองความรู้ความสามารถในการประกอบวิชาชีพเวชกรรม (ศรว. / Official CMA rule.pdf)</p>' +
-        '<h3>1. การแสดงผลหน้าจอและแถบเครื่องมือด้านบน (Upper Toolbar Commands)</h3>' +
+        '<h2>Official CMA Computer-Based Testing (CBT) Rules &amp; Instructions</h2>' +
+        '<p style="margin:0 0 12px 0;color:#475569;font-size:0.9rem;">Standardized split-screen examination interface modeled on the Center for Medical Competency Assessment (CMA) CBT guidelines.</p>' +
+        '<h3>1. Upper Toolbar Controls</h3>' +
         '<ol>' +
-          '<li><strong>Zoom In / Zoom Out / Zoom Fit:</strong> ใช้ขยาย (สูงสุด 200%), ย่อ (ต่ำสุด 50%) หรือปรับขนาดกระดาษข้อสอบฝั่งซ้ายให้พอดีกับหน้าจอ</li>' +
-          '<li><strong>Arrow / Eraser (ลูกศรและยางลบ):</strong> โหมดลูกศรใช้สำหรับเลื่อนอ่านข้อสอบตามปกติ หากต้องการลบรอยขีดเขียนเฉพาะเส้น สามารถ<strong>ดับเบิลคลิก (Double-Click)</strong> ที่เส้นนั้นได้ทันที หรือคลิกปุ่ม <strong>Eraser</strong> เพื่อถูลบรอยปากกา/ไฮไลท์</li>' +
-          '<li><strong>Pen (ปากกาทดเลข/ขีดเขียน):</strong> เลือกขนาดหัวปากกาได้ตั้งแต่ระดับ <strong>1 ถึง 10</strong> และเลือกสีหมึกได้ <strong>4 สี</strong> (น้ำเงิน, แดง, เขียว, เหลือง) สำหรับขีดเขียนหรือทดบนตัวข้อสอบฝั่งซ้าย</li>' +
-          '<li><strong>Highlight (ปากกาเน้นข้อความ):</strong> เลือกสีไฮไลท์ได้ <strong>4 สี</strong> (น้ำเงิน, แดง, เขียว, เหลือง) เพื่อเน้นคำสำคัญในโจทย์ผู้ป่วย</li>' +
-          '<li><strong>Rule (ระเบียบการสอบ):</strong> คลิกเพื่อสลับเปิด/ปิดหน้าคำแนะนำและกฎการสอบนี้ โดยเมื่อกดปิดจะกลับไปยังตำแหน่งข้อสอบเดิมพร้อมรอยขีดเขียนทั้งหมด</li>' +
-          '<li><strong>Hide / Show (ซ่อนหน้าจอชั่วคราว):</strong> คลิกปุ่ม <strong>Hide</strong> เพื่อบังหน้าจอข้อสอบและกระดาษคำตอบทั้งหมดเพื่อความเป็นส่วนตัว (เวลาสอบยังคงเดินตามปกติ) และคลิก <strong>SHOW</strong> เพื่อกลับมาทำข้อสอบต่อ</li>' +
+          '<li><strong>Zoom In / Zoom Out / Zoom Fit:</strong> Scale the left-hand examination booklet between 50% and 200%, or reset directly to 100%.</li>' +
+          '<li><strong>Arrow &amp; Eraser:</strong> Use the Arrow cursor for normal scrolling. You may <strong>double-click</strong> any individual stroke to remove it, or select the <strong>Eraser</strong> to rub across annotations.</li>' +
+          '<li><strong>Pen &amp; Highlight:</strong> Select pen stroke sizes from <strong>Size 1 to Size 10</strong> and choose from <strong>4 ink/highlighter colors</strong> (Blue, Red, Green, Yellow) to annotate clinical stems on the exam paper.</li>' +
+          '<li><strong>Rule &amp; Hide:</strong> Toggle <strong>Rule</strong> anytime without losing your scroll position or annotations. Click <strong>Hide</strong> to privately conceal your screen (the exam timer continues running).</li>' +
         '</ol>' +
-        '<h3>2. การตอบคำถามในกระดาษคำตอบ (Right-Hand OMR Answer Sheet — กระดาษคำตอบ)</h3>' +
+        '<h3>2. Recording Answers on the Right-Hand OMR Answer Sheet</h3>' +
         '<ul>' +
-          '<li>คลิกเลือกวงกลมตัวเลือก (1–5) ในช่อง <strong>กระดาษคำตอบ</strong> ด้านขวา เมื่อเลือกแล้วช่องหมายเลข <strong>"ข้อ n"</strong> จะเปลี่ยนเป็น<strong>สีเขียว</strong> แสดงว่าบันทึกคำตอบแล้ว</li>' +
-          '<li>ผู้เข้าสอบสามารถ<strong>เปลี่ยนตัวเลือกใหม่ได้ไม่จำกัดจำนวนครั้ง</strong>ก่อนหมดเวลาสอบ แต่เมื่อเลือกคำตอบในข้อนั้นแล้ว <strong>จะไม่สามารถยกเลิกให้กลับเป็นข้อว่าง (Unselect to blank) ได้</strong> ตามเกณฑ์มาตรฐาน ศรว.</li>' +
-          '<li><strong>การข้ามไปยังข้อสอบอย่างรวดเร็ว:</strong> <strong>ดับเบิลคลิก (Double-Click)</strong> ที่ปุ่มหมายเลข <strong>"ข้อ n"</strong> ในกระดาษคำตอบฝั่งขวา ระบบจะเลื่อนกระดาษข้อสอบฝั่งซ้ายไปยัง <code>Item: n</code> ทันที</li>' +
-          '<li>คำตอบทุกข้อจะถูกบันทึกอัตโนมัติ (Auto-Save) ลงในระบบทันทีที่คลิก ส่วนรอยขีดเขียนด้วย Pen / Highlight ใช้สำหรับทดระหว่างสอบในเซสชันปัจจุบัน</li>' +
+          '<li>Click a numbered bubble (1–5) in the right-hand <strong>Answer Sheet</strong>. Once answered, the <strong>"Item n"</strong> button turns <strong>green</strong> and syncs automatically to the server.</li>' +
+          '<li>You may change your selected answer as many times as needed before time expires, but once an item is answered it <strong>cannot be cleared back to blank</strong> per official CMA rules.</li>' +
+          '<li><strong>Double-click</strong> any <strong>"Item n"</strong> button in the Answer Sheet to jump straight to that question on the exam paper.</li>' +
         '</ul>' +
-        '<h3>3. การแจ้งเตือนเวลาสอบและการส่งข้อสอบ (Time Warnings &amp; Auto-Submission)</h3>' +
+        '<h3>3. Time Warnings &amp; Anti-Fraud Proctoring System</h3>' +
         '<ul>' +
-          '<li>ระบบจะแสดงหน้าต่างแจ้งเตือนเวลาคงเหลืออัตโนมัติเมื่อเหลือเวลา <strong>45 นาที</strong>, <strong>15 นาที</strong> และ <strong>2 นาทีสุดท้าย</strong></li>' +
-          '<li>เมื่อเวลาที่เหลือนับถอยหลังถึง <strong>00:00:00</strong> ระบบจะรวบรวมคำตอบล่าสุดทั้งหมดและส่งข้อสอบเข้าสู่ระบบตรวจคะแนนโดยอัตโนมัติทันที</li>' +
-        '</ul>' +
-        '<h3>4. English Summary for International / English-Track Examinees</h3>' +
-        '<ul>' +
-          '<li><strong>Split-Screen Interface:</strong> Scroll and annotate clinical vignettes on the left sheet; record official answers in the right-hand OMR Answer Sheet (<code>กระดาษคำตอบ</code>).</li>' +
-          '<li><strong>OMR Navigation &amp; Selection:</strong> Answered rows highlight in green. You may change your selected choice anytime before time expires, but an answered item cannot be cleared back to blank. <strong>Double-click</strong> any <code>ข้อ n</code> pill to scroll straight to <code>Item: n</code>.</li>' +
-          '<li><strong>Laboratory Normal Ranges:</strong> Click <em>"The normal range of laboratory investigations (click here)."</em> at the top of the exam paper to jump directly to the clinical chemistry &amp; hematology reference tables.</li>' +
+          '<li>Automatic time alerts appear at <strong>45 minutes</strong>, <strong>15 minutes</strong>, and <strong>2 minutes</strong> remaining. When the countdown reaches <strong>00:00:00</strong>, your saved answers are submitted automatically.</li>' +
+          '<li><strong>Active Anti-Fraud Enforcement:</strong> Switching tabs/windows, exiting fullscreen, pressing PrintScreen, using developer tools, or copying exam content is strictly monitored. Exceeding <strong>3 off-screen warnings</strong> triggers immediate automatic submission, and restricted copy attempts enforce a 5-second lockout (the 6th attempt invalidates the exam).</li>' +
         '</ul>' +
         '<div style="margin-top:20px;text-align:center;">' +
-          '<button type="button" class="btn btn-primary btn-sm" id="cma-btn-return-to-paper">กลับสู่กระดาษข้อสอบ (Return to Exam Paper)</button>' +
+          '<button type="button" class="btn btn-primary btn-sm pb-anim-pop" id="cma-btn-return-to-paper">' + esc(CMA_I18N.en.rulesReturnBtn) + '</button>' +
         '</div>' +
       '</div>'
     );
@@ -142,76 +380,80 @@
       root.id = 'pb-cma-cbt-root';
       root.className = 'hidden';
       root.setAttribute('role', 'application');
-      root.setAttribute('aria-label', 'CMA Computer-Based Testing Workspace');
+      root.setAttribute('aria-label', tr('appAria'));
       document.body.appendChild(root);
     }
 
     var penOptsHtml = '';
     for (var sz = 1; sz <= 10; sz++) {
-      penOptsHtml += '<option value="' + sz + '"' + (sz === 3 ? ' selected' : '') + '>Size ' + sz + '</option>';
+      penOptsHtml += '<option value="' + sz + '"' + (sz === 3 ? ' selected' : '') + '>' + esc(tr('sizePrefix') + sz) + '</option>';
     }
     var penSwatchesHtml = COLORS.map(function (c) {
-      return '<button type="button" class="cma-color-swatch' + (c.hex === st.penColor ? ' is-selected' : '') + '" data-cma-pen-color="' + c.hex + '" style="background:' + c.hex + ';" aria-label="Pen color ' + c.label + '" title="Pen: ' + c.label + '"></button>';
+      var cName = c[st.lang] || c.en;
+      return '<button type="button" class="cma-color-swatch' + (c.hex === st.penColor ? ' is-selected' : '') + '" data-cma-color-key="' + c.key + '" data-cma-pen-color="' + c.hex + '" style="background:' + c.hex + ';" aria-label="' + esc(tr('penColorPrefix') + cName) + '" title="' + esc(tr('penColorPrefix') + cName) + '"></button>';
     }).join('');
     var hlSwatchesHtml = COLORS.map(function (c) {
-      return '<button type="button" class="cma-color-swatch' + (c.hex === st.hlColor ? ' is-selected' : '') + '" data-cma-hl-color="' + c.hex + '" style="background:' + c.hex + ';" aria-label="Highlight color ' + c.label + '" title="Highlight: ' + c.label + '"></button>';
+      var cName = c[st.lang] || c.en;
+      return '<button type="button" class="cma-color-swatch' + (c.hex === st.hlColor ? ' is-selected' : '') + '" data-cma-color-key="' + c.key + '" data-cma-hl-color="' + c.hex + '" style="background:' + c.hex + ';" aria-label="' + esc(tr('hlColorPrefix') + cName) + '" title="' + esc(tr('hlColorPrefix') + cName) + '"></button>';
     }).join('');
 
     root.innerHTML =
-      // Row 1: Top Header (div role="region" so global <header> remains unique)
-      '<div class="cma-top-header" role="region" aria-label="CMA Examinee Header">' +
+      // Row 1: Top Header
+      '<div class="cma-top-header" id="cma-top-header" role="region" aria-label="' + esc(tr('headerAria')) + '">' +
         '<div class="cma-brand-group">' +
-          '<img src="assets/logo.webp" alt="Pattanabhumi Biology" class="cma-brand-logo" onerror="this.style.display=\'none\'"/>' +
+          '<img src="assets/logo.webp" alt="Pattanabhumi Biology" class="cma-brand-logo" draggable="false" onerror="this.style.display=\'none\'"/>' +
           '<div style="min-width:0;">' +
-            '<div class="cma-brand-org">ศูนย์ประเมินและรับรองความรู้ความสามารถฯ (ศรว. / CMA CBT)</div>' +
-            '<div class="cma-brand-sub" id="cma-hdr-subject">รายวิชาสอบ</div>' +
+            '<div class="cma-brand-org" id="cma-hdr-org-title">' + esc(tr('orgTitle')) + '</div>' +
+            '<div class="cma-brand-sub" id="cma-hdr-subject">' + esc(tr('defaultSubject')) + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="cma-examinee-strip">' +
-          '<span>เลขประจำตัวสอบ: <strong id="cma-hdr-exam-id">-</strong></span>' +
-          '<span>ชื่อ–สกุล: <strong id="cma-hdr-student-name">-</strong></span>' +
-          '<span>เลขที่นั่งสอบ: <strong id="cma-hdr-seat-no">-</strong></span>' +
+          '<span><span id="cma-lbl-exam-id">' + esc(tr('examIdLabel')) + '</span> <strong id="cma-hdr-exam-id">-</strong></span>' +
+          '<span><span id="cma-lbl-student-name">' + esc(tr('fullNameLabel')) + '</span> <strong id="cma-hdr-student-name">-</strong></span>' +
+          '<span><span id="cma-lbl-seat-no">' + esc(tr('seatNoLabel')) + '</span> <strong id="cma-hdr-seat-no">-</strong></span>' +
         '</div>' +
         '<div class="cma-clock-cluster">' +
-          '<span class="cma-clock-pill" title="Server Sync Status">' +
+          '<span class="cma-sec-pill is-ok" id="cma-hdr-offscreen-pill">' + esc(tr('focusGuardFmt', { c: 0, m: 3 })) + '</span>' +
+          '<span class="cma-sec-pill is-ok" id="cma-hdr-copy-pill">' + esc(tr('copyGuardFmt', { c: 0, m: 5 })) + '</span>' +
+          '<span class="cma-clock-pill" id="cma-hdr-save-pill" title="' + esc(tr('syncStatusTip')) + '">' +
             '<span class="cma-save-dot" id="cma-hdr-save-dot"></span>' +
-            '<span id="cma-hdr-save-text">Auto-Save Ready</span>' +
+            '<span id="cma-hdr-save-text">' + esc(tr('saveReady')) + '</span>' +
           '</span>' +
-          '<span class="cma-clock-pill">เวลาปัจจุบัน: <strong id="cma-hdr-now-clock">--:--:--</strong></span>' +
-          '<span class="cma-clock-pill is-countdown" id="cma-hdr-rem-pill">เวลาที่เหลือ: <span id="cma-hdr-rem-clock">--:--:--</span></span>' +
+          '<span class="cma-clock-pill"><span id="cma-lbl-now-clock">' + esc(tr('nowClockLabel')) + '</span> <strong id="cma-hdr-now-clock">--:--:--</strong></span>' +
+          '<span class="cma-clock-pill is-countdown" id="cma-hdr-rem-pill"><span id="cma-lbl-rem-clock">' + esc(tr('remClockLabel')) + '</span> <span id="cma-hdr-rem-clock">--:--:--</span></span>' +
         '</div>' +
       '</div>' +
 
-      // Row 2: Official CMA Toolbar
-      '<div class="cma-toolbar" role="toolbar" aria-label="CMA Examination Tools">' +
+      // Row 2: Official CMA Toolbar (with complete vector icon micro-animations)
+      '<div class="cma-toolbar" id="cma-toolbar" role="toolbar" aria-label="' + esc(tr('toolbarAria')) + '">' +
         '<div class="cma-toolbar-left">' +
-          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-pop" id="cma-btn-zoom-in" aria-label="Zoom In" title="Zoom In (+)" data-tip="Zoom In">' + iconSvg('zoom-in') + '</button>' +
+          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-zoom" id="cma-btn-zoom-in" aria-label="Zoom In" title="Zoom In (+)" data-tip="Zoom In">' + iconSvg('zoom-in') + '</button>' +
           '<span class="cma-zoom-readout" id="cma-zoom-label">100%</span>' +
-          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-pop" id="cma-btn-zoom-out" aria-label="Zoom Out" title="Zoom Out (-)" data-tip="Zoom Out">' + iconSvg('zoom-out') + '</button>' +
-          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-pop" id="cma-btn-zoom-fit" aria-label="Zoom Fit (100%)" title="Zoom Fit (100%)" data-tip="Zoom Fit">' + iconSvg('zoom-fit') + '</button>' +
+          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-zoom" id="cma-btn-zoom-out" aria-label="Zoom Out" title="Zoom Out (-)" data-tip="Zoom Out">' + iconSvg('zoom-out') + '</button>' +
+          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-zoom" id="cma-btn-zoom-fit" aria-label="Zoom Fit (100%)" title="Zoom Fit (100%)" data-tip="Zoom Fit">' + iconSvg('zoom-fit') + '</button>' +
           '<span class="cma-tb-sep" aria-hidden="true"></span>' +
-          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn is-active" id="cma-btn-tool-arrow" aria-label="Arrow Cursor (Double-click stroke to delete)" title="Arrow (Scroll & Double-click stroke to erase)" data-tip="Arrow">' + iconSvg('tool-arrow') + '</button>' +
-          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-eraser" id="cma-btn-tool-eraser" aria-label="Eraser Tool" title="Eraser (Drag over strokes to erase)" data-tip="Eraser">' + iconSvg('tool-eraser') + '</button>' +
+          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-pop is-active" id="cma-btn-tool-arrow" aria-label="Arrow" title="Arrow" data-tip="Arrow">' + iconSvg('tool-arrow') + '</button>' +
+          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-eraser" id="cma-btn-tool-eraser" aria-label="Eraser" title="Eraser" data-tip="Eraser">' + iconSvg('tool-eraser') + '</button>' +
           '<span class="cma-tb-sep" aria-hidden="true"></span>' +
-          '<button type="button" class="cma-tool-btn pb-anim-wiggle" id="cma-btn-tool-pen" title="Pen Tool">' + iconSvg('edit') + '<span>Pen</span></button>' +
-          '<select class="cma-pen-size-select" id="cma-select-pen-size" data-no-enhance="1" aria-label="Pen stroke size">' + penOptsHtml + '</select>' +
+          '<button type="button" class="cma-tool-btn pb-anim-write" id="cma-btn-tool-pen" title="Pen Tool">' + iconSvg('edit') + '<span id="cma-lbl-pen">' + esc(tr('penLabel')) + '</span></button>' +
+          '<select class="cma-pen-size-select" id="cma-select-pen-size" data-no-enhance="1" aria-label="' + esc(tr('penSizeAria')) + '">' + penOptsHtml + '</select>' +
           '<div class="cma-swatch-group" role="group" aria-label="Pen colors">' + penSwatchesHtml + '</div>' +
           '<span class="cma-tb-sep" aria-hidden="true"></span>' +
-          '<button type="button" class="cma-tool-btn pb-anim-wiggle" id="cma-btn-tool-hl" title="Highlighter Tool">' + iconSvg('tool-highlight') + '<span>Highlight</span></button>' +
+          '<button type="button" class="cma-tool-btn pb-anim-write" id="cma-btn-tool-hl" title="Highlighter Tool">' + iconSvg('tool-highlight') + '<span id="cma-lbl-hl">' + esc(tr('hlLabel')) + '</span></button>' +
           '<div class="cma-swatch-group" role="group" aria-label="Highlighter colors">' + hlSwatchesHtml + '</div>' +
           '<span class="cma-tb-sep" aria-hidden="true"></span>' +
-          '<button type="button" class="cma-tool-btn" id="cma-btn-rule" title="View Official Exam Rules">' + iconSvg('tool-ruler') + '<span>Rule</span></button>' +
-          '<button type="button" class="cma-tool-btn" id="cma-btn-hide" title="Hide Screen Privately">' + iconSvg('preview') + '<span id="cma-lbl-hide">Hide</span></button>' +
+          '<button type="button" class="cma-tool-btn pb-anim-pop" id="cma-btn-rule" title="Rule">' + iconSvg('tool-ruler') + '<span id="cma-lbl-rule">' + esc(tr('ruleLabel')) + '</span></button>' +
+          '<button type="button" class="cma-tool-btn pb-anim-blink" id="cma-btn-hide" title="Hide">' + iconSvg('preview') + '<span id="cma-lbl-hide">' + esc(tr('hideLabel')) + '</span></button>' +
         '</div>' +
         '<div class="cma-toolbar-right">' +
-          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-shake" id="cma-btn-clear-notes" aria-label="Clear All Annotations" title="Clear All Notes" data-tip="Clear Notes">' + iconSvg('delete') + '</button>' +
-          '<button type="button" class="cma-tool-btn cma-mobile-omr-btn" id="cma-btn-mobile-omr" title="Open OMR Answer Sheet">' +
+          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-shake" id="cma-btn-clear-notes" aria-label="Clear Notes" title="Clear Notes" data-tip="Clear Notes">' + iconSvg('delete') + '</button>' +
+          '<button type="button" class="cma-tool-btn cma-mobile-omr-btn pb-anim-pop" id="cma-btn-mobile-omr" title="Open OMR Answer Sheet">' +
             iconSvg('questions') + '<span id="cma-lbl-mobile-omr">OMR 0/0</span>' +
           '</button>' +
-          '<button type="button" class="cma-tool-btn cma-submit-btn pb-anim-lift" id="cma-btn-submit" title="Submit Examination">' +
-            iconSvg('submit-exam') + '<span>Submit</span>' +
+          '<button type="button" class="cma-tool-btn cma-submit-btn pb-anim-launch" id="cma-btn-submit" title="Submit">' +
+            iconSvg('submit-exam') + '<span id="cma-lbl-submit">' + esc(tr('submitLabel')) + '</span>' +
           '</button>' +
-          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn" id="cma-btn-exit" aria-label="Exit Examination" title="Exit" data-tip="Exit">' + iconSvg('logout') + '</button>' +
+          '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-logout" id="cma-btn-exit" aria-label="Exit" title="Exit" data-tip="Exit">' + iconSvg('logout') + '</button>' +
         '</div>' +
       '</div>' +
 
@@ -224,29 +466,29 @@
               '<svg class="cma-annotation-svg is-arrow" id="cma-annotation-svg" xmlns="http://www.w3.org/2000/svg"></svg>' +
             '</div>' +
           '</div>' +
-          '<div class="hidden" id="cma-rules-container">' + getOfficialRulesHtml() + '</div>' +
+          '<div class="hidden" id="cma-rules-container">' + getOfficialRulesHtml(st.lang) + '</div>' +
         '</div>' +
 
         '<div class="cma-omr-backdrop" id="cma-omr-backdrop"></div>' +
-        '<aside class="cma-right-omr" id="cma-right-omr" aria-label="กระดาษคำตอบ OMR Answer Sheet">' +
+        '<aside class="cma-right-omr" id="cma-right-omr" aria-label="' + esc(tr('omrAria')) + '">' +
           '<div class="cma-omr-header">' +
             '<div class="cma-omr-title-row">' +
-              '<span class="cma-omr-title">กระดาษคำตอบ</span>' +
+              '<span class="cma-omr-title" id="cma-omr-title">' + esc(tr('omrTitle')) + '</span>' +
               '<span class="cma-omr-progress-pill" id="cma-omr-progress-pill">0 / 0</span>' +
             '</div>' +
-            '<div class="cma-omr-hint">ดับเบิลคลิก "ข้อ n" เพื่อไปยังข้อสอบ • คลิกวงกลมเพื่อตอบ</div>' +
+            '<div class="cma-omr-hint" id="cma-omr-hint">' + esc(tr('omrHint')) + '</div>' +
           '</div>' +
           '<div class="cma-omr-col-head" id="cma-omr-col-head"></div>' +
           '<div class="cma-omr-rows-scroll" id="cma-omr-rows"></div>' +
         '</aside>' +
 
         // Privacy Curtain (Hide / Show)
-        '<div class="cma-privacy-curtain hidden" id="cma-privacy-curtain" role="dialog" aria-label="Screen Hidden">' +
-          '<div style="max-width:440px;">' +
+        '<div class="cma-privacy-curtain hidden" id="cma-privacy-curtain" role="dialog" aria-label="' + esc(tr('curtainAria')) + '">' +
+          '<div style="max-width:460px;">' +
             '<div style="margin-bottom:12px;">' + iconSvg('eye-off') + '</div>' +
-            '<h2 style="margin:0 0 8px 0;font-size:1.35rem;">ซ่อนหน้าจอข้อสอบชั่วคราว (Screen Hidden)</h2>' +
-            '<p style="margin:0 0 18px 0;color:#cbd5e1;font-size:0.92rem;line-height:1.55;">ระบบซ่อนกระดาษข้อสอบและกระดาษคำตอบเพื่อความเป็นส่วนตัว เวลาสอบยังคงนับถอยหลังตามปกติ คลิกปุ่ม <strong>SHOW</strong> ด้านบนหรือปุ่มด้านล่างเพื่อทำข้อสอบต่อ</p>' +
-            '<button type="button" class="btn btn-primary" id="cma-btn-curtain-show">SHOW — กลับสู่หน้าข้อสอบ</button>' +
+            '<h2 id="cma-curtain-title" style="margin:0 0 8px 0;font-size:1.35rem;">' + esc(tr('curtainTitle')) + '</h2>' +
+            '<p id="cma-curtain-desc" style="margin:0 0 18px 0;color:#cbd5e1;font-size:0.92rem;line-height:1.6;">' + tr('curtainDesc') + '</p>' +
+            '<button type="button" class="btn btn-primary pb-anim-blink" id="cma-btn-curtain-show">' + esc(tr('curtainBtn')) + '</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -265,6 +507,149 @@
     return root;
   }
 
+  function applyStaticLanguageToChrome() {
+    var root = st.rootEl;
+    if (!root) return;
+    root.setAttribute('lang', st.lang);
+    root.setAttribute('aria-label', tr('appAria'));
+
+    var setTxt = function (id, val) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+    var setBtnMeta = function (id, titleTxt, shortTip) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      if (titleTxt) {
+        el.title = titleTxt;
+        el.setAttribute('aria-label', titleTxt);
+      }
+      if (shortTip) el.setAttribute('data-tip', shortTip);
+    };
+
+    var topHdr = document.getElementById('cma-top-header');
+    if (topHdr) topHdr.setAttribute('aria-label', tr('headerAria'));
+    setTxt('cma-hdr-org-title', tr('orgTitle'));
+    setTxt('cma-lbl-exam-id', tr('examIdLabel'));
+    setTxt('cma-lbl-student-name', tr('fullNameLabel'));
+    setTxt('cma-lbl-seat-no', tr('seatNoLabel'));
+    setTxt('cma-lbl-now-clock', tr('nowClockLabel'));
+    setTxt('cma-lbl-rem-clock', tr('remClockLabel'));
+
+    var savePill = document.getElementById('cma-hdr-save-pill');
+    if (savePill) savePill.title = tr('syncStatusTip');
+
+    var tb = document.getElementById('cma-toolbar');
+    if (tb) tb.setAttribute('aria-label', tr('toolbarAria'));
+    setBtnMeta('cma-btn-zoom-in', tr('zoomInTip'), tr('zoomInTip'));
+    setBtnMeta('cma-btn-zoom-out', tr('zoomOutTip'), tr('zoomOutTip'));
+    setBtnMeta('cma-btn-zoom-fit', tr('zoomFitTip'), tr('zoomFitTip'));
+    setBtnMeta('cma-btn-tool-arrow', tr('arrowTip'), tr('arrowShortTip'));
+    setBtnMeta('cma-btn-tool-eraser', tr('eraserTip'), tr('eraserShortTip'));
+
+    setTxt('cma-lbl-pen', tr('penLabel'));
+    var penBtn = document.getElementById('cma-btn-tool-pen');
+    if (penBtn) penBtn.title = tr('penTip');
+
+    var sizeSel = document.getElementById('cma-select-pen-size');
+    if (sizeSel) {
+      sizeSel.setAttribute('aria-label', tr('penSizeAria'));
+      var curVal = sizeSel.value || String(st.penSize || 3);
+      for (var i = 0; i < sizeSel.options.length; i++) {
+        var opt = sizeSel.options[i];
+        opt.textContent = tr('sizePrefix') + opt.value;
+      }
+      sizeSel.value = curVal;
+    }
+
+    var colorByKey = {};
+    COLORS.forEach(function (c) { colorByKey[c.key] = c; });
+    var penSws = root.querySelectorAll('[data-cma-pen-color]');
+    for (var ps = 0; ps < penSws.length; ps++) {
+      var pc = colorByKey[penSws[ps].getAttribute('data-cma-color-key')] || COLORS[0];
+      var pLbl = tr('penColorPrefix') + (pc[st.lang] || pc.en);
+      penSws[ps].title = pLbl;
+      penSws[ps].setAttribute('aria-label', pLbl);
+    }
+    var hlSws = root.querySelectorAll('[data-cma-hl-color]');
+    for (var hs = 0; hs < hlSws.length; hs++) {
+      var hc = colorByKey[hlSws[hs].getAttribute('data-cma-color-key')] || COLORS[0];
+      var hLbl = tr('hlColorPrefix') + (hc[st.lang] || hc.en);
+      hlSws[hs].title = hLbl;
+      hlSws[hs].setAttribute('aria-label', hLbl);
+    }
+
+    setTxt('cma-lbl-hl', tr('hlLabel'));
+    var hlBtn = document.getElementById('cma-btn-tool-hl');
+    if (hlBtn) hlBtn.title = tr('hlTip');
+
+    setTxt('cma-lbl-rule', tr('ruleLabel'));
+    var ruleBtn = document.getElementById('cma-btn-rule');
+    if (ruleBtn) ruleBtn.title = tr('ruleTip');
+
+    var hideBtn = document.getElementById('cma-btn-hide');
+    if (hideBtn) hideBtn.title = tr('hideTip');
+    setTxt('cma-lbl-hide', st.isPrivacyHidden ? tr('showLabel') : tr('hideLabel'));
+
+    setBtnMeta('cma-btn-clear-notes', tr('clearNotesTip'), tr('clearNotesShort'));
+    var mobOmr = document.getElementById('cma-btn-mobile-omr');
+    if (mobOmr) mobOmr.title = tr('mobileOmrTip');
+
+    setTxt('cma-lbl-submit', tr('submitLabel'));
+    var subBtn = document.getElementById('cma-btn-submit');
+    if (subBtn) subBtn.title = tr('submitTip');
+    setBtnMeta('cma-btn-exit', tr('exitTip'), tr('exitShort'));
+
+    var rulesBox = document.getElementById('cma-rules-container');
+    if (rulesBox) rulesBox.innerHTML = getOfficialRulesHtml(st.lang);
+
+    var omrAside = document.getElementById('cma-right-omr');
+    if (omrAside) omrAside.setAttribute('aria-label', tr('omrAria'));
+    setTxt('cma-omr-title', tr('omrTitle'));
+    setTxt('cma-omr-hint', tr('omrHint'));
+
+    var curtain = document.getElementById('cma-privacy-curtain');
+    if (curtain) curtain.setAttribute('aria-label', tr('curtainAria'));
+    setTxt('cma-curtain-title', tr('curtainTitle'));
+    var cDesc = document.getElementById('cma-curtain-desc');
+    if (cDesc) cDesc.innerHTML = tr('curtainDesc');
+    setTxt('cma-btn-curtain-show', tr('curtainBtn'));
+  }
+
+  function syncSecurityPills() {
+    var offEl = document.getElementById('cma-hdr-offscreen-pill');
+    var copyEl = document.getElementById('cma-hdr-copy-pill');
+    if (!offEl && !copyEl) return;
+
+    var sec = (global.PBExamIntegrityGuard && typeof global.PBExamIntegrityGuard.getSecuritySnapshot === 'function')
+      ? global.PBExamIntegrityGuard.getSecuritySnapshot()
+      : null;
+
+    if (offEl) {
+      if (!sec || !sec.proctoringActive) {
+        offEl.className = 'cma-sec-pill is-ok';
+        offEl.textContent = tr('focusGuardReady');
+      } else {
+        var oc = Number(sec.offScreenCount) || 0;
+        var om = Number(sec.maxOffScreenWarnings) || 3;
+        offEl.className = 'cma-sec-pill ' + (oc >= om ? 'is-danger' : (oc > 0 ? 'is-warn' : 'is-ok'));
+        offEl.textContent = tr('focusGuardFmt', { c: oc, m: om });
+      }
+    }
+
+    if (copyEl) {
+      if (!sec || !sec.copyPolicyEnabled) {
+        copyEl.className = 'cma-sec-pill is-ok';
+        copyEl.textContent = tr('copyGuardFree');
+      } else {
+        var wc = Number(sec.warningCount) || 0;
+        var wm = Number(sec.maxCopyWarnings) || 5;
+        copyEl.className = 'cma-sec-pill ' + (wc >= wm ? 'is-danger' : (wc > 0 ? 'is-warn' : 'is-ok'));
+        copyEl.textContent = tr('copyGuardFmt', { c: wc, m: wm });
+      }
+    }
+  }
+
   function openCmaDialog(opts) {
     var bd = document.getElementById('cma-dialog-backdrop');
     var ttl = document.getElementById('cma-dialog-title');
@@ -279,7 +664,7 @@
       var cancelBtn = document.createElement('button');
       cancelBtn.type = 'button';
       cancelBtn.className = 'btn btn-outline btn-sm';
-      cancelBtn.textContent = opts.cancelText || 'Cancel';
+      cancelBtn.textContent = opts.cancelText || tr('dialogCancel');
       cancelBtn.addEventListener('click', function () {
         bd.classList.add('hidden');
       });
@@ -289,7 +674,7 @@
     var okBtn = document.createElement('button');
     okBtn.type = 'button';
     okBtn.className = 'btn ' + (opts.confirmClass || 'btn-primary') + ' btn-sm';
-    okBtn.textContent = opts.confirmText || 'OK';
+    okBtn.textContent = opts.confirmText || tr('dialogOk');
     okBtn.addEventListener('click', function () {
       bd.classList.add('hidden');
       if (typeof opts.onConfirm === 'function') opts.onConfirm();
@@ -325,7 +710,7 @@
     var hideLbl = document.getElementById('cma-lbl-hide');
     var curtain = document.getElementById('cma-privacy-curtain');
     if (hideBtn) hideBtn.classList.toggle('is-hide-active', st.isPrivacyHidden);
-    if (hideLbl) hideLbl.textContent = st.isPrivacyHidden ? 'SHOW' : 'Hide';
+    if (hideLbl) hideLbl.textContent = st.isPrivacyHidden ? tr('showLabel') : tr('hideLabel');
     if (curtain) curtain.classList.toggle('hidden', !st.isPrivacyHidden);
   }
 
@@ -473,6 +858,11 @@
     return '';
   }
 
+  function cleanExamSubjectTitle(rawTitle, isPreview) {
+    var base = String(rawTitle || '').replace(/\s*\(Admin Preview\)\s*$/i, '').trim() || tr('defaultSubject');
+    return isPreview ? (base + tr('adminPreviewSuffix')) : base;
+  }
+
   function renderPaperQuestions() {
     var snap = st.autosaveEngine ? st.autosaveEngine.getSnapshot() : null;
     var host = document.getElementById('cma-paper-content');
@@ -481,12 +871,12 @@
 
     sheet.className = 'cma-paper-sheet is-tpl-' + (st.paperTemplate || 'cma');
     var items = Array.isArray(snap.items) ? snap.items : [];
-    var examTitle = (snap.exam && snap.exam.title) || 'Medical Licensing Examination';
+    var rawExamTitle = String((snap.exam && snap.exam.title) || '').replace(/\s*\(Admin Preview\)\s*$/i, '').trim() || tr('defaultSubject');
 
     var headerHtml =
-      '<div class="cma-paper-doc-title">' + esc(examTitle) + ' (' + items.length + ' items)</div>' +
+      '<div class="cma-paper-doc-title">' + esc(rawExamTitle) + ' (' + esc(tr('itemsCountFmt', { n: items.length })) + ')</div>' +
       (st.includeLabTable
-        ? '<div class="cma-paper-lab-link-row">The normal range of laboratory investigations (<button type="button" class="cma-paper-lab-link" id="cma-btn-jump-lab">click here</button>).</div>'
+        ? '<div class="cma-paper-lab-link-row">' + esc(tr('labJumpLead')) + '<button type="button" class="cma-paper-lab-link" id="cma-btn-jump-lab">' + esc(tr('labJumpBtn')) + '</button>' + esc(tr('labJumpTrail')) + '</div>'
         : '');
 
     var seenStim = {};
@@ -498,7 +888,7 @@
         seenStim[q.stimulus.stimulusId] = true;
         var sHtml = renderRichHtmlSafe(q.stimulus.contentRichText);
         var sImg = q.stimulus.imageFileId && st.fileUrlMap[q.stimulus.imageFileId]
-          ? '<img class="cma-item-img" src="' + esc(st.fileUrlMap[q.stimulus.imageFileId]) + '" alt="Stimulus" referrerpolicy="no-referrer"/>'
+          ? '<img class="cma-item-img" draggable="false" src="' + esc(st.fileUrlMap[q.stimulus.imageFileId]) + '" alt="Stimulus" referrerpolicy="no-referrer"/>'
           : '';
         if (sHtml || sImg) {
           stimBlock =
@@ -517,7 +907,7 @@
       }
       var imgsHtml = imgIds.map(function (fid) {
         var url = st.fileUrlMap[fid];
-        return url ? '<img class="cma-item-img" src="' + esc(url) + '" alt="Diagram" referrerpolicy="no-referrer"/>' : '';
+        return url ? '<img class="cma-item-img" draggable="false" src="' + esc(url) + '" alt="Diagram" referrerpolicy="no-referrer"/>' : '';
       }).join('');
 
       var opts = Array.isArray(q.options) ? q.options : [];
@@ -530,7 +920,7 @@
             ? (global.PBExamPdfExport.renderRichDocToHtml(o.contentRichText, st.fileUrlMap, true) || esc(o.plainText || ''))
             : esc(o.plainText || '');
           var oImg = o.imageFileId && st.fileUrlMap[o.imageFileId]
-            ? '<div><img class="cma-item-img" style="max-height:140px;margin:4px 0;" src="' + esc(st.fileUrlMap[o.imageFileId]) + '" alt="" referrerpolicy="no-referrer"/></div>'
+            ? '<div><img class="cma-item-img" draggable="false" style="max-height:140px;margin:4px 0;" src="' + esc(st.fileUrlMap[o.imageFileId]) + '" alt="" referrerpolicy="no-referrer"/></div>'
             : '';
           return (
             '<li class="cma-item-choice-li">' +
@@ -544,17 +934,17 @@
         var curVal = (locR.responsePayload && (locR.responsePayload.numericText || locR.responsePayload.textResponse)) || '';
         choicesHtml =
           '<div style="margin-top:8px;">' +
-            '<input type="text" class="form-input cma-inline-text-ans" data-attempt-item-id="' + esc(it.attemptItemId) + '" data-q-type="' + esc(qType) + '" value="' + esc(curVal) + '" placeholder="พิมพ์คำตอบที่นี่ (Type answer here)..." style="max-width:340px;" />' +
+            '<input type="text" class="form-input cma-inline-text-ans" data-attempt-item-id="' + esc(it.attemptItemId) + '" data-q-type="' + esc(qType) + '" value="' + esc(curVal) + '" placeholder="' + esc(tr('inlinePlaceholder')) + '" style="max-width:340px;" />' +
           '</div>';
       }
 
       var itemLabel = st.paperTemplate === 'cma'
-        ? ('Item: ' + String(qNum).padStart(3, '0'))
+        ? (tr('itemPrefix') + String(qNum).padStart(3, '0'))
         : (qNum + '.');
 
       return (
         stimBlock +
-        '<article class="cma-item-block" id="cma-item-row-' + qNum + '" data-q-num="' + qNum + '">' +
+        '<article class="cma-item-block" id="cma-item-row-' + qNum + '" data-q-num="' + qNum + '" data-attempt-item-id="' + esc(it.attemptItemId || '') + '" data-question-id="' + esc(it.questionId || '') + '">' +
           '<div class="cma-item-grid">' +
             '<div class="cma-item-num-col">' + esc(itemLabel) + '</div>' +
             '<div class="cma-item-stem-col">' + stemHtml + imgsHtml + choicesHtml + '</div>' +
@@ -568,10 +958,10 @@
       labAppendixHtml =
         '<div id="cma-lab-reference-anchor" class="cma-lab-appendix-section">' +
           '<div class="cma-lab-back-bar">' +
-            '<strong>Normal Range of Laboratory Investigations (ตารางค่าปกติทางห้องปฏิบัติการ)</strong>' +
-            '<button type="button" class="btn btn-outline btn-sm cma-lab-back-btn" id="cma-btn-back-from-lab">&uarr; กลับไปยังข้อสอบ (Back to Questions)</button>' +
+            '<strong>' + esc(tr('labBackTitle')) + '</strong>' +
+            '<button type="button" class="btn btn-outline btn-sm cma-lab-back-btn pb-anim-float-up" id="cma-btn-back-from-lab">' + esc(tr('labBackBtn')) + '</button>' +
           '</div>' +
-          global.PBExamPdfExport.buildCmaLabReferenceInnerHtml() +
+          global.PBExamPdfExport.buildCmaLabReferenceInnerHtml(st.lang) +
         '</div>';
     }
 
@@ -608,6 +998,7 @@
     for (var ti = 0; ti < textInps.length; ti++) {
       (function (inp) {
         inp.addEventListener('input', function () {
+          if (isIntegrityBlockedNow()) return;
           var itemId = inp.getAttribute('data-attempt-item-id');
           var qt = inp.getAttribute('data-q-type');
           var payload = qt === 'NUMERIC_RESPONSE' ? { numericText: inp.value } : { textResponse: inp.value };
@@ -637,16 +1028,17 @@
       var len = (it.question && Array.isArray(it.question.options)) ? it.question.options.length : 0;
       if (len > maxCols) maxCols = Math.min(6, len);
     });
-    if (maxCols < 5) maxCols = 5; // Official CMA standard shows 1..5 columns
+    if (maxCols < 5) maxCols = 5;
     st.maxChoices = maxCols;
     rightAside.style.setProperty('--cma-omr-cols', String(maxCols));
 
-    var colNumsHtml = '<span>ข้อ</span>';
+    var colNumsHtml = '<span>' + esc(tr('omrColItem')) + '</span>';
     for (var c = 1; c <= maxCols; c++) {
       colNumsHtml += '<span>' + c + '</span>';
     }
     headEl.innerHTML = colNumsHtml;
 
+    var blocked = isIntegrityBlockedNow();
     var answeredCount = 0;
     rowsEl.innerHTML = items.map(function (it, idx) {
       var qNum = it.displayNumber || (idx + 1);
@@ -665,7 +1057,7 @@
           var isSel = selectedOptId && opt.optionId === selectedOptId;
           bubbles +=
             '<div class="cma-omr-bubble-cell">' +
-              '<button type="button" class="cma-omr-bubble' + (isSel ? ' is-selected' : '') + '" data-omr-item-id="' + esc(it.attemptItemId) + '" data-omr-opt-id="' + esc(opt.optionId) + '" aria-label="Item ' + qNum + ' choice ' + (b + 1) + '" aria-pressed="' + (isSel ? 'true' : 'false') + '">' + (b + 1) + '</button>' +
+              '<button type="button" class="cma-omr-bubble' + (isSel ? ' is-selected' : '') + '"' + (blocked ? ' disabled' : '') + ' data-omr-item-id="' + esc(it.attemptItemId) + '" data-omr-opt-id="' + esc(opt.optionId) + '" aria-label="' + esc(tr('omrBubbleAriaFmt', { q: qNum, c: b + 1 })) + '" aria-pressed="' + (isSel ? 'true' : 'false') + '">' + (b + 1) + '</button>' +
             '</div>';
         } else {
           bubbles += '<div class="cma-omr-bubble-cell"><span style="color:#cbd5e1;font-size:10px;">-</span></div>';
@@ -674,7 +1066,7 @@
 
       return (
         '<div class="cma-omr-row">' +
-          '<button type="button" class="cma-omr-qbtn' + (isAns ? ' is-answered' : '') + '" data-omr-jump-q="' + qNum + '" title="Double-click to jump to Item ' + qNum + '">ข้อ ' + qNum + '</button>' +
+          '<button type="button" class="cma-omr-qbtn' + (isAns ? ' is-answered' : '') + '"' + (blocked ? ' disabled' : '') + ' data-omr-jump-q="' + qNum + '" title="' + esc(tr('omrJumpTipFmt', { n: qNum })) + '">' + esc(tr('omrRowFmt', { n: qNum })) + '</button>' +
           bubbles +
         '</div>'
       );
@@ -683,7 +1075,7 @@
     var progPill = document.getElementById('cma-omr-progress-pill');
     if (progPill) progPill.textContent = answeredCount + ' / ' + items.length;
     var mobLbl = document.getElementById('cma-lbl-mobile-omr');
-    if (mobLbl) mobLbl.textContent = 'OMR ' + answeredCount + '/' + items.length;
+    if (mobLbl) mobLbl.textContent = tr('mobileOmrFmt', { a: answeredCount, t: items.length });
   }
 
   function checkTimeWarnings(remSec) {
@@ -694,9 +1086,9 @@
     var attemptId = snap.attempt.attemptId || 'preview';
 
     var thresholds = [
-      { min: 45, sec: 45 * 60, label: 'เหลือเวลาทำข้อสอบอีก 45 นาที (45 Minutes Remaining)' },
-      { min: 15, sec: 15 * 60, label: 'เหลือเวลาทำข้อสอบอีก 15 นาที (15 Minutes Remaining)' },
-      { min: 2, sec: 2 * 60, label: 'เหลือเวลาทำข้อสอบอีก 2 นาทีสุดท้าย กรุณาตรวจสอบกระดาษคำตอบ (Final 2 Minutes!)' }
+      { min: 45, sec: 45 * 60, label: tr('warn45') },
+      { min: 15, sec: 15 * 60, label: tr('warn15') },
+      { min: 2, sec: 2 * 60, label: tr('warn2') }
     ];
 
     thresholds.forEach(function (th) {
@@ -710,16 +1102,16 @@
         if (global.PBNotify && typeof global.PBNotify.toast === 'function') {
           global.PBNotify.toast({
             type: 'warning',
-            title: 'แจ้งเตือนเวลาสอบ (CMA Time Alert)',
+            title: tr('warnToastTitle'),
             desc: th.label,
             duration: 6500
           });
         }
         openCmaDialog({
-          title: 'แจ้งเตือนเวลาสอบ (CMA Time Warning)',
+          title: tr('warnDialogTitle'),
           message: th.label,
           cancelText: false,
-          confirmText: 'รับทราบ (Continue Exam)'
+          confirmText: tr('warnConfirm')
         });
       }
     });
@@ -728,6 +1120,8 @@
   function syncHeaderAndClocks() {
     var nowEl = document.getElementById('cma-hdr-now-clock');
     if (nowEl) nowEl.textContent = formatBangkokNowHms();
+
+    syncSecurityPills();
 
     var snap = st.autosaveEngine ? st.autosaveEngine.getSnapshot() : null;
     if (!snap || !snap.attempt) return;
@@ -747,12 +1141,12 @@
       dot.className = 'cma-save-dot';
       if (snap.saveState === 'SAVING' || snap.saveState === 'UNSAVED_CHANGES') {
         dot.classList.add('is-saving');
-        stxt.textContent = 'Saving...';
+        stxt.textContent = tr('saveSaving');
       } else if (snap.saveState === 'SAVE_FAILED' || snap.saveState === 'LEASE_CONFLICT') {
         dot.classList.add('is-error');
-        stxt.textContent = 'Draft Saved Locally';
+        stxt.textContent = tr('saveLocal');
       } else {
-        stxt.textContent = snap.attempt._isAdminPreview ? 'Admin Preview' : 'Saved';
+        stxt.textContent = snap.attempt._isAdminPreview ? tr('savePreview') : tr('saveSaved');
       }
     }
 
@@ -774,6 +1168,26 @@
   function bindRootEventsOnce(root) {
     if (root.getAttribute('data-cma-bound') === '1') return;
     root.setAttribute('data-cma-bound', '1');
+
+    // Anti-Fraud Proctoring: bind copy, cut, contextmenu & dragstart directly to PBExamIntegrityGuard
+    root.addEventListener('copy', function (ev) {
+      if (global.PBExamIntegrityGuard && typeof global.PBExamIntegrityGuard.handleWorkspaceClipboardEvent === 'function') {
+        global.PBExamIntegrityGuard.handleWorkspaceClipboardEvent(ev);
+      }
+    });
+    root.addEventListener('cut', function (ev) {
+      if (global.PBExamIntegrityGuard && typeof global.PBExamIntegrityGuard.handleWorkspaceClipboardEvent === 'function') {
+        global.PBExamIntegrityGuard.handleWorkspaceClipboardEvent(ev);
+      }
+    });
+    root.addEventListener('contextmenu', function (ev) {
+      if (global.PBExamIntegrityGuard && typeof global.PBExamIntegrityGuard.onWorkspaceContextMenu === 'function') {
+        global.PBExamIntegrityGuard.onWorkspaceContextMenu(ev);
+      }
+    });
+    root.addEventListener('dragstart', function (ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    });
 
     document.getElementById('cma-btn-zoom-in').addEventListener('click', function () { applyZoom(st.zoom + 0.15); });
     document.getElementById('cma-btn-zoom-out').addEventListener('click', function () { applyZoom(st.zoom - 0.15); });
@@ -826,7 +1240,7 @@
         syncToolButtonsUi();
         return;
       }
-      if (e.target.id === 'cma-btn-return-to-paper') {
+      if (e.target.id === 'cma-btn-return-to-paper' || (e.target.closest && e.target.closest('#cma-btn-return-to-paper'))) {
         toggleRulePanel(false);
       }
     });
@@ -847,13 +1261,14 @@
 
     document.getElementById('cma-btn-clear-notes').addEventListener('click', function () {
       if (st.strokes.length === 0) {
-        if (global.PBNotify) global.PBNotify.toast({ type: 'info', title: 'No Annotations', desc: 'There are no pen or highlighter strokes on the exam paper.' });
+        if (global.PBNotify) global.PBNotify.toast({ type: 'info', title: tr('noNotesTitle'), desc: tr('noNotesDesc') });
         return;
       }
       openCmaDialog({
-        title: 'ล้างรอยขีดเขียนทั้งหมด (Clear All Notes?)',
-        message: 'ต้องการลบรอยปากกาและไฮไลท์ทั้งหมดบนกระดาษข้อสอบหรือไม่? (คำตอบที่เลือกในกระดาษคำตอบฝั่งขวาจะยังคงอยู่ครบถ้วน)',
-        confirmText: 'Clear All Notes',
+        title: tr('clearTitle'),
+        message: tr('clearDesc'),
+        cancelText: tr('dialogCancel'),
+        confirmText: tr('clearConfirm'),
         confirmClass: 'btn-danger',
         onConfirm: function () {
           st.strokes = [];
@@ -879,12 +1294,12 @@
     // OMR Bubble Selection (Cannot unselect back to blank per CMA rule.pdf) & Double-Click Jump
     var rowsEl = document.getElementById('cma-omr-rows');
     rowsEl.addEventListener('click', function (e) {
+      if (isIntegrityBlockedNow()) return;
       var bubble = e.target.closest('.cma-omr-bubble');
       if (bubble) {
         var attemptItemId = bubble.getAttribute('data-omr-item-id');
         var optId = bubble.getAttribute('data-omr-opt-id');
         if (!attemptItemId || !optId || !st.autosaveEngine) return;
-        // Official CMA rule: clicking already-selected bubble keeps it selected (cannot clear to blank)
         if (bubble.classList.contains('is-selected')) return;
         st.autosaveEngine.queueResponseChange(attemptItemId, { selectedOptionId: optId }, false);
         try {
@@ -902,6 +1317,7 @@
     });
 
     rowsEl.addEventListener('dblclick', function (e) {
+      if (isIntegrityBlockedNow()) return;
       var qBtn = e.target.closest('[data-omr-jump-q]');
       if (!qBtn) return;
       var qNum = Number(qBtn.getAttribute('data-omr-jump-q'));
@@ -913,6 +1329,7 @@
     // SVG Pointer Drawing & Erasing
     var svg = document.getElementById('cma-annotation-svg');
     svg.addEventListener('pointerdown', function (e) {
+      if (isIntegrityBlockedNow()) return;
       if (st.tool === 'pen' || st.tool === 'highlight') {
         e.preventDefault();
         if (svg.setPointerCapture) {
@@ -955,6 +1372,7 @@
 
     // Double-click any stroke in Arrow mode to delete it (official CMA rule.pdf feature)
     svg.addEventListener('dblclick', function (e) {
+      if (isIntegrityBlockedNow()) return;
       var pathEl = e.target.closest('path[data-stroke-id]');
       if (!pathEl) return;
       var sid = pathEl.getAttribute('data-stroke-id');
@@ -964,6 +1382,7 @@
 
     // Submit Exam Confirmation
     document.getElementById('cma-btn-submit').addEventListener('click', function () {
+      if (isIntegrityBlockedNow()) return;
       var snap = st.autosaveEngine ? st.autosaveEngine.getSnapshot() : null;
       if (!snap || !snap.attempt) return;
       var total = snap.items.length;
@@ -972,18 +1391,18 @@
 
       var summaryHtml =
         '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-bottom:12px;">' +
-          '<div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>ตอบแล้ว (Answered):</span><strong style="color:#059669;">' + answered + ' / ' + total + ' ข้อ</strong></div>' +
-          '<div style="display:flex;justify-content:space-between;"><span>ยังไม่ได้ตอบ (Unanswered):</span><strong style="color:' + (unanswered > 0 ? '#dc2626' : '#475569') + ';">' + unanswered + ' ข้อ</strong></div>' +
+          '<div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>' + esc(tr('subAnswered')) + '</span><strong style="color:#059669;">' + answered + ' / ' + total + ' ' + esc(tr('subUnit')) + '</strong></div>' +
+          '<div style="display:flex;justify-content:space-between;"><span>' + esc(tr('subUnanswered')) + '</span><strong style="color:' + (unanswered > 0 ? '#dc2626' : '#475569') + ';">' + unanswered + ' ' + esc(tr('subUnit')) + '</strong></div>' +
         '</div>' +
         (unanswered > 0
-          ? '<p style="margin:0;color:#b45309;font-weight:600;font-size:0.86rem;">คำเตือน: ยังมีข้อสอบที่ยังไม่ได้เลือกคำตอบจำนวน ' + unanswered + ' ข้อ ยืนยันการส่งกระดาษคำตอบหรือไม่?</p>'
-          : '<p style="margin:0;color:#334155;font-size:0.88rem;">คุณตอบคำถามครบทุกข้อแล้ว ยืนยันการส่งข้อสอบเพื่อตรวจให้คะแนนทันทีหรือไม่?</p>');
+          ? '<p style="margin:0;color:#b45309;font-weight:600;font-size:0.86rem;">' + esc(tr('subWarnFmt', { n: unanswered })) + '</p>'
+          : '<p style="margin:0;color:#334155;font-size:0.88rem;">' + esc(tr('subAllDone')) + '</p>');
 
       openCmaDialog({
-        title: 'ยืนยันการส่งข้อสอบ (Confirm Examination Submission)',
+        title: tr('subTitle'),
         html: summaryHtml,
-        cancelText: 'กลับไปตรวจทาน (Review)',
-        confirmText: 'ยืนยันส่งข้อสอบ (Submit Now)',
+        cancelText: tr('subCancel'),
+        confirmText: tr('subConfirm'),
         confirmClass: 'btn-primary',
         onConfirm: function () {
           st.autosaveEngine.flushPendingSaves(false).catch(function () {}).then(function () {
@@ -1007,16 +1426,17 @@
         if (global.PBNotify) {
           global.PBNotify.toast({
             type: 'warning',
-            title: 'ไม่อนุญาตให้ออกระหว่างสอบ (Exit Locked)',
-            desc: 'สำหรับการสอบจับเวลา กรุณากดปุ่ม Submit เมื่อทำข้อสอบเสร็จสิ้น หรือใช้ปุ่ม Hide เพื่อบังหน้าจอชั่วคราว'
+            title: tr('exitLockedTitle'),
+            desc: tr('exitLockedDesc')
           });
         }
         return;
       }
       openCmaDialog({
-        title: 'ออกจากห้องสอบ (Exit CMA Workspace?)',
-        message: 'คำตอบที่เลือกไว้ในกระดาษคำตอบถูกบันทึกอัตโนมัติแล้ว (รอยทดปากกาจะถูกล้างเมื่อออกจากหน้านี้) ต้องการออกหรือไม่?',
-        confirmText: 'Exit Workspace',
+        title: tr('exitTitle'),
+        message: tr('exitDesc'),
+        cancelText: tr('dialogCancel'),
+        confirmText: tr('exitConfirm'),
         onConfirm: function () {
           st.autosaveEngine.flushPendingSaves(false).catch(function () {}).then(function () {
             close();
@@ -1062,8 +1482,12 @@
     st.autosaveEngine = o.autosaveEngine || global.PBExamAutosaveEngine;
     st.workspaceBundle = o.workspaceBundle || null;
     st.sessionUser = o.sessionUser || {};
-    st.paperTemplate = (o.launchPrefs && o.launchPrefs.paperTemplate) || 'cma';
-    st.includeLabTable = !o.launchPrefs || o.launchPrefs.includeLabTable !== false;
+    var examPdfCfg = (o.workspaceBundle && o.workspaceBundle.exam && o.workspaceBundle.exam.pdfConfig) || {};
+    st.lang = normalizeLang((o.launchPrefs && o.launchPrefs.cmaLanguage) || examPdfCfg.cmaLanguage || 'en');
+    st.paperTemplate = (o.launchPrefs && o.launchPrefs.paperTemplate) || examPdfCfg.template || 'cma';
+    st.includeLabTable = o.launchPrefs
+      ? (o.launchPrefs.includeLabTable !== false)
+      : (examPdfCfg.cmaIncludeLab !== false);
     st.onSubmitExam = o.onSubmitExam || null;
     st.onAutoSubmitExpired = o.onAutoSubmitExpired || null;
     st.onExitExam = o.onExitExam || null;
@@ -1080,6 +1504,8 @@
     try {
       if (global.localStorage && snap.attempt.attemptId) {
         global.localStorage.setItem('pb_cma_mode_attempt_' + snap.attempt.attemptId, JSON.stringify({
+          uiMode: 'cma',
+          cmaLanguage: st.lang,
           paperTemplate: st.paperTemplate,
           includeLabTable: st.includeLabTable
         }));
@@ -1087,13 +1513,16 @@
     } catch (_ePersist) {}
 
     var root = ensureRootDom();
+    root.setAttribute('data-proctoring-active', 'true');
+    applyStaticLanguageToChrome();
 
     // Populate Row 1 Examinee & Subject Metadata
     var subjEl = document.getElementById('cma-hdr-subject');
     var idEl = document.getElementById('cma-hdr-exam-id');
     var nameEl = document.getElementById('cma-hdr-student-name');
     var seatEl = document.getElementById('cma-hdr-seat-no');
-    if (subjEl) subjEl.textContent = ((snap.exam && snap.exam.examCode) ? '[' + snap.exam.examCode + '] ' : '') + ((snap.exam && snap.exam.title) || 'Examination');
+    var codePrefix = (snap.exam && snap.exam.examCode) ? '[' + snap.exam.examCode + '] ' : '';
+    if (subjEl) subjEl.textContent = codePrefix + cleanExamSubjectTitle(snap.exam && snap.exam.title, Boolean(snap.attempt._isAdminPreview));
     if (idEl) idEl.textContent = st.sessionUser.studentCode || st.sessionUser.username || st.sessionUser.userId || 'STD-001';
     if (nameEl) nameEl.textContent = st.sessionUser.fullName || st.sessionUser.username || 'Student Examinee';
     if (seatEl) seatEl.textContent = deriveSeatNumber(st.sessionUser, snap.attempt);
@@ -1121,9 +1550,14 @@
     }
 
     setGlobalChromeLockdown(true);
-    root.classList.remove('hidden');
+    root.classList.remove('hidden', 'is-offscreen-blurred');
     document.body.style.overflow = 'hidden';
     st.isOpen = true;
+
+    // Refresh anti-fraud watermark & security pills now that CMA CBT is visible
+    if (global.PBExamIntegrityGuard && typeof global.PBExamIntegrityGuard.refreshActiveUi === 'function') {
+      global.PBExamIntegrityGuard.refreshActiveUi();
+    }
 
     toggleRulePanel(false);
     syncToolButtonsUi();
@@ -1141,7 +1575,8 @@
     st.clockTimer = setInterval(syncHeaderAndClocks, 1000);
   }
 
-  function close() {
+  function close(opts) {
+    var skipDetach = Boolean(opts && opts.skipIntegrityDetach);
     st.isOpen = false;
     if (st.clockTimer) {
       clearInterval(st.clockTimer);
@@ -1149,15 +1584,49 @@
     }
     var bd = document.getElementById('cma-dialog-backdrop');
     if (bd) bd.classList.add('hidden');
-    if (st.rootEl) st.rootEl.classList.add('hidden');
+    if (st.rootEl) {
+      st.rootEl.classList.add('hidden');
+      st.rootEl.classList.remove('is-offscreen-blurred');
+      st.rootEl.removeAttribute('data-proctoring-active');
+      st.rootEl.removeAttribute('data-integrity-blocked');
+    }
     document.body.style.overflow = '';
     setGlobalChromeLockdown(false);
+    if (!skipDetach && global.PBExamIntegrityGuard && typeof global.PBExamIntegrityGuard.detachFromWorkspace === 'function') {
+      global.PBExamIntegrityGuard.detachFromWorkspace();
+    }
   }
 
   global.CMAExamModule = {
     open: open,
     close: close,
     isOpen: function () { return st.isOpen; },
+    getLanguage: function () { return st.lang; },
+    setLanguage: function (nextLang) {
+      st.lang = normalizeLang(nextLang);
+      if (st.isOpen && st.rootEl) {
+        applyStaticLanguageToChrome();
+        var snap = st.autosaveEngine ? st.autosaveEngine.getSnapshot() : null;
+        if (snap && snap.attempt) {
+          var subjEl = document.getElementById('cma-hdr-subject');
+          var codePrefix = (snap.exam && snap.exam.examCode) ? '[' + snap.exam.examCode + '] ' : '';
+          if (subjEl) subjEl.textContent = codePrefix + cleanExamSubjectTitle(snap.exam && snap.exam.title, Boolean(snap.attempt._isAdminPreview));
+        }
+        renderPaperQuestions();
+        renderOmrSheet();
+        syncHeaderAndClocks();
+      }
+    },
+    syncSecurityPills: syncSecurityPills,
+    setControlsBlocked: function (blocked) {
+      if (!st.rootEl) return;
+      st.rootEl.setAttribute('data-integrity-blocked', blocked ? 'true' : 'false');
+      var subBtn = document.getElementById('cma-btn-submit');
+      if (subBtn) subBtn.disabled = Boolean(blocked);
+      var inps = st.rootEl.querySelectorAll('.cma-inline-text-ans');
+      for (var i = 0; i < inps.length; i++) inps[i].disabled = Boolean(blocked);
+      if (st.isOpen) renderOmrSheet();
+    },
     getSavedAttemptPrefs: function (attemptId) {
       if (!attemptId || !global.localStorage) return null;
       try {

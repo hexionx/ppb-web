@@ -1560,6 +1560,13 @@
     var targetVerId = createNewVer ? genId('exv_') : draftVerRow.exam_version_id;
     var latestVerNo = exRow ? Math.max(Number(exRow.latest_version_no) || 1, nextVerNo) : 1;
     var copyPolicyEnabled = req.copyPolicyEnabled !== undefined ? Boolean(req.copyPolicyEnabled) : (exRow ? Boolean(exRow.copy_policy_enabled) : examMode !== 'PRACTICE');
+    var basePdfCfg = asJsonObj(exRow ? exRow.pdf_config : {}, {});
+    var mergedPdfCfg = Object.assign({}, basePdfCfg);
+    if (req.pdfConfigPatch && typeof req.pdfConfigPatch === 'object' && !Array.isArray(req.pdfConfigPatch)) {
+      Object.keys(req.pdfConfigPatch).forEach(function (pk) {
+        if (req.pdfConfigPatch[pk] !== undefined) mergedPdfCfg[pk] = req.pdfConfigPatch[pk];
+      });
+    }
 
     if (isCreate) {
       examSetId = genId('exs_');
@@ -1597,6 +1604,7 @@
         created_at_utc: now,
         updated_at_utc: now,
         version: 1,
+        pdf_config: mergedPdfCfg,
         copy_policy_enabled: copyPolicyEnabled,
         copy_policy_version: INTEGRITY_DEFAULTS.POLICY_VERSION,
         max_copy_warnings: INTEGRITY_DEFAULTS.MAX_COPY_WARNINGS,
@@ -1632,6 +1640,7 @@
         randomize_options: Boolean(req.randomizeOptions),
         allow_per_question_practice_feedback: examMode === 'PRACTICE' ? Boolean(req.allowPerQuestionPracticeFeedback) : false,
         updated_at_utc: now,
+        pdf_config: mergedPdfCfg,
         copy_policy_enabled: copyPolicyEnabled,
         version: (Number(exRow.version) || 1) + 1
       }).eq('exam_set_id', examSetId).select('*').single(), 'Update exam set');
@@ -2510,7 +2519,8 @@
       primaryActionLabel: canResume ? 'Resume Active Attempt' : (pubSummary && !canStart ? 'View Published Result' : (isUpcoming ? 'Preview Rules (Upcoming)' : 'Open Examination')),
       publishedScoreSummary: pubSummary,
       sectionsOverview: verStruct.sections,
-      questionTypeBreakdown: verStruct.questionTypeBreakdown
+      questionTypeBreakdown: verStruct.questionTypeBreakdown,
+      pdfConfig: asJsonObj(ex.pdf_config, {})
     };
   }
 
@@ -3083,6 +3093,7 @@
         flaggedCount: flagCnt,
         maxScoreBp: Number(att.max_score_bp) || Number(verRow.max_points_bp) || 0,
         maxScoreDisplay: formatPointsBp(Number(att.max_score_bp) || Number(verRow.max_points_bp) || 0),
+        offScreenWarningCount: Number(att.off_screen_warning_count) || 0,
         integrityState: buildAttemptIntegrityStateDto(att, exRow)
       },
       exam: {
@@ -3094,7 +3105,8 @@
         navigationMode: exRow.navigation_mode || 'FREE',
         durationMinutes: Number(exRow.duration_minutes) || 0,
         graceSeconds: Number(exRow.grace_seconds) || 15,
-        allowPerQuestionPracticeFeedback: Boolean(exRow.exam_mode === 'PRACTICE' && exRow.allow_per_question_practice_feedback)
+        allowPerQuestionPracticeFeedback: Boolean(exRow.exam_mode === 'PRACTICE' && exRow.allow_per_question_practice_feedback),
+        pdfConfig: asJsonObj(exRow.pdf_config, {})
       },
       sections: secs.map(function (s, idx) { return { examSectionId: s.exam_section_id, title: s.title || ('Section ' + (idx + 1)), sortOrder: Number(s.sort_order) || (idx + 1) * 10 }; }),
       items: itemDtos,

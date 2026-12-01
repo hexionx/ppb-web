@@ -29788,6 +29788,15 @@ var qrcode = (function() {
       if (rqEl) rqEl.checked = Boolean(examDto.randomizeQuestions);
       if (roEl) roEl.checked = Boolean(examDto.randomizeOptions);
       if (pfEl) pfEl.checked = Boolean(examDto.allowPerQuestionPracticeFeedback);
+      var fmCfgResolved = resolveExamConfiguredDisplayPrefs(examDto);
+      var fmUiModeEdit = document.getElementById('select-forms-ui-mode');
+      var fmCmaLangEdit = document.getElementById('select-forms-cma-lang');
+      var fmPaperTplEdit = document.getElementById('select-forms-paper-template');
+      var fmIncLabEdit = document.getElementById('chk-forms-cma-include-lab');
+      if (fmUiModeEdit) fmUiModeEdit.value = fmCfgResolved.uiMode;
+      if (fmCmaLangEdit) fmCmaLangEdit.value = fmCfgResolved.cmaLanguage;
+      if (fmPaperTplEdit) fmPaperTplEdit.value = fmCfgResolved.paperTemplate;
+      if (fmIncLabEdit) fmIncLabEdit.checked = fmCfgResolved.includeLabTable;
       var parsedEdPdf =
         typeof extractExamPdfAttachmentsFromRichText === 'function'
           ? extractExamPdfAttachmentsFromRichText(examDto.instructionsRichText || examDto.descriptionRichText)
@@ -30891,6 +30900,28 @@ var qrcode = (function() {
 
     var activeExamInstructionsReqToken = 0;
 
+    function resolveExamConfiguredDisplayPrefs(ex) {
+      var e = ex && typeof ex === 'object' ? ex : {};
+      var pcfg = e.pdfConfig && typeof e.pdfConfig === 'object' ? e.pdfConfig : {};
+      var combinedTitleCode = String(e.title || '') + ' ' + String(e.examCode || '');
+      var isCmaHeuristic = Boolean(pcfg.template === 'cma' || /ศรว|cma\b|nle\b|easyexam/i.test(combinedTitleCode));
+      var isPosnHeuristic = !isCmaHeuristic && Boolean(pcfg.template === 'posn' || /สอวน|posn/i.test(combinedTitleCode));
+      var uiMode = (pcfg.uiMode === 'cma' || pcfg.uiMode === 'standard')
+        ? pcfg.uiMode
+        : (isCmaHeuristic ? 'cma' : 'standard');
+      var cmaLanguage = String(pcfg.cmaLanguage || '').toLowerCase() === 'th' ? 'th' : 'en';
+      var paperTemplate = (pcfg.template === 'alevel' || pcfg.template === 'posn' || pcfg.template === 'cma')
+        ? pcfg.template
+        : (uiMode === 'cma' || isCmaHeuristic ? 'cma' : (isPosnHeuristic ? 'posn' : 'alevel'));
+      var includeLabTable = pcfg.cmaIncludeLab !== undefined ? Boolean(pcfg.cmaIncludeLab) : true;
+      return {
+        uiMode: uiMode,
+        cmaLanguage: cmaLanguage,
+        paperTemplate: paperTemplate,
+        includeLabTable: includeLabTable
+      };
+    }
+
     function openStudentExamInstructionsModalPhase3(examSetId, opt_isAdminPreview) {
       var modal = document.getElementById('modal-student-exam-instructions');
       if (!modal) return Promise.resolve(null);
@@ -31247,23 +31278,60 @@ var qrcode = (function() {
         var loadOverlayDone = document.getElementById('exam-inst-loading-overlay');
         if (loadOverlayDone) loadOverlayDone.classList.add('hidden');
 
-        // Sync Exam Lobby Mode & Paper Template Selectors
+        // Sync Exam Lobby Mode, Per-Exam CMA System Language & Paper Template Selectors
         var lobbyCard = document.getElementById('exam-inst-cma-lobby-card');
         if (lobbyCard) {
-          var combinedTitleCode = String(ex.title || '') + ' ' + String(ex.examCode || '');
-          var isCmaDefault = Boolean((ex.pdfConfig && ex.pdfConfig.template === 'cma') || /ศรว|cma\b|nle\b|easyexam/i.test(combinedTitleCode));
-          var isPosnDefault = !isCmaDefault && Boolean((ex.pdfConfig && ex.pdfConfig.template === 'posn') || /สอวน|posn/i.test(combinedTitleCode));
+          var cfgResolved = resolveExamConfiguredDisplayPrefs(ex);
           var savedAttemptPrefs = (ex.activeAttemptId && window.CMAExamModule && typeof window.CMAExamModule.getSavedAttemptPrefs === 'function')
             ? window.CMAExamModule.getSavedAttemptPrefs(ex.activeAttemptId)
             : null;
-          var initUiMode = savedAttemptPrefs ? 'cma' : (isCmaDefault ? 'cma' : 'standard');
-          var initPaperTpl = (savedAttemptPrefs && savedAttemptPrefs.paperTemplate)
+          var isAdminLobby = Boolean(effectiveAdminPrev || isCurrentSessionAdminUser());
+
+          // Students always receive the administrator's per-exam configuration; Admins can inspect/preview/save per-exam
+          var initUiMode = isAdminLobby && savedAttemptPrefs && savedAttemptPrefs.uiMode
+            ? savedAttemptPrefs.uiMode
+            : cfgResolved.uiMode;
+          var initCmaLang = isAdminLobby && savedAttemptPrefs && savedAttemptPrefs.cmaLanguage
+            ? savedAttemptPrefs.cmaLanguage
+            : cfgResolved.cmaLanguage;
+          var initPaperTpl = isAdminLobby && savedAttemptPrefs && savedAttemptPrefs.paperTemplate
             ? savedAttemptPrefs.paperTemplate
-            : (isCmaDefault ? 'cma' : (isPosnDefault ? 'posn' : 'alevel'));
+            : cfgResolved.paperTemplate;
+          var initIncludeLab = isAdminLobby && savedAttemptPrefs && savedAttemptPrefs.includeLabTable !== undefined
+            ? Boolean(savedAttemptPrefs.includeLabTable)
+            : cfgResolved.includeLabTable;
+
+          var adminCtrlWrap = document.getElementById('exam-lobby-admin-controls');
+          var stuSummaryWrap = document.getElementById('exam-lobby-student-summary');
+          if (adminCtrlWrap) adminCtrlWrap.classList.toggle('hidden', !isAdminLobby);
+          if (stuSummaryWrap) {
+            stuSummaryWrap.classList.toggle('hidden', isAdminLobby);
+            stuSummaryWrap.style.display = isAdminLobby ? 'none' : 'flex';
+            var sumTxtEl = document.getElementById('exam-lobby-student-summary-text');
+            var procBadgeEl = document.getElementById('exam-lobby-student-proctor-badge');
+            if (sumTxtEl) {
+              if (initUiMode === 'cma') {
+                sumTxtEl.textContent = initCmaLang === 'th'
+                  ? 'รูปแบบห้องสอบ: ระบบสอบคอมพิวเตอร์ ศรว. (แสดงผลเมนูภาษาไทยทั้งหมด)'
+                  : 'Examination Interface: CMA Split-Screen CBT (Full English System UI)';
+              } else {
+                sumTxtEl.textContent = 'Examination Interface: Standard Portal Mode';
+              }
+            }
+            if (procBadgeEl) {
+              procBadgeEl.textContent = (initUiMode === 'cma' && initCmaLang === 'th')
+                ? 'ระบบป้องกันการทุจริตทำงานอยู่'
+                : 'Anti-Fraud Proctoring Active';
+            }
+          }
 
           var uiBtns = lobbyCard.querySelectorAll('[data-lobby-ui-mode]');
           for (var um = 0; um < uiBtns.length; um++) {
             uiBtns[um].classList.toggle('is-active', uiBtns[um].getAttribute('data-lobby-ui-mode') === initUiMode);
+          }
+          var langBtns = lobbyCard.querySelectorAll('[data-lobby-cma-lang]');
+          for (var lg = 0; lg < langBtns.length; lg++) {
+            langBtns[lg].classList.toggle('is-active', langBtns[lg].getAttribute('data-lobby-cma-lang') === initCmaLang);
           }
           var tplBtns = lobbyCard.querySelectorAll('[data-lobby-paper-tpl]');
           for (var tp = 0; tp < tplBtns.length; tp++) {
@@ -31271,12 +31339,15 @@ var qrcode = (function() {
           }
           var labChk = document.getElementById('chk-lobby-cma-include-lab');
           if (labChk) {
-            labChk.checked = savedAttemptPrefs ? (savedAttemptPrefs.includeLabTable !== false) : true;
+            labChk.checked = initIncludeLab;
+          }
+          var saveCmaCfgBtn = document.getElementById('btn-exam-inst-save-cma-config');
+          if (saveCmaCfgBtn) {
+            saveCmaCfgBtn.classList.toggle('hidden', !isAdminLobby);
           }
           var expPdfBtn = document.getElementById('btn-exam-inst-export-pdf');
           if (expPdfBtn) {
-            var canExportLobbyPdf = Boolean(effectiveAdminPrev || isCurrentSessionAdminUser());
-            expPdfBtn.classList.toggle('hidden', !canExportLobbyPdf);
+            expPdfBtn.classList.toggle('hidden', !isAdminLobby);
           }
         }
       }
@@ -32110,7 +32181,8 @@ var qrcode = (function() {
             examMode: (adminExam && adminExam.examMode) || examDto.examMode || 'PRACTICE',
             examModeLabel: 'Admin Preview • ' + ((adminExam && adminExam.examModeLabel) || examDto.examModeLabel || 'Exam'),
             allowPerQuestionPracticeFeedback: true,
-            navigationMode: 'FREE'
+            navigationMode: 'FREE',
+            pdfConfig: (adminExam && adminExam.pdfConfig) || examDto.pdfConfig || {}
           },
           sections: secs,
           items: previewItems,
@@ -33901,7 +33973,11 @@ var qrcode = (function() {
         readVal('input-forms-open-at'),
         readVal('input-forms-close-at'),
         readVal('input-forms-sec-title'),
-        readVal('select-forms-sec-mode')
+        readVal('select-forms-sec-mode'),
+        readVal('select-forms-ui-mode'),
+        readVal('select-forms-cma-lang'),
+        readVal('select-forms-paper-template'),
+        String(Boolean((document.getElementById('chk-forms-cma-include-lab') || { checked: true }).checked))
       ].join('|');
       var cardSigs = Array.isArray(formsBuilderQuestionCards)
         ? formsBuilderQuestionCards.map(serializeFormsCardSnapshot).join('||')
@@ -34044,6 +34120,14 @@ var qrcode = (function() {
       activeFormsBlueprintSectionId = 'PART_1';
       if (secTitleEl) secTitleEl.value = PB_ALEVEL_66_BIO_BLUEPRINT.sections[0].title;
       if (secModeEl) secModeEl.value = 'FIXED_ITEMS';
+      var fmUiModeNew = document.getElementById('select-forms-ui-mode');
+      var fmCmaLangNew = document.getElementById('select-forms-cma-lang');
+      var fmPaperTplNew = document.getElementById('select-forms-paper-template');
+      var fmIncLabNew = document.getElementById('chk-forms-cma-include-lab');
+      if (fmUiModeNew) fmUiModeNew.value = 'standard';
+      if (fmCmaLangNew) fmCmaLangNew.value = 'en';
+      if (fmPaperTplNew) fmPaperTplNew.value = 'alevel';
+      if (fmIncLabNew) fmIncLabNew.checked = true;
       if (crsEl && !crsEl.value && crsEl.options.length > 1) {
         crsEl.selectedIndex = 1;
       }
@@ -34154,6 +34238,15 @@ var qrcode = (function() {
       if (rqEl) rqEl.checked = Boolean(examDto.randomizeQuestions);
       if (roEl) roEl.checked = Boolean(examDto.randomizeOptions);
       if (pfEl) pfEl.checked = Boolean(examDto.allowPerQuestionPracticeFeedback);
+      var fmCfgResolved = resolveExamConfiguredDisplayPrefs(examDto);
+      var fmUiModeEdit = document.getElementById('select-forms-ui-mode');
+      var fmCmaLangEdit = document.getElementById('select-forms-cma-lang');
+      var fmPaperTplEdit = document.getElementById('select-forms-paper-template');
+      var fmIncLabEdit = document.getElementById('chk-forms-cma-include-lab');
+      if (fmUiModeEdit) fmUiModeEdit.value = fmCfgResolved.uiMode;
+      if (fmCmaLangEdit) fmCmaLangEdit.value = fmCfgResolved.cmaLanguage;
+      if (fmPaperTplEdit) fmPaperTplEdit.value = fmCfgResolved.paperTemplate;
+      if (fmIncLabEdit) fmIncLabEdit.checked = fmCfgResolved.includeLabTable;
 
       setText(
         'pb-forms-status-badge',
@@ -34686,6 +34779,12 @@ var qrcode = (function() {
             readExamPdfEditorSlotState(FORMS_PAPER_PDF_CFG),
             readExamPdfEditorSlotState(FORMS_ANSWER_PDF_CFG)
           ),
+          pdfConfigPatch: {
+            uiMode: ((document.getElementById('select-forms-ui-mode') || {}).value === 'cma') ? 'cma' : 'standard',
+            cmaLanguage: ((document.getElementById('select-forms-cma-lang') || {}).value === 'th') ? 'th' : 'en',
+            template: (document.getElementById('select-forms-paper-template') || {}).value || 'alevel',
+            cmaIncludeLab: Boolean((document.getElementById('chk-forms-cma-include-lab') || { checked: true }).checked)
+          },
           sections: builtSections
         };
       });
@@ -35874,7 +35973,19 @@ var qrcode = (function() {
       }
       window.addEventListener('resize', syncStudentExamHubMorphSlider);
 
-      // Exam Lobby UI Mode & Paper Template Segmented Controls
+      // Exam Builder: auto-select CMA Paper Template when switching Interface Mode to CMA CBT
+      var formsUiModeSel = document.getElementById('select-forms-ui-mode');
+      if (formsUiModeSel && !formsUiModeSel.dataset.boundCmaAutoTpl) {
+        formsUiModeSel.dataset.boundCmaAutoTpl = '1';
+        formsUiModeSel.addEventListener('change', function () {
+          if (formsUiModeSel.value === 'cma') {
+            var tplSel = document.getElementById('select-forms-paper-template');
+            if (tplSel && tplSel.value === 'alevel') tplSel.value = 'cma';
+          }
+        });
+      }
+
+      // Exam Lobby UI Mode, Per-Exam CMA System Language & Paper Template Segmented Controls
       var lobbyCardBind = document.getElementById('exam-inst-cma-lobby-card');
       if (lobbyCardBind && !lobbyCardBind.dataset.boundLobbySegs) {
         lobbyCardBind.dataset.boundLobbySegs = '1';
@@ -35896,6 +36007,14 @@ var qrcode = (function() {
             }
             return;
           }
+          var langBtn = ev.target && ev.target.closest ? ev.target.closest('[data-lobby-cma-lang]') : null;
+          if (langBtn) {
+            var allLang = lobbyCardBind.querySelectorAll('[data-lobby-cma-lang]');
+            for (var lj = 0; lj < allLang.length; lj++) {
+              allLang[lj].classList.toggle('is-active', allLang[lj] === langBtn);
+            }
+            return;
+          }
           var tplBtn = ev.target && ev.target.closest ? ev.target.closest('[data-lobby-paper-tpl]') : null;
           if (tplBtn) {
             var allTpl = lobbyCardBind.querySelectorAll('[data-lobby-paper-tpl]');
@@ -35903,6 +36022,58 @@ var qrcode = (function() {
               allTpl[tj].classList.toggle('is-active', allTpl[tj] === tplBtn);
             }
           }
+        });
+      }
+
+      var lobbySaveCmaCfgBtn = document.getElementById('btn-exam-inst-save-cma-config');
+      if (lobbySaveCmaCfgBtn && !lobbySaveCmaCfgBtn.dataset.boundSaveCmaCfg) {
+        lobbySaveCmaCfgBtn.dataset.boundSaveCmaCfg = '1';
+        lobbySaveCmaCfgBtn.addEventListener('click', function () {
+          if (!currentSelectedInstructionExamPhase3 || !isCurrentSessionAdminUser()) return;
+          var exId = currentSelectedInstructionExamPhase3.examSetId;
+          if (!exId) return;
+          var uiAct = document.querySelector('#exam-inst-cma-lobby-card [data-lobby-ui-mode].is-active');
+          var langAct = document.querySelector('#exam-inst-cma-lobby-card [data-lobby-cma-lang].is-active');
+          var tplAct = document.querySelector('#exam-inst-cma-lobby-card [data-lobby-paper-tpl].is-active');
+          var incLabNow = Boolean((document.getElementById('chk-lobby-cma-include-lab') || { checked: true }).checked);
+
+          var nextUi = uiAct ? (uiAct.getAttribute('data-lobby-ui-mode') || 'standard') : 'standard';
+          var nextLang = langAct && langAct.getAttribute('data-lobby-cma-lang') === 'th' ? 'th' : 'en';
+          var nextTpl = tplAct ? (tplAct.getAttribute('data-lobby-paper-tpl') || 'cma') : 'cma';
+          var baseCfg = (currentSelectedInstructionExamPhase3.pdfConfig && typeof currentSelectedInstructionExamPhase3.pdfConfig === 'object')
+            ? currentSelectedInstructionExamPhase3.pdfConfig
+            : {};
+          var mergedPdfConfig = Object.assign({}, baseCfg, {
+            uiMode: nextUi,
+            cmaLanguage: nextLang,
+            template: nextTpl,
+            cmaIncludeLab: incLabNow
+          });
+
+          lobbySaveCmaCfgBtn.disabled = true;
+          rpcCallEnvelope('admin.exams.savePdfConfig', {
+            examSetId: exId,
+            pdfConfig: mergedPdfConfig
+          }).then(function (env) {
+            lobbySaveCmaCfgBtn.disabled = false;
+            var savedCfg = (env && env.data && env.data.pdfConfig) || mergedPdfConfig;
+            currentSelectedInstructionExamPhase3.pdfConfig = savedCfg;
+            if (Array.isArray(currentAdminExamsListPhase3)) {
+              for (var k = 0; k < currentAdminExamsListPhase3.length; k++) {
+                if (currentAdminExamsListPhase3[k] && currentAdminExamsListPhase3[k].examSetId === exId) {
+                  currentAdminExamsListPhase3[k].pdfConfig = savedCfg;
+                }
+              }
+            }
+            PBNotify.toast(
+              'success',
+              'Per-Exam Display Saved',
+              'Saved ' + (nextUi === 'cma' ? ('CMA CBT (' + (nextLang === 'th' ? 'ภาษาไทย' : 'English') + ')') : 'Standard Mode') + ' as the default for this exam.'
+            );
+          }).catch(function (err) {
+            lobbySaveCmaCfgBtn.disabled = false;
+            PBNotify.toast('danger', 'Save Failed', (err && err.message) || 'Could not save per-exam display configuration.');
+          });
         });
       }
 
@@ -35934,14 +36105,21 @@ var qrcode = (function() {
       var startAttemptBtn = document.getElementById('btn-exam-inst-start-attempt');
       if (startAttemptBtn) {
         startAttemptBtn.addEventListener('click', function () {
-          var lobbyUiBtn = document.querySelector('#exam-inst-cma-lobby-card [data-lobby-ui-mode].is-active');
-          var lobbyTplBtn = document.querySelector('#exam-inst-cma-lobby-card [data-lobby-paper-tpl].is-active');
-          var lobbyLabChk = document.getElementById('chk-lobby-cma-include-lab');
-          window.__pbSelectedExamLaunchPrefs = {
-            uiMode: lobbyUiBtn ? (lobbyUiBtn.getAttribute('data-lobby-ui-mode') || 'standard') : 'standard',
-            paperTemplate: lobbyTplBtn ? (lobbyTplBtn.getAttribute('data-lobby-paper-tpl') || 'cma') : 'cma',
-            includeLabTable: lobbyLabChk ? Boolean(lobbyLabChk.checked) : true
-          };
+          var isAdm = isCurrentSessionAdminUser();
+          if (isAdm) {
+            var lobbyUiBtn = document.querySelector('#exam-inst-cma-lobby-card [data-lobby-ui-mode].is-active');
+            var lobbyLangBtn = document.querySelector('#exam-inst-cma-lobby-card [data-lobby-cma-lang].is-active');
+            var lobbyTplBtn = document.querySelector('#exam-inst-cma-lobby-card [data-lobby-paper-tpl].is-active');
+            var lobbyLabChk = document.getElementById('chk-lobby-cma-include-lab');
+            window.__pbSelectedExamLaunchPrefs = {
+              uiMode: lobbyUiBtn ? (lobbyUiBtn.getAttribute('data-lobby-ui-mode') || 'standard') : 'standard',
+              cmaLanguage: lobbyLangBtn && lobbyLangBtn.getAttribute('data-lobby-cma-lang') === 'th' ? 'th' : 'en',
+              paperTemplate: lobbyTplBtn ? (lobbyTplBtn.getAttribute('data-lobby-paper-tpl') || 'cma') : 'cma',
+              includeLabTable: lobbyLabChk ? Boolean(lobbyLabChk.checked) : true
+            };
+          } else {
+            window.__pbSelectedExamLaunchPrefs = resolveExamConfiguredDisplayPrefs(currentSelectedInstructionExamPhase3);
+          }
           if (typeof handleStartOrResumeExamAttemptPhase4 === 'function' && currentSelectedInstructionExamPhase3) {
             handleStartOrResumeExamAttemptPhase4(currentSelectedInstructionExamPhase3);
           } else {
@@ -36582,21 +36760,23 @@ var qrcode = (function() {
         currentStudentCourseId = (snap.attempt && snap.attempt.courseId) || (snap.exam && snap.exam.courseId);
       }
 
-      // Route to standalone Official CMA (ศรว. / EasyExam) Split-Screen CBT Module when selected in Exam Lobby
+      // Route to standalone Official CMA (ศรว. / EasyExam) Split-Screen CBT Module when configured per-exam or selected in Admin Preview
+      var examDefaultPrefs = resolveExamConfiguredDisplayPrefs(snap.exam);
       var lobbyPrefs = window.__pbSelectedExamLaunchPrefs || null;
       var savedCmaPrefs = (window.CMAExamModule && typeof window.CMAExamModule.getSavedAttemptPrefs === 'function')
         ? window.CMAExamModule.getSavedAttemptPrefs(snap.attempt.attemptId)
         : null;
+      var isAdminSessionNow = isCurrentSessionAdminUser();
       var shouldOpenCmaCbt = lobbyPrefs
         ? lobbyPrefs.uiMode === 'cma'
-        : Boolean(savedCmaPrefs);
+        : (isAdminSessionNow && savedCmaPrefs ? savedCmaPrefs.uiMode !== 'standard' : examDefaultPrefs.uiMode === 'cma');
       if (lobbyPrefs && lobbyPrefs.uiMode === 'standard' && snap.attempt.attemptId) {
         try { localStorage.removeItem('pb_cma_mode_attempt_' + snap.attempt.attemptId); } catch (_eRm) {}
       }
       window.__pbSelectedExamLaunchPrefs = null;
 
       if (shouldOpenCmaCbt && window.CMAExamModule && typeof window.CMAExamModule.open === 'function') {
-        var activePrefs = lobbyPrefs || savedCmaPrefs || { uiMode: 'cma', paperTemplate: 'cma', includeLabTable: true };
+        var activePrefs = lobbyPrefs || (isAdminSessionNow && savedCmaPrefs ? savedCmaPrefs : null) || examDefaultPrefs;
         if (typeof window.PBExamIntegrityGuard === 'object' && window.PBExamIntegrityGuard) {
           window.PBExamIntegrityGuard.attachToWorkspaceBundle(workspaceBundle);
         }
@@ -38436,6 +38616,9 @@ var qrcode = (function() {
           navBtns[k].disabled = Boolean(blocked);
         }
       }
+      if (window.CMAExamModule && typeof window.CMAExamModule.setControlsBlocked === 'function') {
+        window.CMAExamModule.setControlsBlocked(Boolean(blocked));
+      }
     }
 
     function openAccountIntegrityLockedModalPhaseC(info) {
@@ -38565,22 +38748,45 @@ var qrcode = (function() {
         } catch (e) {}
       }
 
+      function isCmaRunnerOpen() {
+        return Boolean(
+          window.CMAExamModule &&
+          typeof window.CMAExamModule.isOpen === 'function' &&
+          window.CMAExamModule.isOpen()
+        );
+      }
+
+      function isAnyExamRunnerOpen() {
+        return currentActiveViewName === 'examWorkspace' || isCmaRunnerOpen();
+      }
+
+      function getActiveProctoringLang() {
+        if (isCmaRunnerOpen() && typeof window.CMAExamModule.getLanguage === 'function') {
+          return window.CMAExamModule.getLanguage() === 'th' ? 'th' : 'en';
+        }
+        return 'en';
+      }
+
       function updateOffScreenHeaderPill() {
         var pill = document.getElementById('exam-ws-offscreen-warning-pill');
-        if (!pill) return;
-        if (!guardState.proctoringActive) {
-          pill.className = 'badge badge-ok';
-          pill.textContent = 'Focus Guard: Ready';
-          return;
+        if (pill) {
+          if (!guardState.proctoringActive) {
+            pill.className = 'badge badge-ok';
+            pill.textContent = 'Focus Guard: Ready';
+          } else {
+            pill.className =
+              guardState.offScreenCount >= guardState.maxOffScreenWarnings
+                ? 'badge badge-danger'
+                : guardState.offScreenCount > 0
+                ? 'badge badge-warning'
+                : 'badge badge-ok';
+            pill.textContent =
+              'Off-Screen: ' + guardState.offScreenCount + ' / ' + guardState.maxOffScreenWarnings;
+          }
         }
-        pill.className =
-          guardState.offScreenCount >= guardState.maxOffScreenWarnings
-            ? 'badge badge-danger'
-            : guardState.offScreenCount > 0
-            ? 'badge badge-warning'
-            : 'badge badge-ok';
-        pill.textContent =
-          'Off-Screen: ' + guardState.offScreenCount + ' / ' + guardState.maxOffScreenWarnings;
+        if (window.CMAExamModule && typeof window.CMAExamModule.syncSecurityPills === 'function') {
+          window.CMAExamModule.syncSecurityPills();
+        }
       }
 
       function formatWatermarkBangkokNow() {
@@ -38641,16 +38847,39 @@ var qrcode = (function() {
       }
 
       function showProctoringBlurShield(titleText, bodyText, badgeText, requireFsReentry) {
+        var isTh = getActiveProctoringLang() === 'th';
         var ws = document.getElementById('view-exam-workspace');
         if (ws) ws.classList.add('is-offscreen-blurred');
+        var cmaRoot = document.getElementById('pb-cma-cbt-root');
+        if (cmaRoot) cmaRoot.classList.add('is-offscreen-blurred');
         var overlay = document.getElementById('pb-exam-proctoring-shield-overlay');
         if (overlay) overlay.classList.remove('hidden');
-        setText('exam-proctoring-shield-badge', badgeText || ('Off-Screen Warning ' + guardState.offScreenCount + ' of ' + guardState.maxOffScreenWarnings));
-        setText('exam-proctoring-shield-title', titleText || 'Focus Lost — Exam Content Blurred');
-        setText('exam-proctoring-shield-message', bodyText || 'Please return directly to the examination window.');
+        setText(
+          'exam-proctoring-shield-badge',
+          badgeText ||
+            (isTh
+              ? 'แจ้งเตือนสลับหน้าจอครั้งที่ ' + guardState.offScreenCount + ' / ' + guardState.maxOffScreenWarnings
+              : 'Off-Screen Warning ' + guardState.offScreenCount + ' of ' + guardState.maxOffScreenWarnings)
+        );
+        setText(
+          'exam-proctoring-shield-title',
+          titleText || (isTh ? 'ตรวจพบการออกจากหน้าจอสอบ — เบลอเนื้อหาข้อสอบชั่วคราว' : 'Focus Lost — Exam Content Blurred')
+        );
+        setText(
+          'exam-proctoring-shield-message',
+          bodyText || (isTh ? 'กรุณากลับเข้าสู่หน้าต่างการสอบทันทีเพื่อทำข้อสอบต่อ' : 'Please return directly to the examination window.')
+        );
+        var tipEl = document.getElementById('exam-proctoring-shield-tip');
+        if (tipEl) {
+          tipEl.innerHTML = isTh
+            ? '<strong>คำแนะนำสำหรับแท็บเล็ต/มือถือ:</strong> กรุณาเปิดโหมด <em>ห้ามรบกวน (Do Not Disturb)</em> เพื่อป้องกันการแจ้งเตือนเด้งทับหน้าจอสอบ'
+            : '<strong>Mobile / Tablet Tip:</strong> Enable <em>Do Not Disturb</em> mode so incoming banners do not interrupt your screen.';
+        }
         var resumeBtn = document.getElementById('btn-exam-proctoring-resume');
         if (resumeBtn) {
-          resumeBtn.textContent = requireFsReentry ? 'Re-enter Fullscreen & Continue' : 'Return to Examination';
+          resumeBtn.textContent = requireFsReentry
+            ? (isTh ? 'กลับเข้าสู่โหมดเต็มจอและทำข้อสอบต่อ' : 'Re-enter Fullscreen & Continue')
+            : (isTh ? 'กลับเข้าสู่ห้องสอบ' : 'Return to Examination');
           resumeBtn.dataset.requireFs = requireFsReentry ? '1' : '0';
         }
       }
@@ -38658,19 +38887,25 @@ var qrcode = (function() {
       function hideProctoringBlurShield() {
         var ws = document.getElementById('view-exam-workspace');
         if (ws) ws.classList.remove('is-offscreen-blurred');
+        var cmaRoot = document.getElementById('pb-cma-cbt-root');
+        if (cmaRoot) cmaRoot.classList.remove('is-offscreen-blurred');
         var overlay = document.getElementById('pb-exam-proctoring-shield-overlay');
         if (overlay) overlay.classList.add('hidden');
       }
 
-      function recordOffScreenOrShortcutIncident(reasonLabel) {
-        if (!guardState.proctoringActive || guardState.isInvalidated || currentActiveViewName !== 'examWorkspace') {
+      function recordOffScreenOrShortcutIncident(reasonLabel, reasonLabelTh) {
+        if (!guardState.proctoringActive || guardState.isInvalidated || !isAnyExamRunnerOpen()) {
           return;
         }
+        var isTh = getActiveProctoringLang() === 'th';
+        var dispReason = isTh && reasonLabelTh ? reasonLabelTh : reasonLabel;
         if (guardState.isAdminPreview) {
           showProctoringBlurShield(
-            'Admin Preview — Off-Screen Blur Simulation',
-            'Detected ' + reasonLabel + '. In a live student attempt, this blurs the exam and increments the 3-strike off-screen counter.',
-            'Preview Security Check',
+            isTh ? 'โหมดตัวอย่างผู้ดูแลระบบ — จำลองระบบป้องกันการสลับหน้าจอ' : 'Admin Preview — Off-Screen Blur Simulation',
+            isTh
+              ? 'ตรวจพบ: ' + dispReason + ' ในการสอบจริงของนักเรียน ระบบจะเบลอข้อสอบทันทีและนับจำนวนครั้ง (ครบเกิน 3 ครั้งจะส่งข้อสอบอัตโนมัติ)'
+              : 'Detected ' + reasonLabel + '. In a live student attempt, this blurs the exam and increments the 3-strike off-screen counter.',
+            isTh ? 'ตรวจสอบระบบป้องกันการทุจริต' : 'Preview Security Check',
             false
           );
           return;
@@ -38704,8 +38939,10 @@ var qrcode = (function() {
           if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
             PBNotify.toast(
               'danger',
-              'Exam Auto-Submitted — Off-Screen Limit Exceeded',
-              'You exceeded ' + guardState.maxOffScreenWarnings + ' off-screen warnings. Submitting your saved responses automatically.'
+              isTh ? 'ส่งข้อสอบอัตโนมัติ — สลับหน้าจอเกินจำนวนที่กำหนด' : 'Exam Auto-Submitted — Off-Screen Limit Exceeded',
+              isTh
+                ? 'คุณสลับออกนอกหน้าจอเกิน ' + guardState.maxOffScreenWarnings + ' ครั้ง ระบบกำลังส่งคำตอบที่บันทึกไว้โดยอัตโนมัติ'
+                : 'You exceeded ' + guardState.maxOffScreenWarnings + ' off-screen warnings. Submitting your saved responses automatically.'
             );
           }
           var flushP =
@@ -38718,13 +38955,18 @@ var qrcode = (function() {
               idempotencyKey: 'autosub_offscreen_' + guardState.attemptId
             });
           }).then(function () {
+            if (isCmaRunnerOpen()) {
+              window.CMAExamModule.close({ skipIntegrityDetach: true });
+            }
             detachFromWorkspace();
             showSectionView('courseDetail');
             loadStudentCourseExamsCatalogPhase3(guardState.courseId || currentStudentCourseId);
           }).catch(function () {
             openServerConfirmedInvalidationModal({
-              invalidationTitle: 'Examination Disqualified — Off-Screen Limit Exceeded',
-              invalidationMessage: 'This attempt was terminated after exceeding 3 off-screen / app-switch events.',
+              invalidationTitle: isTh ? 'ตัดสิทธิ์การสอบ — สลับหน้าจอเกินกำหนด' : 'Examination Disqualified — Off-Screen Limit Exceeded',
+              invalidationMessage: isTh
+                ? 'การสอบนี้ถูกยุติเนื่องจากสลับแท็บหรือออกนอกหน้าจอเกิน 3 ครั้งตามระเบียบป้องกันการทุจริต'
+                : 'This attempt was terminated after exceeding 3 off-screen / app-switch events.',
               invalidationReasonCode: 'OFF_SCREEN_LIMIT_EXCEEDED'
             });
           });
@@ -38733,51 +38975,66 @@ var qrcode = (function() {
 
         var remWarnings = Math.max(0, guardState.maxOffScreenWarnings - guardState.offScreenCount);
         showProctoringBlurShield(
-          'Off-Screen Activity Detected — Content Blurred',
-          'Warning ' +
-            guardState.offScreenCount +
-            ' of ' +
-            guardState.maxOffScreenWarnings +
-            ' (' +
-            reasonLabel +
-            '). ' +
-            (remWarnings === 0
-              ? 'FINAL WARNING: One more off-screen switch will automatically submit/disqualify your examination!'
-              : 'You have ' + remWarnings + ' warning(s) remaining before automatic submission.'),
-          'Off-Screen Warning ' + guardState.offScreenCount + ' / ' + guardState.maxOffScreenWarnings,
+          isTh ? 'ตรวจพบการสลับออกนอกหน้าจอ — เบลอเนื้อหาข้อสอบ' : 'Off-Screen Activity Detected — Content Blurred',
+          isTh
+            ? 'แจ้งเตือนครั้งที่ ' +
+              guardState.offScreenCount +
+              ' จาก ' +
+              guardState.maxOffScreenWarnings +
+              ' (' +
+              dispReason +
+              ') ' +
+              (remWarnings === 0
+                ? 'คำเตือนครั้งสุดท้าย: หากออกนอกหน้าจออีกครั้ง ระบบจะส่งข้อสอบและยุติการสอบโดยอัตโนมัติทันที!'
+                : 'เหลือโอกาสแจ้งเตือนอีก ' + remWarnings + ' ครั้งก่อนระบบบังคับส่งข้อสอบอัตโนมัติ')
+            : 'Warning ' +
+              guardState.offScreenCount +
+              ' of ' +
+              guardState.maxOffScreenWarnings +
+              ' (' +
+              reasonLabel +
+              '). ' +
+              (remWarnings === 0
+                ? 'FINAL WARNING: One more off-screen switch will automatically submit/disqualify your examination!'
+                : 'You have ' + remWarnings + ' warning(s) remaining before automatic submission.'),
+          isTh
+            ? 'แจ้งเตือนสลับจอ ' + guardState.offScreenCount + ' / ' + guardState.maxOffScreenWarnings
+            : 'Off-Screen Warning ' + guardState.offScreenCount + ' / ' + guardState.maxOffScreenWarnings,
           guardState.fullscreenEnforced && isFullscreenFairlySupported() && !isCurrentlyInFullscreen()
         );
       }
 
       function onDocumentVisibilityChange() {
-        if (!guardState.proctoringActive || currentActiveViewName !== 'examWorkspace') return;
+        if (!guardState.proctoringActive || !isAnyExamRunnerOpen()) return;
         if (document.visibilityState === 'hidden') {
-          recordOffScreenOrShortcutIncident('Tab or app switched');
+          recordOffScreenOrShortcutIncident('Tab or app switched', 'สลับแท็บหรือเปลี่ยนแอปพลิเคชัน');
         }
       }
 
       function onWindowBlur() {
-        if (!guardState.proctoringActive || currentActiveViewName !== 'examWorkspace') return;
-        // Ignore focus moving into an internal iframe inside the portal (e.g. authorized PDF viewer)
+        if (!guardState.proctoringActive || !isAnyExamRunnerOpen()) return;
         var activeEl = document.activeElement;
         if (activeEl && String(activeEl.tagName || '').toUpperCase() === 'IFRAME') return;
-        recordOffScreenOrShortcutIncident('Window lost focus / notification overlay');
+        recordOffScreenOrShortcutIncident('Window lost focus / notification overlay', 'หน้าต่างสอบเสียโฟกัสหรือเปิดหน้าต่างอื่น');
       }
 
       function onFullscreenChange() {
-        if (!guardState.proctoringActive || currentActiveViewName !== 'examWorkspace') return;
+        if (!guardState.proctoringActive || !isAnyExamRunnerOpen()) return;
         if (guardState.fullscreenEnforced && isFullscreenFairlySupported() && !isCurrentlyInFullscreen() && !guardState.isInvalidated) {
+          var isTh = getActiveProctoringLang() === 'th';
           showProctoringBlurShield(
-            'Fullscreen Mode Exited',
-            'This examination requires Fullscreen mode. Click below to re-enter Fullscreen and continue your attempt.',
-            'Fullscreen Required',
+            isTh ? 'ออกจากโหมดเต็มจอ (Fullscreen)' : 'Fullscreen Mode Exited',
+            isTh
+              ? 'การสอบนี้กำหนดให้แสดงผลแบบเต็มจอ กรุณาคลิกปุ่มด้านล่างเพื่อกลับเข้าสู่โหมดเต็มจอและทำข้อสอบต่อ'
+              : 'This examination requires Fullscreen mode. Click below to re-enter Fullscreen and continue your attempt.',
+            isTh ? 'บังคับโหมดเต็มจอ' : 'Fullscreen Required',
             true
           );
         }
       }
 
       function onGlobalProctoringKeyDown(evt) {
-        if (!guardState.proctoringActive || currentActiveViewName !== 'examWorkspace' || !evt) return;
+        if (!guardState.proctoringActive || !isAnyExamRunnerOpen() || !evt) return;
         var key = String(evt.key || '');
         var keyLower = key.toLowerCase();
         var code = Number(evt.keyCode || evt.which || 0);
@@ -38790,7 +39047,7 @@ var qrcode = (function() {
           if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
             navigator.clipboard.writeText('').catch(function () {});
           }
-          recordOffScreenOrShortcutIncident('Screenshot key (PrintScreen) blocked');
+          recordOffScreenOrShortcutIncident('Screenshot key (PrintScreen) blocked', 'บล็อกการกดปุ่มจับภาพหน้าจอ (PrintScreen)');
           return;
         }
 
@@ -38807,13 +39064,20 @@ var qrcode = (function() {
           if (typeof evt.preventDefault === 'function') evt.preventDefault();
           if (typeof evt.stopPropagation === 'function') evt.stopPropagation();
           if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-            PBNotify.toast('warning', 'Shortcut Disabled During Exam', 'Copying, saving, printing, and developer shortcuts are disabled.');
+            var isTh = getActiveProctoringLang() === 'th';
+            PBNotify.toast(
+              'warning',
+              isTh ? 'ปิดใช้งานปุ่มลัดระหว่างการสอบ' : 'Shortcut Disabled During Exam',
+              isTh
+                ? 'ไม่อนุญาตให้คัดลอก บันทึกหน้าเว็บ พิมพ์ หรือเปิดเครื่องมือนักพัฒนาระหว่างการสอบ'
+                : 'Copying, saving, printing, and developer shortcuts are disabled.'
+            );
           }
         }
       }
 
       function onWorkspaceContextMenu(evt) {
-        if (!guardState.proctoringActive || currentActiveViewName !== 'examWorkspace') return;
+        if (!guardState.proctoringActive || !isAnyExamRunnerOpen()) return;
         var targetTag = String((evt && evt.target && evt.target.tagName) || '').toUpperCase();
         if (targetTag === 'INPUT' || targetTag === 'TEXTAREA') return;
         if (evt && typeof evt.preventDefault === 'function') evt.preventDefault();
@@ -38829,6 +39093,10 @@ var qrcode = (function() {
         if (ws) {
           ws.removeAttribute('data-proctoring-active');
           ws.classList.remove('is-offscreen-blurred');
+        }
+        var cmaRoot = document.getElementById('pb-cma-cbt-root');
+        if (cmaRoot) {
+          cmaRoot.classList.remove('is-offscreen-blurred');
         }
         document.removeEventListener('visibilitychange', onDocumentVisibilityChange);
         window.removeEventListener('blur', onWindowBlur);
@@ -38848,20 +39116,24 @@ var qrcode = (function() {
 
       function updateHeaderWarningPill() {
         var pill = document.getElementById('exam-ws-integrity-warning-pill');
-        if (!pill) return;
-        if (!guardState.copyPolicyEnabled) {
-          pill.className = 'badge badge-ok';
-          pill.textContent = 'Copy Policy: Unrestricted';
-          return;
+        if (pill) {
+          if (!guardState.copyPolicyEnabled) {
+            pill.className = 'badge badge-ok';
+            pill.textContent = 'Copy Policy: Unrestricted';
+          } else {
+            pill.className =
+              guardState.warningCount >= guardState.maxCopyWarnings
+                ? 'badge badge-danger'
+                : guardState.warningCount > 0
+                ? 'badge badge-warning'
+                : 'badge badge-ok';
+            pill.textContent =
+              'Copy Warnings: ' + guardState.warningCount + ' / ' + guardState.maxCopyWarnings;
+          }
         }
-        pill.className =
-          guardState.warningCount >= guardState.maxCopyWarnings
-            ? 'badge badge-danger'
-            : guardState.warningCount > 0
-            ? 'badge badge-warning'
-            : 'badge badge-ok';
-        pill.textContent =
-          'Copy Warnings: ' + guardState.warningCount + ' / ' + guardState.maxCopyWarnings;
+        if (window.CMAExamModule && typeof window.CMAExamModule.syncSecurityPills === 'function') {
+          window.CMAExamModule.syncSecurityPills();
+        }
       }
 
       function hasIdOrAncestorId(node, idList) {
@@ -38990,12 +39262,16 @@ var qrcode = (function() {
 
         var stemHit = hasIdOrAncestorId(targetNode, [
           'exam-ws-stem-richtext',
-          'exam-ws-question-card'
+          'exam-ws-question-card',
+          'cma-paper-sheet',
+          'cma-paper-content',
+          'cma-rules-container',
+          'cma-right-omr'
         ]);
         if (stemHit) {
           return {
             qualifies: true,
-            targetRegion: 'QUESTION_STEM',
+            targetRegion: stemHit === 'cma-right-omr' ? 'OPTION_TEXT' : 'QUESTION_STEM',
             isStudentAnswerInput: false,
             reason: 'PROTECTED_QUESTION_STEM'
           };
@@ -39017,7 +39293,6 @@ var qrcode = (function() {
       }
 
       function renderSuspensionCountdownTick() {
-        // Check if overall examination deadline expired during the 5-second suspension
         if (
           typeof window.PBExamAutosaveEngine === 'object' &&
           window.PBExamAutosaveEngine &&
@@ -39029,24 +39304,32 @@ var qrcode = (function() {
             guardState.isSuspended = false;
             var suspModal = document.getElementById('modal-exam-copy-suspension');
             if (suspModal) suspModal.classList.add('hidden');
+            if (isCmaRunnerOpen()) {
+              window.CMAExamModule.close({ skipIntegrityDetach: true });
+            }
             handleExamDeadlineAutoExpiryPhase5();
             return;
           }
         }
 
+        var isTh = getActiveProctoringLang() === 'th';
         var remSec = getRemainingSuspensionSeconds();
         var contBtn = document.getElementById('btn-exam-copy-suspension-continue');
         if (remSec > 0) {
           setText(
             'exam-copy-suspension-countdown',
-            'You can continue in ' + remSec + ' second' + (remSec === 1 ? '' : 's') + '.'
+            isTh
+              ? 'กรุณารออีก ' + remSec + ' วินาทีจึงจะทำข้อสอบต่อได้'
+              : 'You can continue in ' + remSec + ' second' + (remSec === 1 ? '' : 's') + '.'
           );
           if (contBtn) contBtn.disabled = true;
         } else {
           clearSuspensionTimer();
           setText(
             'exam-copy-suspension-countdown',
-            'Pause complete. You may now click "Continue exam" to resume.'
+            isTh
+              ? 'ครบกำหนดเวลาพักแล้ว คลิกปุ่ม "ทำข้อสอบต่อ" ด้านล่างเพื่อกลับเข้าสู่ข้อสอบ'
+              : 'Pause complete. You may now click "Continue exam" to resume.'
           );
           if (contBtn && !guardState.pendingUnverifiedEvent) {
             contBtn.disabled = false;
@@ -39054,12 +39337,15 @@ var qrcode = (function() {
           }
           setText(
             'exam-copy-suspension-sr-announcer',
-            'Temporary pause complete. You may now activate Continue exam.'
+            isTh
+              ? 'ครบกำหนดเวลาพักชั่วคราวแล้ว สามารถคลิกทำข้อสอบต่อได้'
+              : 'Temporary pause complete. You may now activate Continue exam.'
           );
         }
       }
 
       function openServerSuspensionModal(serverData) {
+        var isTh = getActiveProctoringLang() === 'th';
         guardState.isSuspended = true;
         guardState.pendingUnverifiedEvent = null;
         if (serverData.warningCount !== undefined) {
@@ -39094,26 +39380,42 @@ var qrcode = (function() {
         var netErrBox = document.getElementById('exam-copy-suspension-net-error');
         if (netErrBox) netErrBox.classList.add('hidden');
 
-        setText('exam-copy-suspension-title', 'Copying is restricted');
+        setText('exam-copy-suspension-badge', isTh ? 'ระงับการสอบชั่วคราว (5 วินาที)' : 'Examination Paused (5s)');
+        setText('exam-copy-suspension-policy-badge', isTh ? 'ห้ามคัดลอกข้อสอบ' : 'Copy Restricted');
+        setText('exam-copy-suspension-title', isTh ? 'ไม่อนุญาตให้คัดลอกเนื้อหาข้อสอบ' : 'Copying is restricted');
         setText(
           'exam-copy-suspension-body',
-          'This examination does not allow copying question content. Please wait before continuing.'
+          isTh
+            ? 'ระบบไม่อนุญาตให้คัดลอกเนื้อหาข้อสอบระหว่างการสอบ กรุณารอจนครบกำหนดเวลาพักชั่วคราว'
+            : 'This examination does not allow copying question content. Please wait before continuing.'
         );
+        setText('exam-copy-suspension-counter-label', isTh ? 'จำนวนครั้งที่แจ้งเตือนการคัดลอก' : 'Integrity Warning Counter');
         setText(
           'exam-copy-suspension-counter',
-          serverData.counterLabel ||
-            'Copy attempt ' +
-              guardState.warningCount +
-              ' of ' +
-              guardState.maxCopyWarnings +
-              ' warnings.'
+          isTh
+            ? 'ตรวจพบความพยายามคัดลอกครั้งที่ ' + guardState.warningCount + ' จากสูงสุด ' + guardState.maxCopyWarnings + ' ครั้ง'
+            : (serverData.counterLabel ||
+              'Copy attempt ' +
+                guardState.warningCount +
+                ' of ' +
+                guardState.maxCopyWarnings +
+                ' warnings.')
+        );
+        setText(
+          'exam-copy-suspension-timer-note',
+          isTh
+            ? 'เวลาสอบยังคงนับถอยหลังตามปกติระหว่างถูกระงับชั่วคราว คำตอบที่บันทึกไว้แล้วทั้งหมดยังคงปลอดภัย'
+            : 'The examination timer continues during these temporary pauses. Your previously saved answers remain intact.'
         );
 
         var modal = document.getElementById('modal-exam-copy-suspension');
         if (modal) modal.classList.remove('hidden');
 
         var contBtn = document.getElementById('btn-exam-copy-suspension-continue');
-        if (contBtn) contBtn.disabled = true;
+        if (contBtn) {
+          contBtn.textContent = isTh ? 'ทำข้อสอบต่อ' : 'Continue exam';
+          contBtn.disabled = true;
+        }
 
         var initRem = getRemainingSuspensionSeconds();
         setText(
@@ -39142,6 +39444,11 @@ var qrcode = (function() {
         }
         updateHeaderWarningPill();
         setExamWorkspaceControlsBlockedPhaseC(true);
+
+        if (isCmaRunnerOpen()) {
+          window.CMAExamModule.close({ skipIntegrityDetach: true });
+        }
+        detachFromWorkspace();
 
         if (currentExamCountdownIntervalPhase5) {
           clearInterval(currentExamCountdownIntervalPhase5);
@@ -39337,6 +39644,7 @@ var qrcode = (function() {
         guardState.lastAcceptedEventMs = nowMs;
         guardState.lastFocusedElement = document.activeElement || targetNode;
 
+        var cmaItemNode = targetNode && targetNode.closest ? targetNode.closest('[data-attempt-item-id]') : null;
         var snap =
           typeof window.PBExamAutosaveEngine === 'object' && window.PBExamAutosaveEngine
             ? window.PBExamAutosaveEngine.getSnapshot()
@@ -39360,23 +39668,36 @@ var qrcode = (function() {
           eventId: uniqueEventId,
           domEventType: domType,
           targetRegion: classification.targetRegion,
-          attemptItemId: curItem ? curItem.attemptItemId : '',
-          questionId: curItem ? curItem.questionId : '',
+          attemptItemId: cmaItemNode
+            ? (cmaItemNode.getAttribute('data-attempt-item-id') || '')
+            : (curItem ? curItem.attemptItemId : ''),
+          questionId: cmaItemNode
+            ? (cmaItemNode.getAttribute('data-question-id') || '')
+            : (curItem ? curItem.questionId : ''),
           detectedAtClientUtc: new Date(nowMs).toISOString()
         };
 
         // Immediately block local interaction while reporting to server
+        var isTh = getActiveProctoringLang() === 'th';
         setExamWorkspaceControlsBlockedPhaseC(true);
         var modal = document.getElementById('modal-exam-copy-suspension');
         if (modal) modal.classList.remove('hidden');
         var contBtn = document.getElementById('btn-exam-copy-suspension-continue');
-        if (contBtn) contBtn.disabled = true;
-        setText('exam-copy-suspension-title', 'Copying is restricted');
+        if (contBtn) {
+          contBtn.textContent = isTh ? 'ทำข้อสอบต่อ' : 'Continue exam';
+          contBtn.disabled = true;
+        }
+        setText('exam-copy-suspension-title', isTh ? 'ไม่อนุญาตให้คัดลอกเนื้อหาข้อสอบ' : 'Copying is restricted');
         setText(
           'exam-copy-suspension-body',
-          'This examination does not allow copying question content. Please wait before continuing.'
+          isTh
+            ? 'ระบบไม่อนุญาตให้คัดลอกเนื้อหาข้อสอบระหว่างการสอบ กรุณารอสักครู่...'
+            : 'This examination does not allow copying question content. Please wait before continuing.'
         );
-        setText('exam-copy-suspension-countdown', 'Verifying examination status with server...');
+        setText(
+          'exam-copy-suspension-countdown',
+          isTh ? 'กำลังตรวจสอบสถานะการสอบกับเซิร์ฟเวอร์...' : 'Verifying examination status with server...'
+        );
 
         return sendReportRestrictedCopyRpc(eventPayload);
       }
@@ -39478,6 +39799,23 @@ var qrcode = (function() {
         openServerSuspensionModal: openServerSuspensionModal,
         openServerConfirmedInvalidationModal: openServerConfirmedInvalidationModal,
         getRemainingSuspensionSeconds: getRemainingSuspensionSeconds,
+        getSecuritySnapshot: function () {
+          return {
+            proctoringActive: guardState.proctoringActive,
+            offScreenCount: guardState.offScreenCount,
+            maxOffScreenWarnings: guardState.maxOffScreenWarnings,
+            copyPolicyEnabled: guardState.copyPolicyEnabled,
+            warningCount: guardState.warningCount,
+            maxCopyWarnings: guardState.maxCopyWarnings,
+            isSuspended: guardState.isSuspended,
+            isInvalidated: guardState.isInvalidated
+          };
+        },
+        refreshActiveUi: function () {
+          tickDynamicWatermark(false);
+          updateOffScreenHeaderPill();
+          updateHeaderWarningPill();
+        },
         getState: function () {
           return Object.assign({}, guardState, {
             remainingSuspensionSeconds: getRemainingSuspensionSeconds()
@@ -44774,34 +45112,34 @@ var qrcode = (function() {
 
       var CHANGELOG_TEMPLATE = {
         adminUpdated: [
-          'Upgraded the entire portal with the unified 51-icon minimalist 24×24 SVG icon system, tactile button micro-animations, glossy primary sheen, radial click ripples, and animated checkmark/sparkle progress states on Upload, Save, Scan, and Export actions.',
-          'Added a spring-animated Sliding Green Pill Indicator on the main navigation bar, 4-column color-adaptive Course Section cards (Teal, Amber, Sky, Rose), and a redesigned 2-column Modern Class Calendar with a live Day Inspector and interactive event category filters.',
-          'Added in-app Administrator Security Notifications whenever a student changes their password, surfaced on both the Admin Dashboard alert bar and the top-bar Notices badge.',
-          'Added Google Forms-style "Make a Copy" exam duplication, a pinned top Math & Word Toolbar, direct Ctrl+V math/chemical equation pasting, automatic Thai-to-Arabic numeral conversion, and A-Level / POSN A4 PDF export.'
+          'Added Official CMA (ศรว. / EasyExam) Split-Screen CBT Mode with per-exam English or Thai full-system UI selection, Pen (Size 1–10) & 4-Color Highlighter SVG annotations, Eraser, Rule & Privacy Curtain, right-hand OMR bubble sheet, and instant Normal Lab Reference jumping.',
+          'Unified the Active Anti-Fraud & Examination Proctoring Suite across both Standard Mode and CMA CBT Mode: dynamic shifting student watermark, off-screen/blur shield with 3-strike auto-submission, fair Fullscreen API, blocked right-click/selection/PrintScreen/DevTools shortcuts, and 5-second copy-restriction suspension.',
+          'Added 3-Template Printable A4 PDF Export (A-Level, POSN / สอวน., and CMA / ศรว.) with bundled Arabic-numeral THSarabunPSK typography, Clinical Chemistry & Hematology normal ranges, and Official Thai Tuition Invoices ("ใบแจ้งเก็บค่าเรียน") with dynamic EMVCo PromptPay QR codes, Krungthai branding, and safe Admin invoice deletion.',
+          'Expanded the portal to a 102-icon minimalist 24×24 SVG icon system with 21 bespoke vector micro-animations (active on hover, focus, and tap/click across desktop, touch, and responsive viewports) plus Adaptive PBNotify 3D stacked / mobile-island notifications.'
         ],
         adminImproved: [
-          'Eliminated Supabase PostgREST statement timeouts under concurrent tab switching by throttling session heartbeat row locks, wrapping RLS checks in single-evaluation InitPlans, and coalescing client session/question-bank fetches.',
-          'Hardened Supabase Row-Level Security (RLS) across all 31 tables and moved Google Drive upload token minting into a server-side Supabase Edge Function.',
-          'Centered toast notifications at the top of the screen and fixed active navbar pill focus outlines and form placeholder contrast.'
+          'Administrators can now configure each exam’s default Interface Mode (Standard vs. CMA CBT), CMA System Language (100% English vs. 100% Thai), and Paper Layout Template directly inside Exam Builder or via one-click "Save for This Exam" in the Exam Preview Lobby.',
+          'Standardized Arabic numerals (0–9) across all POSN & CMA PDF exports (including subscripts and superscripts), made all school emblems transparent, and tuned single-row responsive toolbars and tables from 390px mobile through 1440px desktop.',
+          'Eliminated Supabase PostgREST statement timeouts, hardened RLS across all 31 tables, and enforced full top/bottom navigation lockdown during active examinations.'
         ],
         adminPros: [
-          'Instant visibility when students change credentials without noisy external emails, paired with a server-enforced 3-change student limit.',
-          'Cleaner, faster-scanning table action rows with zero misleading duplicate icons or uneven button wrapping.',
-          'Rapidly duplicate exams, paste LaTeX/MathML/Word equations, and export official A-Level or POSN PDFs in seconds.'
+          'Deliver authentic CMA (ศรว.) split-screen licensing mock exams in either full English or full Thai on a per-exam basis while maintaining 100% anti-fraud security parity with Standard Mode.',
+          'Generate official Thai tuition invoices with scannable dynamic PromptPay QR codes and print-ready A-Level, POSN, or CMA A4 exam booklets in seconds.',
+          'Consistent, tactile vector icon feedback across mouse hover, keyboard focus, and touch taps.'
         ],
         adminCons: [
-          'Students who exhaust all 3 self-service password changes must request an administrator password reset via Users & Enrollments.',
-          'Duplicating an exam with sections deep-clones its questions into independent Question Bank entries so edits stay isolated.',
+          'Students automatically launch in the Interface Mode and CMA System Language configured by the administrator for each exam (students cannot override per-exam mode or language).',
+          'Timed formal exams lock navigation and exit controls until submission, and exceeding 3 off-screen switches automatically submits the attempt.',
           'Printable A4 PDF export uses the browser Save as PDF dialog (set Paper Size to A4 and Margins to Default/None).'
         ],
         studentUpdated: [
-          'Set My Profile as your automatic home page immediately upon signing in.',
-          'Replaced the inline password form with a compact "Change Password" button and pop-up dialog on My Profile (up to 3 password changes allowed, with an automatic in-app alert sent to the administrator).',
-          'Improved live exam reliability ("Save Now" timestamps and Review & Submit counts) and clearer scientific/math formulas with standardized Arabic numerals (0–9).'
+          'Added Official CMA (ศรว.) Split-Screen Examination Mode for designated mock and licensing exams — complete with digital Pen & Highlighter scratch tools, a Normal Laboratory Reference table, and a right-hand OMR Answer Sheet (displayed in full English or full Thai as configured for each exam).',
+          'Integrated Official Thai Tuition Invoices ("ใบแจ้งเก็บค่าเรียน") with instant PromptPay QR scanning directly into Step 2 of Tuition Payments.',
+          'Upgraded Examination Security & Fair Proctoring across all exam modes (automatic fullscreen on supported devices, focus-loss shield reminder, and standardized Arabic numerals 0–9 on all formulas and sub/superscripts).'
         ],
         studentImproved: [
-          'Cleaner layout, button spacing, and readability across desktop, tablet, and mobile screens.',
-          'Faster page transitions and non-blocking top-center status notifications.'
+          'Crisp vector icon animations on buttons and tools across desktop, tablet, and mobile screens, paired with non-intrusive status notifications.',
+          'Clearer Thai and English typography, transparent school emblems, and smoother responsive layouts on phones and tablets.'
         ]
       };
 
@@ -46361,6 +46699,24 @@ var qrcode = (function() {
             if (spec) {
               applyIconToButton(b, spec);
             }
+          }
+          // Ensure icon-only buttons, header bell, modal close buttons & data-pb-icon pills receive their signature micro-animation class
+          var animTargets = document.querySelectorAll('button[data-pb-icon], a[data-pb-icon], #btn-header-announcements, .modal-close-btn');
+          for (var j = 0; j < animTargets.length; j++) {
+            var el = animTargets[j];
+            if (!el || !el.classList) continue;
+            if (el.id === 'btn-header-announcements') {
+              el.classList.add('pb-anim-bell');
+              continue;
+            }
+            if (el.classList.contains('modal-close-btn')) {
+              el.classList.add('pb-anim-pop');
+              continue;
+            }
+            var icKey = el.getAttribute('data-pb-icon') || '';
+            var resolvedKey = (window.PB_ICON_ALIASES && window.PB_ICON_ALIASES[icKey]) || icKey;
+            var animCls = window.PB_ICON_ANIMS && (window.PB_ICON_ANIMS[icKey] || window.PB_ICON_ANIMS[resolvedKey]);
+            if (animCls) el.classList.add(animCls);
           }
         } finally {
           isDecorating = false;

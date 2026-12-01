@@ -24247,8 +24247,8 @@
     pointer-events: none !important;
     user-select: none !important;
     -webkit-user-select: none !important;
-    z-index: 940;
-    opacity: 0.15;
+    z-index: 10650;
+    opacity: 0.16;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.82rem;
     font-weight: 700;
@@ -24264,13 +24264,18 @@
   .pb-exam-proctoring-shield-overlay {
     position: fixed;
     inset: 0;
-    z-index: 2600;
-    background: rgba(15, 23, 42, 0.72);
-    backdrop-filter: blur(8px);
+    z-index: 12200;
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(10px);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 20px;
+  }
+
+  .pb-exam-top-modal,
+  #modal-account-integrity-locked {
+    z-index: 12300 !important;
   }
 
   .pb-exam-proctoring-shield-card {

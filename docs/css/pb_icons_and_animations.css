@@ -186,12 +186,14 @@
 
 /* 1. Auth Doorway Arrows */
 .login-arrow, .logout-arrow { transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
-@media (hover: hover) and (pointer: fine) {
-  .pb-anim-login:hover .login-arrow { animation: pbSlideIn 0.8s ease-in-out infinite; }
-  .pb-anim-logout:hover .logout-arrow { animation: pbSlideOut 0.8s ease-in-out infinite; }
-}
-.demo-all .pb-anim-login .login-arrow { animation: pbSlideIn 0.8s ease-in-out infinite; }
-.demo-all .pb-anim-logout .logout-arrow { animation: pbSlideOut 0.8s ease-in-out infinite; }
+.pb-anim-login:hover .login-arrow,
+.pb-anim-login:focus-visible .login-arrow,
+.pb-anim-login.is-pb-anim-burst .login-arrow,
+.demo-all .pb-anim-login .login-arrow { animation: pbSlideIn 0.72s ease-in-out infinite; }
+.pb-anim-logout:hover .logout-arrow,
+.pb-anim-logout:focus-visible .logout-arrow,
+.pb-anim-logout.is-pb-anim-burst .logout-arrow,
+.demo-all .pb-anim-logout .logout-arrow { animation: pbSlideOut 0.72s ease-in-out infinite; }
 
 /* 2. Verifying Shield-Spinner (always smoothly active) */
 .verify-ring { transform-origin: 12px 12px; animation: pbVerifySpin 1.05s linear infinite; }
@@ -201,56 +203,55 @@
 .eraser-body { transform-origin: 12px 13px; }
 .eraser-line { stroke-dasharray: 16; stroke-dashoffset: 0; }
 .eraser-crumb { opacity: 0; transform-origin: center; }
-@media (hover: hover) and (pointer: fine) {
-  .pb-anim-eraser:hover .eraser-body { animation: pbEraserRub 0.72s ease-in-out infinite; }
-  .pb-anim-eraser:hover .eraser-line { animation: pbEraseStroke 0.72s ease-in-out infinite; }
-  .pb-anim-eraser:hover .eraser-crumb-1 { animation: pbCrumb1 0.72s ease-out infinite; }
-  .pb-anim-eraser:hover .eraser-crumb-2 { animation: pbCrumb2 0.72s ease-out infinite 0.14s; }
-}
-.pb-anim-eraser.is-erasing .eraser-body, .demo-all .pb-anim-eraser .eraser-body { animation: pbEraserRub 0.72s ease-in-out infinite; }
-.pb-anim-eraser.is-erasing .eraser-line, .demo-all .pb-anim-eraser .eraser-line { animation: pbEraseStroke 0.72s ease-in-out infinite; }
-.pb-anim-eraser.is-erasing .eraser-crumb-1, .demo-all .pb-anim-eraser .eraser-crumb-1 { animation: pbCrumb1 0.72s ease-out infinite; }
-.pb-anim-eraser.is-erasing .eraser-crumb-2, .demo-all .pb-anim-eraser .eraser-crumb-2 { animation: pbCrumb2 0.72s ease-out infinite 0.14s; }
+.pb-anim-eraser:hover .eraser-body,
+.pb-anim-eraser:focus-visible .eraser-body,
+.pb-anim-eraser.is-pb-anim-burst .eraser-body,
+.pb-anim-eraser.is-erasing .eraser-body,
+.demo-all .pb-anim-eraser .eraser-body { animation: pbEraserRub 0.72s ease-in-out infinite; }
+.pb-anim-eraser:hover .eraser-line,
+.pb-anim-eraser:focus-visible .eraser-line,
+.pb-anim-eraser.is-pb-anim-burst .eraser-line,
+.pb-anim-eraser.is-erasing .eraser-line,
+.demo-all .pb-anim-eraser .eraser-line { animation: pbEraseStroke 0.72s ease-in-out infinite; }
+.pb-anim-eraser:hover .eraser-crumb-1,
+.pb-anim-eraser:focus-visible .eraser-crumb-1,
+.pb-anim-eraser.is-pb-anim-burst .eraser-crumb-1,
+.pb-anim-eraser.is-erasing .eraser-crumb-1,
+.demo-all .pb-anim-eraser .eraser-crumb-1 { animation: pbCrumb1 0.72s ease-out infinite; }
+.pb-anim-eraser:hover .eraser-crumb-2,
+.pb-anim-eraser:focus-visible .eraser-crumb-2,
+.pb-anim-eraser.is-pb-anim-burst .eraser-crumb-2,
+.pb-anim-eraser.is-erasing .eraser-crumb-2,
+.demo-all .pb-anim-eraser .eraser-crumb-2 { animation: pbCrumb2 0.72s ease-out infinite 0.14s; }
 
-/* 4. Universal Signature Icon Animations (21 Bespoke Micro-Animations) */
-@media (hover: hover) and (pointer: fine) {
-  .pb-anim-spin:hover .pb-icon { animation: pbSpinCw 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
-  .pb-anim-spin-ccw:hover .pb-icon { animation: pbSpinCcw 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
-  .pb-anim-write:hover .pb-icon { animation: pbWrite 0.65s ease-in-out infinite; }
-  .pb-anim-blink:hover .pb-icon { animation: pbBlink 1.1s ease-in-out infinite; }
-  .pb-anim-bell:hover .pb-icon { transform-origin: top center; animation: pbBellRing 0.7s ease-in-out infinite; }
-  .pb-anim-sparkle:hover .pb-icon { animation: pbSparkle 0.85s ease-in-out infinite; }
-  .pb-anim-float-up:hover .pb-icon { animation: pbFloatUp 0.75s ease-in-out infinite; }
-  .pb-anim-dip-down:hover .pb-icon { animation: pbDipDown 0.75s ease-in-out infinite; }
-  .pb-anim-flag:hover .pb-icon { animation: pbFlagWave 0.65s ease-in-out infinite; }
-  .pb-anim-launch:hover .pb-icon, .pb-anim-send:hover .pb-icon { animation: pbLaunch 0.8s ease-in-out infinite; }
-  .pb-anim-shake:hover .pb-icon { animation: pbShake 0.55s ease-in-out infinite; }
-  .pb-anim-slide-left:hover .pb-icon { animation: pbSlideLeft 0.75s ease-in-out infinite; }
-  .pb-anim-slide-right:hover .pb-icon { animation: pbSlideRight 0.75s ease-in-out infinite; }
-  .pb-anim-tick:hover .pb-icon { animation: pbTick 0.6s ease-in-out infinite; }
-  .pb-anim-key:hover .pb-icon { animation: pbKeyTurn 0.75s ease-in-out infinite; }
-  .pb-anim-bounce:hover .pb-icon { animation: pbBounce 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
-  .pb-anim-zoom:hover .pb-icon { animation: pbZoomPulse 0.8s ease-in-out infinite; }
-  .pb-anim-pop:hover .pb-icon { animation: pbPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+/* 4. Universal Signature Icon Animations (Hover + Focus + Tap/Click Burst across Desktop, Touch & Toggle Panel) */
+.pb-anim-spin:hover .pb-icon, .pb-anim-spin:focus-visible .pb-icon, .pb-anim-spin.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-spin .pb-icon { animation: pbSpinCw 0.85s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+.pb-anim-spin-ccw:hover .pb-icon, .pb-anim-spin-ccw:focus-visible .pb-icon, .pb-anim-spin-ccw.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-spin-ccw .pb-icon { animation: pbSpinCcw 0.85s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+.pb-anim-write:hover .pb-icon, .pb-anim-write:focus-visible .pb-icon, .pb-anim-write.is-pb-anim-burst .pb-icon, .pb-anim-wiggle:hover .pb-icon, .pb-anim-wiggle:focus-visible .pb-icon, .pb-anim-wiggle.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-write .pb-icon, .demo-all .pb-anim-wiggle .pb-icon { animation: pbWrite 0.65s ease-in-out infinite; }
+.pb-anim-blink:hover .pb-icon, .pb-anim-blink:focus-visible .pb-icon, .pb-anim-blink.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-blink .pb-icon { animation: pbBlink 0.95s ease-in-out infinite; }
+.pb-anim-bell:hover .pb-icon, .pb-anim-bell:focus-visible .pb-icon, .pb-anim-bell.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-bell .pb-icon { transform-origin: top center; animation: pbBellRing 0.7s ease-in-out infinite; }
+.pb-anim-sparkle:hover .pb-icon, .pb-anim-sparkle:focus-visible .pb-icon, .pb-anim-sparkle.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-sparkle .pb-icon { animation: pbSparkle 0.8s ease-in-out infinite; }
+.pb-anim-float-up:hover .pb-icon, .pb-anim-float-up:focus-visible .pb-icon, .pb-anim-float-up.is-pb-anim-burst .pb-icon, .pb-anim-lift:hover .pb-icon, .pb-anim-lift:focus-visible .pb-icon, .pb-anim-lift.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-float-up .pb-icon, .demo-all .pb-anim-lift .pb-icon { animation: pbFloatUp 0.72s ease-in-out infinite; }
+.pb-anim-dip-down:hover .pb-icon, .pb-anim-dip-down:focus-visible .pb-icon, .pb-anim-dip-down.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-dip-down .pb-icon { animation: pbDipDown 0.72s ease-in-out infinite; }
+.pb-anim-flag:hover .pb-icon, .pb-anim-flag:focus-visible .pb-icon, .pb-anim-flag.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-flag .pb-icon { animation: pbFlagWave 0.65s ease-in-out infinite; }
+.pb-anim-launch:hover .pb-icon, .pb-anim-launch:focus-visible .pb-icon, .pb-anim-launch.is-pb-anim-burst .pb-icon, .pb-anim-send:hover .pb-icon, .pb-anim-send:focus-visible .pb-icon, .pb-anim-send.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-launch .pb-icon, .demo-all .pb-anim-send .pb-icon { animation: pbLaunch 0.75s ease-in-out infinite; }
+.pb-anim-shake:hover .pb-icon, .pb-anim-shake:focus-visible .pb-icon, .pb-anim-shake.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-shake .pb-icon { animation: pbShake 0.55s ease-in-out infinite; }
+.pb-anim-slide-left:hover .pb-icon, .pb-anim-slide-left:focus-visible .pb-icon, .pb-anim-slide-left.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-slide-left .pb-icon { animation: pbSlideLeft 0.72s ease-in-out infinite; }
+.pb-anim-slide-right:hover .pb-icon, .pb-anim-slide-right:focus-visible .pb-icon, .pb-anim-slide-right.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-slide-right .pb-icon { animation: pbSlideRight 0.72s ease-in-out infinite; }
+.pb-anim-tick:hover .pb-icon, .pb-anim-tick:focus-visible .pb-icon, .pb-anim-tick.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-tick .pb-icon { animation: pbTick 0.6s ease-in-out infinite; }
+.pb-anim-key:hover .pb-icon, .pb-anim-key:focus-visible .pb-icon, .pb-anim-key.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-key .pb-icon { animation: pbKeyTurn 0.75s ease-in-out infinite; }
+.pb-anim-bounce:hover .pb-icon, .pb-anim-bounce:focus-visible .pb-icon, .pb-anim-bounce.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-bounce .pb-icon { animation: pbBounce 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.pb-anim-zoom:hover .pb-icon, .pb-anim-zoom:focus-visible .pb-icon, .pb-anim-zoom.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-zoom .pb-icon { animation: pbZoomPulse 0.75s ease-in-out infinite; }
+.pb-anim-pop:hover .pb-icon, .pb-anim-pop:focus-visible .pb-icon, .pb-anim-pop.is-pb-anim-burst .pb-icon, .demo-all .pb-anim-pop .pb-icon { animation: pbPop 0.68s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+
+/* Universal micro-pop fallback for any interactive button/pill with an inline .pb-icon */
+button:not([class*="pb-anim-"]):hover > .pb-icon,
+button:not([class*="pb-anim-"]).is-pb-anim-burst > .pb-icon,
+a.btn:not([class*="pb-anim-"]):hover > .pb-icon,
+.pb-lobby-seg-btn:not([class*="pb-anim-"]):hover > .pb-icon,
+.pb-lobby-seg-btn:not([class*="pb-anim-"]).is-pb-anim-burst > .pb-icon {
+  animation: pbPop 0.68s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
 }
-.demo-all .pb-anim-spin .pb-icon { animation: pbSpinCw 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
-.demo-all .pb-anim-spin-ccw .pb-icon { animation: pbSpinCcw 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
-.demo-all .pb-anim-write .pb-icon { animation: pbWrite 0.65s ease-in-out infinite; }
-.demo-all .pb-anim-blink .pb-icon { animation: pbBlink 1.1s ease-in-out infinite; }
-.demo-all .pb-anim-bell .pb-icon { transform-origin: top center; animation: pbBellRing 0.7s ease-in-out infinite; }
-.demo-all .pb-anim-sparkle .pb-icon { animation: pbSparkle 0.85s ease-in-out infinite; }
-.demo-all .pb-anim-float-up .pb-icon { animation: pbFloatUp 0.75s ease-in-out infinite; }
-.demo-all .pb-anim-dip-down .pb-icon { animation: pbDipDown 0.75s ease-in-out infinite; }
-.demo-all .pb-anim-flag .pb-icon { animation: pbFlagWave 0.65s ease-in-out infinite; }
-.demo-all .pb-anim-launch .pb-icon, .demo-all .pb-anim-send .pb-icon { animation: pbLaunch 0.8s ease-in-out infinite; }
-.demo-all .pb-anim-shake .pb-icon { animation: pbShake 0.55s ease-in-out infinite; }
-.demo-all .pb-anim-slide-left .pb-icon { animation: pbSlideLeft 0.75s ease-in-out infinite; }
-.demo-all .pb-anim-slide-right .pb-icon { animation: pbSlideRight 0.75s ease-in-out infinite; }
-.demo-all .pb-anim-tick .pb-icon { animation: pbTick 0.6s ease-in-out infinite; }
-.demo-all .pb-anim-key .pb-icon { animation: pbKeyTurn 0.75s ease-in-out infinite; }
-.demo-all .pb-anim-bounce .pb-icon { animation: pbBounce 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
-.demo-all .pb-anim-zoom .pb-icon { animation: pbZoomPulse 0.8s ease-in-out infinite; }
-.demo-all .pb-anim-pop .pb-icon { animation: pbPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
 
 @keyframes pbDrawCheckPath { to { stroke-dashoffset: 0; } }
 @keyframes pbSlideIn { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(2.8px); } }

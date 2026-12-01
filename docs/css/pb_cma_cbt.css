@@ -70,12 +70,78 @@
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.65;
+  padding: 2px 0;
   color: #cbd5e1;
+}
+.cma-examinee-strip > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding-top: 2px;
 }
 .cma-examinee-strip strong {
   color: #ffffff;
   font-weight: 700;
+}
+.cma-sec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.cma-sec-pill.is-ok {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+.cma-sec-pill.is-warn {
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+}
+.cma-sec-pill.is-danger {
+  background: rgba(244, 63, 94, 0.28);
+  border: 1px solid rgba(251, 113, 133, 0.65);
+  color: #fecdd3;
+}
+/* Active Anti-Fraud & Off-Screen Blur Protection inside CMA CBT */
+#pb-cma-cbt-root[data-proctoring-active="true"] .cma-paper-sheet,
+#pb-cma-cbt-root[data-proctoring-active="true"] .cma-right-omr,
+#pb-cma-cbt-root[data-proctoring-active="true"] .cma-rules-sheet,
+#pb-cma-cbt-root[data-proctoring-active="true"] .cma-top-header,
+#pb-cma-cbt-root[data-proctoring-active="true"] .cma-toolbar {
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+#pb-cma-cbt-root .cma-inline-text-ans {
+  -webkit-user-select: text !important;
+  -moz-user-select: text !important;
+  user-select: text !important;
+}
+#pb-cma-cbt-root .cma-item-img,
+#pb-cma-cbt-root .cma-brand-logo {
+  -webkit-user-drag: none;
+}
+#pb-cma-cbt-root.is-offscreen-blurred .cma-top-header,
+#pb-cma-cbt-root.is-offscreen-blurred .cma-toolbar,
+#pb-cma-cbt-root.is-offscreen-blurred .cma-split-body {
+  filter: blur(18px) !important;
+  pointer-events: none !important;
+  transition: filter 0.12s ease;
+}
+#pb-cma-cbt-root[data-integrity-blocked="true"] .cma-split-body {
+  pointer-events: none !important;
+  opacity: 0.72;
 }
 .cma-clock-cluster {
   display: flex;
