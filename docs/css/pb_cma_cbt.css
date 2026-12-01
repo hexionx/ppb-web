@@ -236,8 +236,8 @@
 
 @media (max-width: 1240px) {
   .cma-toolbar {
-    padding: 5px 8px;
-    gap: 5px;
+    padding: 5px 6px;
+    gap: 4px;
     justify-content: flex-start;
   }
   .cma-toolbar-right {
@@ -245,46 +245,47 @@
   }
   .cma-toolbar-left,
   .cma-toolbar-right {
-    gap: 4px;
+    gap: 3px;
   }
   .cma-tb-sep {
     margin: 0 1px;
-    height: 20px;
+    height: 18px;
   }
   .cma-tool-btn {
-    min-height: 32px;
-    min-width: 32px;
-    padding: 4px 7px;
-    font-size: 11.5px;
-    gap: 4px;
+    min-height: 30px;
+    min-width: 30px;
+    padding: 3px 6px;
+    font-size: 11px;
+    gap: 3.5px;
+    border-radius: 8px;
   }
   .cma-tool-btn.is-icon-only {
-    width: 32px;
-    min-width: 32px;
-    height: 32px;
-    padding: 4px !important;
+    width: 29px;
+    min-width: 29px;
+    height: 30px;
+    padding: 3px !important;
   }
   .cma-zoom-readout {
-    min-width: 35px;
-    font-size: 11px;
+    min-width: 32px;
+    font-size: 10.5px;
   }
   .cma-pen-size-select {
-    min-width: 62px;
-    height: 32px;
-    line-height: 30px;
-    padding: 0 4px;
-    font-size: 11.5px;
+    min-width: 58px;
+    height: 30px;
+    line-height: 28px;
+    padding: 0 3px;
+    font-size: 11px;
   }
   .cma-swatch-group {
-    padding: 2px 5px;
-    gap: 3px;
+    padding: 2px 4px;
+    gap: 2.5px;
   }
   .cma-color-swatch {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
   }
   .cma-submit-btn {
-    padding: 4px 10px !important;
+    padding: 3px 8px !important;
   }
 }
 .cma-swatch-group {
