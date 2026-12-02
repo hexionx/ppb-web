@@ -3106,6 +3106,7 @@
         durationMinutes: Number(exRow.duration_minutes) || 0,
         graceSeconds: Number(exRow.grace_seconds) || 15,
         allowPerQuestionPracticeFeedback: Boolean(exRow.exam_mode === 'PRACTICE' && exRow.allow_per_question_practice_feedback),
+        instructionsRichText: asRichDoc(exRow.instructions_richtext_json || ''),
         pdfConfig: asJsonObj(exRow.pdf_config, {})
       },
       sections: secs.map(function (s, idx) { return { examSectionId: s.exam_section_id, title: s.title || ('Section ' + (idx + 1)), sortOrder: Number(s.sort_order) || (idx + 1) * 10 }; }),

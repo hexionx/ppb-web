@@ -20741,6 +20741,265 @@
     font-size: 7.5pt;
     line-height: 1;
   }
+  .pb-cma-omr-circle.is-shaded {
+    background: #0F172A !important;
+    color: #FFFFFF !important;
+    border-color: #0F172A !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Official A-Level / CMA Split-Column Printable OMR Answer Sheet (Right Side: Q0 + Q1-35 MCQ + Q36-40 Complex 1=Yes/2=No) */
+  .pb-pdf-page.pb-al-omr-page {
+    padding: 9mm 10mm 8mm 10mm !important;
+    font-family: 'PB TH SarabunPSK', 'THSarabunPSK', 'Sarabun', sans-serif !important;
+    color: #0F172A;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-sizing: border-box;
+  }
+  .pb-al-omr-timing-track {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 3.5mm;
+    margin-bottom: 2.5mm;
+  }
+  .pb-al-omr-timing-track.is-bottom {
+    margin-bottom: 0;
+    margin-top: 2mm;
+  }
+  .pb-al-omr-tmark {
+    width: 4.5mm;
+    height: 2.2mm;
+    background: #0F172A;
+    display: inline-block;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pb-al-omr-tmark.is-corner {
+    width: 5.5mm;
+    height: 3mm;
+  }
+  .pb-al-omr-body-split {
+    position: relative;
+    z-index: 2;
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 35.5% minmax(0, 1fr);
+    gap: 3.8mm;
+    align-items: stretch;
+  }
+  .pb-al-omr-left-col,
+  .pb-al-omr-right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 2.8mm;
+  }
+  .pb-al-omr-box {
+    border: 1.2px solid #0F172A;
+    border-radius: 4px;
+    padding: 2.4mm 2.8mm;
+    background: rgba(255, 255, 255, 0.94);
+  }
+  .pb-al-omr-brand-head {
+    display: flex;
+    align-items: center;
+    gap: 2.6mm;
+    border-bottom: 1px solid #CBD5E1;
+    padding-bottom: 2mm;
+    margin-bottom: 2mm;
+  }
+  .pb-al-omr-logo {
+    width: 12.5mm;
+    height: 12.5mm;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+  .pb-al-omr-sheet-title {
+    font-size: 13.5pt;
+    font-weight: 700;
+    line-height: 1.08;
+    color: #0F172A;
+  }
+  .pb-al-omr-sheet-sub {
+    font-size: 10pt;
+    line-height: 1.15;
+    color: #334155;
+  }
+  .pb-al-omr-fill-line {
+    font-size: 10.2pt;
+    line-height: 1.52;
+    display: flex;
+    align-items: baseline;
+    gap: 1.5mm;
+    white-space: nowrap;
+  }
+  .pb-al-omr-dots {
+    flex: 1 1 auto;
+    border-bottom: 1px dotted #475569;
+    height: 3.4mm;
+  }
+  .pb-al-omr-sec-bar {
+    background: #0F172A;
+    color: #FFFFFF;
+    font-size: 10.2pt;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 1.2mm 2.4mm;
+    border-radius: 2.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2mm;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pb-al-omr-sec-bar.is-accent {
+    background: #065F46;
+  }
+  .pb-al-omr-seat-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1.6mm;
+    table-layout: fixed;
+  }
+  .pb-al-omr-seat-table th,
+  .pb-al-omr-seat-table td {
+    border: 0.75px solid #64748B;
+    text-align: center;
+    padding: 0.65mm 0;
+  }
+  .pb-al-omr-seat-write {
+    height: 5.2mm;
+    background: #F8FAFC;
+  }
+  .pb-al-omr-bubble {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 4.1mm;
+    height: 4.1mm;
+    border: 1px solid #0F172A;
+    border-radius: 9999px;
+    font-size: 7.8pt;
+    font-weight: 700;
+    line-height: 1;
+    color: #0F172A;
+    background: #FFFFFF;
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-al-omr-bubble.is-sm {
+    width: 3.5mm;
+    height: 3.5mm;
+    font-size: 6.8pt;
+  }
+  .pb-al-omr-bubble.is-shaded {
+    background: #0F172A !important;
+    color: #FFFFFF !important;
+    border-color: #0F172A !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pb-al-omr-q0-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2mm;
+    margin-top: 1.8mm;
+    flex-wrap: nowrap;
+  }
+  .pb-al-omr-q0-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.4mm;
+    font-size: 10.2pt;
+    font-weight: 700;
+    padding: 1mm 2mm;
+    border: 0.8px solid #CBD5E1;
+    border-radius: 3px;
+    background: #F8FAFC;
+  }
+  .pb-al-omr-mcq-3col {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.2mm;
+    margin-top: 1.8mm;
+  }
+  .pb-al-omr-mcq-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.4pt;
+  }
+  .pb-al-omr-mcq-table th {
+    background: #E2E8F0;
+    border: 0.8px solid #475569;
+    padding: 0.7mm 0.8mm;
+    font-size: 8.6pt;
+    font-weight: 700;
+    text-align: center;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pb-al-omr-mcq-table td {
+    border: 0.75px solid #94A3B8;
+    padding: 0.65mm 0.7mm;
+    text-align: center;
+    line-height: 1;
+  }
+  .pb-al-omr-mcq-table tr:nth-child(even) td {
+    background: #F8FAFC;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pb-al-omr-mcq-qno {
+    font-weight: 700;
+    font-size: 9.4pt;
+    width: 6.2mm;
+    background: #F1F5F9 !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-al-omr-complex-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2.2mm;
+    margin-top: 1.8mm;
+  }
+  .pb-al-omr-complex-card {
+    border: 0.9px solid #334155;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .pb-al-omr-complex-head {
+    background: #E2E8F0;
+    border-bottom: 0.8px solid #334155;
+    padding: 0.7mm 1.8mm;
+    font-size: 9pt;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pb-al-omr-complex-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+  }
+  .pb-al-omr-complex-table td {
+    border-top: 0.65px solid #CBD5E1;
+    padding: 0.75mm 1.4mm;
+    line-height: 1.05;
+  }
+  .pb-al-omr-yn-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.1mm;
+    font-size: 8.8pt;
+    font-weight: 700;
+  }
 
   .pb-pdf-watermark {
     position: absolute;

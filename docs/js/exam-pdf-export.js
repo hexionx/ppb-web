@@ -19,6 +19,7 @@
   var FONT_BUCKET = 'private-fonts';
   var ASSET_BUCKET = 'exam-pdf-assets';
   var DEFAULT_LOGO_PATH = 'assets/logo.webp';
+  var DEFAULT_CMA_LOGO_PATH = 'assets/cma-logo.png';
 
   var PRIVATE_FONT_MANIFEST = {
     alevel: {
@@ -315,11 +316,12 @@
       template: isCmaHint ? 'cma' : (isPosnHint ? 'posn' : 'alevel'),
       exportMode: 'clean',
       cmaIncludeLab: true,
-      cmaCoverHeader: false,
-      cmaOmrSheet: false,
+      cmaCoverHeader: isCmaHint,
+      cmaOmrSheet: true,
+      omrLayout: 'alevel',
       // Slot 1: Brand / Logo / Watermark
-      logoUrl: DEFAULT_LOGO_PATH,
-      bannerOrgName: schoolName,
+      logoUrl: isCmaHint ? DEFAULT_CMA_LOGO_PATH : DEFAULT_LOGO_PATH,
+      bannerOrgName: isCmaHint ? 'ศูนย์ประเมินและรับรองความรู้ความสามารถตามมาตรฐานวิชาชีพเวชกรรมของแพทยสภา (ศรว.)' : schoolName,
       bannerMainTitle: isPosnHint ? 'ข้อสอบวิชาชีววิทยา' : 'Pre-Admission Biology',
       bannerBadgeTop: 'TCAS',
       bannerBadgeNum: dt.shortYear,
@@ -366,7 +368,11 @@
     }
     merged.cmaIncludeLab = merged.cmaIncludeLab !== false;
     merged.cmaCoverHeader = Boolean(merged.cmaCoverHeader);
-    merged.cmaOmrSheet = Boolean(merged.cmaOmrSheet);
+    merged.cmaOmrSheet = saved.cmaOmrSheet !== undefined ? Boolean(saved.cmaOmrSheet) : true;
+    merged.omrLayout = saved.omrLayout === 'standard' ? 'standard' : 'alevel';
+    if (merged.template === 'cma' && (!saved.logoUrl || saved.logoUrl === DEFAULT_LOGO_PATH)) {
+      merged.logoUrl = DEFAULT_CMA_LOGO_PATH;
+    }
     // Normalize any legacy malformed "พฤศ." month abbreviation saved in old pdf_config
     if (merged.bannerRoundText && merged.bannerRoundText.indexOf('พฤศ.') !== -1) {
       merged.bannerRoundText = merged.bannerRoundText.replace(/พฤศ\./g, 'พ.ย.');
@@ -600,8 +606,9 @@
     var promises = Array.from(fileIds).map(async function (fid) {
       urlMap[fid] = await resolvePortalFileIdToUrl(fid);
     });
-    var logoPromise = resolveAssetUrl(cfg.logoUrl || DEFAULT_LOGO_PATH);
-    var wmPromise = resolveAssetUrl(cfg.watermarkUrl || cfg.logoUrl || DEFAULT_LOGO_PATH);
+    var fallbackLogoPath = cfg && cfg.template === 'cma' ? DEFAULT_CMA_LOGO_PATH : DEFAULT_LOGO_PATH;
+    var logoPromise = resolveAssetUrl(cfg.logoUrl || fallbackLogoPath);
+    var wmPromise = resolveAssetUrl(cfg.watermarkUrl || cfg.logoUrl || fallbackLogoPath);
     await Promise.all(promises);
     return {
       fileUrlMap: urlMap,
@@ -1528,8 +1535,21 @@
     });
 
     var allPages = [page1, page2].concat(qPagesHtml);
+    if (cfg.cmaOmrSheet) {
+      allPages = allPages.concat(
+        buildConfiguredOmrSheetPagesHtml(
+          examDto,
+          totalQuestions,
+          cfg,
+          assets,
+          wmHtml,
+          allPages.length + 1,
+          String(examDto.title || cfg.subjectName || 'A-Level')
+        )
+      );
+    }
     if (cfg.includeAnswerKey || cfg.exportMode === 'answer_key') {
-      allPages = allPages.concat(buildAnswerKeyPagesHtml(examDto, cfg, totalExamPages + 1));
+      allPages = allPages.concat(buildAnswerKeyPagesHtml(examDto, cfg, allPages.length + 1));
     }
     return {
       pagesHtml: allPages,
@@ -1635,6 +1655,19 @@
     });
 
     var allPages = [page1].concat(qPagesHtml);
+    if (cfg.cmaOmrSheet) {
+      allPages = allPages.concat(
+        buildConfiguredOmrSheetPagesHtml(
+          examDto,
+          totalQuestions,
+          cfg,
+          assets,
+          wmHtml,
+          allPages.length + 1,
+          String(examDto.title || cfg.subjectName || 'POSN')
+        )
+      );
+    }
     if (cfg.includeAnswerKey || cfg.exportMode === 'answer_key') {
       allPages = allPages.concat(buildAnswerKeyPagesHtml(examDto, cfg, contentPages + 1));
     }
@@ -1850,7 +1883,273 @@
     return [pageChem, pageHeme];
   }
 
-  function buildCmaOmrSheetPagesHtml(totalQuestions, cfg, wmHtml, startPageNo, examTitleLabel) {
+  function extractOrderedExamItemsForOmr(examDto) {
+    var out = [null]; // 1-indexed
+    var sections = Array.isArray(examDto && examDto.sections) ? examDto.sections : [];
+    sections.forEach(function (sec) {
+      var items = Array.isArray(sec && sec.items) ? sec.items : [];
+      items.forEach(function (it) {
+        if (it) out.push(it);
+      });
+    });
+    return out;
+  }
+
+  function resolveItemMcqShadedIndexSet(item) {
+    var shaded = Object.create(null);
+    var qp = item && item.questionPreview ? item.questionPreview : null;
+    if (!qp) return shaded;
+    var gSpec = (qp.privateGradingData && qp.privateGradingData.gradingSpec) || qp.gradingSpecPrivate || {};
+    var opts = Array.isArray(qp.options) ? qp.options : [];
+    var correctIds = Array.isArray(gSpec.correctOptionIds) ? gSpec.correctOptionIds : [];
+    var correctKeys = Array.isArray(gSpec.correctOptionKeys) ? gSpec.correctOptionKeys : [];
+    opts.forEach(function (o, idx) {
+      var matched =
+        Boolean(o && o.isCorrect) ||
+        Boolean(o && o.isCorrectPrivate) ||
+        Boolean(o && o.is_correct_private) ||
+        Boolean(o && o.optionId && correctIds.indexOf(o.optionId) !== -1) ||
+        Boolean(o && o.optionKey && correctKeys.indexOf(o.optionKey) !== -1);
+      if (matched) shaded[idx + 1] = true;
+    });
+    return shaded;
+  }
+
+  function resolveItemComplexSubTruths(item, minCount) {
+    var count = Math.max(3, Number(minCount) || 3);
+    var qp = item && item.questionPreview ? item.questionPreview : null;
+    var qType = qp ? String(qp.questionType || item.questionType || '').toUpperCase() : '';
+    if (!qp || qType !== 'COMPLEX_MULTIPLE_CHOICE' || !Array.isArray(qp.options) || qp.options.length === 0) {
+      var blanks = [];
+      for (var b = 0; b < count; b++) blanks.push(null);
+      return blanks;
+    }
+    var gSpec = (qp.privateGradingData && qp.privateGradingData.gradingSpec) || qp.gradingSpecPrivate || {};
+    var map = gSpec.statementTruthMap || {};
+    var res = qp.options.map(function (o) {
+      if (!o) return false;
+      return map[o.optionId] !== undefined
+        ? Boolean(map[o.optionId])
+        : Boolean(o.isCorrect || o.isCorrectPrivate || o.is_correct_private);
+    });
+    while (res.length < count) res.push(null);
+    return res;
+  }
+
+  function buildOmrTimingTrackHtml(extraClass) {
+    var marks = ['<span class="pb-al-omr-tmark is-corner"></span>'];
+    for (var i = 0; i < 18; i++) {
+      marks.push('<span class="pb-al-omr-tmark"></span>');
+    }
+    marks.push('<span class="pb-al-omr-tmark is-corner"></span>');
+    return '<div class="pb-al-omr-timing-track' + (extraClass ? ' ' + extraClass : '') + '" aria-hidden="true">' + marks.join('') + '</div>';
+  }
+
+  function buildAlevelOmrSheetPagesHtml(examDto, cfg, assets, wmHtml, startPageNo, examTitleLabel) {
+    var shadeKey = Boolean(cfg.exportMode === 'answer_key' || cfg.includeAnswerKey);
+    var itemByNum = extractOrderedExamItemsForOmr(examDto);
+    var activeSetNum = Math.max(1, Math.min(4, Number(cfg.setNumber) || 1));
+    var logoImgHtml = (assets && assets.logoSrc)
+      ? '<img class="pb-al-omr-logo" src="' + escHtml(assets.logoSrc) + '" alt="Logo" referrerpolicy="no-referrer"/>'
+      : '';
+    var subjLabel = escHtml(cfg.subjectName || examTitleLabel || 'ชีววิทยา');
+    var codeLabel = escHtml(cfg.subjectCode || (examDto && examDto.examCode) || '66');
+
+    // Left Side: 8-digit Seat Number OMR Grid (0-9)
+    var seatWriteCells = [];
+    for (var sw = 0; sw < 8; sw++) {
+      seatWriteCells.push('<th class="pb-al-omr-seat-write"></th>');
+    }
+    var seatDigitRows = [];
+    for (var dg = 0; dg <= 9; dg++) {
+      var dCells = [];
+      for (var sc = 0; sc < 8; sc++) {
+        dCells.push('<td><span class="pb-al-omr-bubble is-sm">' + dg + '</span></td>');
+      }
+      seatDigitRows.push('<tr>' + dCells.join('') + '</tr>');
+    }
+
+    var leftColHtml =
+      '<div class="pb-al-omr-left-col">' +
+        '<div class="pb-al-omr-box">' +
+          '<div class="pb-al-omr-brand-head">' +
+            logoImgHtml +
+            '<div>' +
+              '<div class="pb-al-omr-sheet-title">กระดาษคำตอบ (Answer Sheet)</div>' +
+              '<div class="pb-al-omr-sheet-sub">วิชา <strong>' + subjLabel + '</strong> &bull; รหัส <strong>' + codeLabel + '</strong></div>' +
+              (shadeKey ? '<div style="font-size:9pt;font-weight:700;color:#065F46;">[เฉลยกระดาษคำตอบ / Answer Key]</div>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="pb-al-omr-fill-line"><strong>ชื่อ–สกุล</strong><span class="pb-al-omr-dots"></span></div>' +
+          '<div class="pb-al-omr-fill-line"><strong>เลขประจำตัวประชาชน</strong><span class="pb-al-omr-dots"></span></div>' +
+          '<div class="pb-al-omr-fill-line"><strong>สถานที่สอบ</strong><span class="pb-al-omr-dots"></span></div>' +
+          '<div class="pb-al-omr-fill-line"><strong>ห้องสอบ</strong><span class="pb-al-omr-dots"></span><strong>ที่นั่ง</strong><span class="pb-al-omr-dots"></span></div>' +
+          '<div class="pb-al-omr-fill-line"><strong>ลายมือชื่อผู้เข้าสอบ</strong><span class="pb-al-omr-dots"></span></div>' +
+        '</div>' +
+
+        '<div class="pb-al-omr-box">' +
+          '<div class="pb-al-omr-sec-bar"><span>เลขที่นั่งสอบ (Seat No.)</span><span>8 หลัก</span></div>' +
+          '<table class="pb-al-omr-seat-table">' +
+            '<thead><tr>' + seatWriteCells.join('') + '</tr></thead>' +
+            '<tbody>' + seatDigitRows.join('') + '</tbody>' +
+          '</table>' +
+        '</div>' +
+
+        '<div class="pb-al-omr-box" style="flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-between;gap:2mm;">' +
+          '<div>' +
+            '<div class="pb-al-omr-sec-bar"><span>คำแนะนำการระบายคำตอบ</span><span>ดินสอ 2B</span></div>' +
+            '<div style="font-size:9.2pt;line-height:1.34;margin-top:1.6mm;">' +
+              '<div>1. ระบาย <strong>ข้อที่ 0</strong> เพื่อระบุชุดแบบทดสอบก่อนเริ่มทำข้อสอบ</div>' +
+              '<div>2. ใช้ดินสอดำ <strong>2B</strong> ระบายวงกลมให้ดำเข้มเต็มวง ห้ามระบายนอกวง</div>' +
+              '<div>3. ตอนที่ 1 (ข้อ 1–35): เลือกคำตอบที่ถูกต้องที่สุดเพียงข้อละ 1 ตัวเลือก (1–5)</div>' +
+              '<div>4. ตอนที่ 2 (ข้อ 36–40): ระบาย <strong>1 = ใช่ (Yes)</strong> หรือ <strong>2 = ไม่ใช่ (No)</strong> ให้ครบทุกข้อย่อย</div>' +
+              '<div style="margin-top:1.4mm;display:flex;align-items:center;gap:2.5mm;font-weight:700;">' +
+                '<span>ถูกต้อง: <span class="pb-al-omr-bubble is-sm is-shaded"></span></span>' +
+                '<span>ไม่ถูกต้อง: <span class="pb-al-omr-bubble is-sm">&times;</span> <span class="pb-al-omr-bubble is-sm">&check;</span></span>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:2mm;padding-top:1.5mm;border-top:0.8px dashed #CBD5E1;">' +
+            buildCode39Svg(cfg.barcodeValue || codeLabel || '66') +
+            '<span style="font-size:8.5pt;color:#475569;font-weight:700;">Page ' + startPageNo + '</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    // Right Side Section 1: Question 0 (Test Version / ชุดแบบทดสอบ)
+    var q0OptsHtml = [];
+    for (var ver = 1; ver <= 4; ver++) {
+      var q0Shaded = shadeKey && ver === activeSetNum;
+      q0OptsHtml.push(
+        '<div class="pb-al-omr-q0-opt">' +
+          '<span class="pb-al-omr-bubble' + (q0Shaded ? ' is-shaded' : '') + '">' + ver + '</span>' +
+          '<span>ชุดที่ ' + ver + ' (Ver. ' + ver + ')</span>' +
+        '</div>'
+      );
+    }
+
+    // Right Side Section 2: Multiple-Choice Questions 1-35 (3 columns: 1-12, 13-24, 25-35)
+    var mcqRanges = [[1, 12], [13, 24], [25, 35]];
+    var mcqColsHtml = mcqRanges.map(function (rng) {
+      var trs = [];
+      for (var q = rng[0]; q <= rng[1]; q++) {
+        var shadedMap = shadeKey ? resolveItemMcqShadedIndexSet(itemByNum[q]) : {};
+        var cells = ['<td class="pb-al-omr-mcq-qno">' + q + '</td>'];
+        for (var ch = 1; ch <= 5; ch++) {
+          cells.push(
+            '<td><span class="pb-al-omr-bubble' + (shadedMap[ch] ? ' is-shaded' : '') + '">' + ch + '</span></td>'
+          );
+        }
+        trs.push('<tr>' + cells.join('') + '</tr>');
+      }
+      return (
+        '<table class="pb-al-omr-mcq-table">' +
+          '<thead><tr><th>ข้อ</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>' +
+          '<tbody>' + trs.join('') + '</tbody>' +
+        '</table>'
+      );
+    }).join('');
+
+    // Right Side Section 3: Complex-Type Questions 36-40 (Bubble 1 = Yes / ใช่, Bubble 2 = No / ไม่ใช่)
+    var complexCardsHtml = [];
+    for (var cq = 36; cq <= 40; cq++) {
+      var truths = resolveItemComplexSubTruths(itemByNum[cq], 3);
+      var subRows = [];
+      for (var si = 0; si < truths.length; si++) {
+        var truthVal = truths[si];
+        var shadeYes = shadeKey && truthVal === true;
+        var shadeNo = shadeKey && truthVal === false;
+        subRows.push(
+          '<tr>' +
+            '<td style="font-weight:700;width:11mm;background:#F8FAFC;font-variant-numeric:tabular-nums;">' + cq + '.' + (si + 1) + '</td>' +
+            '<td style="text-align:center;">' +
+              '<span class="pb-al-omr-yn-cell">' +
+                '<span class="pb-al-omr-bubble' + (shadeYes ? ' is-shaded' : '') + '">1</span>' +
+                '<span>ใช่ (Yes)</span>' +
+              '</span>' +
+            '</td>' +
+            '<td style="text-align:center;">' +
+              '<span class="pb-al-omr-yn-cell">' +
+                '<span class="pb-al-omr-bubble' + (shadeNo ? ' is-shaded' : '') + '">2</span>' +
+                '<span>ไม่ใช่ (No)</span>' +
+              '</span>' +
+            '</td>' +
+          '</tr>'
+        );
+      }
+      complexCardsHtml.push(
+        '<div class="pb-al-omr-complex-card">' +
+          '<div class="pb-al-omr-complex-head">' +
+            '<span>ข้อที่ ' + cq + '</span>' +
+            '<span style="font-size:8.2pt;color:#334155;">1 = ใช่ &bull; 2 = ไม่ใช่</span>' +
+          '</div>' +
+          '<table class="pb-al-omr-complex-table"><tbody>' + subRows.join('') + '</tbody></table>' +
+        '</div>'
+      );
+    }
+    // Balance the 2x3 grid cell #6 with an official legend / verification stamp box
+    complexCardsHtml.push(
+      '<div class="pb-al-omr-complex-card" style="display:flex;flex-direction:column;justify-content:center;padding:2mm 2.5mm;background:#F8FAFC;">' +
+        '<div style="font-size:9.2pt;font-weight:700;color:#065F46;margin-bottom:1mm;">เกณฑ์การระบายตอนที่ 2 (ข้อ 36–40)</div>' +
+        '<div style="font-size:8.6pt;line-height:1.32;color:#1E293B;">' +
+          '<div>&bull; ระบาย <strong>วงกลม 1</strong> เมื่อข้อความย่อย <strong>"ใช่" (Yes)</strong></div>' +
+          '<div>&bull; ระบาย <strong>วงกลม 2</strong> เมื่อข้อความย่อย <strong>"ไม่ใช่" (No)</strong></div>' +
+          '<div>&bull; ต้องระบายให้ครบทั้ง 3 ข้อย่อย (.1, .2, .3)</div>' +
+        '</div>' +
+      '</div>'
+    );
+
+    var rightColHtml =
+      '<div class="pb-al-omr-right-col">' +
+        '<div class="pb-al-omr-box">' +
+          '<div class="pb-al-omr-sec-bar">' +
+            '<span>ข้อที่ 0 : ระบายชุดแบบทดสอบ (Question 0 &mdash; Test Version)</span>' +
+            '<span>ต้องระบายทุกครั้ง</span>' +
+          '</div>' +
+          '<div class="pb-al-omr-q0-row">' + q0OptsHtml.join('') + '</div>' +
+        '</div>' +
+
+        '<div class="pb-al-omr-box">' +
+          '<div class="pb-al-omr-sec-bar">' +
+            '<span>ตอนที่ 1 : แบบปรนัย 5 ตัวเลือก (ข้อที่ 1 – 35 | Multiple-Choice 1–35)</span>' +
+            '<span>เลือก 1 คำตอบ</span>' +
+          '</div>' +
+          '<div class="pb-al-omr-mcq-3col">' + mcqColsHtml + '</div>' +
+        '</div>' +
+
+        '<div class="pb-al-omr-box" style="flex:1 1 auto;">' +
+          '<div class="pb-al-omr-sec-bar is-accent">' +
+            '<span>ตอนที่ 2 : แบบเชิงซ้อน (ข้อที่ 36 – 40 | Complex Yes/No)</span>' +
+            '<span>1 = ใช่ (Yes) &nbsp;|&nbsp; 2 = ไม่ใช่ (No)</span>' +
+          '</div>' +
+          '<div class="pb-al-omr-complex-grid">' + complexCardsHtml.join('') + '</div>' +
+        '</div>' +
+      '</div>';
+
+    var pageHtml =
+      '<section class="pb-pdf-page pb-pdf-tpl-' + escHtml(cfg.template || 'alevel') + ' pb-al-omr-page">' +
+        wmHtml +
+        buildOmrTimingTrackHtml('') +
+        '<div class="pb-al-omr-body-split">' +
+          leftColHtml +
+          rightColHtml +
+        '</div>' +
+        buildOmrTimingTrackHtml('is-bottom') +
+      '</section>';
+
+    return [pageHtml];
+  }
+
+  function buildConfiguredOmrSheetPagesHtml(examDto, totalQuestions, cfg, assets, wmHtml, startPageNo, examTitleLabel) {
+    if (cfg && cfg.omrLayout === 'standard') {
+      return buildCmaOmrSheetPagesHtml(examDto, totalQuestions, cfg, wmHtml, startPageNo, examTitleLabel);
+    }
+    return buildAlevelOmrSheetPagesHtml(examDto, cfg, assets, wmHtml, startPageNo, examTitleLabel);
+  }
+
+  function buildCmaOmrSheetPagesHtml(examDto, totalQuestions, cfg, wmHtml, startPageNo, examTitleLabel) {
+    var shadeKey = Boolean(cfg && (cfg.exportMode === 'answer_key' || cfg.includeAnswerKey));
+    var itemByNum = shadeKey ? extractOrderedExamItemsForOmr(examDto) : [];
     var count = Math.max(10, Number(totalQuestions) || 50);
     var perCol = Math.max(10, Math.ceil(Math.min(count, 100) / 4));
     var cols = [];
@@ -1860,14 +2159,15 @@
       if (startQ > count) break;
       var trs = [];
       for (var q = startQ; q <= endQ; q++) {
+        var shaded = shadeKey ? resolveItemMcqShadedIndexSet(itemByNum[q]) : {};
         trs.push(
           '<tr>' +
           '<td style="font-weight:700;">' + q + '</td>' +
-          '<td><span class="pb-cma-omr-circle">1</span></td>' +
-          '<td><span class="pb-cma-omr-circle">2</span></td>' +
-          '<td><span class="pb-cma-omr-circle">3</span></td>' +
-          '<td><span class="pb-cma-omr-circle">4</span></td>' +
-          '<td><span class="pb-cma-omr-circle">5</span></td>' +
+          '<td><span class="pb-cma-omr-circle' + (shaded[1] ? ' is-shaded' : '') + '">1</span></td>' +
+          '<td><span class="pb-cma-omr-circle' + (shaded[2] ? ' is-shaded' : '') + '">2</span></td>' +
+          '<td><span class="pb-cma-omr-circle' + (shaded[3] ? ' is-shaded' : '') + '">3</span></td>' +
+          '<td><span class="pb-cma-omr-circle' + (shaded[4] ? ' is-shaded' : '') + '">4</span></td>' +
+          '<td><span class="pb-cma-omr-circle' + (shaded[5] ? ' is-shaded' : '') + '">5</span></td>' +
           '</tr>'
         );
       }
@@ -1984,7 +2284,7 @@
       allPages = allPages.concat(buildCmaLabReferencePagesHtml(cfg, wmHtml, allPages.length + 1, examTitle));
     }
     if (cfg.cmaOmrSheet) {
-      allPages = allPages.concat(buildCmaOmrSheetPagesHtml(totalQuestions, cfg, wmHtml, allPages.length + 1, examTitle));
+      allPages = allPages.concat(buildConfiguredOmrSheetPagesHtml(examDto, totalQuestions, cfg, assets, wmHtml, allPages.length + 1, examTitle));
     }
     var baseExamPages = allPages.length;
     if (cfg.includeAnswerKey || cfg.exportMode === 'answer_key') {
@@ -2059,7 +2359,8 @@
     setVal('select-pdf-export-mode', cfg.exportMode || 'clean');
     setChk('chk-pdf-cma-include-lab', cfg.cmaIncludeLab !== false);
     setChk('chk-pdf-cma-cover-header', Boolean(cfg.cmaCoverHeader));
-    setChk('chk-pdf-cma-omr-sheet', Boolean(cfg.cmaOmrSheet));
+    setChk('chk-pdf-cma-omr-sheet', cfg.cmaOmrSheet !== false);
+    setVal('select-pdf-omr-layout', cfg.omrLayout || 'alevel');
     setVal('input-pdf-logo-url', cfg.logoUrl);
     setVal('input-pdf-banner-org', cfg.bannerOrgName);
     setVal('input-pdf-banner-title', cfg.bannerMainTitle);
@@ -2115,7 +2416,8 @@
       exportMode: getVal('select-pdf-export-mode', prev.exportMode || 'clean') || 'clean',
       cmaIncludeLab: getChk('chk-pdf-cma-include-lab', prev.cmaIncludeLab !== false),
       cmaCoverHeader: getChk('chk-pdf-cma-cover-header', Boolean(prev.cmaCoverHeader)),
-      cmaOmrSheet: getChk('chk-pdf-cma-omr-sheet', Boolean(prev.cmaOmrSheet)),
+      cmaOmrSheet: getChk('chk-pdf-cma-omr-sheet', prev.cmaOmrSheet !== false),
+      omrLayout: getVal('select-pdf-omr-layout', prev.omrLayout || 'alevel') || 'alevel',
       logoUrl: getVal('input-pdf-logo-url').trim(),
       bannerOrgName: getVal('input-pdf-banner-org').trim(),
       bannerMainTitle: getVal('input-pdf-banner-title').trim(),
@@ -2386,18 +2688,32 @@
     onClick('btn-pdf-tpl-alevel', function () {
       if (!state.config) return;
       state.config.template = 'alevel';
+      var logoInp = document.getElementById('input-pdf-logo-url');
+      if (logoInp && logoInp.value.trim() === DEFAULT_CMA_LOGO_PATH) {
+        logoInp.value = DEFAULT_LOGO_PATH;
+      }
       syncTemplateFieldVisibility('alevel');
       renderLivePreview(true);
     });
     onClick('btn-pdf-tpl-posn', function () {
       if (!state.config) return;
       state.config.template = 'posn';
+      var logoInp = document.getElementById('input-pdf-logo-url');
+      if (logoInp && logoInp.value.trim() === DEFAULT_CMA_LOGO_PATH) {
+        logoInp.value = DEFAULT_LOGO_PATH;
+      }
       syncTemplateFieldVisibility('posn');
       renderLivePreview(true);
     });
     onClick('btn-pdf-tpl-cma', function () {
       if (!state.config) return;
       state.config.template = 'cma';
+      var logoInp = document.getElementById('input-pdf-logo-url');
+      if (logoInp && (!logoInp.value.trim() || logoInp.value.trim() === DEFAULT_LOGO_PATH)) {
+        logoInp.value = DEFAULT_CMA_LOGO_PATH;
+      }
+      var covChk = document.getElementById('chk-pdf-cma-cover-header');
+      if (covChk && !covChk.dataset.userTouched) covChk.checked = true;
       syncTemplateFieldVisibility('cma');
       renderLivePreview(true);
     });
@@ -2426,6 +2742,11 @@
     onClick('btn-pdf-use-school-logo', function () {
       var inp = document.getElementById('input-pdf-logo-url');
       if (inp) inp.value = DEFAULT_LOGO_PATH;
+      schedulePreviewRefresh();
+    });
+    onClick('btn-pdf-use-cma-logo', function () {
+      var inp = document.getElementById('input-pdf-logo-url');
+      if (inp) inp.value = DEFAULT_CMA_LOGO_PATH;
       schedulePreviewRefresh();
     });
 

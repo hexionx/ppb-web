@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="6e82c5d5" />
+    <meta name="pb-build-version" content="43175611" />
     <base target="_self" />
     <title>Pattanabhumi Biology — Learning Portal</title>
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
@@ -19,10 +19,10 @@
       href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=0cabde48" />
+    <link rel="stylesheet" href="css/styles.css?v=1b04d3d8" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.css?v=b9ecd7b9" />
     <link rel="stylesheet" href="css/pb_notifications.css?v=99084f68" />
-    <link rel="stylesheet" href="css/pb_cma_cbt.css?v=04fda8fa" />
+    <link rel="stylesheet" href="css/pb_cma_cbt.css?v=a33a4fc4" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -8719,8 +8719,15 @@
           </div>
         </div>
 
-        <!-- Per-Exam Student Interface Mode & CMA System Language (English / Thai) -->
-        <div class="pb-forms-cma-config-bar" style="margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #cbd5e1; display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 12px; align-items: end;">
+        <!-- Per-Exam Student Interface Mode, Content Source (Typed vs PDF Booklet) & CMA System Language -->
+        <div class="pb-forms-cma-config-bar" style="margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #cbd5e1; display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; align-items: end;">
+          <div class="form-group" style="margin: 0;">
+            <label for="select-forms-content-source" class="form-label" style="font-size: 0.78rem;">Exam Content Source</label>
+            <select id="select-forms-content-source" class="form-input">
+              <option value="questions" selected>Typed Question Cards (Standard)</option>
+              <option value="pdf">Uploaded PDF Booklet + OMR Key (No Re-Typing)</option>
+            </select>
+          </div>
           <div class="form-group" style="margin: 0;">
             <label for="select-forms-ui-mode" class="form-label" style="font-size: 0.78rem;">Exam Interface Mode (Per-Exam)</label>
             <select id="select-forms-ui-mode" class="form-input">
@@ -8917,6 +8924,81 @@
           </div>
         </div>
         <div id="pb-forms-import-bank-list" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
+      </div>
+
+      <!-- PDF Booklet Mode: Quick OMR Answer-Key Grid (Zero Question Re-Typing) -->
+      <div id="pb-forms-pdf-booklet-key-card" class="card hidden" style="margin-bottom: 16px; border: 1.5px solid #059669; background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 42%);">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+          <div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span class="badge badge-ok">PDF BOOKLET + QUICK OMR ANSWER KEY</span>
+              <span class="badge" id="forms-pdfkey-summary-badge">40 Items Ready</span>
+            </div>
+            <h3 style="margin: 6px 0 3px 0; font-size: 1.04rem; color: #064e3b;">
+              Upload Your Existing Exam PDF &amp; Bubble the Answer Key (No Question Re-Typing Needed)
+            </h3>
+            <p style="margin: 0; font-size: 0.82rem; color: #475569;">
+              Students view your uploaded PDF booklet on the left pane (with Pen, Highlighter, Zoom &amp; Anti-Fraud Proctoring) and bubble the OMR sheet on the right pane.
+            </p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-forms-pdfkey-pick-pdf">
+              Upload / Replace Exam Booklet PDF
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-toggle-raw-cards">
+              Show Individual Question Cards
+            </button>
+          </div>
+        </div>
+
+        <div id="forms-pdfkey-attached-banner" style="padding: 9px 12px; border-radius: 9px; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; font-size: 0.82rem; font-weight: 700; margin-bottom: 12px;">
+          No Exam Booklet PDF attached yet — click "Upload / Replace Exam Booklet PDF" above (or use Slot "1. Exam Paper (PDF)").
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; align-items: end; padding: 11px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #cbd5e1; margin-bottom: 10px;">
+          <div class="form-group" style="margin: 0; grid-column: span 2;">
+            <label for="select-forms-pdfkey-preset" class="form-label" style="font-size: 0.76rem;">Answer Sheet Structure Preset</label>
+            <select id="select-forms-pdfkey-preset" class="form-input">
+              <option value="cma_mcq" selected>Standard MCQ Booklet (All Single-Choice 1–5)</option>
+              <option value="alevel_bio_40">A-Level Format (Q1–35 5-Choice × 2.4 pts + Q36–40 Complex 1=Yes / 2=No × 3.2 pts)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin: 0;">
+            <label for="input-forms-pdfkey-count" class="form-label" style="font-size: 0.76rem;">Total Questions</label>
+            <input type="number" id="input-forms-pdfkey-count" class="form-input" min="1" max="300" value="40" />
+          </div>
+          <div class="form-group" style="margin: 0;">
+            <label for="select-forms-pdfkey-choices" class="form-label" style="font-size: 0.76rem;">MCQ Choices</label>
+            <select id="select-forms-pdfkey-choices" class="form-input">
+              <option value="5" selected>5 Choices (1–5)</option>
+              <option value="4">4 Choices (1–4)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin: 0;">
+            <label for="input-forms-pdfkey-points" class="form-label" style="font-size: 0.76rem;">Points / MCQ</label>
+            <input type="number" id="input-forms-pdfkey-points" class="form-input" min="0" max="100" step="0.1" value="1" />
+          </div>
+          <div class="form-group" style="margin: 0;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-forms-generate-pdfkey-grid" style="width: 100%; min-height: 38px;">
+              Generate / Resize Grid
+            </button>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+          <input
+            type="text"
+            id="input-forms-pdfkey-bulk-paste"
+            class="form-input"
+            placeholder="Quick paste answer key (optional): e.g. 1 3 5 2 4 ... or A C E B D ... (for Complex Q36–40 use e.g. 121 or YNY)"
+            style="flex: 1 1 320px; font-size: 0.82rem;"
+          />
+          <button type="button" class="btn btn-outline btn-sm" id="btn-forms-apply-pdfkey-paste">
+            Apply Pasted Key
+          </button>
+        </div>
+
+        <div id="forms-pdfkey-grid-host" class="pb-pdfkey-grid" aria-label="Quick OMR Answer Key Grid"></div>
       </div>
 
       <!-- Dynamic Question Cards List (Google Forms Style) -->
@@ -12624,10 +12706,19 @@
               <input type="checkbox" id="chk-pdf-cma-cover-header" />
               <span>Include Formal Examinee / Barcode Cover Box</span>
             </label>
-            <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.81rem; font-weight: 600; cursor: pointer;">
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 7px; margin-top: 10px; padding-top: 9px; border-top: 1px dashed #cbd5e1;">
+            <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
               <input type="checkbox" id="chk-pdf-cma-omr-sheet" />
-              <span>Append Printable OMR Bubble Sheet (กระดาษคำตอบ)</span>
+              <span>Append Printable OMR Answer Sheet (กระดาษคำตอบ)</span>
             </label>
+            <div class="form-group" style="margin: 0;">
+              <label class="form-label" for="select-pdf-omr-layout" style="font-size: 0.76rem; margin-bottom: 3px;">OMR Answer Sheet Right-Side Format</label>
+              <select class="form-input" id="select-pdf-omr-layout" style="font-size: 0.8rem; padding: 6px 8px;">
+                <option value="alevel" selected>A-Level Format (Q0 Test Version + Q1–35 MCQ + Q36–40 Complex 1=Yes / 2=No)</option>
+                <option value="standard">Standard 5-Choice OMR Grid (1–N)</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -12637,8 +12728,9 @@
           <div class="form-group" style="margin-bottom: 10px;">
             <label class="form-label" for="input-pdf-logo-url">Logo Image URL or Supabase Storage URI</label>
             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-              <input type="text" class="form-input" id="input-pdf-logo-url" placeholder="assets/logo.webp or https://..." style="flex: 1 1 160px;" />
+              <input type="text" class="form-input" id="input-pdf-logo-url" placeholder="assets/logo.webp or assets/cma-logo.png" style="flex: 1 1 150px;" />
               <button type="button" class="btn btn-outline btn-sm" id="btn-pdf-use-school-logo">School Logo</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-pdf-use-cma-logo" title="Use Official CMA (ศรว.) Emblem">CMA Logo</button>
               <label class="btn btn-secondary btn-sm" style="margin: 0; cursor: pointer;">
                 Upload
                 <input type="file" id="file-pdf-logo-upload" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" />
@@ -13323,11 +13415,11 @@
     <script src="js/config.js?v=c6ccc00f"></script>
     <script src="js/drive-storage.js?v=9747a173"></script>
     <script src="js/supabase-backend.js?v=86725e1f"></script>
-    <script src="js/supabase-exams.js?v=6219cde5"></script>
+    <script src="js/supabase-exams.js?v=767b54d7"></script>
     <script src="js/tuition-invoice.js?v=1e38732a"></script>
-    <script src="js/exam-pdf-export.js?v=3e774525"></script>
-    <script src="js/cma-exam-module.js?v=648fb574"></script>
+    <script src="js/exam-pdf-export.js?v=f8d5dbf6"></script>
+    <script src="js/cma-exam-module.js?v=ff43b612"></script>
     <script src="js/api.js?v=afd08d1a"></script>
-    <script src="js/app.js?v=7d2d0d31"></script>
+    <script src="js/app.js?v=d6b11a1f"></script>
   </body>
 </html>

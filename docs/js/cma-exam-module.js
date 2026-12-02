@@ -113,7 +113,14 @@
       exitTitle: 'Exit CMA Workspace?',
       exitDesc: 'Your OMR answers are saved automatically (temporary pen/highlighter scratch notes will be cleared upon exit). Leave workspace now?',
       exitConfirm: 'Exit Workspace',
-      rulesReturnBtn: 'Return to Examination Paper'
+      rulesReturnBtn: 'Return to Examination Paper',
+      pdfLoading: 'Loading Exam Booklet PDF pages...',
+      pdfPageFmt: 'Page {p} of {t}',
+      pdfJumpLabel: 'Jump to Page:',
+      pdfLoadError: 'Unable to render PDF pages inline. Falling back to embedded booklet view.',
+      complexHint: '1 = Yes \u2022 2 = No',
+      yesShort: '1 (Yes)',
+      noShort: '2 (No)'
     },
     th: {
       appAria: 'ห้องสอบคอมพิวเตอร์มาตรฐาน ศรว. (CMA CBT)',
@@ -211,7 +218,14 @@
       exitTitle: 'ออกจากห้องสอบหรือไม่?',
       exitDesc: 'คำตอบที่เลือกในกระดาษคำตอบถูกบันทึกอัตโนมัติแล้ว (รอยทดปากกาชั่วคราวจะถูกล้างเมื่อออกจากหน้านี้) ต้องการออกจากห้องสอบหรือไม่?',
       exitConfirm: 'ออกจากห้องสอบ',
-      rulesReturnBtn: 'กลับสู่กระดาษข้อสอบ'
+      rulesReturnBtn: 'กลับสู่กระดาษข้อสอบ',
+      pdfLoading: 'กำลังโหลดหน้ากระดาษข้อสอบ PDF...',
+      pdfPageFmt: 'หน้า {p} จาก {t}',
+      pdfJumpLabel: 'ข้ามไปหน้าที่:',
+      pdfLoadError: 'ไม่สามารถแปลงหน้า PDF แบบแคนวาสได้ กำลังสลับไปยังโหมดแสดงไฟล์สำรอง',
+      complexHint: '1 = ใช่ \u2022 2 = ไม่ใช่',
+      yesShort: '1 (ใช่)',
+      noShort: '2 (ไม่ใช่)'
     }
   };
 
@@ -223,7 +237,10 @@
     sessionUser: {},
     lang: 'en', // 'en' | 'th' (configured per-exam by administrator)
     paperTemplate: 'cma',
+    paperSourceMode: 'questions', // 'questions' | 'pdf'
+    paperPdfFileId: '',
     includeLabTable: true,
+    pdfRenderToken: 0,
     zoom: 1,
     tool: 'arrow', // 'arrow' | 'eraser' | 'pen' | 'highlight'
     penSize: 3,
@@ -398,29 +415,33 @@
     }).join('');
 
     root.innerHTML =
-      // Row 1: Top Header
+      // Row 1: Top Header (CMA Seal + Examinee Identity on Left | Seat No., Current Time & Remaining Time in Top-Right Corner)
       '<div class="cma-top-header" id="cma-top-header" role="region" aria-label="' + esc(tr('headerAria')) + '">' +
-        '<div class="cma-brand-group">' +
-          '<img src="assets/logo.webp" alt="Pattanabhumi Biology" class="cma-brand-logo" draggable="false" onerror="this.style.display=\'none\'"/>' +
-          '<div style="min-width:0;">' +
-            '<div class="cma-brand-org" id="cma-hdr-org-title">' + esc(tr('orgTitle')) + '</div>' +
-            '<div class="cma-brand-sub" id="cma-hdr-subject">' + esc(tr('defaultSubject')) + '</div>' +
+        '<div class="cma-header-left">' +
+          '<div class="cma-brand-group">' +
+            '<img src="assets/cma-logo.png" alt="CMA (ศรว.)" class="cma-brand-logo" draggable="false" onerror="this.src=\'assets/logo.webp\'"/>' +
+            '<div style="min-width:0;">' +
+              '<div class="cma-brand-org" id="cma-hdr-org-title">' + esc(tr('orgTitle')) + '</div>' +
+              '<div class="cma-brand-sub" id="cma-hdr-subject">' + esc(tr('defaultSubject')) + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cma-examinee-strip">' +
+            '<span><span id="cma-lbl-exam-id">' + esc(tr('examIdLabel')) + '</span> <strong id="cma-hdr-exam-id">-</strong></span>' +
+            '<span><span id="cma-lbl-student-name">' + esc(tr('fullNameLabel')) + '</span> <strong id="cma-hdr-student-name">-</strong></span>' +
+            '<span class="cma-sec-pill is-ok" id="cma-hdr-offscreen-pill">' + esc(tr('focusGuardFmt', { c: 0, m: 3 })) + '</span>' +
+            '<span class="cma-sec-pill is-ok" id="cma-hdr-copy-pill">' + esc(tr('copyGuardFmt', { c: 0, m: 5 })) + '</span>' +
+            '<span class="cma-clock-pill" id="cma-hdr-save-pill" title="' + esc(tr('syncStatusTip')) + '">' +
+              '<span class="cma-save-dot" id="cma-hdr-save-dot"></span>' +
+              '<span id="cma-hdr-save-text">' + esc(tr('saveReady')) + '</span>' +
+            '</span>' +
           '</div>' +
         '</div>' +
-        '<div class="cma-examinee-strip">' +
-          '<span><span id="cma-lbl-exam-id">' + esc(tr('examIdLabel')) + '</span> <strong id="cma-hdr-exam-id">-</strong></span>' +
-          '<span><span id="cma-lbl-student-name">' + esc(tr('fullNameLabel')) + '</span> <strong id="cma-hdr-student-name">-</strong></span>' +
-          '<span><span id="cma-lbl-seat-no">' + esc(tr('seatNoLabel')) + '</span> <strong id="cma-hdr-seat-no">-</strong></span>' +
-        '</div>' +
-        '<div class="cma-clock-cluster">' +
-          '<span class="cma-sec-pill is-ok" id="cma-hdr-offscreen-pill">' + esc(tr('focusGuardFmt', { c: 0, m: 3 })) + '</span>' +
-          '<span class="cma-sec-pill is-ok" id="cma-hdr-copy-pill">' + esc(tr('copyGuardFmt', { c: 0, m: 5 })) + '</span>' +
-          '<span class="cma-clock-pill" id="cma-hdr-save-pill" title="' + esc(tr('syncStatusTip')) + '">' +
-            '<span class="cma-save-dot" id="cma-hdr-save-dot"></span>' +
-            '<span id="cma-hdr-save-text">' + esc(tr('saveReady')) + '</span>' +
-          '</span>' +
-          '<span class="cma-clock-pill"><span id="cma-lbl-now-clock">' + esc(tr('nowClockLabel')) + '</span> <strong id="cma-hdr-now-clock">--:--:--</strong></span>' +
-          '<span class="cma-clock-pill is-countdown" id="cma-hdr-rem-pill"><span id="cma-lbl-rem-clock">' + esc(tr('remClockLabel')) + '</span> <span id="cma-hdr-rem-clock">--:--:--</span></span>' +
+        '<div class="cma-topright-corner">' +
+          '<div class="cma-topright-row">' +
+            '<span class="cma-clock-pill is-seat" id="cma-hdr-seat-pill"><span id="cma-lbl-seat-no">' + esc(tr('seatNoLabel')) + '</span> <strong id="cma-hdr-seat-no">-</strong></span>' +
+            '<span class="cma-clock-pill" id="cma-hdr-now-pill"><span id="cma-lbl-now-clock">' + esc(tr('nowClockLabel')) + '</span> <strong id="cma-hdr-now-clock">--:--:--</strong></span>' +
+            '<span class="cma-clock-pill is-countdown" id="cma-hdr-rem-pill"><span id="cma-lbl-rem-clock">' + esc(tr('remClockLabel')) + '</span> <span id="cma-hdr-rem-clock">--:--:--</span></span>' +
+          '</div>' +
         '</div>' +
       '</div>' +
 
@@ -863,6 +884,178 @@
     return isPreview ? (base + tr('adminPreviewSuffix')) : base;
   }
 
+  var pdfJsLoadPromise = null;
+  function ensurePdfJsLoaded() {
+    if (global.pdfjsLib && typeof global.pdfjsLib.getDocument === 'function') {
+      return Promise.resolve(global.pdfjsLib);
+    }
+    if (pdfJsLoadPromise) return pdfJsLoadPromise;
+    pdfJsLoadPromise = new Promise(function (resolve, reject) {
+      var scr = document.createElement('script');
+      scr.src = 'js/vendor/pdf.min.js';
+      scr.async = true;
+      scr.onload = function () {
+        if (global.pdfjsLib) {
+          global.pdfjsLib.GlobalWorkerOptions.workerSrc = 'js/vendor/pdf.worker.min.js';
+          resolve(global.pdfjsLib);
+        } else {
+          pdfJsLoadPromise = null;
+          reject(new Error('pdfjsLib did not initialize.'));
+        }
+      };
+      scr.onerror = function () {
+        pdfJsLoadPromise = null;
+        reject(new Error('Failed to load js/vendor/pdf.min.js'));
+      };
+      document.head.appendChild(scr);
+    });
+    return pdfJsLoadPromise;
+  }
+
+  function extractPaperPdfFileIdFromExam(examObj) {
+    if (!examObj) return '';
+    var pcfg = examObj.pdfConfig && typeof examObj.pdfConfig === 'object' ? examObj.pdfConfig : {};
+    if (pcfg.paperPdfFileId && /^fil_[a-z0-9_-]{4,64}$/i.test(String(pcfg.paperPdfFileId).trim())) {
+      return String(pcfg.paperPdfFileId).trim();
+    }
+    var rawStr = '';
+    try {
+      rawStr = JSON.stringify(examObj.instructionsRichText || examObj.descriptionRichText || '');
+    } catch (_e) {}
+    var m = rawStr.match(/\[\[PB_EXAM_PAPER_PDF:(fil_[a-zA-Z0-9_-]+)(?:\|[^\]]*)?\]\]/);
+    return m && m[1] ? m[1] : '';
+  }
+
+  function bindPaperLabJumpButtons(host) {
+    var jumpLabBtn = document.getElementById('cma-btn-jump-lab');
+    if (jumpLabBtn) {
+      jumpLabBtn.addEventListener('click', function () {
+        if (st.isRuleOpen) toggleRulePanel(false);
+        var leftPane = document.getElementById('cma-left-pane');
+        if (leftPane) st.preLabScrollTop = leftPane.scrollTop || 0;
+        var labEl = document.getElementById('cma-lab-reference-anchor') || (host && host.querySelector('#cma-lab-reference'));
+        if (labEl) {
+          scrollLeftPaneToTarget(labEl, 'start');
+          labEl.classList.remove('cma-q-flash');
+          void labEl.offsetWidth;
+          labEl.classList.add('cma-q-flash');
+          setTimeout(function () { labEl.classList.remove('cma-q-flash'); }, 1300);
+        }
+      });
+    }
+
+    var backLabBtn = document.getElementById('cma-btn-back-from-lab');
+    if (backLabBtn) {
+      backLabBtn.addEventListener('click', function () {
+        var leftPane = document.getElementById('cma-left-pane');
+        if (leftPane) {
+          leftPane.scrollTo({ top: Math.max(0, st.preLabScrollTop || 0), behavior: 'smooth' });
+        }
+      });
+    }
+  }
+
+  async function renderUploadedPdfBookletIntoHost(host, headerHtml, labAppendixHtml, snap) {
+    var myToken = ++st.pdfRenderToken;
+    var courseId = (snap && snap.attempt && snap.attempt.courseId) || (snap && snap.exam && snap.exam.courseId) || '';
+    host.innerHTML =
+      headerHtml +
+      '<div class="cma-pdf-booklet-bar" id="cma-pdf-booklet-bar">' +
+        '<span id="cma-pdf-booklet-status" style="font-weight:700;color:#0f766e;">' + esc(tr('pdfLoading')) + '</span>' +
+        '<div class="cma-pdf-page-pills" id="cma-pdf-page-pills"></div>' +
+      '</div>' +
+      '<div id="cma-pdf-pages-stage"></div>' +
+      labAppendixHtml;
+
+    bindPaperLabJumpButtons(host);
+
+    var objMgr = (global.PB_PORTAL_APP && global.PB_PORTAL_APP.objectUrlManager) || global.PBObjectUrlManager || null;
+    if (!objMgr || typeof objMgr.fetchAndCreateObjectUrl !== 'function') {
+      var stElNoMgr = document.getElementById('cma-pdf-booklet-status');
+      if (stElNoMgr) stElNoMgr.textContent = tr('pdfLoadError');
+      return;
+    }
+
+    var entry = null;
+    try {
+      entry = await objMgr.fetchAndCreateObjectUrl(st.paperPdfFileId, courseId, { skipRevokeCheck: true });
+    } catch (errFetch) {
+      if (myToken !== st.pdfRenderToken) return;
+      var stElErr = document.getElementById('cma-pdf-booklet-status');
+      if (stElErr) stElErr.textContent = (errFetch && errFetch.message) || tr('pdfLoadError');
+      return;
+    }
+
+    if (myToken !== st.pdfRenderToken || !entry || !entry.objectUrl) return;
+
+    try {
+      var pdfjsLib = await ensurePdfJsLoaded();
+      var resp = await fetch(entry.objectUrl);
+      var arrayBuf = await resp.arrayBuffer();
+      var pdfDoc = await pdfjsLib.getDocument({ data: arrayBuf }).promise;
+      if (myToken !== st.pdfRenderToken) return;
+
+      var numPages = pdfDoc.numPages || 1;
+      var statusEl = document.getElementById('cma-pdf-booklet-status');
+      var pillsEl = document.getElementById('cma-pdf-page-pills');
+      var pagesStage = document.getElementById('cma-pdf-pages-stage');
+      if (!pagesStage) return;
+
+      if (statusEl) {
+        statusEl.textContent = tr('pdfJumpLabel');
+      }
+      if (pillsEl) {
+        var pillBtns = '';
+        for (var p = 1; p <= numPages; p++) {
+          pillBtns += '<button type="button" class="cma-pdf-page-pill" data-cma-pdf-page="' + p + '">' + p + '</button>';
+        }
+        pillsEl.innerHTML = pillBtns;
+        pillsEl.addEventListener('click', function (ev) {
+          var pb = ev.target && ev.target.closest ? ev.target.closest('[data-cma-pdf-page]') : null;
+          if (!pb) return;
+          var pgTarget = document.getElementById('cma-pdf-page-wrap-' + pb.getAttribute('data-cma-pdf-page'));
+          if (pgTarget) scrollLeftPaneToTarget(pgTarget, 'start');
+        });
+      }
+
+      for (var pageNo = 1; pageNo <= numPages; pageNo++) {
+        if (myToken !== st.pdfRenderToken) return;
+        var page = await pdfDoc.getPage(pageNo);
+        var viewport = page.getViewport({ scale: 2.0 });
+        var wrap = document.createElement('div');
+        wrap.className = 'cma-pdf-page-wrap';
+        wrap.id = 'cma-pdf-page-wrap-' + pageNo;
+
+        var badge = document.createElement('div');
+        badge.className = 'cma-pdf-page-badge';
+        badge.innerHTML = '<span>' + esc(tr('pdfPageFmt', { p: pageNo, t: numPages })) + '</span><span>PDF Booklet</span>';
+        wrap.appendChild(badge);
+
+        var canvas = document.createElement('canvas');
+        canvas.className = 'cma-pdf-page-canvas';
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        wrap.appendChild(canvas);
+        pagesStage.appendChild(wrap);
+
+        var ctx = canvas.getContext('2d');
+        await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+        applyZoom(st.zoom);
+      }
+      renderAllStrokes();
+    } catch (_pdfErr) {
+      if (myToken !== st.pdfRenderToken) return;
+      var pagesStageFb = document.getElementById('cma-pdf-pages-stage');
+      var statusElFb = document.getElementById('cma-pdf-booklet-status');
+      if (statusElFb) statusElFb.textContent = tr('pdfLoadError');
+      if (pagesStageFb && entry && entry.objectUrl) {
+        pagesStageFb.innerHTML =
+          '<iframe src="' + esc(entry.objectUrl) + '#toolbar=0&navpanes=0" title="Exam Booklet PDF" style="width:100%;height:980px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;"></iframe>';
+        setTimeout(function () { applyZoom(st.zoom); }, 80);
+      }
+    }
+  }
+
   function renderPaperQuestions() {
     var snap = st.autosaveEngine ? st.autosaveEngine.getSnapshot() : null;
     var host = document.getElementById('cma-paper-content');
@@ -878,6 +1071,24 @@
       (st.includeLabTable
         ? '<div class="cma-paper-lab-link-row">' + esc(tr('labJumpLead')) + '<button type="button" class="cma-paper-lab-link" id="cma-btn-jump-lab">' + esc(tr('labJumpBtn')) + '</button>' + esc(tr('labJumpTrail')) + '</div>'
         : '');
+
+    var labAppendixHtml = '';
+    if (st.includeLabTable && global.PBExamPdfExport && typeof global.PBExamPdfExport.buildCmaLabReferenceInnerHtml === 'function') {
+      labAppendixHtml =
+        '<div id="cma-lab-reference-anchor" class="cma-lab-appendix-section">' +
+          '<div class="cma-lab-back-bar">' +
+            '<strong>' + esc(tr('labBackTitle')) + '</strong>' +
+            '<button type="button" class="btn btn-outline btn-sm cma-lab-back-btn pb-anim-float-up" id="cma-btn-back-from-lab">' + esc(tr('labBackBtn')) + '</button>' +
+          '</div>' +
+          global.PBExamPdfExport.buildCmaLabReferenceInnerHtml(st.lang) +
+        '</div>';
+    }
+
+    // Uploaded PDF Booklet Mode: render actual PDF pages directly on the annotatable paper canvas!
+    if (st.paperSourceMode === 'pdf' && st.paperPdfFileId) {
+      renderUploadedPdfBookletIntoHost(host, headerHtml, labAppendixHtml, snap);
+      return;
+    }
 
     var seenStim = {};
     var itemsHtml = items.map(function (it, idx) {
@@ -953,46 +1164,9 @@
       );
     }).join('');
 
-    var labAppendixHtml = '';
-    if (st.includeLabTable && global.PBExamPdfExport && typeof global.PBExamPdfExport.buildCmaLabReferenceInnerHtml === 'function') {
-      labAppendixHtml =
-        '<div id="cma-lab-reference-anchor" class="cma-lab-appendix-section">' +
-          '<div class="cma-lab-back-bar">' +
-            '<strong>' + esc(tr('labBackTitle')) + '</strong>' +
-            '<button type="button" class="btn btn-outline btn-sm cma-lab-back-btn pb-anim-float-up" id="cma-btn-back-from-lab">' + esc(tr('labBackBtn')) + '</button>' +
-          '</div>' +
-          global.PBExamPdfExport.buildCmaLabReferenceInnerHtml(st.lang) +
-        '</div>';
-    }
-
     host.innerHTML = headerHtml + itemsHtml + labAppendixHtml;
 
-    var jumpLabBtn = document.getElementById('cma-btn-jump-lab');
-    if (jumpLabBtn) {
-      jumpLabBtn.addEventListener('click', function () {
-        if (st.isRuleOpen) toggleRulePanel(false);
-        var leftPane = document.getElementById('cma-left-pane');
-        if (leftPane) st.preLabScrollTop = leftPane.scrollTop || 0;
-        var labEl = document.getElementById('cma-lab-reference-anchor') || host.querySelector('#cma-lab-reference');
-        if (labEl) {
-          scrollLeftPaneToTarget(labEl, 'start');
-          labEl.classList.remove('cma-q-flash');
-          void labEl.offsetWidth;
-          labEl.classList.add('cma-q-flash');
-          setTimeout(function () { labEl.classList.remove('cma-q-flash'); }, 1300);
-        }
-      });
-    }
-
-    var backLabBtn = document.getElementById('cma-btn-back-from-lab');
-    if (backLabBtn) {
-      backLabBtn.addEventListener('click', function () {
-        var leftPane = document.getElementById('cma-left-pane');
-        if (leftPane) {
-          leftPane.scrollTo({ top: Math.max(0, st.preLabScrollTop || 0), behavior: 'smooth' });
-        }
-      });
-    }
+    bindPaperLabJumpButtons(host);
 
     var textInps = host.querySelectorAll('.cma-inline-text-ans');
     for (var ti = 0; ti < textInps.length; ti++) {
@@ -1043,9 +1217,51 @@
     rowsEl.innerHTML = items.map(function (it, idx) {
       var qNum = it.displayNumber || (idx + 1);
       var q = it.question || {};
+      var qType = String(q.questionType || 'SINGLE_CHOICE').toUpperCase();
       var opts = Array.isArray(q.options) ? q.options : [];
       var loc = (snap.localResponsesByItemId && snap.localResponsesByItemId[it.attemptItemId]) || {};
       var resp = loc.responsePayload || {};
+
+      // A-Level Complex Multiple-Choice (Questions 36-40: Bubble 1 = Yes, 2 = No per statement)
+      if (qType === 'COMPLEX_MULTIPLE_CHOICE' && opts.length > 0) {
+        var decMap = (resp.statementDecisions && typeof resp.statementDecisions === 'object') ? resp.statementDecisions : {};
+        var allDecided = opts.every(function (so) {
+          return decMap[so.optionId] === 'YES' || decMap[so.optionId] === 'NO';
+        });
+        var anyDecided = opts.some(function (so) {
+          return decMap[so.optionId] === 'YES' || decMap[so.optionId] === 'NO';
+        });
+        if (allDecided || loc.isAnsweredLocal) answeredCount += 1;
+
+        var subRowsHtml = opts.map(function (so, sIdx) {
+          var curDec = decMap[so.optionId] || '';
+          var isYes = curDec === 'YES';
+          var isNo = curDec === 'NO';
+          var subNumLbl = qNum + '.' + (sIdx + 1);
+          return (
+            '<div class="cma-omr-complex-subrow">' +
+              '<span class="cma-omr-complex-sublbl">' + esc(subNumLbl) + '</span>' +
+              '<div class="cma-omr-bubble-cell">' +
+                '<button type="button" class="cma-omr-bubble' + (isYes ? ' is-selected' : '') + '"' + (blocked ? ' disabled' : '') + ' data-omr-complex-item-id="' + esc(it.attemptItemId) + '" data-omr-stmt-id="' + esc(so.optionId) + '" data-omr-stmt-val="YES" title="' + esc(subNumLbl + ' : ' + tr('yesShort')) + '" aria-pressed="' + (isYes ? 'true' : 'false') + '">1</button>' +
+              '</div>' +
+              '<div class="cma-omr-bubble-cell">' +
+                '<button type="button" class="cma-omr-bubble' + (isNo ? ' is-selected' : '') + '"' + (blocked ? ' disabled' : '') + ' data-omr-complex-item-id="' + esc(it.attemptItemId) + '" data-omr-stmt-id="' + esc(so.optionId) + '" data-omr-stmt-val="NO" title="' + esc(subNumLbl + ' : ' + tr('noShort')) + '" aria-pressed="' + (isNo ? 'true' : 'false') + '">2</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        return (
+          '<div class="cma-omr-complex-group">' +
+            '<div class="cma-omr-complex-head">' +
+              '<button type="button" class="cma-omr-qbtn' + ((allDecided || anyDecided) ? ' is-answered' : '') + '"' + (blocked ? ' disabled' : '') + ' data-omr-jump-q="' + qNum + '" title="' + esc(tr('omrJumpTipFmt', { n: qNum })) + '">' + esc(tr('omrRowFmt', { n: qNum })) + '</button>' +
+              '<span>' + esc(tr('complexHint')) + '</span>' +
+            '</div>' +
+            subRowsHtml +
+          '</div>'
+        );
+      }
+
       var selectedOptId = resp.selectedOptionId || (Array.isArray(resp.selectedOptionIds) ? resp.selectedOptionIds[0] : '') || '';
       var isAns = Boolean(loc.isAnsweredLocal || selectedOptId);
       if (isAns) answeredCount += 1;
@@ -1296,24 +1512,42 @@
     rowsEl.addEventListener('click', function (e) {
       if (isIntegrityBlockedNow()) return;
       var bubble = e.target.closest('.cma-omr-bubble');
-      if (bubble) {
-        var attemptItemId = bubble.getAttribute('data-omr-item-id');
-        var optId = bubble.getAttribute('data-omr-opt-id');
-        if (!attemptItemId || !optId || !st.autosaveEngine) return;
+      if (!bubble || !st.autosaveEngine) return;
+
+      // Handle Complex Multiple-Choice (1=YES, 2=NO)
+      var complexItemId = bubble.getAttribute('data-omr-complex-item-id');
+      if (complexItemId) {
+        var stmtId = bubble.getAttribute('data-omr-stmt-id');
+        var stmtVal = bubble.getAttribute('data-omr-stmt-val');
+        if (!stmtId || (stmtVal !== 'YES' && stmtVal !== 'NO')) return;
         if (bubble.classList.contains('is-selected')) return;
-        st.autosaveEngine.queueResponseChange(attemptItemId, { selectedOptionId: optId }, false);
-        try {
-          var snapNow = st.autosaveEngine.getSnapshot();
-          if (snapNow && snapNow.attempt && global.localStorage) {
-            global.localStorage.setItem(
-              'pb_cma_omr_backup_' + snapNow.attempt.attemptId,
-              JSON.stringify({ updatedAt: Date.now(), itemId: attemptItemId, optionId: optId })
-            );
-          }
-        } catch (_eLs) {}
+        var snapComplex = st.autosaveEngine.getSnapshot();
+        var curLoc = (snapComplex && snapComplex.localResponsesByItemId && snapComplex.localResponsesByItemId[complexItemId]) || {};
+        var prevDec = (curLoc.responsePayload && curLoc.responsePayload.statementDecisions) || {};
+        var nextDec = Object.assign({}, prevDec);
+        nextDec[stmtId] = stmtVal;
+        st.autosaveEngine.queueResponseChange(complexItemId, { statementDecisions: nextDec }, false);
         renderOmrSheet();
         syncHeaderAndClocks();
+        return;
       }
+
+      var attemptItemId = bubble.getAttribute('data-omr-item-id');
+      var optId = bubble.getAttribute('data-omr-opt-id');
+      if (!attemptItemId || !optId) return;
+      if (bubble.classList.contains('is-selected')) return;
+      st.autosaveEngine.queueResponseChange(attemptItemId, { selectedOptionId: optId }, false);
+      try {
+        var snapNow = st.autosaveEngine.getSnapshot();
+        if (snapNow && snapNow.attempt && global.localStorage) {
+          global.localStorage.setItem(
+            'pb_cma_omr_backup_' + snapNow.attempt.attemptId,
+            JSON.stringify({ updatedAt: Date.now(), itemId: attemptItemId, optionId: optId })
+          );
+        }
+      } catch (_eLs) {}
+      renderOmrSheet();
+      syncHeaderAndClocks();
     });
 
     rowsEl.addEventListener('dblclick', function (e) {
@@ -1482,9 +1716,13 @@
     st.autosaveEngine = o.autosaveEngine || global.PBExamAutosaveEngine;
     st.workspaceBundle = o.workspaceBundle || null;
     st.sessionUser = o.sessionUser || {};
-    var examPdfCfg = (o.workspaceBundle && o.workspaceBundle.exam && o.workspaceBundle.exam.pdfConfig) || {};
+    var examObj = (o.workspaceBundle && o.workspaceBundle.exam) || {};
+    var examPdfCfg = examObj.pdfConfig || {};
     st.lang = normalizeLang((o.launchPrefs && o.launchPrefs.cmaLanguage) || examPdfCfg.cmaLanguage || 'en');
     st.paperTemplate = (o.launchPrefs && o.launchPrefs.paperTemplate) || examPdfCfg.template || 'cma';
+    st.paperPdfFileId = (o.launchPrefs && o.launchPrefs.paperPdfFileId) || extractPaperPdfFileIdFromExam(examObj) || '';
+    var rawSrcMode = (o.launchPrefs && o.launchPrefs.paperSourceMode) || examPdfCfg.paperSourceMode || '';
+    st.paperSourceMode = (rawSrcMode === 'pdf' && st.paperPdfFileId) ? 'pdf' : 'questions';
     st.includeLabTable = o.launchPrefs
       ? (o.launchPrefs.includeLabTable !== false)
       : (examPdfCfg.cmaIncludeLab !== false);
@@ -1507,6 +1745,8 @@
           uiMode: 'cma',
           cmaLanguage: st.lang,
           paperTemplate: st.paperTemplate,
+          paperSourceMode: st.paperSourceMode,
+          paperPdfFileId: st.paperPdfFileId,
           includeLabTable: st.includeLabTable
         }));
       }
