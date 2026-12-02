@@ -1128,8 +1128,8 @@
 .pb-pdfkey-item {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 8px 10px;
+  gap: 6px;
+  padding: 9px 11px;
   border-radius: 10px;
   background: #ffffff;
   border: 1px solid #cbd5e1;
@@ -1138,14 +1138,17 @@
   background: #f0fdf4;
   border-color: #86efac;
 }
-.pb-pdfkey-row {
+.pb-pdfkey-row,
+.pb-pdfkey-item-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  flex-wrap: wrap;
 }
-.pb-pdfkey-qnum {
-  font-size: 0.8rem;
+.pb-pdfkey-qnum,
+.pb-pdfkey-num {
+  font-size: 0.82rem;
   font-weight: 800;
   color: #0f172a;
   min-width: 34px;
@@ -1153,27 +1156,55 @@
 .pb-pdfkey-bubbles {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  flex-wrap: wrap;
 }
 .pb-pdfkey-bubble {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 9999px;
   border: 1.5px solid #94a3b8;
   background: #ffffff;
   color: #334155;
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   font-weight: 800;
   cursor: pointer;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.pb-pdfkey-bubble.is-yn {
+  width: auto;
+  min-width: 62px;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 0.73rem;
 }
 .pb-pdfkey-bubble.is-selected {
   background: #059669;
   border-color: #047857;
   color: #ffffff;
+}
+.pb-pdfkey-complex-subs {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+.pb-pdfkey-subrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pb-pdfkey-sublbl {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #334155;
+  min-width: 32px;
+  font-variant-numeric: tabular-nums;
 }
 .pb-pdfkey-type-btn {
   font-size: 0.68rem;
@@ -1184,6 +1215,12 @@
   background: #f8fafc;
   color: #475569;
   cursor: pointer;
+  white-space: nowrap;
+}
+.pb-pdfkey-type-btn.is-active {
+  background: #059669;
+  border-color: #047857;
+  color: #ffffff;
 }
 .pb-pdfkey-type-btn.is-free {
   background: #fef3c7;

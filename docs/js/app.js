@@ -34179,7 +34179,7 @@ var qrcode = (function() {
           bodyHtml = '<div class="pb-pdfkey-bubbles">' + bBtns.join('') + '</div>';
         }
 
-        html.push('<div class="pb-pdfkey-item">' + topHtml + bodyHtml + '</div>');
+        html.push('<div class="pb-pdfkey-item' + (isComplex ? ' is-complex' : '') + '">' + topHtml + bodyHtml + '</div>');
       }
 
       host.innerHTML = html.join('');
