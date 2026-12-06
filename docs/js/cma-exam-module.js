@@ -64,6 +64,15 @@
       clearNotesShort: 'Clear Notes',
       mobileOmrFmt: 'OMR {a}/{t}',
       mobileOmrTip: 'Open OMR Answer Sheet',
+      mobileBarOmrFmt: 'Answer Sheet ({a}/{t})',
+      mobileBarCloseOmr: 'Back to Paper',
+      omrDrawerCloseBtn: 'Done',
+      q0RowLabel: 'Q0 (Set)',
+      q0Hint: 'Exam Set Code (Non-scored)',
+      q0SummaryLbl: 'Question 0 (Set Code):',
+      q0NotBubbled: 'Not selected',
+      q0SetPrefix: 'Set ',
+      q0MissingWarn: 'Warning: Question 0 (Exam Set Code: 1 or 2) has not been bubbled yet!',
       submitLabel: 'Submit',
       submitTip: 'Submit Examination',
       exitTip: 'Exit Examination',
@@ -174,6 +183,15 @@
       clearNotesShort: 'ล้างรอยทด',
       mobileOmrFmt: 'คำตอบ {a}/{t}',
       mobileOmrTip: 'เปิดกระดาษคำตอบ',
+      mobileBarOmrFmt: 'กระดาษคำตอบ ({a}/{t})',
+      mobileBarCloseOmr: 'กลับไปดูข้อสอบ',
+      omrDrawerCloseBtn: 'กลับไปข้อสอบ',
+      q0RowLabel: 'ข้อ 0 (ชุด)',
+      q0Hint: 'รหัสชุดข้อสอบ (ไม่คิดคะแนน)',
+      q0SummaryLbl: 'ข้อที่ 0 (รหัสชุดข้อสอบ):',
+      q0NotBubbled: 'ยังไม่ได้ระบาย',
+      q0SetPrefix: 'ชุดที่ ',
+      q0MissingWarn: 'คำเตือน: คุณยังไม่ได้ระบายข้อที่ 0 (รหัสชุดข้อสอบ 1 หรือ 2) ในกระดาษคำตอบ!',
       submitLabel: 'ส่งข้อสอบ',
       submitTip: 'ยืนยันการส่งข้อสอบ',
       exitTip: 'ออกจากห้องสอบ',
@@ -250,6 +268,10 @@
     paperSourceMode: 'questions', // 'questions' | 'pdf'
     paperPdfFileId: '',
     includeLabTable: true,
+    enableSetCodeQ0: false,
+    setCodeChoices: ['1', '2'],
+    expectedSetCode: '',
+    setCodeQ0: '',
     pdfRenderToken: 0,
     zoom: 1,
     tool: 'arrow', // 'arrow' | 'eraser' | 'pen' | 'highlight'
@@ -505,7 +527,10 @@
           '<div class="cma-omr-header">' +
             '<div class="cma-omr-title-row">' +
               '<span class="cma-omr-title" id="cma-omr-title">' + esc(tr('omrTitle')) + '</span>' +
-              '<span class="cma-omr-progress-pill" id="cma-omr-progress-pill">0 / 0</span>' +
+              '<div style="display:inline-flex;align-items:center;gap:6px;">' +
+                '<span class="cma-omr-progress-pill" id="cma-omr-progress-pill">0 / 0</span>' +
+                '<button type="button" class="cma-omr-close-drawer-btn" id="cma-btn-omr-close-drawer">' + esc(tr('omrDrawerCloseBtn')) + '</button>' +
+              '</div>' +
             '</div>' +
             '<div class="cma-omr-hint" id="cma-omr-hint">' + esc(tr('omrHint')) + '</div>' +
           '</div>' +
@@ -522,6 +547,16 @@
             '<button type="button" class="btn btn-primary pb-anim-blink" id="cma-btn-curtain-show">' + esc(tr('curtainBtn')) + '</button>' +
           '</div>' +
         '</div>' +
+      '</div>' +
+
+      // Persistent Mobile/Tablet Bottom Action Bar (<=1023px): ALWAYS visible, never clipped off-screen
+      '<div class="cma-mobile-bottom-bar" id="cma-mobile-bottom-bar" role="region" aria-label="' + esc(tr('omrAria')) + '">' +
+        '<button type="button" class="cma-bottom-omr-btn" id="cma-btn-bottom-omr">' +
+          iconSvg('questions') + '<span id="cma-lbl-bottom-omr">' + esc(tr('mobileBarOmrFmt', { a: 0, t: 0 })) + '</span>' +
+        '</button>' +
+        '<button type="button" class="cma-bottom-submit-btn" id="cma-btn-bottom-submit">' +
+          iconSvg('submit-exam') + '<span id="cma-lbl-bottom-submit">' + esc(tr('submitLabel')) + '</span>' +
+        '</button>' +
       '</div>' +
 
       // Reusable CMA Modal Dialog (Submit / Clear Notes / Time Alerts / Exit)
@@ -638,6 +673,8 @@
     if (omrAside) omrAside.setAttribute('aria-label', tr('omrAria'));
     setTxt('cma-omr-title', tr('omrTitle'));
     setTxt('cma-omr-hint', tr('omrHint'));
+    setTxt('cma-btn-omr-close-drawer', tr('omrDrawerCloseBtn'));
+    setTxt('cma-lbl-bottom-submit', tr('submitLabel'));
 
     var curtain = document.getElementById('cma-privacy-curtain');
     if (curtain) curtain.setAttribute('aria-label', tr('curtainAria'));
@@ -1346,7 +1383,32 @@
 
     var blocked = isIntegrityBlockedNow();
     var answeredCount = 0;
-    rowsEl.innerHTML = items.map(function (it, idx) {
+
+    // Optional Question 0 (Exam Booklet Set Code — Bubble 1 or 2, non-scored metadata)
+    var q0RowHtml = '';
+    if (st.enableSetCodeQ0) {
+      var q0Choices = Array.isArray(st.setCodeChoices) && st.setCodeChoices.length >= 2 ? st.setCodeChoices : ['1', '2'];
+      var q0Bubbles = q0Choices.map(function (chVal) {
+        var chStr = String(chVal);
+        var isSelQ0 = st.setCodeQ0 === chStr;
+        return (
+          '<button type="button" class="cma-omr-bubble cma-omr-q0-bubble' + (isSelQ0 ? ' is-selected' : '') + '"' + (blocked ? ' disabled' : '') +
+          ' data-omr-q0-val="' + esc(chStr) + '" aria-pressed="' + (isSelQ0 ? 'true' : 'false') + '" title="' + esc(tr('q0RowLabel') + ' ' + chStr) + '">' +
+            esc(chStr) +
+          '</button>'
+        );
+      }).join('');
+      q0RowHtml =
+        '<div class="cma-omr-q0-row' + (st.setCodeQ0 ? ' is-filled' : ' is-missing') + '" id="cma-omr-q0-row">' +
+          '<div class="cma-omr-q0-head">' +
+            '<span class="cma-omr-q0-badge">' + esc(tr('q0RowLabel')) + '</span>' +
+            '<span class="cma-omr-q0-hint">' + esc(tr('q0Hint')) + '</span>' +
+          '</div>' +
+          '<div class="cma-omr-q0-bubbles">' + q0Bubbles + '</div>' +
+        '</div>';
+    }
+
+    rowsEl.innerHTML = q0RowHtml + items.map(function (it, idx) {
       var qNum = it.displayNumber || (idx + 1);
       var q = it.question || {};
       var qType = String(q.questionType || 'SINGLE_CHOICE').toUpperCase();
@@ -1424,6 +1486,14 @@
     if (progPill) progPill.textContent = answeredCount + ' / ' + items.length;
     var mobLbl = document.getElementById('cma-lbl-mobile-omr');
     if (mobLbl) mobLbl.textContent = tr('mobileOmrFmt', { a: answeredCount, t: items.length });
+    var botOmrLbl = document.getElementById('cma-lbl-bottom-omr');
+    if (botOmrLbl) {
+      var omrDrawerEl = document.getElementById('cma-right-omr');
+      var isDrawerOpenNow = Boolean(omrDrawerEl && omrDrawerEl.classList.contains('is-drawer-open'));
+      botOmrLbl.textContent = isDrawerOpenNow
+        ? tr('mobileBarCloseOmr')
+        : tr('mobileBarOmrFmt', { a: answeredCount, t: items.length });
+    }
 
     // Keep inline Complex Multiple-Choice 1=Yes / 2=No pills on the exam paper in sync with OMR bubbles
     var paperHost = document.getElementById('cma-paper-content');
@@ -1660,19 +1730,52 @@
       });
     });
 
-    // Mobile OMR Drawer
+    // Mobile OMR Drawer & Persistent Mobile Bottom Bar
     var mobOmrBtn = document.getElementById('cma-btn-mobile-omr');
+    var botOmrBtn = document.getElementById('cma-btn-bottom-omr');
+    var botSubmitBtn = document.getElementById('cma-btn-bottom-submit');
+    var omrCloseDrawerBtn = document.getElementById('cma-btn-omr-close-drawer');
     var omrAside = document.getElementById('cma-right-omr');
     var omrBackdrop = document.getElementById('cma-omr-backdrop');
+
+    function setMobileOmrDrawerOpen(openNow) {
+      var nextOpen = Boolean(openNow);
+      omrAside.classList.toggle('is-drawer-open', nextOpen);
+      omrBackdrop.classList.toggle('is-open', nextOpen);
+      if (botOmrBtn) botOmrBtn.classList.toggle('is-drawer-open', nextOpen);
+      var botLbl = document.getElementById('cma-lbl-bottom-omr');
+      if (botLbl && st.autosaveEngine) {
+        var snapB = st.autosaveEngine.getSnapshot();
+        var totB = (snapB && Array.isArray(snapB.items)) ? snapB.items.length : 0;
+        var ansB = (snapB && snapB.answeredLocalCount) || 0;
+        botLbl.textContent = nextOpen
+          ? tr('mobileBarCloseOmr')
+          : tr('mobileBarOmrFmt', { a: ansB, t: totB });
+      }
+    }
+
     mobOmrBtn.addEventListener('click', function () {
-      var openNow = !omrAside.classList.contains('is-drawer-open');
-      omrAside.classList.toggle('is-drawer-open', openNow);
-      omrBackdrop.classList.toggle('is-open', openNow);
+      setMobileOmrDrawerOpen(!omrAside.classList.contains('is-drawer-open'));
     });
+    if (botOmrBtn) {
+      botOmrBtn.addEventListener('click', function () {
+        setMobileOmrDrawerOpen(!omrAside.classList.contains('is-drawer-open'));
+      });
+    }
+    if (omrCloseDrawerBtn) {
+      omrCloseDrawerBtn.addEventListener('click', function () {
+        setMobileOmrDrawerOpen(false);
+      });
+    }
     omrBackdrop.addEventListener('click', function () {
-      omrAside.classList.remove('is-drawer-open');
-      omrBackdrop.classList.remove('is-open');
+      setMobileOmrDrawerOpen(false);
     });
+    if (botSubmitBtn) {
+      botSubmitBtn.addEventListener('click', function () {
+        var mainSub = document.getElementById('cma-btn-submit');
+        if (mainSub) mainSub.click();
+      });
+    }
 
     // OMR Bubble Selection (Cannot unselect back to blank per CMA rule.pdf) & Double-Click Jump
     var rowsEl = document.getElementById('cma-omr-rows');
@@ -1680,6 +1783,30 @@
       if (isIntegrityBlockedNow()) return;
       var bubble = e.target.closest('.cma-omr-bubble');
       if (!bubble || !st.autosaveEngine) return;
+
+      // Handle Question 0 (Exam Booklet Set Code — 1 or 2, non-scored)
+      var q0Val = bubble.getAttribute('data-omr-q0-val');
+      if (q0Val) {
+        st.setCodeQ0 = String(q0Val);
+        var snapQ0 = st.autosaveEngine.getSnapshot();
+        var attIdQ0 = snapQ0 && snapQ0.attempt ? snapQ0.attempt.attemptId : '';
+        if (attIdQ0) {
+          try {
+            if (global.localStorage) {
+              global.localStorage.setItem('pb_cma_setcode_q0_' + attIdQ0, st.setCodeQ0);
+            }
+          } catch (_eLsQ0) {}
+          if (snapQ0 && snapQ0.attempt && !snapQ0.attempt._isAdminPreview && global.PBClientCore && typeof global.PBClientCore.rpcCallEnvelope === 'function') {
+            global.PBClientCore.rpcCallEnvelope(
+              'exams.saveResponses',
+              { attemptId: attIdQ0, setCodeQ0: st.setCodeQ0, items: [] },
+              { suppressErrorBanner: true, allowConcurrent: true }
+            ).catch(function () {});
+          }
+        }
+        renderOmrSheet();
+        return;
+      }
 
       // Handle Complex Multiple-Choice (1=YES, 2=NO)
       var complexItemId = bubble.getAttribute('data-omr-complex-item-id');
@@ -1790,11 +1917,23 @@
       var answered = snap.answeredLocalCount || 0;
       var unanswered = Math.max(0, total - answered);
 
+      var q0SummaryRow = st.enableSetCodeQ0
+        ? '<div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;"><span>' +
+            esc(tr('q0SummaryLbl')) + '</span><strong style="color:' + (st.setCodeQ0 ? '#059669' : '#d97706') + ';">' +
+            esc(st.setCodeQ0 ? (tr('q0SetPrefix') + st.setCodeQ0) : tr('q0NotBubbled')) +
+          '</strong></div>'
+        : '';
+      var q0WarnHtml = (st.enableSetCodeQ0 && !st.setCodeQ0)
+        ? '<p style="margin:0 0 8px 0;padding:8px 10px;border-radius:8px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-weight:700;font-size:0.84rem;">' + esc(tr('q0MissingWarn')) + '</p>'
+        : '';
+
       var summaryHtml =
         '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-bottom:12px;">' +
           '<div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>' + esc(tr('subAnswered')) + '</span><strong style="color:#059669;">' + answered + ' / ' + total + ' ' + esc(tr('subUnit')) + '</strong></div>' +
           '<div style="display:flex;justify-content:space-between;"><span>' + esc(tr('subUnanswered')) + '</span><strong style="color:' + (unanswered > 0 ? '#dc2626' : '#475569') + ';">' + unanswered + ' ' + esc(tr('subUnit')) + '</strong></div>' +
+          q0SummaryRow +
         '</div>' +
+        q0WarnHtml +
         (unanswered > 0
           ? '<p style="margin:0;color:#b45309;font-weight:600;font-size:0.86rem;">' + esc(tr('subWarnFmt', { n: unanswered })) + '</p>'
           : '<p style="margin:0;color:#334155;font-size:0.88rem;">' + esc(tr('subAllDone')) + '</p>');
@@ -1893,6 +2032,16 @@
     st.includeLabTable = o.launchPrefs
       ? (o.launchPrefs.includeLabTable !== false)
       : (examPdfCfg.cmaIncludeLab !== false);
+    st.enableSetCodeQ0 = Boolean(
+      (o.launchPrefs && o.launchPrefs.enableSetCodeQ0 !== undefined)
+        ? o.launchPrefs.enableSetCodeQ0
+        : examPdfCfg.enableSetCodeQ0
+    );
+    st.setCodeChoices = Array.isArray(examPdfCfg.setCodeChoices) && examPdfCfg.setCodeChoices.length >= 2
+      ? examPdfCfg.setCodeChoices.map(String)
+      : ['1', '2'];
+    st.expectedSetCode = String(examPdfCfg.expectedSetCode || '').trim();
+    st.setCodeQ0 = '';
     st.onSubmitExam = o.onSubmitExam || null;
     st.onAutoSubmitExpired = o.onAutoSubmitExpired || null;
     st.onExitExam = o.onExitExam || null;
@@ -1905,6 +2054,15 @@
 
     var snap = st.autosaveEngine ? st.autosaveEngine.getSnapshot() : null;
     if (!snap || !snap.attempt) return;
+
+    // Restore Question 0 (Exam Set Code) from server attempt or localStorage
+    var restoredQ0 = String(snap.attempt.setCodeQ0 || '').trim();
+    if (!restoredQ0 && snap.attempt.attemptId && global.localStorage) {
+      try {
+        restoredQ0 = String(global.localStorage.getItem('pb_cma_setcode_q0_' + snap.attempt.attemptId) || '').trim();
+      } catch (_eGetQ0) {}
+    }
+    st.setCodeQ0 = restoredQ0;
 
     try {
       if (global.localStorage && snap.attempt.attemptId) {
@@ -2033,6 +2191,15 @@
       var inps = st.rootEl.querySelectorAll('.cma-inline-text-ans');
       for (var i = 0; i < inps.length; i++) inps[i].disabled = Boolean(blocked);
       if (st.isOpen) renderOmrSheet();
+    },
+    getSelectedSetCodeQ0: function (attemptId) {
+      if (st.setCodeQ0) return st.setCodeQ0;
+      if (attemptId && global.localStorage) {
+        try {
+          return String(global.localStorage.getItem('pb_cma_setcode_q0_' + attemptId) || '').trim();
+        } catch (_eQ) {}
+      }
+      return '';
     },
     getSavedAttemptPrefs: function (attemptId) {
       if (!attemptId || !global.localStorage) return null;

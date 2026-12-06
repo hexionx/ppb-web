@@ -31037,6 +31037,11 @@ var qrcode = (function() {
       var includeLabTable = pcfg.cmaIncludeLab !== undefined ? Boolean(pcfg.cmaIncludeLab) : true;
       var rawTouchLim = Number(pcfg.touchOffScreenLimit || 0);
       var touchOffScreenLimit = rawTouchLim >= 1 && rawTouchLim <= 20 ? Math.round(rawTouchLim) : 5;
+      var enableSetCodeQ0 = Boolean(pcfg.enableSetCodeQ0);
+      var setCodeChoices = Array.isArray(pcfg.setCodeChoices) && pcfg.setCodeChoices.length >= 2
+        ? pcfg.setCodeChoices.map(String)
+        : ['1', '2'];
+      var expectedSetCode = String(pcfg.expectedSetCode || '').trim();
       return {
         uiMode: uiMode,
         studentModePolicy: studentModePolicy,
@@ -31045,7 +31050,10 @@ var qrcode = (function() {
         includeLabTable: includeLabTable,
         paperSourceMode: paperSourceMode,
         paperPdfFileId: paperPdfFileId,
-        touchOffScreenLimit: touchOffScreenLimit
+        touchOffScreenLimit: touchOffScreenLimit,
+        enableSetCodeQ0: enableSetCodeQ0,
+        setCodeChoices: setCodeChoices,
+        expectedSetCode: expectedSetCode
       };
     }
 
@@ -34420,6 +34428,8 @@ var qrcode = (function() {
         readVal('select-forms-cma-lang'),
         readVal('select-forms-paper-template'),
         readVal('input-forms-touch-offscreen-limit'),
+        String(Boolean((document.getElementById('chk-forms-enable-q0') || { checked: false }).checked)),
+        readVal('select-forms-expected-set-code'),
         String(Boolean((document.getElementById('chk-forms-cma-include-lab') || { checked: true }).checked))
       ].join('|');
       var cardSigs = Array.isArray(formsBuilderQuestionCards)
@@ -34569,6 +34579,8 @@ var qrcode = (function() {
       var fmCmaLangNew = document.getElementById('select-forms-cma-lang');
       var fmPaperTplNew = document.getElementById('select-forms-paper-template');
       var fmTouchLimNew = document.getElementById('input-forms-touch-offscreen-limit');
+      var fmEnableQ0New = document.getElementById('chk-forms-enable-q0');
+      var fmExpSetNew = document.getElementById('select-forms-expected-set-code');
       var fmIncLabNew = document.getElementById('chk-forms-cma-include-lab');
       formsPdfShowRawCards = false;
       if (fmSrcModeNew) fmSrcModeNew.value = 'questions';
@@ -34577,6 +34589,8 @@ var qrcode = (function() {
       if (fmCmaLangNew) fmCmaLangNew.value = 'en';
       if (fmPaperTplNew) fmPaperTplNew.value = 'alevel';
       if (fmTouchLimNew) fmTouchLimNew.value = '5';
+      if (fmEnableQ0New) fmEnableQ0New.checked = false;
+      if (fmExpSetNew) fmExpSetNew.value = '';
       if (fmIncLabNew) fmIncLabNew.checked = true;
       if (crsEl && !crsEl.value && crsEl.options.length > 1) {
         crsEl.selectedIndex = 1;
@@ -34696,6 +34710,8 @@ var qrcode = (function() {
       var fmCmaLangEdit = document.getElementById('select-forms-cma-lang');
       var fmPaperTplEdit = document.getElementById('select-forms-paper-template');
       var fmTouchLimEdit = document.getElementById('input-forms-touch-offscreen-limit');
+      var fmEnableQ0Edit = document.getElementById('chk-forms-enable-q0');
+      var fmExpSetEdit = document.getElementById('select-forms-expected-set-code');
       var fmIncLabEdit = document.getElementById('chk-forms-cma-include-lab');
       formsPdfShowRawCards = false;
       if (fmSrcModeEdit) fmSrcModeEdit.value = fmCfgResolved.paperSourceMode || 'questions';
@@ -34707,6 +34723,8 @@ var qrcode = (function() {
       if (fmCmaLangEdit) fmCmaLangEdit.value = fmCfgResolved.cmaLanguage;
       if (fmPaperTplEdit) fmPaperTplEdit.value = fmCfgResolved.paperTemplate;
       if (fmTouchLimEdit) fmTouchLimEdit.value = String(fmCfgResolved.touchOffScreenLimit || 5);
+      if (fmEnableQ0Edit) fmEnableQ0Edit.checked = Boolean(fmCfgResolved.enableSetCodeQ0);
+      if (fmExpSetEdit) fmExpSetEdit.value = fmCfgResolved.expectedSetCode || '';
       if (fmIncLabEdit) fmIncLabEdit.checked = fmCfgResolved.includeLabTable;
 
       setText(
@@ -35264,6 +35282,9 @@ var qrcode = (function() {
               cmaLanguage: ((document.getElementById('select-forms-cma-lang') || {}).value === 'th') ? 'th' : 'en',
               template: (document.getElementById('select-forms-paper-template') || {}).value || 'alevel',
               touchOffScreenLimit: effTouchLim,
+              enableSetCodeQ0: Boolean((document.getElementById('chk-forms-enable-q0') || { checked: false }).checked),
+              setCodeChoices: ['1', '2'],
+              expectedSetCode: String((document.getElementById('select-forms-expected-set-code') || {}).value || '').trim(),
               cmaIncludeLab: Boolean((document.getElementById('chk-forms-cma-include-lab') || { checked: true }).checked)
             };
           })(),
@@ -38275,11 +38296,15 @@ var qrcode = (function() {
         }
       }
 
+      var selectedSetCodeQ0 = (window.CMAExamModule && typeof window.CMAExamModule.getSelectedSetCodeQ0 === 'function')
+        ? window.CMAExamModule.getSelectedSetCodeQ0(targetAttemptId)
+        : '';
       return rpcCallEnvelope('exams.submitAttempt', {
         attemptId: targetAttemptId,
         leaseToken: (snap && snap.attempt && snap.attempt.leaseToken) || '',
         idempotencyKey: 'submit_' + targetAttemptId,
         clientRevisionNo: (snap && snap.clientRevisionCounter) || 1,
+        setCodeQ0: selectedSetCodeQ0,
         finalResponses: bundledResponses
       })
         .then(function (env) {
@@ -38512,6 +38537,27 @@ var qrcode = (function() {
           var host = document.getElementById('admin-manual-grading-items-container');
           if (!host) return;
           while (host.firstChild) host.removeChild(host.firstChild);
+
+          if (att.enableSetCodeQ0 || att.setCodeQ0) {
+            var q0Banner = document.createElement('div');
+            var hasSet = Boolean(att.setCodeQ0);
+            var isMismatch = Boolean(hasSet && att.expectedSetCode && String(att.setCodeQ0) !== String(att.expectedSetCode));
+            q0Banner.className = 'status-item';
+            q0Banner.style.marginBottom = '10px';
+            q0Banner.style.padding = '10px 12px';
+            q0Banner.style.borderRadius = '10px';
+            q0Banner.style.background = isMismatch ? '#fef2f2' : (hasSet ? '#ecfdf5' : '#fefce8');
+            q0Banner.style.border = '1px solid ' + (isMismatch ? '#ef4444' : (hasSet ? '#10b981' : '#f59e0b'));
+            q0Banner.style.fontWeight = '700';
+            q0Banner.style.fontSize = '0.86rem';
+            q0Banner.style.color = isMismatch ? '#991b1b' : (hasSet ? '#065f46' : '#92400e');
+            q0Banner.textContent =
+              'Question 0 (Exam Booklet Set Code): ' +
+              (hasSet ? ('Set ' + att.setCodeQ0) : 'Not Bubbled / Blank') +
+              (att.expectedSetCode ? (' (Expected: Set ' + att.expectedSetCode + (isMismatch ? ' — MISMATCH' : ' — Matched') + ')') : '') +
+              ' [Non-scored metadata]';
+            host.appendChild(q0Banner);
+          }
 
           for (var i = 0; i < items.length; i++) {
             var it = items[i];

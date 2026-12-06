@@ -2997,6 +2997,42 @@
     return await gradeSubmittedAttempt(upd, exRow, 'EXPIRE_FINALIZE', actorUserId, opt_token);
   }
 
+  async function recordAttemptSetCodeQ0(ses, attemptId, rawSetCode) {
+    var cleanCode = clean(rawSetCode, 16);
+    if (!attemptId || !cleanCode) return '';
+    try {
+      await B().writeAuditEvent(
+        ses && ses.userId ? ses.userId : 'STUDENT',
+        ses && ses.role ? ses.role : 'STUDENT',
+        'EXAM_ATTEMPT_SET_CODE_Q0',
+        'ExamAttempt',
+        attemptId,
+        { setCodeQ0: cleanCode }
+      );
+    } catch (_eQ0Rec) {}
+    return cleanCode;
+  }
+
+  async function loadAttemptSetCodeQ0(attemptId) {
+    if (!attemptId) return '';
+    try {
+      var res = await sb()
+        .from('audit_events')
+        .select('summary_json,created_at_utc')
+        .eq('event_type', 'EXAM_ATTEMPT_SET_CODE_Q0')
+        .eq('target_entity_type', 'ExamAttempt')
+        .eq('target_entity_id', attemptId)
+        .order('created_at_utc', { ascending: false })
+        .limit(1);
+      var rows = res && Array.isArray(res.data) ? res.data : [];
+      if (rows.length > 0) {
+        var sum = asJsonObj(rows[0].summary_json, {});
+        return clean(sum.setCodeQ0 || '', 16);
+      }
+    } catch (_eQ0Load) {}
+    return '';
+  }
+
   async function buildStudentWorkspaceBundle(att, exRow, verRow, qbB) {
     var all = await Promise.all([
       sb().from('exam_sections').select('*').eq('exam_version_id', verRow.exam_version_id),
@@ -3065,6 +3101,7 @@
     var effDead = att.effective_deadline_utc || '';
     var remSec = effDead ? Math.max(0, Math.round((Date.parse(effDead) - Date.now()) / 1000)) : null;
     var now = nowIso();
+    var savedSetCodeQ0 = await loadAttemptSetCodeQ0(att.attempt_id);
     return {
       attempt: {
         attemptId: att.attempt_id,
@@ -3094,6 +3131,7 @@
         maxScoreBp: Number(att.max_score_bp) || Number(verRow.max_points_bp) || 0,
         maxScoreDisplay: formatPointsBp(Number(att.max_score_bp) || Number(verRow.max_points_bp) || 0),
         offScreenWarningCount: Number(att.off_screen_warning_count) || 0,
+        setCodeQ0: savedSetCodeQ0,
         integrityState: buildAttemptIntegrityStateDto(att, exRow)
       },
       exam: {
@@ -3333,6 +3371,9 @@
     var iState = buildAttemptIntegrityStateDto(att, res.ex);
     if (iState.isCurrentlySuspended) throw err('ERR_FORBIDDEN_RESOURCE', 'Interaction temporarily suspended under copy-restriction policy.');
 
+    if (req.setCodeQ0) {
+      await recordAttemptSetCodeQ0(ses, attemptId, req.setCodeQ0);
+    }
     var itemsInput = Array.isArray(req.responses)
       ? req.responses
       : (Array.isArray(req.items)
@@ -3483,6 +3524,9 @@
     var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId);
     var att = res.att, ex = res.ex;
 
+    if (req.setCodeQ0) {
+      await recordAttemptSetCodeQ0(ses, attemptId, req.setCodeQ0);
+    }
     if (att.attempt_status === 'IN_PROGRESS' && Array.isArray(req.finalResponses) && req.finalResponses.length > 0) {
       try { await handleStudentSaveResponses({ attemptId: attemptId, items: req.finalResponses }, token); } catch (ignoreSaveErr) {}
     }
@@ -3623,6 +3667,8 @@
       };
     });
 
+    var exPdfCfgInsp = asJsonObj(ex ? ex.pdf_config : {}, {});
+    var inspSetCodeQ0 = await loadAttemptSetCodeQ0(att.attempt_id);
     return {
       attempt: {
         attemptId: att.attempt_id,
@@ -3640,6 +3686,9 @@
         autoScoreDisplay: formatPointsBp(att.auto_score_bp),
         manualScoreDisplay: formatPointsBp(att.manual_score_bp),
         totalScoreDisplay: formatPointsBp(att.total_score_bp) + ' / ' + formatPointsBp(att.max_score_bp),
+        enableSetCodeQ0: Boolean(exPdfCfgInsp.enableSetCodeQ0),
+        expectedSetCode: String(exPdfCfgInsp.expectedSetCode || ''),
+        setCodeQ0: inspSetCodeQ0,
         version: Number(att.version) || 1
       },
       items: detailed,

@@ -2017,16 +2017,20 @@
       '</div>';
 
     // Right Side Section 1: Question 0 (Test Version / ชุดแบบทดสอบ)
-    var q0OptsHtml = [];
-    for (var ver = 1; ver <= 4; ver++) {
-      var q0Shaded = shadeKey && ver === activeSetNum;
-      q0OptsHtml.push(
+    // Right Side Section 1: Question 0 (Test Version / รหัสชุดข้อสอบ)
+    var q0ChoiceList = (cfg && cfg.enableSetCodeQ0)
+      ? (Array.isArray(cfg.setCodeChoices) && cfg.setCodeChoices.length >= 2 ? cfg.setCodeChoices.map(String) : ['1', '2'])
+      : ['1', '2', '3', '4'];
+    var activeSetStr = String((cfg && (cfg.expectedSetCode || cfg.setNumber)) || '1').trim();
+    var q0OptsHtml = q0ChoiceList.map(function (verVal) {
+      var q0Shaded = shadeKey && String(verVal) === activeSetStr;
+      return (
         '<div class="pb-al-omr-q0-opt">' +
-          '<span class="pb-al-omr-bubble' + (q0Shaded ? ' is-shaded' : '') + '">' + ver + '</span>' +
-          '<span>ชุดที่ ' + ver + ' (Ver. ' + ver + ')</span>' +
+          '<span class="pb-al-omr-bubble' + (q0Shaded ? ' is-shaded' : '') + '">' + escHtml(verVal) + '</span>' +
+          '<span>ชุดที่ ' + escHtml(verVal) + ' (Set ' + escHtml(verVal) + ')</span>' +
         '</div>'
       );
-    }
+    });
 
     // Right Side Section 2: Multiple-Choice Questions 1-35 (3 columns: 1-12, 13-24, 25-35)
     var mcqRanges = [[1, 12], [13, 24], [25, 35]];
@@ -2178,6 +2182,22 @@
         '</table>'
       );
     }
+    var cmaQ0BannerHtml = '';
+    if (cfg && cfg.enableSetCodeQ0) {
+      var cmaQ0Choices = Array.isArray(cfg.setCodeChoices) && cfg.setCodeChoices.length >= 2 ? cfg.setCodeChoices.map(String) : ['1', '2'];
+      var cmaActiveSet = String((cfg.expectedSetCode || cfg.setNumber) || '1').trim();
+      var cmaQ0Bubbles = cmaQ0Choices.map(function (cv) {
+        var isSh = shadeKey && cv === cmaActiveSet;
+        return '<span style="display:inline-flex;align-items:center;gap:4px;margin-right:14px;font-weight:700;"><span class="pb-cma-omr-circle' + (isSh ? ' is-shaded' : '') + '">' + escHtml(cv) + '</span> ชุดที่ ' + escHtml(cv) + ' (Set ' + escHtml(cv) + ')</span>';
+      }).join('');
+      cmaQ0BannerHtml =
+        '<div class="pb-cma-cover-banner" style="margin-bottom:8px;background:#FEFCE8;border-color:#D97706;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">' +
+            '<strong>ข้อที่ 0 : รหัสชุดข้อสอบ (Question 0 &mdash; Exam Set Code):</strong>' +
+            '<div>' + cmaQ0Bubbles + '</div>' +
+          '</div>' +
+        '</div>';
+    }
     var pageOmr =
       '<section class="pb-pdf-page pb-pdf-tpl-cma pb-cma-omr-page">' +
       wmHtml +
@@ -2190,6 +2210,7 @@
             '<div><strong>เลขที่นั่งสอบ:</strong> ........................</div>' +
           '</div>' +
         '</div>' +
+        cmaQ0BannerHtml +
         '<div class="pb-cma-omr-print-grid">' + cols.join('') + '</div>' +
       '</div>' +
       '<footer class="pb-cma-page-footer">' +
@@ -2418,6 +2439,9 @@
       cmaCoverHeader: getChk('chk-pdf-cma-cover-header', Boolean(prev.cmaCoverHeader)),
       cmaOmrSheet: getChk('chk-pdf-cma-omr-sheet', prev.cmaOmrSheet !== false),
       omrLayout: getVal('select-pdf-omr-layout', prev.omrLayout || 'alevel') || 'alevel',
+      enableSetCodeQ0: Boolean(prev.enableSetCodeQ0),
+      setCodeChoices: Array.isArray(prev.setCodeChoices) && prev.setCodeChoices.length >= 2 ? prev.setCodeChoices : ['1', '2'],
+      expectedSetCode: String(prev.expectedSetCode || ''),
       logoUrl: getVal('input-pdf-logo-url').trim(),
       bannerOrgName: getVal('input-pdf-banner-org').trim(),
       bannerMainTitle: getVal('input-pdf-banner-title').trim(),
