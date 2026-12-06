@@ -24510,7 +24510,7 @@
   @media (min-width: 961px) {
     body[data-active-view="examWorkspace"] .pb-exam-navigator-card,
     body.pb-exam-lockdown-active .pb-exam-navigator-card {
-      top: 96px;
+      top: 156px;
     }
   }
 
