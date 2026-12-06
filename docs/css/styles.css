@@ -19790,9 +19790,7 @@
     scroll-behavior: smooth;
     padding: 18px 22px 20px;
     background: #F8FAFC;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+    display: block;
   }
   .pb-release-cards-grid {
     display: grid;
@@ -19912,6 +19910,7 @@
     margin-right: 4px;
   }
   .pb-release-admin-details {
+    margin-top: 14px;
     border-radius: 12px;
     border: 1px solid #E2E8F0;
     background: #FFFFFF;
@@ -19975,7 +19974,13 @@
       border-radius: 16px;
     }
     .pb-release-modal-header {
-      padding: 15px 16px 13px;
+      padding: 14px 16px 12px;
+    }
+    .pb-release-modal-title {
+      font-size: 1.05rem;
+    }
+    .pb-release-meta-date {
+      font-size: 0.72rem;
     }
     .pb-release-modal-body {
       padding: 14px 16px 16px;
