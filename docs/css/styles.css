@@ -3416,10 +3416,11 @@
     }
 
     #view-contact .pb-contact-handle-box {
-      flex-direction: column;
-      align-items: stretch;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
-      padding: 10px;
+      padding: 10px 12px;
     }
 
     #view-contact .pb-contact-handle-value {
@@ -3427,9 +3428,10 @@
     }
 
     #view-contact .pb-contact-copy-btn {
-      width: 100%;
+      width: auto;
+      flex-shrink: 0;
       justify-content: center;
-      min-height: 30px !important;
+      min-height: 32px !important;
       padding: 5px 10px !important;
     }
   }
@@ -10979,13 +10981,18 @@
     color: #FFFFFF;
   }
 
-  /* Hide Contents button (#pb-floating-toc-dock) on Home, My Profile, and Contact pages */
+  /* Hide Contents button (#pb-floating-toc-dock) on Home, My Profile, Contact, and Payments pages */
   body[data-active-view="landing"] #pb-floating-toc-dock,
   body[data-active-view="profile"] #pb-floating-toc-dock,
   body[data-active-view="contact"] #pb-floating-toc-dock,
+  body[data-active-view="payments"] #pb-floating-toc-dock,
   body[data-active-view="loading"] #pb-floating-toc-dock,
   body[data-active-view="fatal"] #pb-floating-toc-dock {
     display: none !important;
+  }
+  #view-payments,
+  #admin-tab-payments {
+    padding-bottom: 72px;
   }
 
   /* Best-effort CSS suppression for any accessible warning banner nodes */
@@ -12821,7 +12828,7 @@
   }
   .pb-exam-navigator-card {
     position: sticky;
-    top: 148px;
+    top: 172px;
   }
   .pb-exam-nav-summary-strip {
     display: grid;
@@ -20049,7 +20056,7 @@
     }
     .site-header .desktop-nav {
       gap: 8px !important;
-      padding: 5px 4px !important;
+      padding: 5px 12px !important;
     }
     .site-header .desktop-nav .nav-link:focus-visible,
     .site-header .desktop-nav .btn-sm:focus-visible {
