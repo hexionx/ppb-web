@@ -609,7 +609,9 @@
       resolvePublicMediaAssetDto(sMap.HERO_CARD_1_FILE_ID, 1),
       resolvePublicMediaAssetDto(sMap.HERO_CARD_2_FILE_ID, 2),
       resolvePublicMediaAssetDto(sMap.HERO_CARD_3_FILE_ID, 3),
-      sb.from('settings').select('setting_value').eq('setting_key', 'REQUIRE_PWA_FOR_MOBILE_EXAMS').maybeSingle().catch(function () { return null; })
+      Promise.resolve(
+        sb.from('settings').select('setting_value').eq('setting_key', 'REQUIRE_PWA_FOR_MOBILE_EXAMS').maybeSingle()
+      ).catch(function () { return null; })
     ]);
     var pwaSettingRow = mediaResults[5] && !mediaResults[5].error ? mediaResults[5].data : null;
     var pwaSettingRaw = (pwaSettingRow && pwaSettingRow.setting_value !== undefined && pwaSettingRow.setting_value !== null)
