@@ -2720,15 +2720,22 @@
       await new Promise(function (r) { setTimeout(r, 80); });
 
       // 6. Auto-name exported PDF via document.title & trigger native browser Print -> Save as PDF
+      var isIosPrint = false;
+      try {
+        var uaPrint = String((navigator && navigator.userAgent) || '');
+        isIosPrint = /iPad|iPhone|iPod/i.test(uaPrint) || (/Macintosh/i.test(uaPrint) && Number(navigator.maxTouchPoints || 0) > 1);
+      } catch (_eIosP1) {}
       var originalTitle = document.title;
       var autoPdfTitle = buildCleanPdfFilename(state.exam, state.config);
       document.title = autoPdfTitle;
       document.body.classList.add('pb-pdf-printing-active');
+      if (isIosPrint) document.body.classList.add('pb-ios-print');
       var restored = false;
       var cleanup = function () {
         if (restored) return;
         restored = true;
         document.body.classList.remove('pb-pdf-printing-active');
+        document.body.classList.remove('pb-ios-print');
         document.title = originalTitle;
         window.removeEventListener('afterprint', cleanup);
       };
@@ -3010,14 +3017,21 @@
       await waitForAllImages(printRoot);
       await new Promise(function (r) { setTimeout(r, 80); });
 
+      var isIosStudentPrint = false;
+      try {
+        var uaStuPrint = String((navigator && navigator.userAgent) || '');
+        isIosStudentPrint = /iPad|iPhone|iPod/i.test(uaStuPrint) || (/Macintosh/i.test(uaStuPrint) && Number(navigator.maxTouchPoints || 0) > 1);
+      } catch (_eIosP2) {}
       var originalTitle = document.title;
       document.title = buildCleanPdfFilename(examDto, lockedCfg);
       document.body.classList.add('pb-pdf-printing-active');
+      if (isIosStudentPrint) document.body.classList.add('pb-ios-print');
       var restored = false;
       var cleanup = function () {
         if (restored) return;
         restored = true;
         document.body.classList.remove('pb-pdf-printing-active');
+        document.body.classList.remove('pb-ios-print');
         document.title = originalTitle;
         window.removeEventListener('afterprint', cleanup);
       };
