@@ -24769,3 +24769,421 @@
       font-size: 0.79rem !important;
     }
   }
+
+  /* ==========================================================================
+   * ADMIN PER-EXAM LEADERBOARD, SUMMARY KPI STRIP & STUDENT CLASS BENCHMARK
+   * ========================================================================== */
+  .pb-lb-header-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .pb-lb-header-title-wrap {
+    min-width: 240px;
+    flex: 1 1 320px;
+  }
+  .pb-lb-header-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .pb-lb-excluded-count-badge {
+    background: #F1F5F9 !important;
+    color: #475569 !important;
+    border: 1px solid #CBD5E1 !important;
+  }
+  .pb-lb-title {
+    margin: 8px 0 4px 0;
+    font-size: 1.22rem;
+    font-weight: 800;
+    color: var(--color-brand-deep);
+    line-height: 1.3;
+  }
+  .pb-lb-subtitle {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--color-text-secondary);
+    line-height: 1.45;
+  }
+  .pb-lb-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pb-lb-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+  }
+  .pb-lb-filter-bar .form-group {
+    margin: 0;
+  }
+  .pb-lb-filter-bar .form-label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .pb-lb-filter-exam {
+    flex: 2 1 260px;
+    min-width: 210px;
+  }
+  .pb-lb-filter-compact {
+    flex: 1 1 160px;
+    min-width: 150px;
+  }
+  .pb-lb-filter-submit {
+    display: flex;
+    align-items: flex-end;
+  }
+
+  /* 5-Card Top Summary KPI Strip */
+  .pb-lb-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 1100px) {
+    .pb-lb-kpi-strip {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 640px) {
+    .pb-lb-kpi-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .pb-lb-kpi-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+  .pb-lb-kpi-card.is-accent-max {
+    border-top: 3px solid #10B981;
+    background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 45%);
+  }
+  .pb-lb-kpi-card.is-accent-min {
+    border-top: 3px solid #F59E0B;
+    background: linear-gradient(180deg, #FFFBEB 0%, #FFFFFF 45%);
+  }
+  .pb-lb-kpi-card.is-accent-avg {
+    border-top: 3px solid #0D9488;
+    background: linear-gradient(180deg, #F0FDFA 0%, #FFFFFF 45%);
+  }
+  .pb-lb-kpi-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #475569;
+    line-height: 1.35;
+  }
+  .pb-lb-kpi-th {
+    font-weight: 600;
+    color: #64748B;
+  }
+  .pb-lb-kpi-value {
+    font-size: 1.22rem;
+    font-weight: 800;
+    color: #0F172A;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+  }
+  .pb-lb-kpi-sub {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #64748B;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Ranked Leaderboard Table */
+  .pb-lb-table td {
+    vertical-align: middle;
+  }
+  .pb-lb-row-excluded {
+    background: #F8FAFC !important;
+    opacity: 0.78;
+  }
+  .pb-lb-row-excluded:hover {
+    opacity: 0.94;
+  }
+  .pb-lb-rank-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 9999px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid #CBD5E1;
+    background: #F8FAFC;
+    color: #334155;
+  }
+  .pb-lb-rank-pill.is-rank-1 {
+    background: linear-gradient(135deg, #FEF3C7, #FDE68A);
+    border-color: #D97706;
+    color: #92400E;
+    box-shadow: 0 2px 6px rgba(217, 119, 6, 0.22);
+  }
+  .pb-lb-rank-pill.is-rank-2 {
+    background: linear-gradient(135deg, #F1F5F9, #E2E8F0);
+    border-color: #64748B;
+    color: #1E293B;
+  }
+  .pb-lb-rank-pill.is-rank-3 {
+    background: linear-gradient(135deg, #FFEDD5, #FED7AA);
+    border-color: #C2410C;
+    color: #9A3412;
+  }
+  .pb-lb-rank-pill.is-unranked {
+    background: #F1F5F9;
+    border-style: dashed;
+    border-color: #CBD5E1;
+    color: #94A3B8;
+  }
+  .pb-lb-stu-name {
+    font-weight: 700;
+    color: var(--color-brand-deep);
+    line-height: 1.35;
+  }
+  .pb-lb-stu-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 3px;
+    font-size: 0.75rem;
+    color: #64748B;
+  }
+  .pb-lb-q0-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 9999px;
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #065F46;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+  .pb-lb-excluded-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 9999px;
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #991B1B;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+  .pb-lb-score-main {
+    font-weight: 800;
+    font-size: 0.92rem;
+    color: #0F172A;
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-lb-score-pct {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 9999px;
+    background: #F0FDFA;
+    border: 1px solid #99F6E4;
+    color: #0F766E;
+    font-size: 0.74rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-lb-time-cell {
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: #1E293B;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pb-lb-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pb-lb-actions .btn-sm {
+    min-height: 34px;
+    padding: 5px 10px;
+    font-size: 0.77rem;
+    white-space: nowrap;
+  }
+  @media (max-width: 1023px) {
+    .pb-lb-actions .btn-sm {
+      min-height: 40px;
+      padding: 6px 12px;
+    }
+  }
+  .btn-danger-outline {
+    background: #FFFFFF;
+    color: #B91C1C;
+    border: 1px solid #FCA5A5;
+  }
+  .btn-danger-outline:hover:not(:disabled) {
+    background: #FEF2F2;
+    border-color: #EF4444;
+    color: #991B1B;
+  }
+
+  /* Student Published Result — Class Benchmark Card (Max / Min / Avg) */
+  .pb-student-benchmark-card {
+    background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%);
+    border: 1.5px solid #CBD5E1;
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+  }
+  .pb-student-benchmark-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .pb-student-benchmark-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pb-student-benchmark-title {
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: var(--color-brand-deep);
+    line-height: 1.35;
+  }
+  .pb-student-benchmark-th {
+    font-weight: 700;
+    color: #0F766E;
+  }
+  .pb-student-benchmark-sub {
+    font-size: 0.76rem;
+    color: #64748B;
+  }
+  .pb-student-benchmark-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (max-width: 640px) {
+    .pb-student-benchmark-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .pb-student-bench-tile {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pb-student-bench-tile.is-mine {
+    background: #ECFDF5;
+    border: 1.5px solid #10B981;
+  }
+  .pb-student-bench-tile.is-max {
+    border-top: 2.5px solid #059669;
+  }
+  .pb-student-bench-tile.is-avg {
+    border-top: 2.5px solid #0284C7;
+  }
+  .pb-student-bench-tile.is-min {
+    border-top: 2.5px solid #F59E0B;
+  }
+  .pb-student-bench-lbl {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #475569;
+    line-height: 1.35;
+  }
+  .pb-student-bench-th {
+    font-weight: 600;
+    color: #64748B;
+  }
+  .pb-student-bench-val {
+    font-size: 1.06rem;
+    font-weight: 800;
+    color: #0F172A;
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-student-bench-tile.is-mine .pb-student-bench-val {
+    color: #065F46;
+  }
+  .pb-student-bench-pct {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #0F766E;
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-student-bench-bar-wrap {
+    margin-top: 12px;
+    padding-top: 6px;
+  }
+  .pb-student-bench-track {
+    position: relative;
+    height: 10px;
+    border-radius: 9999px;
+    background: #E2E8F0;
+  }
+  .pb-student-bench-range {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #99F6E4, #34D399);
+  }
+  .pb-student-bench-avg-tick {
+    position: absolute;
+    top: -4px;
+    width: 3px;
+    height: 18px;
+    border-radius: 2px;
+    background: #0284C7;
+    transform: translateX(-50%);
+  }
+  .pb-student-bench-mine-dot {
+    position: absolute;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: #059669;
+    border: 2.5px solid #FFFFFF;
+    box-shadow: 0 0 0 2px #059669;
+    transform: translate(-50%, -50%);
+  }
+  .pb-student-bench-legend {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #64748B;
+    font-variant-numeric: tabular-nums;
+  }

@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="dacabfc1" />
+    <meta name="pb-build-version" content="375dc288" />
     <base target="_self" />
     <title>Pattanabhumi Biology — Learning Portal</title>
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
@@ -19,7 +19,7 @@
       href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=31286119" />
+    <link rel="stylesheet" href="css/styles.css?v=3e5345ca" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.css?v=b9ecd7b9" />
     <link rel="stylesheet" href="css/pb_notifications.css?v=9f0500c4" />
     <link rel="stylesheet" href="css/pb_cma_cbt.css?v=0e72d927" />
@@ -8339,53 +8339,55 @@
       </div>
     </div>
   
-    <!-- Phase 6 Administrator Attempt Monitor & Manual Rubric Grading Queue (#admin-exam-attempts-grading-card) -->
+    <!-- Phase 6 Administrator Per-Exam Summary, Ranked Leaderboard & Manual Grading (#admin-exam-attempts-grading-card) -->
     <div class="card hidden" id="admin-exam-attempts-grading-card" style="margin-top: 0;">
-      <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
-        <div>
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+      <div class="pb-lb-header-row">
+        <div class="pb-lb-header-title-wrap">
+          <div class="pb-lb-header-badges">
             <span class="badge badge-ok" id="admin-attempts-total-badge">0 Attempts</span>
-            <span class="badge badge-warning" id="admin-attempts-pending-manual-badge">0 Pending Manual Grading</span>
+            <span class="badge badge-warning" id="admin-attempts-pending-manual-badge">0 Pending Manual</span>
             <span class="badge badge-ok" id="admin-attempts-graded-badge">0 Graded</span>
+            <span class="badge pb-lb-excluded-count-badge hidden" id="admin-attempts-excluded-badge">0 Excluded</span>
           </div>
-          <h3 style="margin: 8px 0 4px 0; font-size: 1.2rem; color: var(--color-brand-deep);">
-            Student Examination Attempts &amp; Manual Rubric Grading Queue
+          <h3 class="pb-lb-title">
+            Exam Results, Ranking &amp; Grading
           </h3>
-          <p style="margin: 0; font-size: 0.88rem; color: var(--color-text-secondary);">
-            Monitor active and submitted student attempts, review auto-graded items, and grade Written Response and Short Answer items using question rubrics.
+          <p class="pb-lb-subtitle">
+            Select an examination to view class Max / Min / Average, student rankings (Rank 1, 2, 3), time spent, and exclude or remove test attempts.
           </p>
         </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-refresh-attempts-list">
-            Refresh Attempts Queue
+        <div class="pb-lb-header-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-refresh-attempts-list" data-pb-icon="refresh-queue">
+            Refresh
           </button>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-run-exam-maintenance">
-            Run Timer &amp; Scheduled Release Sweep
+          <button type="button" class="btn btn-outline btn-sm" id="btn-admin-run-exam-maintenance" data-pb-icon="timer-sweep">
+            Timer &amp; Release Sweep
           </button>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-admin-open-regrade-analytics-modal">
-            Publication, Regrade &amp; Analytics
+          <button type="button" class="btn btn-primary btn-sm" id="btn-admin-open-regrade-analytics-modal" data-pb-icon="publication-analytics">
+            Publish, Regrade &amp; Item Analytics
           </button>
         </div>
       </div>
 
-      <form id="form-admin-attempts-filter" style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;" onsubmit="return false;">
-        <div class="form-group" style="margin: 0; min-width: 190px; flex: 1;">
-          <label for="select-admin-attempts-exam-filter" class="form-label" style="font-size: 0.78rem;">Filter by Examination Set</label>
+      <form id="form-admin-attempts-filter" class="pb-lb-filter-bar" onsubmit="return false;">
+        <div class="form-group pb-lb-filter-exam">
+          <label for="select-admin-attempts-exam-filter" class="form-label">Examination Set (ชุดข้อสอบ)</label>
           <select id="select-admin-attempts-exam-filter" class="form-input">
             <option value="ALL">All Examination Sets</option>
           </select>
         </div>
-        <div class="form-group" style="margin: 0; min-width: 165px;">
-          <label for="select-admin-attempts-status-filter" class="form-label" style="font-size: 0.78rem;">Attempt Status</label>
+        <div class="form-group pb-lb-filter-compact">
+          <label for="select-admin-attempts-status-filter" class="form-label">Attempt Status</label>
           <select id="select-admin-attempts-status-filter" class="form-input">
             <option value="ALL">All Attempt States</option>
             <option value="IN_PROGRESS">In Progress</option>
             <option value="SUBMITTED">Submitted</option>
             <option value="EXPIRED_SUBMITTED">Auto-Submitted (Time Expired)</option>
+            <option value="INVALIDATED">Invalidated</option>
           </select>
         </div>
-        <div class="form-group" style="margin: 0; min-width: 190px;">
-          <label for="select-admin-attempts-grading-filter" class="form-label" style="font-size: 0.78rem;">Grading Status</label>
+        <div class="form-group pb-lb-filter-compact">
+          <label for="select-admin-attempts-grading-filter" class="form-label">Grading Status</label>
           <select id="select-admin-attempts-grading-filter" class="form-input">
             <option value="ALL">All Grading States</option>
             <option value="AUTO_GRADED_PENDING_MANUAL">Needs Manual Grading</option>
@@ -8394,29 +8396,58 @@
             <option value="NOT_GRADED">Not Yet Graded</option>
           </select>
         </div>
-        <div style="display: flex; align-items: flex-end;">
-          <button type="submit" class="btn btn-primary btn-sm" id="btn-admin-attempts-apply-filter">Filter</button>
+        <div class="pb-lb-filter-submit">
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-admin-attempts-apply-filter" data-pb-icon="filter">Filter</button>
         </div>
       </form>
 
-      <div id="admin-attempts-status-banner" style="font-size: 0.85rem; color: var(--color-text-secondary); margin-bottom: 8px;"></div>
+      <!-- Clean Per-Exam Summary KPI Strip (Active, Non-Excluded Student Attempts Only) -->
+      <div class="pb-lb-kpi-strip" id="admin-exam-leaderboard-kpi-strip" aria-label="Examination class summary metrics">
+        <div class="pb-lb-kpi-card">
+          <div class="pb-lb-kpi-label">Participants <span class="pb-lb-kpi-th">(จำนวนผู้เข้าสอบ)</span></div>
+          <div class="pb-lb-kpi-value" id="lb-kpi-participants">0</div>
+          <div class="pb-lb-kpi-sub" id="lb-kpi-participants-sub">Active non-excluded attempts</div>
+        </div>
+        <div class="pb-lb-kpi-card is-accent-max">
+          <div class="pb-lb-kpi-label">Max Score <span class="pb-lb-kpi-th">(คะแนนสูงสุด)</span></div>
+          <div class="pb-lb-kpi-value" id="lb-kpi-max-score">-</div>
+          <div class="pb-lb-kpi-sub" id="lb-kpi-max-pct">-</div>
+        </div>
+        <div class="pb-lb-kpi-card is-accent-min">
+          <div class="pb-lb-kpi-label">Min Score <span class="pb-lb-kpi-th">(คะแนนต่ำสุด)</span></div>
+          <div class="pb-lb-kpi-value" id="lb-kpi-min-score">-</div>
+          <div class="pb-lb-kpi-sub" id="lb-kpi-min-pct">-</div>
+        </div>
+        <div class="pb-lb-kpi-card is-accent-avg">
+          <div class="pb-lb-kpi-label">Average Score <span class="pb-lb-kpi-th">(คะแนนเฉลี่ย)</span></div>
+          <div class="pb-lb-kpi-value" id="lb-kpi-avg-score">-</div>
+          <div class="pb-lb-kpi-sub" id="lb-kpi-avg-pct">-</div>
+        </div>
+        <div class="pb-lb-kpi-card">
+          <div class="pb-lb-kpi-label">Avg Time Spent <span class="pb-lb-kpi-th">(เวลาเฉลี่ยที่ใช้)</span></div>
+          <div class="pb-lb-kpi-value" id="lb-kpi-avg-time">-</div>
+          <div class="pb-lb-kpi-sub" id="lb-kpi-pass-rate">Pass rate: -</div>
+        </div>
+      </div>
+
+      <div id="admin-attempts-status-banner" style="font-size: 0.84rem; color: var(--color-text-secondary); margin-bottom: 10px;"></div>
 
       <div class="pb-scores-table-wrap">
-        <table class="pb-scores-table" aria-label="Student examination attempts and grading queue">
+        <table class="pb-scores-table pb-lb-table" aria-label="Ranked student examination leaderboard and grading queue">
           <thead>
             <tr>
-              <th scope="col">Student &amp; Attempt</th>
-              <th scope="col">Examination</th>
-              <th scope="col">Attempt Status</th>
-              <th scope="col">Grading &amp; Release</th>
-              <th scope="col">Score Breakdown</th>
-              <th scope="col">Actions</th>
+              <th scope="col" style="width: 72px; text-align: center;">Rank</th>
+              <th scope="col">Student</th>
+              <th scope="col">Score</th>
+              <th scope="col">Time Spent</th>
+              <th scope="col">Status &amp; Submitted</th>
+              <th scope="col" style="min-width: 240px;">Actions</th>
             </tr>
           </thead>
           <tbody id="admin-attempts-table-tbody">
             <tr>
-              <td colspan="6" style="text-align: center; color: var(--color-text-muted);">
-                Click "Refresh Attempts Queue" to inspect student attempts and grade written responses.
+              <td colspan="6" style="text-align: center; color: var(--color-text-muted); padding: 24px 12px;">
+                Select an examination set or click "Refresh" to load ranked student scores.
               </td>
             </tr>
           </tbody>
@@ -12036,6 +12067,51 @@
 
       <div id="exam-result-pdf-box" class="pb-student-pdf-resources-box hidden" style="margin-bottom: 14px;"></div>
 
+      <!-- Student Class Benchmark Card (Max / Min / Avg — strictly anonymized class aggregates) -->
+      <div id="exam-result-class-benchmark-card" class="pb-student-benchmark-card hidden" aria-label="Class score statistics">
+        <div class="pb-student-benchmark-head">
+          <div class="pb-student-benchmark-title-group">
+            <span class="pb-student-benchmark-title">Class Statistics <span class="pb-student-benchmark-th">(สถิติของคลาส)</span></span>
+            <span class="pb-student-benchmark-sub">Compare your published score with the class Max, Average, and Min</span>
+          </div>
+          <span class="badge badge-ok" id="exam-result-bench-participants">0 Students</span>
+        </div>
+        <div class="pb-student-benchmark-grid">
+          <div class="pb-student-bench-tile is-mine">
+            <div class="pb-student-bench-lbl">Your Score <span class="pb-student-bench-th">(คะแนนของคุณ)</span></div>
+            <div class="pb-student-bench-val" id="exam-result-bench-mine-score">-</div>
+            <div class="pb-student-bench-pct" id="exam-result-bench-mine-pct">-</div>
+          </div>
+          <div class="pb-student-bench-tile is-max">
+            <div class="pb-student-bench-lbl">Class Max <span class="pb-student-bench-th">(คะแนนสูงสุด)</span></div>
+            <div class="pb-student-bench-val" id="exam-result-bench-max-score">-</div>
+            <div class="pb-student-bench-pct" id="exam-result-bench-max-pct">-</div>
+          </div>
+          <div class="pb-student-bench-tile is-avg">
+            <div class="pb-student-bench-lbl">Class Average <span class="pb-student-bench-th">(คะแนนเฉลี่ย)</span></div>
+            <div class="pb-student-bench-val" id="exam-result-bench-avg-score">-</div>
+            <div class="pb-student-bench-pct" id="exam-result-bench-avg-pct">-</div>
+          </div>
+          <div class="pb-student-bench-tile is-min">
+            <div class="pb-student-bench-lbl">Class Min <span class="pb-student-bench-th">(คะแนนต่ำสุด)</span></div>
+            <div class="pb-student-bench-val" id="exam-result-bench-min-score">-</div>
+            <div class="pb-student-bench-pct" id="exam-result-bench-min-pct">-</div>
+          </div>
+        </div>
+        <div class="pb-student-bench-bar-wrap" id="exam-result-bench-bar-wrap">
+          <div class="pb-student-bench-track">
+            <div class="pb-student-bench-range" id="exam-result-bench-range-fill"></div>
+            <div class="pb-student-bench-avg-tick" id="exam-result-bench-avg-tick" title="Class Average"></div>
+            <div class="pb-student-bench-mine-dot" id="exam-result-bench-mine-dot" title="Your Score"></div>
+          </div>
+          <div class="pb-student-bench-legend">
+            <span>0%</span>
+            <span id="exam-result-bench-legend-mid">Min &bull; Avg &bull; Max</span>
+            <span>100%</span>
+          </div>
+        </div>
+      </div>
+
       <div id="exam-result-sections-wrap" class="status-item" style="margin-bottom: 14px;">
         <div class="status-label">Section Score Breakdown</div>
         <div class="pb-scores-table-wrap" style="margin-top: 8px;">
@@ -12084,6 +12160,45 @@
         Back to Exams
       </button>
     </div>
+  </div>
+</div>
+
+<!-- Admin Confirmation Modal: Permanently Delete Exam Attempt Score (#modal-admin-delete-attempt-confirm) -->
+<div
+  id="modal-admin-delete-attempt-confirm"
+  class="modal-backdrop pb-modal-backdrop hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="delete-attempt-modal-title"
+>
+  <div class="pb-modal-dialog" style="max-width: 500px; width: 94%;">
+    <div class="pb-modal-header" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
+      <div>
+        <span class="badge" style="background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5;">PERMANENT DELETE</span>
+        <h2 id="delete-attempt-modal-title" style="margin: 6px 0 0 0; font-size: 1.12rem; color: #991B1B;">
+          Delete Examination Attempt (ลบคะแนนสอบ)
+        </h2>
+      </div>
+      <button type="button" class="pb-icon-only-btn modal-close-btn" id="btn-delete-attempt-header-close" aria-label="Close delete confirmation" title="Close">
+        <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <form id="form-admin-delete-attempt-confirm" class="pb-modal-body" style="margin-top: 10px;" onsubmit="return false;">
+      <input type="hidden" id="input-delete-attempt-id" value="" />
+      <div class="banner banner-danger" style="margin-bottom: 12px; font-size: 0.85rem; line-height: 1.45;">
+        <div id="delete-attempt-target-summary" style="font-weight: 700; margin-bottom: 4px;"></div>
+        <div>This permanently deletes the attempt, its recorded answers, and score history, and recalculates class Max / Min / Avg and Rankings immediately. The student can retake the exam afterward if allowed.</div>
+      </div>
+      <div class="form-group" style="margin-bottom: 10px;">
+        <label for="input-delete-attempt-reason" class="form-label">Mandatory Audit Reason (เหตุผลในการลบคะแนน, min 3 characters)</label>
+        <input type="text" id="input-delete-attempt-reason" class="form-input" placeholder="e.g., Teacher test run score on phuwadet.khu" required minlength="3" maxlength="300" />
+      </div>
+      <div id="delete-attempt-status-text" style="font-size: 0.83rem; color: #B91C1C; margin-bottom: 10px;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--color-border);">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-delete-attempt-cancel">Cancel</button>
+        <button type="submit" class="btn btn-danger btn-sm" id="btn-delete-attempt-submit" data-pb-icon="delete">Delete Score Permanently</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -13471,11 +13586,11 @@
     <script src="js/config.js?v=c6ccc00f"></script>
     <script src="js/drive-storage.js?v=9747a173"></script>
     <script src="js/supabase-backend.js?v=349d8ec3"></script>
-    <script src="js/supabase-exams.js?v=d376d991"></script>
+    <script src="js/supabase-exams.js?v=8aeb1db2"></script>
     <script src="js/tuition-invoice.js?v=1e38732a"></script>
     <script src="js/exam-pdf-export.js?v=44c7c423"></script>
     <script src="js/cma-exam-module.js?v=13daabd2"></script>
     <script src="js/api.js?v=9cd97d85"></script>
-    <script src="js/app.js?v=2f64de2f"></script>
+    <script src="js/app.js?v=34e7e4e2"></script>
   </body>
 </html>

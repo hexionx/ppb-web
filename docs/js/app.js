@@ -8200,7 +8200,23 @@
       if (btnOpenRegradeModal && !(btnOpenRegradeModal.dataset && btnOpenRegradeModal.dataset.boundSub)) {
         if (btnOpenRegradeModal.dataset) btnOpenRegradeModal.dataset.boundSub = '1';
         btnOpenRegradeModal.addEventListener('click', function () {
-          if (typeof PBAdminActionModal === 'object' && PBAdminActionModal) {
+          var exSel = document.getElementById('select-admin-attempts-exam-filter');
+          var chosenExamId = exSel && exSel.value && exSel.value !== 'ALL' ? exSel.value : '';
+          var matchedExam = null;
+          if (chosenExamId && Array.isArray(currentAdminExamsListPhase3)) {
+            for (var ei = 0; ei < currentAdminExamsListPhase3.length; ei++) {
+              if (currentAdminExamsListPhase3[ei] && currentAdminExamsListPhase3[ei].examSetId === chosenExamId) {
+                matchedExam = currentAdminExamsListPhase3[ei];
+                break;
+              }
+            }
+          }
+          if (!matchedExam && Array.isArray(currentAdminExamsListPhase3) && currentAdminExamsListPhase3.length > 0) {
+            matchedExam = currentAdminExamsListPhase3[0];
+          }
+          if (matchedExam && typeof openAdminExamRegradeAndAnalyticsModalPhase7 === 'function') {
+            openAdminExamRegradeAndAnalyticsModalPhase7(matchedExam);
+          } else if (typeof PBAdminActionModal === 'object' && PBAdminActionModal) {
             PBAdminActionModal.open('admin-exam-regrade-analytics-modal-card', 'Score Publication, Audited Regrade & Item Analytics');
           }
         });
@@ -38379,17 +38395,111 @@ var qrcode = (function() {
       if (prev) sel.value = prev;
     }
 
+    function openAdminDeleteAttemptModalPhase6(att) {
+      if (!att || !att.attemptId) return;
+      var idInp = document.getElementById('input-delete-attempt-id');
+      var rsnInp = document.getElementById('input-delete-attempt-reason');
+      var sumEl = document.getElementById('delete-attempt-target-summary');
+      var stEl = document.getElementById('delete-attempt-status-text');
+      if (idInp) idInp.value = att.attemptId;
+      if (rsnInp) rsnInp.value = att.isExcludedFromStats ? 'Remove excluded test attempt score' : '';
+      if (stEl) stEl.textContent = '';
+      if (sumEl) {
+        var stuLabel = (att.studentFullName || att.studentUsername || att.studentUserId) +
+          (att.studentUsername ? ' (@' + att.studentUsername + ')' : '');
+        sumEl.textContent =
+          'Target: ' + stuLabel + ' — ' + (att.examCode || '') +
+          ' (Attempt #' + (att.attemptNumber || 1) + ', Score: ' + (att.scoreDisplay || '-') + ')';
+      }
+      openModalDialog('modal-admin-delete-attempt-confirm', 'input-delete-attempt-reason');
+    }
+
+    function toggleAdminAttemptStatsExclusionPhase6(att, triggerBtn) {
+      if (!att || !att.attemptId) return Promise.resolve();
+      var nextOp = att.isManuallyExcluded ? 'INCLUDE_IN_STATS' : 'EXCLUDE_FROM_STATS';
+      var exSel = document.getElementById('select-admin-attempts-exam-filter');
+      var stSel = document.getElementById('select-admin-attempts-status-filter');
+      var grSel = document.getElementById('select-admin-attempts-grading-filter');
+      if (triggerBtn) triggerBtn.disabled = true;
+      return rpcCallEnvelope('admin.attempts.manage', {
+        attemptId: att.attemptId,
+        operation: nextOp,
+        reason: nextOp === 'EXCLUDE_FROM_STATS'
+          ? 'Excluded test/non-class attempt from exam statistics & ranking'
+          : 'Restored attempt into exam statistics & ranking',
+        returnExamFilter: exSel ? exSel.value : 'ALL',
+        attemptStatus: stSel ? stSel.value : 'ALL',
+        gradingStatus: grSel ? grSel.value : 'ALL'
+      })
+        .then(function (env) {
+          if (triggerBtn) triggerBtn.disabled = false;
+          renderAdminAttemptsQueueTablePhase6(env.data);
+          var who = att.studentUsername || att.studentFullName || 'Attempt';
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast(
+              'success',
+              nextOp === 'EXCLUDE_FROM_STATS' ? 'Excluded from Class Stats' : 'Restored to Class Stats',
+              nextOp === 'EXCLUDE_FROM_STATS'
+                ? who + ' removed from Max/Min/Avg and Rankings.'
+                : who + ' included in Max/Min/Avg and Rankings.'
+            );
+          }
+          return env.data;
+        })
+        .catch(function (err) {
+          if (triggerBtn) triggerBtn.disabled = false;
+          setText('admin-attempts-status-banner', 'Error: ' + ((err && err.message) || 'Failed to update exclusion'));
+        });
+    }
+
     function renderAdminAttemptsQueueTablePhase6(bundle) {
       var data = bundle || {};
       var attempts = Array.isArray(data.attempts) ? data.attempts : [];
       var summary = data.summary || {};
+      var clsStats = data.examClassStats || null;
+      var selExam = data.selectedExam || null;
 
       setText('admin-attempts-total-badge', String(summary.totalAttempts || attempts.length) + ' Attempts');
       setText(
         'admin-attempts-pending-manual-badge',
-        String(summary.pendingManualGradingCount || 0) + ' Pending Manual Grading'
+        String(summary.pendingManualGradingCount || 0) + ' Pending Manual'
       );
       setText('admin-attempts-graded-badge', String(summary.gradedCount || 0) + ' Graded');
+
+      var exclBadge = document.getElementById('admin-attempts-excluded-badge');
+      var exclCnt = Number(summary.excludedCount || (clsStats && clsStats.excludedCount) || 0);
+      if (exclBadge) {
+        exclBadge.textContent = String(exclCnt) + ' Excluded';
+        exclBadge.classList.toggle('hidden', exclCnt <= 0);
+      }
+
+      // Populate Top 5-Card Per-Exam Summary KPI Strip (Strictly Active Non-Excluded Attempts)
+      var pCount = clsStats ? Number(clsStats.participantCount || 0) : 0;
+      setText('lb-kpi-participants', String(pCount));
+      setText(
+        'lb-kpi-participants-sub',
+        selExam
+          ? (selExam.examCode + (exclCnt > 0 ? ' (' + exclCnt + ' excluded)' : ' • Active ranked'))
+          : ('All exams' + (exclCnt > 0 ? ' (' + exclCnt + ' excluded)' : ' • Select an exam for exact rank'))
+      );
+      setText('lb-kpi-max-score', clsStats && pCount > 0 ? (clsStats.maxScoreDisplay || '-') : '-');
+      setText('lb-kpi-max-pct', clsStats && pCount > 0 ? (clsStats.maxPct || '-') : '-');
+      setText('lb-kpi-min-score', clsStats && pCount > 0 ? (clsStats.minScoreDisplay || '-') : '-');
+      setText('lb-kpi-min-pct', clsStats && pCount > 0 ? (clsStats.minPct || '-') : '-');
+      setText('lb-kpi-avg-score', clsStats && pCount > 0 ? (clsStats.avgScoreDisplay || '-') : '-');
+      setText('lb-kpi-avg-pct', clsStats && pCount > 0 ? (clsStats.avgPct || '-') : '-');
+      setText('lb-kpi-avg-time', clsStats && pCount > 0 ? (clsStats.avgTimeSpentFormatted || '-') : '-');
+      setText(
+        'lb-kpi-pass-rate',
+        'Pass rate: ' + (clsStats && pCount > 0 ? (clsStats.passRateFormatted || '0.0%') : '-')
+      );
+
+      setText(
+        'admin-attempts-status-banner',
+        selExam
+          ? ('Showing ranked leaderboard for [' + selExam.examCode + '] ' + selExam.title + ' — Tie-break: Score DESC, then shorter Time Spent ASC. Admin & Invalidated attempts are excluded automatically.')
+          : 'Tip: Select a specific Examination Set above to view exact Rank 1, 2, 3 leaderboard ordering and class benchmark snapshot.'
+      );
 
       var tbody = document.getElementById('admin-attempts-table-tbody');
       if (!tbody) return;
@@ -38401,6 +38511,7 @@ var qrcode = (function() {
         tdE.colSpan = 6;
         tdE.style.textAlign = 'center';
         tdE.style.color = 'var(--color-text-muted)';
+        tdE.style.padding = '24px 12px';
         tdE.textContent = 'No student examination attempts match the current filter.';
         trE.appendChild(tdE);
         tbody.appendChild(trE);
@@ -38410,70 +38521,142 @@ var qrcode = (function() {
       for (var i = 0; i < attempts.length; i++) {
         (function (att) {
           var tr = document.createElement('tr');
+          if (att.isExcludedFromStats) {
+            tr.className = 'pb-lb-row-excluded';
+          }
 
+          // Col 1: Rank (1, 2, 3... or — badge for excluded/in-progress)
+          var tdRank = document.createElement('td');
+          tdRank.style.textAlign = 'center';
+          var rPill = document.createElement('span');
+          if (att.rank && !att.isExcludedFromStats) {
+            rPill.className = 'pb-lb-rank-pill' +
+              (att.rank === 1 ? ' is-rank-1' : (att.rank === 2 ? ' is-rank-2' : (att.rank === 3 ? ' is-rank-3' : '')));
+            rPill.textContent = '#' + String(att.rank);
+            rPill.title = 'Rank ' + att.rank + ' (Score DESC, Time ASC)';
+          } else {
+            rPill.className = 'pb-lb-rank-pill is-unranked';
+            rPill.textContent = '\u2014';
+            rPill.title = att.isExcludedFromStats ? 'Excluded from Rankings & Stats' : 'Not ranked yet';
+          }
+          tdRank.appendChild(rPill);
+          tr.appendChild(tdRank);
+
+          // Col 2: Student (Full Name + @username + Q0 Set Code badge + Excluded badge)
           var tdStu = document.createElement('td');
           var stuName = document.createElement('div');
-          stuName.style.fontWeight = '700';
-          stuName.style.color = 'var(--color-brand-deep)';
-          stuName.textContent =
-            (att.studentFullName || att.studentUsername || att.studentUserId) +
-            ' (Attempt #' +
-            att.attemptNumber +
-            ')';
+          stuName.className = 'pb-lb-stu-name';
+          stuName.textContent = att.studentFullName || att.studentUsername || att.studentUserId;
           tdStu.appendChild(stuName);
-          var subTime = document.createElement('div');
-          subTime.style.fontSize = '0.76rem';
-          subTime.style.color = 'var(--color-text-secondary)';
-          subTime.textContent = 'Submitted: ' + (att.submittedAtBangkok || '-');
-          tdStu.appendChild(subTime);
+
+          var metaRow = document.createElement('div');
+          metaRow.className = 'pb-lb-stu-meta';
+          if (att.studentUsername) {
+            var uSpan = document.createElement('span');
+            uSpan.textContent = '@' + att.studentUsername;
+            metaRow.appendChild(uSpan);
+          }
+          var attNoSpan = document.createElement('span');
+          attNoSpan.textContent = 'Attempt #' + (att.attemptNumber || 1);
+          metaRow.appendChild(attNoSpan);
+
+          if (att.setCodeQ0) {
+            var q0Pill = document.createElement('span');
+            q0Pill.className = 'pb-lb-q0-pill';
+            q0Pill.textContent = 'Q0: Set ' + att.setCodeQ0;
+            metaRow.appendChild(q0Pill);
+          }
+          if (att.isExcludedFromStats) {
+            var exPill = document.createElement('span');
+            exPill.className = 'pb-lb-excluded-pill';
+            exPill.textContent = att.excludeReason === 'ADMIN_ROLE'
+              ? 'Admin Test (Auto-Excluded)'
+              : (att.excludeReason === 'INVALIDATED' ? 'Invalidated (Excluded)' : 'Excluded from Stats');
+            metaRow.appendChild(exPill);
+          }
+          tdStu.appendChild(metaRow);
+
+          if (!selExam && att.examCode) {
+            var exSub = document.createElement('div');
+            exSub.style.fontSize = '0.73rem';
+            exSub.style.color = '#64748B';
+            exSub.style.marginTop = '2px';
+            exSub.textContent = '[' + att.examCode + '] ' + (att.examTitle || '');
+            tdStu.appendChild(exSub);
+          }
           tr.appendChild(tdStu);
 
-          var tdExam = document.createElement('td');
-          tdExam.textContent = att.examCode + ' - ' + att.examTitle;
-          tr.appendChild(tdExam);
-
-          var tdAttSt = document.createElement('td');
-          var stBadge = document.createElement('span');
-          stBadge.className =
-            att.attemptStatus === 'SUBMITTED'
-              ? 'badge badge-ok'
-              : att.attemptStatus === 'IN_PROGRESS'
-              ? 'badge badge-warning'
-              : 'badge';
-          stBadge.textContent = formatFriendlyEnumStatus(att.attemptStatus);
-          tdAttSt.appendChild(stBadge);
-          tr.appendChild(tdAttSt);
-
-          var tdGrad = document.createElement('td');
-          var gBadge = document.createElement('span');
-          gBadge.className =
-            att.gradingStatus === 'AUTO_GRADED_PENDING_MANUAL'
-              ? 'badge badge-warning'
-              : att.gradingStatus === 'GRADED' || att.gradingStatus === 'REGRADED'
-              ? 'badge badge-ok'
-              : 'badge';
-          gBadge.textContent = formatFriendlyEnumStatus(att.gradingStatus);
-          tdGrad.appendChild(gBadge);
-          var pubDiv = document.createElement('div');
-          pubDiv.style.fontSize = '0.75rem';
-          pubDiv.style.marginTop = '4px';
-          pubDiv.textContent = 'Release: ' + formatFriendlyEnumStatus(att.publicationStatus);
-          tdGrad.appendChild(pubDiv);
-          tr.appendChild(tdGrad);
-
+          // Col 3: Score (earned / max + %)
           var tdScore = document.createElement('td');
-          tdScore.textContent =
-            att.scoreDisplay +
-            ' (' +
-            att.percentageFormatted +
-            ' | Auto: ' +
-            att.autoScoreDisplay +
-            ', Manual: ' +
-            att.manualScoreDisplay +
-            ')';
+          var scMain = document.createElement('div');
+          scMain.className = 'pb-lb-score-main';
+          scMain.textContent = att.scoreDisplay || '-';
+          var pctSpan = document.createElement('span');
+          pctSpan.className = 'pb-lb-score-pct';
+          pctSpan.textContent = att.percentageFormatted || '0.0%';
+          scMain.appendChild(pctSpan);
+          tdScore.appendChild(scMain);
+          if (att.gradingStatus === 'AUTO_GRADED_PENDING_MANUAL' || (Number(att.manualScoreBp) || 0) > 0) {
+            var scSub = document.createElement('div');
+            scSub.style.fontSize = '0.73rem';
+            scSub.style.color = '#64748B';
+            scSub.style.marginTop = '2px';
+            scSub.textContent = 'Auto: ' + att.autoScoreDisplay + ' • Manual: ' + att.manualScoreDisplay;
+            tdScore.appendChild(scSub);
+          }
           tr.appendChild(tdScore);
 
+          // Col 4: Time Spent (formatted cleanly, e.g. 42m 15s)
+          var tdTime = document.createElement('td');
+          tdTime.className = 'pb-lb-time-cell';
+          tdTime.textContent = att.timeUsedFormatted || '-';
+          tr.appendChild(tdTime);
+
+          // Col 5: Status & Submitted At
+          var tdStatus = document.createElement('td');
+          var badgeLine = document.createElement('div');
+          badgeLine.style.display = 'flex';
+          badgeLine.style.flexWrap = 'wrap';
+          badgeLine.style.gap = '4px';
+
+          var gBadge = document.createElement('span');
+          gBadge.className =
+            att.attemptStatus === 'INVALIDATED' || att.attemptStatus === 'INVALIDATED_COPY_POLICY'
+              ? 'badge'
+              : att.gradingStatus === 'AUTO_GRADED_PENDING_MANUAL'
+              ? 'badge badge-warning'
+              : att.attemptStatus === 'IN_PROGRESS'
+              ? 'badge badge-warning'
+              : 'badge badge-ok';
+          gBadge.textContent =
+            att.attemptStatus === 'IN_PROGRESS' || att.attemptStatus === 'INVALIDATED' || att.attemptStatus === 'INVALIDATED_COPY_POLICY'
+              ? formatFriendlyEnumStatus(att.attemptStatus)
+              : formatFriendlyEnumStatus(att.gradingStatus);
+          badgeLine.appendChild(gBadge);
+
+          if (att.publicationStatus === 'PUBLISHED') {
+            var pBadge = document.createElement('span');
+            pBadge.className = 'badge badge-ok';
+            pBadge.textContent = 'Published';
+            badgeLine.appendChild(pBadge);
+          }
+          tdStatus.appendChild(badgeLine);
+
+          var subAtDiv = document.createElement('div');
+          subAtDiv.style.fontSize = '0.73rem';
+          subAtDiv.style.color = '#64748B';
+          subAtDiv.style.marginTop = '3px';
+          subAtDiv.textContent = att.submittedAtBangkok && att.submittedAtBangkok !== '-'
+            ? att.submittedAtBangkok
+            : ('Started: ' + (att.startedAtBangkok || '-'));
+          tdStatus.appendChild(subAtDiv);
+          tr.appendChild(tdStatus);
+
+          // Col 6: Actions (Inspect/Grade, Exclude/Include Toggle, Delete Attempt)
           var tdAct = document.createElement('td');
+          var actWrap = document.createElement('div');
+          actWrap.className = 'pb-lb-actions';
+
           var inspBtn = document.createElement('button');
           inspBtn.type = 'button';
           inspBtn.className =
@@ -38482,13 +38665,40 @@ var qrcode = (function() {
               : 'btn btn-secondary btn-sm';
           var inspLbl =
             att.gradingStatus === 'AUTO_GRADED_PENDING_MANUAL'
-              ? 'Grade Written Items'
-              : 'Inspect / Grade';
-          setBtnVectorIcon(inspBtn, 'inspect-grade', inspLbl, inspLbl);
+              ? 'Grade Written'
+              : 'Inspect';
+          setBtnVectorIcon(inspBtn, 'inspect-grade', inspLbl, 'Inspect & Grade Attempt');
           inspBtn.addEventListener('click', function () {
             openAdminManualGradingModalPhase6(att.attemptId);
           });
-          tdAct.appendChild(inspBtn);
+          actWrap.appendChild(inspBtn);
+
+          // Exclude / Include from Stats toggle (for non-admin, non-invalidated submitted attempts)
+          if (!att.isAdminRole && att.excludeReason !== 'INVALIDATED' && (att.attemptStatus === 'SUBMITTED' || att.attemptStatus === 'EXPIRED_SUBMITTED')) {
+            var exBtn = document.createElement('button');
+            exBtn.type = 'button';
+            exBtn.className = att.isManuallyExcluded ? 'btn btn-secondary btn-sm' : 'btn btn-outline btn-sm';
+            var exLbl = att.isManuallyExcluded ? 'Include in Stats' : 'Exclude';
+            var exTip = att.isManuallyExcluded
+              ? 'Include in Class Stats & Ranking (นับรวมสถิติ)'
+              : 'Exclude from Class Stats & Ranking (ไม่นับรวมสถิติ)';
+            setBtnVectorIcon(exBtn, att.isManuallyExcluded ? 'eye' : 'eye-off', exLbl, exTip);
+            exBtn.addEventListener('click', function () {
+              toggleAdminAttemptStatsExclusionPhase6(att, exBtn);
+            });
+            actWrap.appendChild(exBtn);
+          }
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-danger-outline btn-sm';
+          setBtnVectorIcon(delBtn, 'delete', 'Delete', 'Delete Attempt Score Permanently (ลบคะแนนสอบ)');
+          delBtn.addEventListener('click', function () {
+            openAdminDeleteAttemptModalPhase6(att);
+          });
+          actWrap.appendChild(delBtn);
+
+          tdAct.appendChild(actWrap);
           tr.appendChild(tdAct);
 
           tbody.appendChild(tr);
@@ -38701,6 +38911,70 @@ var qrcode = (function() {
           loadAdminAttemptsQueuePhase6();
         });
       }
+      ['select-admin-attempts-exam-filter', 'select-admin-attempts-status-filter', 'select-admin-attempts-grading-filter'].forEach(function (selId) {
+        var elSel = document.getElementById(selId);
+        if (elSel && !(elSel.dataset && elSel.dataset.boundAutoLoad)) {
+          if (elSel.dataset) elSel.dataset.boundAutoLoad = '1';
+          elSel.addEventListener('change', function () {
+            loadAdminAttemptsQueuePhase6();
+          });
+        }
+      });
+
+      // Wire Permanent Delete Attempt Confirmation Modal
+      var delModal = document.getElementById('modal-admin-delete-attempt-confirm');
+      var delClose1 = document.getElementById('btn-delete-attempt-header-close');
+      var delClose2 = document.getElementById('btn-delete-attempt-cancel');
+      var delForm = document.getElementById('form-admin-delete-attempt-confirm');
+      function closeDelModal() {
+        closeModalDialog('modal-admin-delete-attempt-confirm');
+      }
+      if (delClose1) delClose1.addEventListener('click', closeDelModal);
+      if (delClose2) delClose2.addEventListener('click', closeDelModal);
+      if (delModal && !delModal.dataset.boundBackdrop) {
+        delModal.dataset.boundBackdrop = '1';
+        delModal.addEventListener('click', function (evt) {
+          if (evt.target === delModal) closeDelModal();
+        });
+      }
+      if (delForm) {
+        delForm.addEventListener('submit', function (evt) {
+          evt.preventDefault();
+          var targetId = String((document.getElementById('input-delete-attempt-id') || {}).value || '').trim();
+          var reasonTxt = String((document.getElementById('input-delete-attempt-reason') || {}).value || '').trim();
+          var submitBtn = document.getElementById('btn-delete-attempt-submit');
+          if (!targetId) return;
+          if (reasonTxt.length < 3) {
+            setText('delete-attempt-status-text', 'Please enter an audit reason (at least 3 characters).');
+            return;
+          }
+          var exSel = document.getElementById('select-admin-attempts-exam-filter');
+          var stSel = document.getElementById('select-admin-attempts-status-filter');
+          var grSel = document.getElementById('select-admin-attempts-grading-filter');
+          if (submitBtn) submitBtn.disabled = true;
+          setText('delete-attempt-status-text', 'Deleting attempt score and recalculating class stats...');
+          rpcCallEnvelope('admin.attempts.manage', {
+            attemptId: targetId,
+            operation: 'DELETE_ATTEMPT',
+            reason: reasonTxt,
+            returnExamFilter: exSel ? exSel.value : 'ALL',
+            attemptStatus: stSel ? stSel.value : 'ALL',
+            gradingStatus: grSel ? grSel.value : 'ALL'
+          })
+            .then(function (env) {
+              if (submitBtn) submitBtn.disabled = false;
+              closeDelModal();
+              renderAdminAttemptsQueueTablePhase6(env.data);
+              if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                PBNotify.toast('success', 'Attempt Score Deleted', 'The attempt was deleted and class rankings & stats were recalculated.');
+              }
+            })
+            .catch(function (err) {
+              if (submitBtn) submitBtn.disabled = false;
+              setText('delete-attempt-status-text', 'Error: ' + ((err && err.message) || 'Failed to delete attempt'));
+            });
+        });
+      }
 
       var manualForm = document.getElementById('form-admin-manual-grading');
       if (manualForm) {
@@ -38811,12 +39085,14 @@ var qrcode = (function() {
 
           var secWrap = document.getElementById('exam-result-sections-wrap');
           var itemsWrap = document.getElementById('exam-result-items-wrap');
+          var benchCard = document.getElementById('exam-result-class-benchmark-card');
 
           if (!d.scorePublished || !d.scoreSummary) {
             setText('exam-result-score-badge', 'Score Pending Release');
             setText('exam-result-pct-badge', d.publicationStatus || 'UNPUBLISHED');
             setText('exam-result-pass-badge', formatFriendlyEnumStatus(d.gradingStatus || 'GRADED'));
             setText('exam-result-explanation-badge', 'Explanations Withheld');
+            if (benchCard) benchCard.classList.add('hidden');
             if (secWrap) secWrap.classList.add('hidden');
             if (itemsWrap) itemsWrap.classList.add('hidden');
             return;
@@ -38824,6 +39100,57 @@ var qrcode = (function() {
 
           if (secWrap) secWrap.classList.remove('hidden');
           if (itemsWrap) itemsWrap.classList.remove('hidden');
+
+          // Render Student Class Benchmark Card (Max / Min / Avg) strictly when published & participantCount >= 1
+          var cs = d.classStats && typeof d.classStats === 'object' ? d.classStats : null;
+          if (benchCard) {
+            if (cs && Number(cs.participantCount) >= 1) {
+              benchCard.classList.remove('hidden');
+              var pCnt = Number(cs.participantCount) || 0;
+              setText('exam-result-bench-participants', String(pCnt) + (pCnt === 1 ? ' Student (1 คน)' : ' Students (' + pCnt + ' คน)'));
+              setText('exam-result-bench-mine-score', d.scoreSummary.scoreDisplay || '-');
+              setText('exam-result-bench-mine-pct', d.scoreSummary.percentageFormatted || '-');
+              setText('exam-result-bench-max-score', cs.maxScoreDisplay || cs.maxScore || '-');
+              setText('exam-result-bench-max-pct', cs.maxPct || '-');
+              setText('exam-result-bench-avg-score', cs.avgScoreDisplay || cs.avgScore || '-');
+              setText('exam-result-bench-avg-pct', cs.avgPct || '-');
+              setText('exam-result-bench-min-score', cs.minScoreDisplay || cs.minScore || '-');
+              setText('exam-result-bench-min-pct', cs.minPct || '-');
+
+              var parsePctSafe = function (raw) {
+                var num = parseFloat(String(raw || '0').replace(/[^\d.-]/g, ''));
+                return isFinite(num) ? Math.max(0, Math.min(100, num)) : 0;
+              };
+              var minP = parsePctSafe(cs.minPct);
+              var avgP = parsePctSafe(cs.avgPct);
+              var maxP = parsePctSafe(cs.maxPct);
+              var mineP = typeof d.scoreSummary.percentageValue === 'number'
+                ? Math.max(0, Math.min(100, d.scoreSummary.percentageValue))
+                : parsePctSafe(d.scoreSummary.percentageFormatted);
+
+              var rangeFill = document.getElementById('exam-result-bench-range-fill');
+              var avgTick = document.getElementById('exam-result-bench-avg-tick');
+              var mineDot = document.getElementById('exam-result-bench-mine-dot');
+              if (rangeFill) {
+                rangeFill.style.left = minP + '%';
+                rangeFill.style.width = Math.max(1.5, maxP - minP) + '%';
+              }
+              if (avgTick) {
+                avgTick.style.left = avgP + '%';
+                avgTick.title = 'Class Average: ' + (cs.avgScoreDisplay || '') + ' (' + (cs.avgPct || '') + ')';
+              }
+              if (mineDot) {
+                mineDot.style.left = mineP + '%';
+                mineDot.title = 'Your Score: ' + (d.scoreSummary.scoreDisplay || '') + ' (' + (d.scoreSummary.percentageFormatted || '') + ')';
+              }
+              setText(
+                'exam-result-bench-legend-mid',
+                'Min ' + (cs.minPct || '-') + '  \u2022  Avg ' + (cs.avgPct || '-') + '  \u2022  Max ' + (cs.maxPct || '-')
+              );
+            } else {
+              benchCard.classList.add('hidden');
+            }
+          }
 
           setText('exam-result-score-badge', 'Score: ' + d.scoreSummary.scoreDisplay);
           setText('exam-result-pct-badge', d.scoreSummary.percentageFormatted);
@@ -41201,6 +41528,9 @@ var qrcode = (function() {
           } else if (activeModalId === 'modal-student-exam-result') {
             evt.preventDefault();
             closeModalDialog('modal-student-exam-result');
+          } else if (activeModalId === 'modal-admin-delete-attempt-confirm') {
+            evt.preventDefault();
+            closeModalDialog('modal-admin-delete-attempt-confirm');
           } else if (activeModalId === 'modal-admin-assigned-assessment-preview') {
             evt.preventDefault();
             closeAdminAssignedAssessmentPreviewPopup();

@@ -2524,6 +2524,7 @@
         var cfg = Object.assign({}, asJsonObj(ex.pdf_config, {}));
         if (!isAdminPreview) {
           delete cfg.expectedSetCode;
+          delete cfg.excludedAttemptIds;
         }
         return cfg;
       })()
@@ -3154,6 +3155,7 @@
         pdfConfig: (function () {
           var cfg = Object.assign({}, asJsonObj(exRow.pdf_config, {}));
           delete cfg.expectedSetCode;
+          delete cfg.excludedAttemptIds;
           return cfg;
         })()
       },
@@ -3560,13 +3562,251 @@
 
   // ==================== ADMIN GRADING, RESULTS, REGRADE, ANALYTICS ====================
 
+  function computeAttemptTimeSpentSeconds(att) {
+    if (!att) return 0;
+    var sMs = att.started_at_utc ? Date.parse(att.started_at_utc) : NaN;
+    var eMs = att.submitted_at_utc ? Date.parse(att.submitted_at_utc) : NaN;
+    if (isFinite(sMs) && isFinite(eMs) && eMs >= sMs) {
+      return Math.max(0, Math.round((eMs - sMs) / 1000));
+    }
+    var stored = Number(att.time_used_seconds) || 0;
+    if (stored > 0) return Math.round(stored);
+    return 0;
+  }
+
+  function getExcludedAttemptIdsFromExam(examRow) {
+    var cfg = asJsonObj(examRow && examRow.pdf_config, {});
+    var raw = Array.isArray(cfg.excludedAttemptIds) ? cfg.excludedAttemptIds : [];
+    var seen = {}, list = [];
+    for (var i = 0; i < raw.length; i++) {
+      var id = clean(raw[i], 64);
+      if (id && !seen[id]) {
+        seen[id] = true;
+        list.push(id);
+      }
+    }
+    return { list: list, map: seen };
+  }
+
+  async function loadAttemptSetCodesMap(attemptIds) {
+    var out = {};
+    var unique = [];
+    var seen = {};
+    (attemptIds || []).forEach(function (id) {
+      var k = clean(id, 64);
+      if (k && !seen[k]) { seen[k] = true; unique.push(k); }
+    });
+    if (unique.length === 0) return out;
+    try {
+      for (var i = 0; i < unique.length; i += 80) {
+        var slice = unique.slice(i, i + 80);
+        var res = await sb()
+          .from('audit_events')
+          .select('target_entity_id,summary_json,created_at_utc')
+          .eq('event_type', 'EXAM_ATTEMPT_SET_CODE_Q0')
+          .eq('target_entity_type', 'ExamAttempt')
+          .in('target_entity_id', slice)
+          .order('created_at_utc', { ascending: false });
+        var rows = res && Array.isArray(res.data) ? res.data : [];
+        for (var r = 0; r < rows.length; r++) {
+          var aid = rows[r].target_entity_id;
+          if (aid && !out[aid]) {
+            var sum = asJsonObj(rows[r].summary_json, {});
+            var code = clean(sum.setCodeQ0 || '', 16);
+            if (code) out[aid] = code;
+          }
+        }
+      }
+    } catch (_eQ0Batch) {}
+    return out;
+  }
+
+  function computeExamLeaderboardAndClassStats(examRow, rawAttemptsForExam, userMap, q0ByAttemptId) {
+    var excl = getExcludedAttemptIdsFromExam(examRow);
+    var metaById = {};
+    var eligible = [];
+    var excludedSubmittedCount = 0;
+    var atts = Array.isArray(rawAttemptsForExam) ? rawAttemptsForExam : [];
+
+    for (var i = 0; i < atts.length; i++) {
+      var att = atts[i];
+      var u = userMap && userMap[att.student_user_id];
+      var isAdminRole = Boolean(u && String(u.role || '').toUpperCase() === 'ADMIN');
+      var isInvalidated = att.attempt_status === 'INVALIDATED' || att.attempt_status === 'INVALIDATED_COPY_POLICY';
+      var isSubmitted = att.attempt_status === 'SUBMITTED' || att.attempt_status === 'EXPIRED_SUBMITTED';
+      var isManuallyExcluded = Boolean(excl.map[att.attempt_id]);
+      var excludeReason = isAdminRole
+        ? 'ADMIN_ROLE'
+        : (isInvalidated ? 'INVALIDATED' : (isManuallyExcluded ? 'MANUAL_EXCLUDED' : ''));
+      var isExcludedFromStats = Boolean(excludeReason);
+      var timeSec = computeAttemptTimeSpentSeconds(att);
+      var isEligible = isSubmitted && !isExcludedFromStats;
+      if (isSubmitted && isExcludedFromStats) excludedSubmittedCount += 1;
+
+      var meta = {
+        attemptId: att.attempt_id,
+        isAdminRole: isAdminRole,
+        isInvalidated: isInvalidated,
+        isSubmitted: isSubmitted,
+        isManuallyExcluded: isManuallyExcluded,
+        isExcludedFromStats: isExcludedFromStats,
+        excludeReason: excludeReason,
+        isEligible: isEligible,
+        timeSpentSeconds: timeSec,
+        timeSpentFormatted: isSubmitted
+          ? (timeSec > 0 ? fmtDurationSec(timeSec) : '0s')
+          : (att.attempt_status === 'IN_PROGRESS' ? 'In Progress' : '-'),
+        setCodeQ0: (q0ByAttemptId && q0ByAttemptId[att.attempt_id]) || '',
+        rank: null
+      };
+      metaById[att.attempt_id] = meta;
+      if (isEligible) {
+        eligible.push({ att: att, meta: meta });
+      }
+    }
+
+    // Rank eligible attempts: Score DESC -> Time Spent ASC -> Earlier Submission ASC
+    eligible.sort(function (a, b) {
+      var scoreDiff = (Number(b.att.total_score_bp) || 0) - (Number(a.att.total_score_bp) || 0);
+      if (scoreDiff !== 0) return scoreDiff;
+      var tA = a.meta.timeSpentSeconds > 0 ? a.meta.timeSpentSeconds : Number.MAX_SAFE_INTEGER;
+      var tB = b.meta.timeSpentSeconds > 0 ? b.meta.timeSpentSeconds : Number.MAX_SAFE_INTEGER;
+      if (tA !== tB) return tA - tB;
+      var subA = Date.parse(a.att.submitted_at_utc || '') || Number.MAX_SAFE_INTEGER;
+      var subB = Date.parse(b.att.submitted_at_utc || '') || Number.MAX_SAFE_INTEGER;
+      return subA - subB;
+    });
+
+    var maxScoreBp = null, minScoreBp = null, sumScoreBp = 0, maxPosBp = 0;
+    var maxPct = null, minPct = null, sumPct = 0, sumTimeSec = 0, timeSamples = 0, passCnt = 0;
+    var pctList = [];
+
+    for (var r = 0; r < eligible.length; r++) {
+      var rec = eligible[r];
+      rec.meta.rank = r + 1;
+      var totBp = Number(rec.att.total_score_bp) || 0;
+      var mBp = Number(rec.att.max_score_bp) || 100;
+      var pctVal = Math.round((Number(rec.att.percentage_bp) || 0) / 10) / 10;
+      if (mBp > maxPosBp) maxPosBp = mBp;
+      if (maxScoreBp === null || totBp > maxScoreBp) maxScoreBp = totBp;
+      if (minScoreBp === null || totBp < minScoreBp) minScoreBp = totBp;
+      if (maxPct === null || pctVal > maxPct) maxPct = pctVal;
+      if (minPct === null || pctVal < minPct) minPct = pctVal;
+      sumScoreBp += totBp;
+      sumPct += pctVal;
+      pctList.push(pctVal);
+      if (rec.att.passed_flag) passCnt += 1;
+      if (rec.meta.timeSpentSeconds > 0) {
+        sumTimeSec += rec.meta.timeSpentSeconds;
+        timeSamples += 1;
+      }
+    }
+
+    var n = eligible.length;
+    var avgScoreBp = n > 0 ? Math.round(sumScoreBp / n) : 0;
+    var avgPct = n > 0 ? Math.round((sumPct / n) * 10) / 10 : 0;
+    pctList.sort(function (a, b) { return a - b; });
+    var medPct = n > 0
+      ? (n % 2 === 1 ? pctList[Math.floor(n / 2)] : Math.round(((pctList[n / 2 - 1] + pctList[n / 2]) / 2) * 10) / 10)
+      : 0;
+    var avgTimeSec = timeSamples > 0 ? Math.round(sumTimeSec / timeSamples) : 0;
+    if (maxPosBp <= 0) maxPosBp = 100;
+
+    var classStats = {
+      participantCount: n,
+      excludedCount: excludedSubmittedCount,
+      maxPossibleScoreBp: maxPosBp,
+      maxPossibleScore: formatPointsBp(maxPosBp),
+      maxScoreBp: n > 0 ? maxScoreBp : 0,
+      minScoreBp: n > 0 ? minScoreBp : 0,
+      avgScoreBp: n > 0 ? avgScoreBp : 0,
+      maxScore: n > 0 ? formatPointsBp(maxScoreBp) : '-',
+      minScore: n > 0 ? formatPointsBp(minScoreBp) : '-',
+      avgScore: n > 0 ? formatPointsBp(avgScoreBp) : '-',
+      maxScoreDisplay: n > 0 ? (formatPointsBp(maxScoreBp) + ' / ' + formatPointsBp(maxPosBp)) : '-',
+      minScoreDisplay: n > 0 ? (formatPointsBp(minScoreBp) + ' / ' + formatPointsBp(maxPosBp)) : '-',
+      avgScoreDisplay: n > 0 ? (formatPointsBp(avgScoreBp) + ' / ' + formatPointsBp(maxPosBp)) : '-',
+      maxPctNum: n > 0 ? maxPct : 0,
+      minPctNum: n > 0 ? minPct : 0,
+      avgPctNum: n > 0 ? avgPct : 0,
+      medianPctNum: n > 0 ? medPct : 0,
+      maxPct: n > 0 ? (maxPct.toFixed(1) + '%') : '-',
+      minPct: n > 0 ? (minPct.toFixed(1) + '%') : '-',
+      avgPct: n > 0 ? (avgPct.toFixed(1) + '%') : '-',
+      medianPct: n > 0 ? (medPct.toFixed(1) + '%') : '-',
+      passRateFormatted: n > 0 ? (((passCnt / n) * 100).toFixed(1) + '%') : '0.0%',
+      avgTimeSpentSeconds: avgTimeSec,
+      avgTimeSpentFormatted: timeSamples > 0 ? fmtDurationSec(avgTimeSec) : '-',
+      updatedAtUtc: nowIso()
+    };
+
+    return { metaById: metaById, classStats: classStats, eligibleCount: n };
+  }
+
+  async function persistExamClassStatsSnapshot(examSetId, classStats, opt_excludedAttemptIds) {
+    if (!examSetId || !classStats) return null;
+    try {
+      var curRow = okPg(await sb().from('exam_sets').select('exam_set_id,pdf_config').eq('exam_set_id', examSetId).maybeSingle());
+      if (!curRow) return null;
+      var nextCfg = Object.assign({}, asJsonObj(curRow.pdf_config, {}));
+      if (Array.isArray(opt_excludedAttemptIds)) {
+        nextCfg.excludedAttemptIds = opt_excludedAttemptIds;
+      }
+      // Strictly store anonymized class aggregate numbers only (never student PII or individual scores)
+      nextCfg.classStatsSnapshot = {
+        participantCount: Number(classStats.participantCount) || 0,
+        maxPossibleScoreBp: Number(classStats.maxPossibleScoreBp) || 100,
+        maxPossibleScore: String(classStats.maxPossibleScore || '1'),
+        maxScoreBp: Number(classStats.maxScoreBp) || 0,
+        minScoreBp: Number(classStats.minScoreBp) || 0,
+        avgScoreBp: Number(classStats.avgScoreBp) || 0,
+        maxScore: String(classStats.maxScore || '-'),
+        minScore: String(classStats.minScore || '-'),
+        avgScore: String(classStats.avgScore || '-'),
+        maxScoreDisplay: String(classStats.maxScoreDisplay || '-'),
+        minScoreDisplay: String(classStats.minScoreDisplay || '-'),
+        avgScoreDisplay: String(classStats.avgScoreDisplay || '-'),
+        maxPct: String(classStats.maxPct || '-'),
+        minPct: String(classStats.minPct || '-'),
+        avgPct: String(classStats.avgPct || '-'),
+        avgTimeSpentFormatted: String(classStats.avgTimeSpentFormatted || '-'),
+        updatedAtUtc: classStats.updatedAtUtc || nowIso()
+      };
+      okPg(await sb().from('exam_sets').update({ pdf_config: nextCfg, updated_at_utc: nowIso() }).eq('exam_set_id', examSetId));
+      return nextCfg;
+    } catch (_eSnap) {
+      return null;
+    }
+  }
+
+  async function recomputeAndPersistExamClassStatsAdmin(examSetId, token) {
+    if (!examSetId) return null;
+    try {
+      var all = await Promise.all([
+        sb().from('exam_sets').select('exam_set_id,exam_code,title,exam_mode,pdf_config').eq('exam_set_id', examSetId).maybeSingle(),
+        sb().from('exam_attempts').select('*').eq('exam_set_id', examSetId),
+        sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 200 })
+      ]);
+      var ex = okPg(all[0]);
+      if (!ex) return null;
+      var atts = okPg(all[1]) || [];
+      var uMap = {};
+      ((B().unwrapRpcResult(all[2]) || {}).users || []).forEach(function (u) { uMap[u.userId] = u; });
+      var calc = computeExamLeaderboardAndClassStats(ex, atts, uMap, {});
+      await persistExamClassStatsSnapshot(examSetId, calc.classStats);
+      return calc.classStats;
+    } catch (_eRec) {
+      return null;
+    }
+  }
+
   async function handleAdminListAttempts(payload, token) {
     await B().requireSession(token, ['ADMIN']);
     var req = payload || {};
     var fEx = clean(req.examSetId, 64), fAttSt = String(req.attemptStatus || 'ALL').toUpperCase(), fGradSt = String(req.gradingStatus || 'ALL').toUpperCase();
     var all = await Promise.all([
       sb().from('exam_attempts').select('*'),
-      sb().from('exam_sets').select('exam_set_id,exam_code,title,exam_mode'),
+      sb().from('exam_sets').select('exam_set_id,exam_code,title,exam_mode,pdf_config'),
       sb().from('courses').select('course_id,course_code'),
       sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 200 })
     ]);
@@ -3575,18 +3815,48 @@
     (okPg(all[2]) || []).forEach(function (c) { cMap[c.course_id] = c; });
     ((B().unwrapRpcResult(all[3]) || {}).users || []).forEach(function (u) { uMap[u.userId] = u; });
 
-    var counts = { totalAttempts: 0, inProgressCount: 0, submittedCount: 0, pendingManualGradingCount: 0, gradedCount: 0, publishedCount: 0 };
+    var byExamAtts = {};
+    atts.forEach(function (a) {
+      if (!byExamAtts[a.exam_set_id]) byExamAtts[a.exam_set_id] = [];
+      byExamAtts[a.exam_set_id].push(a);
+    });
+
+    var relevantAttIds = atts
+      .filter(function (a) { return !fEx || fEx === 'ALL' || a.exam_set_id === fEx; })
+      .map(function (a) { return a.attempt_id; });
+    var q0Map = await loadAttemptSetCodesMap(relevantAttIds);
+
+    var metaByAttId = {};
+    var classStatsByExamId = {};
+    Object.keys(byExamAtts).forEach(function (eid) {
+      var resCalc = computeExamLeaderboardAndClassStats(exMap[eid] || {}, byExamAtts[eid], uMap, q0Map);
+      classStatsByExamId[eid] = resCalc.classStats;
+      Object.keys(resCalc.metaById).forEach(function (aid) {
+        metaByAttId[aid] = resCalc.metaById[aid];
+      });
+    });
+
+    var selectedExamStats = null;
+    if (fEx && fEx !== 'ALL' && exMap[fEx]) {
+      selectedExamStats = classStatsByExamId[fEx] || computeExamLeaderboardAndClassStats(exMap[fEx], [], uMap, {}).classStats;
+      await persistExamClassStatsSnapshot(fEx, selectedExamStats);
+    }
+
+    var counts = { totalAttempts: 0, inProgressCount: 0, submittedCount: 0, pendingManualGradingCount: 0, gradedCount: 0, publishedCount: 0, excludedCount: 0 };
     var items = [];
     for (var i = atts.length - 1; i >= 0; i--) {
       var att = atts[i];
+      if (fEx && fEx !== 'ALL' && att.exam_set_id !== fEx) continue;
+
       counts.totalAttempts += 1;
       if (att.attempt_status === 'IN_PROGRESS') counts.inProgressCount += 1;
       if (att.attempt_status === 'SUBMITTED' || att.attempt_status === 'EXPIRED_SUBMITTED') counts.submittedCount += 1;
       if (att.grading_status === 'AUTO_GRADED_PENDING_MANUAL') counts.pendingManualGradingCount += 1;
       if (att.grading_status === 'GRADED' || att.grading_status === 'REGRADED') counts.gradedCount += 1;
       if (att.publication_status === 'PUBLISHED') counts.publishedCount += 1;
+      var m = metaByAttId[att.attempt_id] || {};
+      if (m.isExcludedFromStats) counts.excludedCount += 1;
 
-      if (fEx && fEx !== 'ALL' && att.exam_set_id !== fEx) continue;
       if (fAttSt !== 'ALL' && att.attempt_status !== fAttSt) continue;
       if (fGradSt !== 'ALL' && att.grading_status !== fGradSt) continue;
 
@@ -3604,15 +3874,19 @@
         studentUserId: att.student_user_id,
         studentUsername: u ? u.username : '',
         studentFullName: u ? u.fullName : '',
+        studentRole: u ? String(u.role || 'STUDENT').toUpperCase() : 'STUDENT',
         attemptNumber: Number(att.attempt_number) || 1,
         attemptStatus: att.attempt_status,
         gradingStatus: att.grading_status,
         publicationStatus: att.publication_status,
         explanationStatus: att.explanation_status,
+        startedAtUtc: att.started_at_utc || '',
+        submittedAtUtc: att.submitted_at_utc || '',
         startedAtBangkok: fmtBkk(att.started_at_utc),
         submittedAtBangkok: att.submitted_at_utc ? fmtBkk(att.submitted_at_utc) : '-',
         lastSavedAtBangkok: att.last_saved_at_utc ? fmtBkk(att.last_saved_at_utc) : '-',
-        timeUsedFormatted: fmtDurationSec(att.time_used_seconds),
+        timeUsedSeconds: m.timeSpentSeconds || 0,
+        timeUsedFormatted: m.timeSpentFormatted || fmtDurationSec(att.time_used_seconds),
         answeredCount: Number(att.answered_count) || 0,
         flaggedCount: Number(att.flagged_count) || 0,
         autoScoreBp: Number(att.auto_score_bp) || 0,
@@ -3622,12 +3896,50 @@
         totalScoreBp: totBp,
         maxScoreBp: maxBp,
         scoreDisplay: formatPointsBp(totBp) + ' / ' + formatPointsBp(maxBp),
+        percentageNum: pctVal,
         percentageFormatted: pctVal.toFixed(1) + '%',
         passedFlag: Boolean(att.passed_flag),
+        rank: m.rank !== undefined ? m.rank : null,
+        isExcludedFromStats: Boolean(m.isExcludedFromStats),
+        isManuallyExcluded: Boolean(m.isManuallyExcluded),
+        isAdminRole: Boolean(m.isAdminRole),
+        excludeReason: m.excludeReason || '',
+        setCodeQ0: m.setCodeQ0 || '',
         version: Number(att.version) || 1
       });
     }
-    return { attempts: items, summary: counts };
+
+    // Sort in Leaderboard order when viewing a specific exam (Ranked 1, 2, 3... -> In Progress -> Excluded/Invalidated)
+    if (fEx && fEx !== 'ALL') {
+      items.sort(function (a, b) {
+        var bucketA = a.rank ? 0 : (a.attemptStatus === 'IN_PROGRESS' ? 1 : 2);
+        var bucketB = b.rank ? 0 : (b.attemptStatus === 'IN_PROGRESS' ? 1 : 2);
+        if (bucketA !== bucketB) return bucketA - bucketB;
+        if (bucketA === 0) return a.rank - b.rank;
+        if (bucketA === 1) return (Date.parse(b.startedAtUtc || '') || 0) - (Date.parse(a.startedAtUtc || '') || 0);
+        var sDiff = (b.totalScoreBp || 0) - (a.totalScoreBp || 0);
+        if (sDiff !== 0) return sDiff;
+        return (Date.parse(b.submittedAtUtc || '') || 0) - (Date.parse(a.submittedAtUtc || '') || 0);
+      });
+    }
+
+    // Aggregate summary across filtered set when ALL exams selected
+    var overallStats = selectedExamStats;
+    if (!overallStats) {
+      var aggCalc = computeExamLeaderboardAndClassStats({}, atts.filter(function (a) {
+        return !((exMap[a.exam_set_id] && getExcludedAttemptIdsFromExam(exMap[a.exam_set_id]).map[a.attempt_id]));
+      }), uMap, q0Map);
+      overallStats = aggCalc.classStats;
+    }
+
+    return {
+      attempts: items,
+      summary: counts,
+      examClassStats: overallStats,
+      selectedExam: fEx && fEx !== 'ALL' && exMap[fEx]
+        ? { examSetId: fEx, examCode: exMap[fEx].exam_code, title: exMap[fEx].title, examMode: exMap[fEx].exam_mode }
+        : null
+    };
   }
 
   async function handleAdminInspectAttempt(payload, token) {
@@ -3818,6 +4130,7 @@
       updated_at_utc: now
     }).eq('attempt_id', attemptId));
     if (att.publication_status === 'PUBLISHED') await syncPublishedExamScoreToAssessmentScores(ex, att.student_user_id, admin.userId);
+    await recomputeAndPersistExamClassStatsAdmin(att.exam_set_id, token);
     return await handleAdminInspectAttempt({ attemptId: attemptId }, token);
   }
 
@@ -3872,7 +4185,7 @@
       if (affected[keys[k]].ex) await syncPublishedExamScoreToAssessmentScores(affected[keys[k]].ex, affected[keys[k]].stu, admin.userId);
     }
     var listRes = await handleAdminListAttempts(examSetId ? { examSetId: examSetId } : {}, token);
-    return { updatedCount: updated, warnings: [], attempts: listRes.attempts, summary: listRes.summary };
+    return { updatedCount: updated, warnings: [], attempts: listRes.attempts, summary: listRes.summary, examClassStats: listRes.examClassStats, selectedExam: listRes.selectedExam };
   }
 
   async function handleAdminRegradeExam(payload, token) {
@@ -3888,16 +4201,47 @@
         regraded += 1;
       }
     }
-    return { regradedCount: regraded, attempts: (await handleAdminListAttempts({ examSetId: examSetId }, token)).attempts };
+    var refreshed = await handleAdminListAttempts({ examSetId: examSetId }, token);
+    return { regradedCount: regraded, attempts: refreshed.attempts, summary: refreshed.summary, examClassStats: refreshed.examClassStats };
+  }
+
+  async function handleAdminSetExcludedAttempts(payload, token) {
+    var admin = await B().requireSession(token, ['ADMIN']);
+    var req = payload || {};
+    var examSetId = clean(req.examSetId, 64);
+    if (!examSetId) throw err('ERR_VALIDATION_FAILED', 'examSetId is required.');
+    var rawIds = Array.isArray(req.excludedAttemptIds) ? req.excludedAttemptIds : [];
+    var seen = {}, cleanIds = [];
+    rawIds.forEach(function (id) {
+      var c = clean(id, 64);
+      if (c && !seen[c]) { seen[c] = true; cleanIds.push(c); }
+    });
+    var ex = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', examSetId).maybeSingle());
+    if (!ex) throw err('ERR_NOT_FOUND', 'Examination set not found.');
+    var nextCfg = Object.assign({}, asJsonObj(ex.pdf_config, {}), { excludedAttemptIds: cleanIds });
+    okPg(await sb().from('exam_sets').update({ pdf_config: nextCfg, updated_at_utc: nowIso() }).eq('exam_set_id', examSetId));
+    await B().writeAuditEvent(admin.userId, 'ADMIN', 'ADMIN_EXAM_SET_EXCLUDED_ATTEMPTS', 'ExamSet', examSetId, {
+      excludedCount: cleanIds.length,
+      reason: clean(req.reason, 300) || 'Updated excluded attempts list'
+    });
+    return await handleAdminListAttempts({ examSetId: examSetId }, token);
   }
 
   async function handleAdminManageAttempt(payload, token) {
     var admin = await B().requireSession(token, ['ADMIN']);
     var req = payload || {}, attemptId = clean(req.attemptId, 64), op = String(req.operation || '').toUpperCase(), reason = clean(req.reason, 400);
-    if (!reason || reason.length < 3) throw err('ERR_VALIDATION_FAILED', 'Audit reason is required.', { reason: 'Required.' });
+    if (!attemptId) throw err('ERR_VALIDATION_FAILED', 'attemptId is required.');
+    if ((op === 'EXCLUDE_FROM_STATS' || op === 'INCLUDE_IN_STATS') && (!reason || reason.length < 3)) {
+      reason = op === 'EXCLUDE_FROM_STATS'
+        ? 'Excluded test/non-class attempt from exam statistics'
+        : 'Restored attempt into exam statistics';
+    }
+    if (!reason || reason.length < 3) throw err('ERR_VALIDATION_FAILED', 'Audit reason (min 3 characters) is required.', { reason: 'Required.' });
     var att = okPg(await sb().from('exam_attempts').select('*').eq('attempt_id', attemptId).single());
     var ex = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', att.exam_set_id).maybeSingle());
     var now = nowIso();
+    var targetExamId = att.exam_set_id;
+
     if (op === 'EXTEND_TIME') {
       var extraM = Math.max(1, Math.min(240, parseInt(req.extraMinutes, 10) || 15));
       var baseMs = att.effective_deadline_utc ? Math.max(Date.now(), Date.parse(att.effective_deadline_utc)) : Date.now() + 1800000;
@@ -3906,11 +4250,49 @@
       okPg(await sb().from('exam_attempts').update({ attempt_status: 'IN_PROGRESS', effective_deadline_utc: nextDead, grace_deadline_utc: nextGrace, updated_at_utc: now }).eq('attempt_id', attemptId));
     } else if (op === 'INVALIDATE_ATTEMPT') {
       okPg(await sb().from('exam_attempts').update({ attempt_status: 'INVALIDATED', publication_status: 'WITHHELD', explanation_status: 'WITHHELD', active_lease_token: '', updated_at_utc: now }).eq('attempt_id', attemptId));
+    } else if (op === 'EXCLUDE_FROM_STATS' || op === 'INCLUDE_IN_STATS') {
+      var curExcl = getExcludedAttemptIdsFromExam(ex);
+      var nextExcl = curExcl.list.filter(function (id) { return id !== attemptId; });
+      if (op === 'EXCLUDE_FROM_STATS') nextExcl.push(attemptId);
+      var updatedCfg = Object.assign({}, asJsonObj(ex ? ex.pdf_config : {}, {}), { excludedAttemptIds: nextExcl });
+      okPg(await sb().from('exam_sets').update({ pdf_config: updatedCfg, updated_at_utc: now }).eq('exam_set_id', targetExamId));
+    } else if (op === 'DELETE_ATTEMPT') {
+      // Delete dependent child rows cleanly before deleting exam_attempts row
+      okPg(await sb().from('attempt_responses').delete().eq('attempt_id', attemptId), 'Delete attempt responses');
+      okPg(await sb().from('attempt_items').delete().eq('attempt_id', attemptId), 'Delete attempt items');
+      okPg(await sb().from('result_revisions').delete().eq('attempt_id', attemptId), 'Delete result revisions');
+      try { await sb().from('exam_proctoring_events').delete().eq('attempt_id', attemptId); } catch (_eDelProc) {}
+      try { await sb().from('exam_integrity_reviews').delete().eq('attempt_id', attemptId); } catch (_eDelRev) {}
+      try { await sb().from('exam_integrity_events').delete().eq('attempt_id', attemptId); } catch (_eDelInt) {}
+      okPg(await sb().from('exam_attempts').delete().eq('attempt_id', attemptId), 'Delete exam attempt');
+
+      // Also prune from excludedAttemptIds if present
+      if (ex) {
+        var curExclDel = getExcludedAttemptIdsFromExam(ex);
+        if (curExclDel.map[attemptId]) {
+          var prunedExcl = curExclDel.list.filter(function (id) { return id !== attemptId; });
+          var prunedCfg = Object.assign({}, asJsonObj(ex.pdf_config, {}), { excludedAttemptIds: prunedExcl });
+          okPg(await sb().from('exam_sets').update({ pdf_config: prunedCfg, updated_at_utc: now }).eq('exam_set_id', targetExamId));
+        }
+      }
     } else {
       throw err('ERR_VALIDATION_FAILED', 'Unsupported attempt management operation.');
     }
-    await B().writeAuditEvent(admin.userId, 'ADMIN', 'ADMIN_EXAM_ATTEMPT_' + op, 'ExamAttempt', attemptId, { reason: reason });
-    return await handleAdminListAttempts({ examSetId: att.exam_set_id }, token);
+
+    await B().writeAuditEvent(admin.userId, 'ADMIN', 'ADMIN_EXAM_ATTEMPT_' + op, 'ExamAttempt', attemptId, {
+      examSetId: targetExamId,
+      studentUserId: att.student_user_id,
+      scoreDisplay: formatPointsBp(att.total_score_bp || 0) + ' / ' + formatPointsBp(att.max_score_bp || 0),
+      reason: reason
+    });
+    var returnExamFilter = req.returnExamFilter !== undefined ? clean(req.returnExamFilter, 64) : targetExamId;
+    // Always refresh snapshot for the affected exam even if Admin is currently viewing ALL
+    await recomputeAndPersistExamClassStatsAdmin(targetExamId, token);
+    return await handleAdminListAttempts({
+      examSetId: returnExamFilter || 'ALL',
+      attemptStatus: req.attemptStatus || 'ALL',
+      gradingStatus: req.gradingStatus || 'ALL'
+    }, token);
   }
 
   async function handleStudentGetPublishedResult(payload, token) {
@@ -3984,6 +4366,61 @@
 
     var receiptDto = buildReceiptBundle(att, ex, atiRows.length);
     var revNote = revs.filter(function (r) { return r.revision_type === 'ADMIN_REGRADE'; }).pop();
+    var exPdfCfgFull = asJsonObj(ex.pdf_config, {});
+    var sanitizedPdfCfg = Object.assign({}, exPdfCfgFull);
+    if (ses.role !== 'ADMIN') {
+      delete sanitizedPdfCfg.expectedSetCode;
+      delete sanitizedPdfCfg.excludedAttemptIds;
+    }
+
+    // Privacy-safe Class Benchmark (Max / Min / Avg) — strictly anonymized aggregates only
+    var classStatsDto = null;
+    if (rel.effectivePublicationStatus === 'PUBLISHED') {
+      var cachedSnap = exPdfCfgFull.classStatsSnapshot && typeof exPdfCfgFull.classStatsSnapshot === 'object'
+        ? exPdfCfgFull.classStatsSnapshot
+        : null;
+      var exclInfo = getExcludedAttemptIdsFromExam(ex);
+      var liveStats = null;
+      try {
+        var peerRes = await sb()
+          .from('exam_attempts')
+          .select('attempt_id,student_user_id,attempt_status,grading_status,total_score_bp,max_score_bp,percentage_bp,passed_flag,started_at_utc,submitted_at_utc,time_used_seconds')
+          .eq('exam_set_id', ex.exam_set_id);
+        var peerRows = (peerRes && !peerRes.error && Array.isArray(peerRes.data)) ? peerRes.data : [];
+        if (peerRows.length > 0) {
+          var liveCalc = computeExamLeaderboardAndClassStats(ex, peerRows, {}, {});
+          // If RLS limits student to only their own row(s), prefer Admin-computed snapshot when snapshot has >= participants
+          var distinctPeerStudents = {};
+          peerRows.forEach(function (pr) { if (pr.student_user_id) distinctPeerStudents[pr.student_user_id] = true; });
+          var seesMultipleStudents = Object.keys(distinctPeerStudents).length > 1;
+          if (seesMultipleStudents && (!cachedSnap || liveCalc.classStats.participantCount > (Number(cachedSnap.participantCount) || 0))) {
+            liveStats = liveCalc.classStats;
+          } else if (!cachedSnap && liveCalc.classStats.participantCount >= 1) {
+            liveStats = liveCalc.classStats;
+          }
+        }
+      } catch (_ePeerStats) {}
+
+      var chosenStats = liveStats || ((cachedSnap && (Number(cachedSnap.participantCount) || 0) >= 1) ? cachedSnap : null);
+      if (chosenStats && (Number(chosenStats.participantCount) || 0) >= 1) {
+        classStatsDto = {
+          participantCount: Number(chosenStats.participantCount) || 0,
+          maxPossibleScoreBp: Number(chosenStats.maxPossibleScoreBp) || 100,
+          maxPossibleScore: String(chosenStats.maxPossibleScore || formatPointsBp(chosenStats.maxPossibleScoreBp || 100)),
+          maxScore: String(chosenStats.maxScore || '-'),
+          minScore: String(chosenStats.minScore || '-'),
+          avgScore: String(chosenStats.avgScore || '-'),
+          maxScoreDisplay: String(chosenStats.maxScoreDisplay || '-'),
+          minScoreDisplay: String(chosenStats.minScoreDisplay || '-'),
+          avgScoreDisplay: String(chosenStats.avgScoreDisplay || '-'),
+          maxPct: String(chosenStats.maxPct || '-'),
+          minPct: String(chosenStats.minPct || '-'),
+          avgPct: String(chosenStats.avgPct || '-'),
+          avgTimeSpentFormatted: String(chosenStats.avgTimeSpentFormatted || '-')
+        };
+      }
+    }
+
     return {
       scorePublished: rel.effectivePublicationStatus === 'PUBLISHED',
       explanationsReleased: includeExp,
@@ -3994,7 +4431,7 @@
       examCode: ex.exam_code,
       examTitle: ex.title,
       instructionsRichText: asRichDoc(ex.instructions_richtext_json || ''),
-      pdfConfig: asJsonObj(ex.pdf_config, {}),
+      pdfConfig: sanitizedPdfCfg,
       gradingStatus: att.grading_status,
       publicationStatus: rel.effectivePublicationStatus,
       explanationStatus: rel.effectiveExplanationStatus,
@@ -4002,6 +4439,7 @@
       releasePolicyNotice: receiptDto.releasePolicyExplanation,
       receipt: receiptDto,
       scoreSummary: receiptDto.publishedScoreResult,
+      classStats: classStatsDto,
       sectionBreakdown: secBreakdown,
       items: reviewItems,
       attemptsHistory: hist.map(function (h) { return { attemptId: h.attempt_id, attemptNumber: Number(h.attempt_number) || 1, attemptStatus: h.attempt_status }; })
@@ -4016,33 +4454,28 @@
       sb().from('exam_attempts').select('*').eq('exam_set_id', examSetId),
       sb().from('attempt_items').select('*').eq('exam_set_id', examSetId),
       sb().from('attempt_responses').select('*'),
-      sb().from('question_bank').select('*')
+      sb().from('question_bank').select('*'),
+      sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 200 })
     ]);
     var atts = okPg(all[0]) || [], atis = okPg(all[1]) || [], resps = okPg(all[2]) || [], qbs = okPg(all[3]) || [];
+    var uMap = {};
+    ((B().unwrapRpcResult(all[4]) || {}).users || []).forEach(function (u) { uMap[u.userId] = u; });
     var qbMap = {}; qbs.forEach(function (q) { qbMap[q.question_id] = q; });
-    var validIds = {}, statusCounts = { total: atts.length, submitted: 0, inProgress: 0, invalidated: 0 };
-    var graded = [], pcts = [], hi = null, lo = null, passCnt = 0, maxPos = 0;
 
+    var lbCalc = computeExamLeaderboardAndClassStats(ex, atts, uMap, {});
+    await persistExamClassStatsSnapshot(examSetId, lbCalc.classStats);
+
+    var validIds = {}, statusCounts = { total: atts.length, submitted: 0, inProgress: 0, invalidated: 0, published: 0, excluded: lbCalc.classStats.excludedCount || 0 };
     atts.forEach(function (a) {
       if (a.attempt_status === 'IN_PROGRESS') statusCounts.inProgress += 1;
       else if (a.attempt_status === 'INVALIDATED' || a.attempt_status === 'INVALIDATED_COPY_POLICY') statusCounts.invalidated += 1;
       else statusCounts.submitted += 1;
-      if (a.attempt_status === 'SUBMITTED' || a.attempt_status === 'EXPIRED_SUBMITTED') {
+      if (a.publication_status === 'PUBLISHED') statusCounts.published += 1;
+      var m = lbCalc.metaById[a.attempt_id];
+      if (m && m.isEligible) {
         validIds[a.attempt_id] = true;
-        if (a.grading_status === 'GRADED' || a.grading_status === 'REGRADED') {
-          graded.push(a);
-          var tot = Number(a.total_score_bp) || 0;
-          maxPos = Math.max(maxPos, Number(a.max_score_bp) || 0);
-          pcts.push((Number(a.percentage_bp) || 0) / 100);
-          if (hi === null || tot > hi) hi = tot;
-          if (lo === null || tot < lo) lo = tot;
-          if (a.passed_flag) passCnt += 1;
-        }
       }
     });
-    pcts.sort(function (a, b) { return a - b; });
-    var mean = pcts.length ? pcts.reduce(function (s, v) { return s + v; }, 0) / pcts.length : 0;
-    var med = pcts.length ? (pcts.length % 2 === 1 ? pcts[Math.floor(pcts.length / 2)] : (pcts[pcts.length / 2 - 1] + pcts[pcts.length / 2]) / 2) : 0;
     var respByItem = {}; resps.forEach(function (r) { if (validIds[r.attempt_id]) respByItem[r.attempt_item_id] = r; });
 
     var qStats = {};
@@ -4061,18 +4494,22 @@
       }
     });
 
+    var cs = lbCalc.classStats;
     return {
       examSetId: examSetId,
       examCode: ex.exam_code,
       examTitle: ex.title,
       statusCounts: statusCounts,
+      classStats: cs,
       scoreDistribution: {
-        gradedCount: graded.length,
-        meanPercentageFormatted: mean.toFixed(1) + '%',
-        medianPercentageFormatted: med.toFixed(1) + '%',
-        passRateFormatted: graded.length ? ((passCnt / graded.length) * 100).toFixed(1) + '%' : '0.0%',
-        highestScoreDisplay: hi !== null ? formatPointsBp(hi) + ' / ' + formatPointsBp(maxPos) : '-',
-        lowestScoreDisplay: lo !== null ? formatPointsBp(lo) + ' / ' + formatPointsBp(maxPos) : '-'
+        gradedCount: cs.participantCount,
+        meanPercentageFormatted: cs.participantCount > 0 ? cs.avgPct : '0.0%',
+        medianPercentageFormatted: cs.participantCount > 0 ? cs.medianPct : '0.0%',
+        passRateFormatted: cs.passRateFormatted,
+        highestScoreDisplay: cs.maxScoreDisplay,
+        lowestScoreDisplay: cs.minScoreDisplay,
+        averageScoreDisplay: cs.avgScoreDisplay,
+        averageTimeSpentFormatted: cs.avgTimeSpentFormatted
       },
       itemAnalytics: Object.keys(qStats).map(function (k) {
         var st = qStats[k];
@@ -4606,6 +5043,7 @@
     if (action === 'admin.exams.assign') return await handleAdminAssignExam(payload, token);
     if (action === 'admin.exams.seedSampleExamSets') return await handleAdminSeedSampleExams(payload, token);
     if (action === 'admin.exams.analytics') return await handleAdminGetAnalytics(payload, token);
+    if (action === 'admin.exams.setExcludedAttempts') return await handleAdminSetExcludedAttempts(payload, token);
     if (action === 'admin.exams.runMaintenance') return await handleAdminRunMaintenance(payload, token);
     if (action === 'exams.list') return await handleStudentListExams(payload, token);
     if (action === 'exams.getInstructions') return await handleStudentGetInstructions(payload, token);
