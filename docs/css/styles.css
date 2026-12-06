@@ -12911,9 +12911,12 @@
     font-size: 0.68rem;
     color: #B45309;
   }
-  .pb-exam-mobile-nav-btn,
-  .pb-exam-mobile-nav-close {
-    display: none !important;
+  @media (min-width: 961px) {
+    #btn-exam-ws-mobile-navigator.pb-exam-mobile-nav-btn,
+    .pb-exam-mobile-nav-btn,
+    .pb-exam-mobile-nav-close {
+      display: none !important;
+    }
   }
   @media (max-width: 960px) {
     .pb-exam-workspace-grid {
@@ -20057,6 +20060,16 @@
     .site-header .desktop-nav {
       gap: 10px !important;
       padding: 5px 12px !important;
+    }
+  }
+  @media (min-width: 901px) and (max-width: 1180px) {
+    .site-header .desktop-nav {
+      gap: 4px !important;
+      padding: 5px 8px !important;
+    }
+    .site-header .desktop-nav .nav-link {
+      padding: 6px 8px !important;
+      font-size: 0.8rem !important;
     }
     .site-header .desktop-nav .nav-link:focus-visible,
     .site-header .desktop-nav .btn-sm:focus-visible {

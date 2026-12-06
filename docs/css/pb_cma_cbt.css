@@ -493,18 +493,18 @@
   }
   .cma-toolbar-left,
   .cma-toolbar-right {
-    gap: 4px;
+    gap: 3px;
   }
   .cma-tb-sep {
-    margin: 0 2px;
+    margin: 0 1px;
     height: 20px;
   }
   .cma-tool-btn {
     height: 32px;
     min-height: 32px;
-    min-width: 32px;
-    padding: 0 8px;
-    font-size: 11.5px;
+    min-width: 30px;
+    padding: 0 7px;
+    font-size: 11.25px;
     gap: 4px;
     border-radius: 8px;
   }
