@@ -3251,7 +3251,7 @@
       if (isLocalStorageAvailable()) {
         try {
           window.localStorage.setItem(STORAGE_KEY_SESSION_TOKEN, rawToken);
-          currentStorageMode = 'LOCAL_STORAGE_REMEMBER_ME (7-day bearer token)';
+          currentStorageMode = 'LOCAL_STORAGE_REMEMBER_ME (Sliding persistent bearer token)';
           if (warningBanner) {
             warningBanner.classList.add('hidden');
           }
@@ -6297,6 +6297,22 @@
                 isSuperseded ? 'SESSION_SUPERSEDED' : 'INVALID_OR_EXPIRED',
                 isSuperseded ? errorObj.message : ''
               );
+              if (!isSuperseded && errorObj.code === 'ERR_AUTH_REQUIRED') {
+                if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                  PBNotify.toast(
+                    'info',
+                    'Session Expired',
+                    'Your session expired due to inactivity. Please sign in again.'
+                  );
+                }
+                openModalDialog('modal-login', 'input-login-username');
+                setLoginInlineAlert(
+                  'warning',
+                  'Session Expired',
+                  'Your session expired due to inactivity. Please sign in again.'
+                );
+                errorObj.suppressedDuringLogout = true;
+              }
               if (options.silent || isSuperseded) {
                 errorObj.suppressedDuringLogout = true;
               }
@@ -6972,7 +6988,7 @@
         showSectionView('landing');
       } else {
         if (isInstalledPwaStartup) {
-          setText('loading-heading-text', 'Restoring PPB Biology App\u2026');
+          setText('loading-heading-text', 'Restoring PPB Learning App\u2026');
           setText('loading-subtitle-text', 'Signing you back in automatically\u2026');
         }
         showSectionView('loading');
@@ -7066,13 +7082,27 @@
             var restoreMsg = bootstrapData.sessionRestoreMessage || '';
             clearClientSessionCredential();
             applySessionAndRouteState(null, restoreOutcome, restoreMsg);
-            // In Installed PWA mode, if the stored token expired or was revoked, open Login modal directly
-            if (isInstalledPwaStartup && (hadPersistedToken || restoreOutcome === 'INVALID_OR_EXPIRED' || restoreOutcome === 'SESSION_SUPERSEDED')) {
+            // If a persisted session expired due to inactivity (Web or PWA), notify politely and open Login modal
+            if (hadPersistedToken && restoreOutcome === 'INVALID_OR_EXPIRED') {
+              if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                PBNotify.toast(
+                  'info',
+                  'Session Expired',
+                  'Your session expired due to inactivity. Please sign in again.'
+                );
+              }
+              openModalDialog('modal-login', 'input-login-username');
+              setLoginInlineAlert(
+                'warning',
+                'Session Expired',
+                'Your session expired due to inactivity. Please sign in again.'
+              );
+            } else if (isInstalledPwaStartup && (hadPersistedToken || restoreOutcome === 'SESSION_SUPERSEDED')) {
               openModalDialog('modal-login', 'input-login-username');
               setLoginInlineAlert(
                 'warning',
                 restoreOutcome === 'SESSION_SUPERSEDED' ? 'Signed In on Another Device' : 'Session Expired',
-                restoreMsg || 'Your saved session expired. Please sign in again to stay logged in on this device.'
+                restoreMsg || 'Your saved session ended. Please sign in again to stay logged in on this device.'
               );
             }
           }
@@ -31037,7 +31067,7 @@ var qrcode = (function() {
                 if (choice && choice.outcome === 'accepted') {
                   closeModalDialog('modal-pwa-exam-gate');
                   if (typeof PBNotify === 'object' && PBNotify) {
-                    PBNotify.toast('success', 'App Installed', 'Open PPB Biology from your Home Screen to start your examination.');
+                    PBNotify.toast('success', 'App Installed', 'Open PPB Learning from your Home Screen to start your examination.');
                   }
                 }
               }).catch(function () {});
@@ -31071,12 +31101,12 @@ var qrcode = (function() {
             stepsHtml = [
               'In <strong>Safari</strong>, tap the <strong>Share</strong> button in the toolbar.',
               'Scroll down and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.',
-              'Open the <strong>PPB Biology</strong> app icon from your Home Screen and start your exam.'
+              'Open the <strong>PPB Learning</strong> app icon from your Home Screen and start your exam.'
             ];
           } else {
             stepsHtml = [
               'In <strong>Chrome</strong> (or Edge), tap the <strong>&#8942; Menu</strong> icon in the top-right corner.',
-              'Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>, then open <strong>PPB Biology</strong> from your Home Screen.'
+              'Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>, then open <strong>PPB Learning</strong> from your Home Screen.'
             ];
           }
           for (var si = 0; si < stepsHtml.length; si++) {
@@ -48564,13 +48594,13 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'student-overview',
             title: "What's New",
-            subtitle: 'Full-screen Home Screen App (PWA) with auto-login, smarter exam sorting, multi-attempt results, and instant slip verification.',
+            subtitle: 'Meet the PPB Learning Home Screen App (PWA) with 30-day sliding auto-login, smarter exam sorting, multi-attempt results, and instant slip verification.',
             rows: [
               {
                 icon: 'mode-cma',
                 tone: 'emerald',
-                title: 'Full-Screen Home Screen App (PWA) & Auto-Login',
-                desc: 'Install PPB Biology on iPad, iPhone, or Android to stay signed in automatically across restarts and take distraction-free exams.'
+                title: 'PPB Learning App (PWA) & 30-Day Sliding Auto-Login',
+                desc: 'Install PPB Learning on iPad, iPhone, or Android—stay signed in automatically for up to 30 days of activity across Web and App.'
               },
               {
                 icon: 'omr-sheet',
@@ -48591,10 +48621,10 @@ var qrcode = (function() {
             heroType: 'student-exam',
             eyebrow: 'EXAM EXPERIENCE & APP MODE',
             eyebrowTone: 'emerald',
-            title: 'Installable App Mode, To Do Sorting & Mobile OMR',
-            desc: 'Take exams inside the installable Home Screen App (PWA) with automatic sign-in on iPad, iPhone, and Android, browse exams sorted To Do first to Completed last, and use the Mobile Bottom OMR Bar with Q0 (1/2), Complex MCQ, and PDF double-click jump.',
+            title: 'PPB Learning App Mode, To Do Sorting & Mobile OMR',
+            desc: 'Take exams inside the installable PPB Learning Home Screen App (PWA) with automatic 30-day sliding sign-in on iPad, iPhone, and Android, browse exams sorted To Do first to Completed last, and use the Mobile Bottom OMR Bar with Q0 (1/2), Complex MCQ, and PDF double-click jump.',
             howToIcon: 'omr-sheet',
-            howTo: 'Add **PPB Biology** to your Home Screen once—your session stays signed in automatically for full-screen exams.'
+            howTo: 'Add **PPB Learning** to your Home Screen once—your session stays signed in automatically across restarts for full-screen exams.'
           },
           {
             kind: 'spotlight',
@@ -48612,7 +48642,7 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'admin-overview',
             title: "What's New",
-            subtitle: 'Custom multi-type PDF OMR builder, ranked Leaderboard + 5-card KPIs, and automated RDCW slip verification with manual fallback.',
+            subtitle: 'PPB Learning PWA with role-based sliding sessions, custom multi-type PDF OMR builder, ranked Leaderboard + 5-card KPIs, and automated RDCW slip verification.',
             rows: [
               {
                 icon: 'omr-sheet',
@@ -48629,8 +48659,8 @@ var qrcode = (function() {
               {
                 icon: 'mode-lockdown',
                 tone: 'rose',
-                title: 'Automated RDCW Slip Verify & Mobile PWA Gate',
-                desc: 'Server-side QR verification with partial-payment accumulation, overpayment alerts, automatic manual fallback, and PWA controls.'
+                title: 'PPB Learning PWA, Sliding Sessions & RDCW Billing',
+                desc: '30-day student / 7-day admin sliding sessions across Web + PWA, Mobile/iPad PWA Exam Gate, and automated RDCW slip verification.'
               }
             ]
           },
@@ -48647,12 +48677,12 @@ var qrcode = (function() {
           {
             kind: 'spotlight',
             heroType: 'admin-results',
-            eyebrow: 'BILLING AUTOMATION & SECURITY',
+            eyebrow: 'BILLING AUTOMATION, PWA & SECURITY',
             eyebrowTone: 'sky',
-            title: 'RDCW Auto Slip Verify, PWA Gate & File Cleanup',
-            desc: 'RDCW Slip Verify combines client-side jsQR pre-check, multi-slip partial payment accumulation, overpayment email alerts, and automatic fallback to manual review—paired with the Mobile/iPad PWA Exam Gate toggle and real unused Drive file cleanup.',
+            title: 'RDCW Auto Slip Verify, PPB Learning PWA & Sliding Sessions',
+            desc: 'RDCW Slip Verify combines jsQR pre-check, multi-slip partial payment accumulation, overpayment email alerts, and automatic manual fallback—paired with the PPB Learning PWA Exam Gate, role-based sliding sessions (30d student / 7d admin), and real unused Drive file cleanup.',
             howToIcon: 'mode-lockdown',
-            howTo: 'Toggle **PWA enforcement** or **RDCW auto-verify** anytime inside **Admin Settings**.'
+            howTo: 'Toggle **PPB Learning PWA enforcement** or **RDCW auto-verify** anytime inside **Admin Settings**.'
           }
         ]
       };

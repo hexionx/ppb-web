@@ -1,7 +1,7 @@
 {
-  "name": "Pattanabhumi Biology",
-  "short_name": "PPB Biology",
-  "description": "Pattanabhumi Biology Learning Portal & Examination Studio",
+  "name": "PPB Learning — Pattanabhumi Biology",
+  "short_name": "PPB Learning",
+  "description": "PPB Learning — Pattanabhumi Biology Learning Portal & Examination Studio",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
