@@ -273,6 +273,8 @@
     expectedSetCode: '',
     setCodeQ0: '',
     pdfRenderToken: 0,
+    pdfQuestionPageMap: {},
+    pdfTotalPages: 0,
     zoom: 1,
     tool: 'arrow', // 'arrow' | 'eraser' | 'pen' | 'highlight'
     penSize: 3,
@@ -884,6 +886,35 @@
     syncToolButtonsUi();
   }
 
+  function setMobileOmrDrawerOpen(openNow) {
+    var omrAside = document.getElementById('cma-right-omr');
+    var omrBackdrop = document.getElementById('cma-omr-backdrop');
+    var botOmrBtn = document.getElementById('cma-btn-bottom-omr');
+    var nextOpen = Boolean(openNow);
+    if (omrAside) omrAside.classList.toggle('is-drawer-open', nextOpen);
+    if (omrBackdrop) omrBackdrop.classList.toggle('is-open', nextOpen);
+    if (botOmrBtn) botOmrBtn.classList.toggle('is-drawer-open', nextOpen);
+    var botLbl = document.getElementById('cma-lbl-bottom-omr');
+    if (botLbl && st.autosaveEngine) {
+      var snapB = st.autosaveEngine.getSnapshot();
+      var totB = (snapB && Array.isArray(snapB.items)) ? snapB.items.length : 0;
+      var ansB = (snapB && snapB.answeredLocalCount) || 0;
+      botLbl.textContent = nextOpen
+        ? tr('mobileBarCloseOmr')
+        : tr('mobileBarOmrFmt', { a: ansB, t: totB });
+    }
+  }
+
+  function flashCmaJumpTarget(el) {
+    if (!el) return;
+    el.classList.remove('cma-q-flash');
+    void el.offsetWidth;
+    el.classList.add('cma-q-flash');
+    setTimeout(function () {
+      el.classList.remove('cma-q-flash');
+    }, 1400);
+  }
+
   function scrollLeftPaneToTarget(targetEl, blockMode) {
     var leftPane = document.getElementById('cma-left-pane');
     if (!leftPane || !targetEl) return;
@@ -897,16 +928,194 @@
   }
 
   function scrollToQuestionNumber(qNum) {
+    var parsedQ = Math.max(1, Math.floor(Number(qNum) || 0));
+    if (!parsedQ) return;
     if (st.isRuleOpen) toggleRulePanel(false);
-    var target = document.getElementById('cma-item-row-' + qNum);
-    if (!target) return;
-    scrollLeftPaneToTarget(target, 'center');
-    target.classList.remove('cma-q-flash');
-    void target.offsetWidth;
-    target.classList.add('cma-q-flash');
-    setTimeout(function () {
-      target.classList.remove('cma-q-flash');
-    }, 1300);
+    if (typeof window !== 'undefined' && window.innerWidth <= 1023) {
+      setMobileOmrDrawerOpen(false);
+    }
+
+    var target = document.getElementById('cma-item-row-' + parsedQ);
+    if (target) {
+      scrollLeftPaneToTarget(target, 'center');
+      flashCmaJumpTarget(target);
+      return;
+    }
+
+    if (st.paperSourceMode === 'pdf') {
+      var leftPane = document.getElementById('cma-left-pane');
+      var hit = st.pdfQuestionPageMap && st.pdfQuestionPageMap[parsedQ];
+      var targetPageNo = 0;
+      var targetYRatio = null;
+
+      if (hit && hit.pageNo >= 1) {
+        targetPageNo = hit.pageNo;
+        if (typeof hit.yRatio === 'number' && isFinite(hit.yRatio)) {
+          targetYRatio = Math.max(0, Math.min(0.95, hit.yRatio));
+        }
+      } else {
+        var renderedWraps = document.querySelectorAll('#cma-pdf-pages-stage .cma-pdf-page-wrap');
+        var numPages = st.pdfTotalPages || (renderedWraps ? renderedWraps.length : 0);
+        if (numPages > 0) {
+          var snapNow = st.autosaveEngine ? st.autosaveEngine.getSnapshot() : null;
+          var totalItems = (snapNow && Array.isArray(snapNow.items) && snapNow.items.length > 0)
+            ? snapNow.items.length
+            : parsedQ;
+          targetPageNo = Math.max(1, Math.min(numPages, Math.ceil((parsedQ / totalItems) * numPages)));
+        }
+      }
+
+      if (targetPageNo >= 1) {
+        var pageWrap = document.getElementById('cma-pdf-page-wrap-' + targetPageNo);
+        if (pageWrap) {
+          if (leftPane && targetYRatio !== null) {
+            var canvasEl = pageWrap.querySelector('.cma-pdf-page-canvas') || pageWrap;
+            var paneRect = leftPane.getBoundingClientRect();
+            var canvasRect = canvasEl.getBoundingClientRect();
+            var desiredTop =
+              leftPane.scrollTop +
+              (canvasRect.top - paneRect.top) +
+              (canvasRect.height * targetYRatio) -
+              28;
+            leftPane.scrollTo({ top: Math.max(0, desiredTop), behavior: 'smooth' });
+          } else {
+            scrollLeftPaneToTarget(pageWrap, 'start');
+          }
+          flashCmaJumpTarget(pageWrap);
+        }
+      }
+    }
+  }
+
+  function normalizeThaiDigits(str) {
+    return String(str || '').replace(/[\u0E50-\u0E59]/g, function (ch) {
+      return String(ch.charCodeAt(0) - 0x0E50);
+    });
+  }
+
+  async function indexPdfPageQuestionHeaders(page, viewport, pageNo, totalItems, tracker) {
+    if (!page || typeof page.getTextContent !== 'function' || !viewport) return;
+    var tc = await page.getTextContent();
+    var rawItems = tc && Array.isArray(tc.items) ? tc.items : [];
+    if (rawItems.length === 0) return;
+
+    var vpW = Math.max(1, Number(viewport.width) || 1);
+    var vpH = Math.max(1, Number(viewport.height) || 1);
+    var lineTol = Math.max(4, vpH * 0.006);
+    var fragments = [];
+
+    for (var i = 0; i < rawItems.length; i++) {
+      var it = rawItems[i];
+      if (!it || typeof it.str !== 'string') continue;
+      var txt = it.str.replace(/\s+/g, ' ');
+      if (!txt.trim()) continue;
+      var trMat = Array.isArray(it.transform) && it.transform.length >= 6 ? it.transform : [1, 0, 0, 1, 0, 0];
+      var vx = 0;
+      var vy = 0;
+      if (typeof viewport.convertToViewportPoint === 'function') {
+        var pt = viewport.convertToViewportPoint(trMat[4], trMat[5]);
+        vx = Number(pt && pt[0]) || 0;
+        vy = Number(pt && pt[1]) || 0;
+      } else {
+        var vb = Array.isArray(viewport.viewBox) && viewport.viewBox.length >= 4 ? viewport.viewBox : [0, 0, vpW, vpH];
+        var sc = Number(viewport.scale) || 1;
+        vx = (trMat[4] - vb[0]) * sc;
+        vy = vpH - ((trMat[5] - vb[1]) * sc);
+      }
+      fragments.push({ str: txt, x: vx, y: vy });
+    }
+
+    if (fragments.length === 0) return;
+
+    // Group fragments into visual lines (top-to-bottom, left-to-right; split widely separated 2-column blocks)
+    fragments.sort(function (a, b) {
+      if (Math.abs(a.y - b.y) <= lineTol) return a.x - b.x;
+      return a.y - b.y;
+    });
+
+    var lines = [];
+    for (var f = 0; f < fragments.length; f++) {
+      var fr = fragments[f];
+      var placed = false;
+      for (var l = lines.length - 1; l >= 0 && l >= lines.length - 4; l--) {
+        var ln = lines[l];
+        if (Math.abs(ln.y - fr.y) <= lineTol && (fr.x - ln.maxX) < vpW * 0.16) {
+          ln.text += (ln.text.endsWith(' ') || fr.str.startsWith(' ') ? '' : ' ') + fr.str;
+          ln.maxX = Math.max(ln.maxX, fr.x + 12);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        lines.push({ y: fr.y, minX: fr.x, maxX: fr.x + 12, text: fr.str });
+      }
+    }
+
+    var fullPageText = lines.map(function (ln) { return ln.text; }).join(' ');
+    var hasExplicitOnPage = /(?:ข้อที่|ข้อ\s*[:.]?\s*[0-9\u0E50-\u0E59]|(?:Item|Question)\s*[:.#]?\s*[0-9\u0E50-\u0E59])/i.test(fullPageText);
+    var looksLikeCoverOrInstructions =
+      pageNo === 1 &&
+      !hasExplicitOnPage &&
+      /(คำชี้แจง|คำสั่ง|ระเบียบการสอบ|ห้ามเปิดข้อสอบ|ห้ามเปิดแบบทดสอบ|General\s+Directions|Instructions\s+for\s+Examinees|Exam\s+Instructions)/i.test(fullPageText);
+
+    var maxQ = totalItems > 0 ? totalItems : 300;
+    var explicitRe = /^(?:ข้อที่|ข้อ)\s*[:.]?\s*0*(\d{1,3})(?=\s|[.:)\-]|$)|^(?:Item|Question|Q)\s*[:.#]?\s*0*(\d{1,3})(?=\s|[.:)\-]|$)/i;
+    var bareRe = /^0*(\d{1,3})\s*[.)]\s+\S/;
+
+    // Determine leftmost bare-number margin on this page so indented choice rows (1. 2. 3. 4.) are ignored
+    var minBareLeftX = Infinity;
+    for (var b = 0; b < lines.length; b++) {
+      var normCheck = normalizeThaiDigits(lines[b].text).trim();
+      if (bareRe.test(normCheck)) {
+        var xRat = lines[b].minX / vpW;
+        if (xRat <= 0.24 && lines[b].minX < minBareLeftX) {
+          minBareLeftX = lines[b].minX;
+        }
+      }
+    }
+
+    for (var k = 0; k < lines.length; k++) {
+      var lineObj = lines[k];
+      var normText = normalizeThaiDigits(lineObj.text).trim();
+      if (!normText) continue;
+
+      var qMatchNum = 0;
+      var confidence = 0;
+      var mExp = normText.match(explicitRe);
+      if (mExp) {
+        qMatchNum = parseInt(mExp[1] || mExp[2], 10);
+        confidence = 2;
+      } else if (!looksLikeCoverOrInstructions) {
+        var mBare = normText.match(bareRe);
+        if (mBare) {
+          var candNum = parseInt(mBare[1], 10);
+          var xRatio = lineObj.minX / vpW;
+          var nearLeftCol = isFinite(minBareLeftX)
+            ? (lineObj.minX - minBareLeftX) <= Math.max(18, vpW * 0.028)
+            : xRatio <= 0.22;
+          var nearSecondCol = xRatio >= 0.47 && xRatio <= 0.58;
+          if ((nearLeftCol || nearSecondCol) && (tracker.highestQ < 3 || candNum >= tracker.highestQ - 2)) {
+            qMatchNum = candNum;
+            confidence = 1;
+          }
+        }
+      }
+
+      if (!qMatchNum || qMatchNum < 1 || qMatchNum > maxQ) continue;
+
+      var existing = st.pdfQuestionPageMap[qMatchNum];
+      if (!existing || confidence > existing.confidence) {
+        var yRatio = Math.max(0, Math.min(0.95, (lineObj.y - 10) / vpH));
+        st.pdfQuestionPageMap[qMatchNum] = {
+          pageNo: pageNo,
+          yRatio: yRatio,
+          confidence: confidence
+        };
+        if (qMatchNum > tracker.highestQ) {
+          tracker.highestQ = qMatchNum;
+        }
+      }
+    }
   }
 
   function getChoicePrefix(idx) {
@@ -1065,6 +1274,10 @@
 
   async function renderUploadedPdfBookletIntoHost(host, headerHtml, labAppendixHtml, snap) {
     var myToken = ++st.pdfRenderToken;
+    st.pdfQuestionPageMap = {};
+    st.pdfTotalPages = 0;
+    var totalItemsCount = (snap && Array.isArray(snap.items)) ? snap.items.length : 0;
+    var pdfIndexTracker = { highestQ: 0 };
     var courseId = (snap && snap.attempt && snap.attempt.courseId) || (snap && snap.exam && snap.exam.courseId) || '';
     host.innerHTML =
       headerHtml +
@@ -1116,6 +1329,7 @@
       if (myToken !== st.pdfRenderToken) return;
 
       var numPages = pdfDoc.numPages || 1;
+      st.pdfTotalPages = numPages;
       var statusEl = document.getElementById('cma-pdf-booklet-status');
       var pillsEl = document.getElementById('cma-pdf-page-pills');
       var pagesStage = document.getElementById('cma-pdf-pages-stage');
@@ -1168,6 +1382,9 @@
 
         var ctx = canvas.getContext('2d');
         await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+        try {
+          await indexPdfPageQuestionHeaders(page, viewport, pageNo, totalItemsCount, pdfIndexTracker);
+        } catch (_ePdfTextIdx) {}
         applyZoom(st.zoom);
       }
       renderAllStrokes();
@@ -1738,22 +1955,6 @@
     var omrAside = document.getElementById('cma-right-omr');
     var omrBackdrop = document.getElementById('cma-omr-backdrop');
 
-    function setMobileOmrDrawerOpen(openNow) {
-      var nextOpen = Boolean(openNow);
-      omrAside.classList.toggle('is-drawer-open', nextOpen);
-      omrBackdrop.classList.toggle('is-open', nextOpen);
-      if (botOmrBtn) botOmrBtn.classList.toggle('is-drawer-open', nextOpen);
-      var botLbl = document.getElementById('cma-lbl-bottom-omr');
-      if (botLbl && st.autosaveEngine) {
-        var snapB = st.autosaveEngine.getSnapshot();
-        var totB = (snapB && Array.isArray(snapB.items)) ? snapB.items.length : 0;
-        var ansB = (snapB && snapB.answeredLocalCount) || 0;
-        botLbl.textContent = nextOpen
-          ? tr('mobileBarCloseOmr')
-          : tr('mobileBarOmrFmt', { a: ansB, t: totB });
-      }
-    }
-
     mobOmrBtn.addEventListener('click', function () {
       setMobileOmrDrawerOpen(!omrAside.classList.contains('is-drawer-open'));
     });
@@ -1849,8 +2050,7 @@
       var qBtn = e.target.closest('[data-omr-jump-q]');
       if (!qBtn) return;
       var qNum = Number(qBtn.getAttribute('data-omr-jump-q'));
-      omrAside.classList.remove('is-drawer-open');
-      omrBackdrop.classList.remove('is-open');
+      setMobileOmrDrawerOpen(false);
       scrollToQuestionNumber(qNum);
     });
 
@@ -2042,6 +2242,8 @@
       : ['1', '2'];
     st.expectedSetCode = String(examPdfCfg.expectedSetCode || '').trim();
     st.setCodeQ0 = '';
+    st.pdfQuestionPageMap = {};
+    st.pdfTotalPages = 0;
     st.onSubmitExam = o.onSubmitExam || null;
     st.onAutoSubmitExpired = o.onAutoSubmitExpired || null;
     st.onExitExam = o.onExitExam || null;
