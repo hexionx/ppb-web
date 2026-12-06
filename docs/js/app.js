@@ -47397,25 +47397,25 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'student-overview',
             title: "What's New",
-            subtitle: 'Smoother mobile exams, faster PDF navigation, and clearer score insights.',
+            subtitle: 'Safer mid-exam recovery, multi-type OMR sheets, and cleaner portal tables.',
             rows: [
               {
                 icon: 'omr-sheet',
                 tone: 'emerald',
-                title: 'Mobile & iPad Answer Sheet Bar',
-                desc: 'Tap the bottom bar anytime to bubble answers with smooth touch scrolling and fairer focus proctoring.'
+                title: 'Reliable Exam Resume & Multi-Type OMR',
+                desc: 'Saved MCQ, Multi-Select, Complex Yes/No, True/False, Numeric, and Short Answers restore cleanly after any refresh.'
               },
               {
-                icon: 'q0-set-code',
+                icon: 'mode-cma',
                 tone: 'teal',
-                title: 'Complex MCQ & Set Code (Q0)',
-                desc: 'Answer multi-statement 1 (Yes) / 2 (No) questions right on the exam paper and bubble Q0 (1 or 2).'
+                title: 'Mobile-Ready CBT & Sharper Navigation',
+                desc: 'Compact icon-only mobile toolbar, aligned desktop navbar pill, and smoother iPad OMR drawer resizing.'
               },
               {
                 icon: 'class-benchmark',
                 tone: 'amber',
-                title: 'Best Score & Class Benchmarks',
-                desc: 'Review your Best Score alongside anonymized Class Max, Min, and Avg with one-click PDF downloads.'
+                title: 'Best Score, Class Benchmarks & Unified Tables',
+                desc: 'Review your Best Score alongside Class Max, Min, and Avg with clean 2-line ICT dates across Scores and Billing.'
               }
             ]
           },
@@ -47424,20 +47424,20 @@ var qrcode = (function() {
             heroType: 'student-exam',
             eyebrow: 'EXAM EXPERIENCE',
             eyebrowTone: 'emerald',
-            title: 'Built for Phones, iPads & Split-Screen CBT',
-            desc: 'The compact bottom OMR bar stays within thumb reach on phones and tablets, while Complex MCQ sub-statements and Question 0 Set Code (1 / 2) render cleanly inside the exam workspace.',
+            title: 'Zero-Loss Reload Recovery & Multi-Type OMR',
+            desc: 'Whether taking a Standard or PDF Booklet CMA exam, your answers autosave and restore visibly after page refreshes—now supporting Single-Choice, Multi-Select, Complex 1 (Yes) / 2 (No), True/False, Numeric, and Short Answer right inside the OMR sheet.',
             howToIcon: 'omr-sheet',
-            howTo: 'Tap **Answer Sheet** on the bottom bar anytime to bubble answers, and verify **Q0** at the top of the OMR sheet before submitting.'
+            howTo: 'Tap **Answer Sheet** on mobile anytime to bubble or type answers, and verify **Q0** at the top of the OMR sheet before submitting.'
           },
           {
             kind: 'spotlight',
             heroType: 'student-pdf-scores',
-            eyebrow: 'PDF & SCORES',
+            eyebrow: 'SCORES & PORTAL',
             eyebrowTone: 'sky',
-            title: 'Annotate PDF Booklets & Track Class Benchmarks',
-            desc: 'Write or highlight directly over PDF exam booklets, jump straight to any question from the OMR sheet, and compare your Best Score against Class Max, Min, and Avg once results are released.',
+            title: 'Unified Tables, Class Benchmarks & Safer Files',
+            desc: 'Scores, Tuition Invoices, Payment History, and Calendar reports share one crisp table layout with 2-line ICT timestamps, anonymized Class Max / Min / Avg comparisons, and protected server-side slip uploads and downloads.',
             howToIcon: 'pdf-annotate',
-            howTo: 'Pick **Pen** or **Highlight** on the toolbar to annotate, or **double-click** any item number in the OMR sheet to jump directly to that page.'
+            howTo: 'Open **My Profile** to compare your **Best Score** against Class Max, Min, and Avg, or **double-click** any OMR item number to jump straight to that question.'
           }
         ],
         ADMIN: [
@@ -47445,47 +47445,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'admin-overview',
             title: "What's New",
-            subtitle: 'Cleaner exam rankings, tighter student exam controls, and faster studio tools.',
+            subtitle: 'Custom multi-type PDF OMR builder, aligned 5-card analytics, and unified portal tables.',
             rows: [
               {
-                icon: 'leaderboard',
+                icon: 'omr-sheet',
                 tone: 'emerald',
-                title: 'Per-Exam Leaderboard & Class Stats',
-                desc: 'Inspect Rank 1, 2, 3, duration, and Class Max / Min / Avg immediately when selecting an exam.'
+                title: 'Custom Multi-Type PDF OMR Key Builder',
+                desc: 'Mix MCQ, Multi-Select, Complex Yes/No (3–5), True/False, Numeric, and Short Answer groups with inline per-item editing.'
+              },
+              {
+                icon: 'leaderboard',
+                tone: 'teal',
+                title: 'Aligned 5-Card KPI Strip & Unified Tables',
+                desc: 'Single-row 5-card class KPIs plus unified 2-column action grids, inline version badges, and 2-line ICT dates everywhere.'
               },
               {
                 icon: 'mode-lockdown',
-                tone: 'teal',
-                title: 'Mode Lockdown, Q0 & PDF Booklets',
-                desc: 'Lock Standard vs. CMA mode, enable Q0 Set Code (1/2), and upload PDF booklets with Quick OMR keys.'
-              },
-              {
-                icon: 'bug-capture',
                 tone: 'rose',
-                title: 'Preview Bug Capture & Real File Cleanup',
-                desc: 'Annotate live Preview screenshots with build diagnostics and safely clean unreferenced Drive files (>24h).'
+                title: 'Exam Recovery & Security Hardening',
+                desc: 'Zero-loss student reload recovery, decoupled Drive-only / Gmail-only services, locked Storage RLS, and aligned navbar pill.'
               }
             ]
           },
           {
             kind: 'spotlight',
-            heroType: 'admin-results',
-            eyebrow: 'RESULTS & ANALYTICS',
+            heroType: 'admin-tools',
+            eyebrow: 'PDF OMR & EXAM BUILDER',
             eyebrowTone: 'emerald',
-            title: 'Admin Leaderboard & Flexible Score Exclusions',
-            desc: 'Rank 1, 2, 3 remains strictly Admin-only while students see only their Best Score and Class Max / Min / Avg. Exclude single test attempts, one exam, or a test account globally without deleting records.',
-            howToIcon: 'score-exclude',
-            howTo: 'Select any exam in **Exam Results** to view rankings, or open **Manage Exclusions** to exclude test runs from class statistics.'
+            title: 'Custom Multi-Type Structure & Per-Item Inline Editing',
+            desc: 'Combine any ordered question-type groups (Single-Choice, Multi-Select, Complex Yes/No, True/False, Numeric, Short Answer) with live total-points preview, answer-preserving rebuilds, and per-card type, points, choice stepper, and + Add / Remove controls.',
+            howToIcon: 'omr-sheet',
+            howTo: 'Switch Content Source to **PDF Booklet + Quick OMR** in **Exam Builder**, add groups in the **Custom Structure Builder**, and click **Apply Structure to Grid**.'
           },
           {
             kind: 'spotlight',
-            heroType: 'admin-tools',
-            eyebrow: 'EXAM BUILDER & TOOLS',
+            heroType: 'admin-results',
+            eyebrow: 'ANALYTICS, TABLES & SECURITY',
             eyebrowTone: 'sky',
-            title: 'PDF Booklets, Bug Capture & Unused File Cleanup',
-            desc: 'Upload PDF booklets directly with a Quick OMR Answer-Key Grid, capture annotated screenshots inside Admin Preview, and scan all 12 portal tables before moving eligible >24h orphan files to Trash.',
-            howToIcon: 'orphan-cleanup',
-            howTo: 'Use **Capture Bug** in Admin Preview to mark UI issues, or run **Scan Unused Files (Preview)** before cleaning Drive storage.'
+            title: '5-Card KPI Strip, Unified Tables & Hardened Backend',
+            desc: 'Exam Results displays all 5 class KPIs in one symmetrical row, every Admin table shares the Exams & Quizzes 2-column action grid with zero desktop overflow, and Drive, Gmail, and Storage RLS are strictly separated.',
+            howToIcon: 'score-exclude',
+            howTo: 'Select an exam in **Exam Results** for the 5-card KPI summary and Rank 1, 2, 3 leaderboard, or use **Capture Bug** in Admin Preview to annotate UI issues.'
           }
         ]
       };
