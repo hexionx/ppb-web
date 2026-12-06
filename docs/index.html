@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="a19c9257" />
+    <meta name="pb-build-version" content="1d3f7822" />
     <base target="_self" />
     <title>Pattanabhumi Biology — Learning Portal</title>
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
@@ -19,10 +19,10 @@
       href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=8cd821cd" />
-    <link rel="stylesheet" href="css/pb_icons_and_animations.css?v=8a1d1f56" />
+    <link rel="stylesheet" href="css/styles.css?v=9e3fd887" />
+    <link rel="stylesheet" href="css/pb_icons_and_animations.css?v=fa37e0d6" />
     <link rel="stylesheet" href="css/pb_notifications.css?v=9f0500c4" />
-    <link rel="stylesheet" href="css/pb_cma_cbt.css?v=7c840f7b" />
+    <link rel="stylesheet" href="css/pb_cma_cbt.css?v=a937b171" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -2349,8 +2349,8 @@
           <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
         </button>
       </div>
-      <div class="pb-exam-kbd-hint" aria-hidden="true">
-        <span>Shortcuts: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> Navigate</span>
+      <div class="pb-exam-kbd-hint pb-vbtn" aria-hidden="true">
+        <span style="display:inline-flex;align-items:center;gap:5px;"><svg class="pb-icon pb-icon-sm pb-a-pop" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M8 14.5h8"/></svg>Shortcuts: <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> Navigate</span>
         <span>&middot; <kbd>1</kbd>-<kbd>5</kbd> Select Option</span>
         <span>&middot; <kbd>F</kbd> Flag Question</span>
       </div>
@@ -4203,10 +4203,11 @@
               <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <button
                   type="button"
-                  class="btn btn-secondary btn-sm pb-btn-upload-animated"
+                  class="btn btn-secondary btn-sm pb-btn-upload-animated pb-vbtn"
                   id="btn-payment-upload-receipt"
+                  data-pb-icon="drag-drop-upload"
                 >
-                  <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                  <svg class="pb-icon pb-icon-sm pb-a-up" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="3" stroke-dasharray="3.5 2.5"/><path class="pb-up" d="M12 15V9m-3 3 3-3 3 3"/></svg>
                   <span>Upload Slip</span>
                 </button>
                 <span
@@ -7230,8 +7231,9 @@
             />
             <button
               type="button"
-              class="btn btn-secondary btn-sm"
+              class="btn btn-secondary btn-sm pb-vbtn"
               id="btn-course-editor-load-current-crop"
+              data-pb-icon="crop-frame"
               title="Open currently saved cover image inside the 1600x400 banner cropper"
             >
               Crop Current Cover (4:1)
@@ -7289,7 +7291,7 @@
             <div class="pb-cropper-stage" id="course-cover-cropper-stage" aria-label="Interactive 4:1 banner crop area">
               <img id="course-cover-cropper-img" class="pb-cropper-img hidden" alt="Course cover banner crop preview" />
               <div class="pb-cropper-guides" aria-hidden="true"></div>
-              <span class="pb-cropper-hint-pill">Drag to reposition &bull; 4:1 Frame</span>
+              <span class="pb-cropper-hint-pill pb-vbtn" style="display:inline-flex;align-items:center;gap:6px;"><svg class="pb-icon pb-icon-sm pb-a-pop" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="pb-move" d="M12 3v18M3 12h18"/><path class="pb-move" d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>Drag to reposition &bull; 4:1 Frame</span>
             </div>
 
             <div class="pb-cropper-controls">
@@ -8061,8 +8063,9 @@
               />
               <button
                 type="button"
-                class="btn btn-secondary btn-sm pb-btn-upload-animated"
+                class="btn btn-secondary btn-sm pb-btn-upload-animated pb-vbtn"
                 id="btn-assessment-editor-upload-pdf"
+                data-pb-icon="drag-drop-upload"
               >
                 Upload PDF Handout (&le; 200 MB)
               </button>
@@ -8353,7 +8356,7 @@
           <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-refresh-attempts-list" data-pb-icon="refresh-queue">
             Refresh
           </button>
-          <button type="button" class="btn btn-outline btn-sm" id="btn-admin-manage-exclusions" data-pb-icon="admin-users">
+          <button type="button" class="btn btn-outline btn-sm pb-vbtn" id="btn-admin-manage-exclusions" data-pb-icon="score-exclude">
             Manage Exclusions
           </button>
           <button type="button" class="btn btn-outline btn-sm" id="btn-admin-run-exam-maintenance" data-pb-icon="timer-sweep">
@@ -8640,7 +8643,7 @@
             </button>
             <span class="badge badge-ok" id="pb-forms-status-badge">A-LEVEL 66 BIO FORMAT</span>
             <span class="pb-forms-live-summary" id="pb-forms-live-summary">1 Question &bull; 2.40 pts</span>
-            <span class="badge" id="pb-forms-autosave-status" style="background: #F1F5F9; color: #475569; font-weight: 600;">Auto-save: Every 1 min</span>
+            <span class="badge pb-vbtn" id="pb-forms-autosave-status" style="background: #F1F5F9; color: #475569; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;"><svg class="pb-icon pb-icon-sm pb-a-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6.5 19h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.6 9.5 3.8 3.8 0 0 0 6.5 19Z"/><path class="pb-chk" d="m9.5 14 1.8 1.8 3.5-3.6"/></svg><span>Auto-save: Every 1 min</span></span>
           </div>
           <div class="pb-forms-toolbar-right">
             <button type="button" class="btn btn-outline btn-sm" id="btn-forms-add-question-top" title="Add Question">
@@ -8854,7 +8857,7 @@
               <input type="hidden" id="input-forms-exam-paper-filename" value="" />
               <div class="pb-exam-pdf-file-row">
                 <input type="file" id="input-forms-exam-paper-file" class="form-input pb-exam-pdf-file-input" accept="application/pdf,.pdf" />
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-forms-upload-exam-paper-pdf">Upload PDF</button>
+                <button type="button" class="btn btn-secondary btn-sm pb-vbtn" id="btn-forms-upload-exam-paper-pdf" data-pb-icon="drag-drop-upload">Upload PDF</button>
               </div>
               <div id="forms-exam-paper-pdf-status" class="pb-exam-pdf-status-text">No Exam Paper PDF attached.</div>
               <div class="pb-exam-pdf-slot-actions">
@@ -9347,7 +9350,7 @@
               <input type="hidden" id="input-exam-editor-paper-filename" value="" />
               <div class="pb-exam-pdf-file-row">
                 <input type="file" id="input-exam-editor-paper-file" class="form-input pb-exam-pdf-file-input" accept="application/pdf,.pdf" />
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-exam-editor-upload-paper-pdf">Upload PDF</button>
+                <button type="button" class="btn btn-secondary btn-sm pb-vbtn" id="btn-exam-editor-upload-paper-pdf" data-pb-icon="drag-drop-upload">Upload PDF</button>
               </div>
               <div id="exam-editor-paper-pdf-status" class="pb-exam-pdf-status-text">No Exam Paper PDF attached.</div>
               <div class="pb-exam-pdf-slot-actions">
@@ -10334,7 +10337,7 @@
           </h2>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-orphan-dry-run">
+          <button type="button" class="btn btn-secondary btn-sm pb-vbtn" id="btn-admin-orphan-dry-run" data-pb-icon="orphan-cleanup">
             Scan Unused Files (Preview)
           </button>
           <button type="button" class="btn btn-outline btn-sm pb-btn-danger-outline" id="btn-admin-orphan-execute">
@@ -10991,14 +10994,14 @@
             />
             <button
               type="button"
-              class="pb-password-toggle-btn pb-auth-ref-eye-btn pb-icon-only-btn"
+              class="pb-password-toggle-btn pb-auth-ref-eye-btn pb-icon-only-btn pb-vbtn"
               id="btn-toggle-login-password-visibility"
               aria-label="Show password"
               aria-pressed="false"
               aria-controls="input-login-password"
               title="Show or hide password"
             >
-              <svg id="icon-login-password-eye" class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg id="icon-login-password-eye" class="pb-icon pb-icon-sm pb-a-eye" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle class="pb-pupil" cx="12" cy="12" r="2.8"/></svg>
               <span id="label-login-password-toggle" class="pb-sr-only">Show</span>
             </button>
           </div>
@@ -12142,11 +12145,11 @@
         <button type="button" class="btn btn-outline btn-sm hidden" id="btn-exam-result-download-key-pdf" data-pb-icon="export-pdf">
           Download Answer Key PDF
         </button>
-        <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-exam-result-retake" data-pb-icon="retake">
+        <button type="button" class="btn btn-secondary btn-sm hidden pb-vbtn" id="btn-exam-result-retake" data-pb-icon="retake">
           Retake Exam
         </button>
       </div>
-      <button type="button" class="btn btn-primary btn-sm" id="btn-exam-result-close" data-pb-icon="back-arrow">
+      <button type="button" class="btn btn-primary btn-sm pb-vbtn" id="btn-exam-result-close" data-pb-icon="back-arrow">
         Back to Exams
       </button>
     </div>
@@ -12782,7 +12785,7 @@
   </div>
 </div>
 
-<!-- Role-Tailored Once-Per-Update Release Notes Modal (#modal-release-notes) -->
+<!-- Role-Tailored Hybrid Apple + Hero Banner Spotlight Carousel (#modal-release-notes) -->
 <div
   id="modal-release-notes"
   class="modal-backdrop hidden"
@@ -12791,32 +12794,25 @@
   aria-labelledby="release-notes-modal-title"
   aria-hidden="true"
 >
-  <div class="modal-dialog modal-dialog-lg pb-release-modal-dialog" role="document">
-    <div class="pb-release-accent-bar" aria-hidden="true"></div>
-    <div class="modal-header pb-release-modal-header">
-      <div class="pb-release-header-main">
-        <span class="pb-release-header-icon" id="release-notes-header-icon" aria-hidden="true">
-          <svg class="pb-icon pb-icon-md" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>
-        </span>
-        <div class="pb-release-header-copy">
-          <div class="pb-release-meta-row">
-            <span class="pb-release-meta-pill is-build" id="release-notes-version-badge">Build latest</span>
-            <span class="pb-release-meta-pill is-role" id="release-notes-role-badge">Portal Update</span>
-            <span class="pb-release-meta-date" id="release-notes-built-at"></span>
-          </div>
-          <h2 id="release-notes-modal-title" class="pb-release-modal-title">
-            What&apos;s New in Pattanabhumi Biology
-          </h2>
-        </div>
+  <div class="modal-dialog pb-release-modal-dialog" role="document">
+    <div class="pb-wn-hero" id="release-notes-hero">
+      <div class="pb-wn-hero-top">
+        <span class="pb-wn-hero-pill" id="release-notes-version-badge">What&apos;s New &bull; Build latest</span>
       </div>
+      <div class="pb-wn-hero-stage pb-play-all" id="release-notes-hero-stage" aria-hidden="true"></div>
     </div>
 
-    <div id="release-notes-modal-body" class="pb-release-modal-body"></div>
+    <div id="release-notes-modal-body" class="pb-wn-body"></div>
 
-    <div class="pb-release-modal-footer">
-      <button type="button" class="btn btn-primary" id="btn-release-notes-ack">
-        Got it — Continue
-      </button>
+    <div class="pb-wn-footer">
+      <div class="pb-wn-footer-left">
+        <div class="pb-wn-dots" id="release-notes-dots" role="tablist" aria-label="What's New slides"></div>
+        <button type="button" class="pb-wn-skip-btn" id="btn-release-notes-skip">Skip</button>
+      </div>
+      <div class="pb-wn-footer-right">
+        <button type="button" class="pb-wn-back-btn hidden" id="btn-release-notes-back">Back</button>
+        <button type="button" class="pb-wn-primary-btn" id="btn-release-notes-ack">Next</button>
+      </div>
     </div>
   </div>
 </div>
@@ -13643,7 +13639,7 @@
     <!-- Supabase client CDN, QR generator CDN, unified icons, adaptive notifications, backend config, Google Drive helper, Supabase modules, Tuition Invoice Engine, Exam PDF Exporter, CMA CBT Module, RPC shim, then client app -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-    <script src="js/icons.js?v=4b637391"></script>
+    <script src="js/icons.js?v=8e835e64"></script>
     <script src="js/pb_notifications.js?v=beba1602"></script>
     <script src="js/config.js?v=c6ccc00f"></script>
     <script src="js/drive-storage.js?v=29fc3596"></script>
@@ -13651,8 +13647,8 @@
     <script src="js/supabase-exams.js?v=019d6d1d"></script>
     <script src="js/tuition-invoice.js?v=1e38732a"></script>
     <script src="js/exam-pdf-export.js?v=5692dce7"></script>
-    <script src="js/cma-exam-module.js?v=64677bf4"></script>
+    <script src="js/cma-exam-module.js?v=46656eef"></script>
     <script src="js/api.js?v=9cd97d85"></script>
-    <script src="js/app.js?v=1eb1a064"></script>
+    <script src="js/app.js?v=ba66eecf"></script>
   </body>
 </html>

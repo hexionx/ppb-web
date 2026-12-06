@@ -502,8 +502,8 @@
         '</div>' +
         '<div class="cma-toolbar-right">' +
           '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-shake" id="cma-btn-clear-notes" aria-label="Clear Notes" title="Clear Notes" data-tip="Clear Notes">' + iconSvg('delete') + '</button>' +
-          '<button type="button" class="cma-tool-btn cma-mobile-omr-btn pb-anim-pop" id="cma-btn-mobile-omr" title="Open OMR Answer Sheet">' +
-            iconSvg('questions') + '<span id="cma-lbl-mobile-omr">OMR 0/0</span>' +
+          '<button type="button" class="cma-tool-btn cma-mobile-omr-btn pb-anim-pop pb-vbtn" id="cma-btn-mobile-omr" title="Open OMR Answer Sheet">' +
+            iconSvg('omr-sheet') + '<span id="cma-lbl-mobile-omr">OMR 0/0</span>' +
           '</button>' +
           '<button type="button" class="cma-tool-btn cma-submit-btn pb-anim-launch" id="cma-btn-submit" title="Submit">' +
             iconSvg('submit-exam') + '<span id="cma-lbl-submit">' + esc(tr('submitLabel')) + '</span>' +
@@ -524,6 +524,9 @@
           '<div class="hidden" id="cma-rules-container">' + getOfficialRulesHtml(st.lang) + '</div>' +
         '</div>' +
 
+        '<div class="cma-split-resizer pb-vbtn" id="cma-split-resizer" role="separator" aria-orientation="vertical" aria-label="Resize exam paper and OMR sheet" title="Drag to resize split panes">' +
+          iconSvg('split-grip') +
+        '</div>' +
         '<div class="cma-omr-backdrop" id="cma-omr-backdrop"></div>' +
         '<aside class="cma-right-omr" id="cma-right-omr" aria-label="' + esc(tr('omrAria')) + '">' +
           '<div class="cma-omr-header">' +
@@ -553,8 +556,8 @@
 
       // Persistent Mobile/Tablet Bottom Action Bar (<=1023px): ALWAYS visible, never clipped off-screen
       '<div class="cma-mobile-bottom-bar" id="cma-mobile-bottom-bar" role="region" aria-label="' + esc(tr('omrAria')) + '">' +
-        '<button type="button" class="cma-bottom-omr-btn" id="cma-btn-bottom-omr">' +
-          iconSvg('questions') + '<span id="cma-lbl-bottom-omr">' + esc(tr('mobileBarOmrFmt', { a: 0, t: 0 })) + '</span>' +
+        '<button type="button" class="cma-bottom-omr-btn pb-vbtn" id="cma-btn-bottom-omr">' +
+          iconSvg('omr-sheet') + '<span id="cma-lbl-bottom-omr">' + esc(tr('mobileBarOmrFmt', { a: 0, t: 0 })) + '</span>' +
         '</button>' +
         '<button type="button" class="cma-bottom-submit-btn" id="cma-btn-bottom-submit">' +
           iconSvg('submit-exam') + '<span id="cma-lbl-bottom-submit">' + esc(tr('submitLabel')) + '</span>' +
@@ -1953,6 +1956,31 @@
       });
     }
 
+    // Desktop Split-Screen Resizer Handle (drag to widen/narrow OMR pane between 240px and 440px)
+    var splitResizer = document.getElementById('cma-split-resizer');
+    if (splitResizer && omrAside) {
+      splitResizer.addEventListener('pointerdown', function (ev) {
+        if (window.innerWidth < 1024) return;
+        ev.preventDefault();
+        var startX = ev.clientX;
+        var startW = omrAside.getBoundingClientRect().width || 278;
+        splitResizer.classList.add('is-dragging');
+        var onMove = function (mv) {
+          var nextW = Math.max(240, Math.min(440, Math.round(startW - (mv.clientX - startX))));
+          omrAside.style.width = nextW + 'px';
+        };
+        var onUp = function () {
+          splitResizer.classList.remove('is-dragging');
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      });
+    }
+
     // OMR Bubble Selection (Cannot unselect back to blank per CMA rule.pdf) & Double-Click Jump
     var rowsEl = document.getElementById('cma-omr-rows');
     rowsEl.addEventListener('click', function (e) {
@@ -2277,9 +2305,9 @@
         var bugBtn = document.createElement('button');
         bugBtn.type = 'button';
         bugBtn.id = 'cma-btn-admin-capture-bug';
-        bugBtn.className = 'cma-tool-btn pb-bugshot-trigger-btn pb-anim-pop';
+        bugBtn.className = 'cma-tool-btn pb-bugshot-trigger-btn pb-vbtn';
         bugBtn.title = 'Capture & Annotate Bug Screenshot (Admin Preview Only)';
-        bugBtn.innerHTML = iconSvg('admin-crop') + '<span>Capture Bug</span>';
+        bugBtn.innerHTML = iconSvg('bug-capture') + '<span>Capture Bug</span>';
         bugBtn.addEventListener('click', function () {
           if (global.PBAdminPreviewBugCapture && typeof global.PBAdminPreviewBugCapture.capture === 'function') {
             global.PBAdminPreviewBugCapture.capture({

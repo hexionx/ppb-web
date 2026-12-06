@@ -7195,10 +7195,15 @@
     }
 
     function buildMinimalistSvgHtml(iconName) {
+      if (typeof window !== 'undefined' && typeof window.pbIcon === 'function') {
+        var html = window.pbIcon(iconName, { sizeClass: 'pb-icon-sm', size: 16 });
+        if (html) return html;
+      }
       var svgInner = resolveUnifiedPbIconPaths(iconName);
       if (!svgInner) return '';
+      var vAnim = (typeof window !== 'undefined' && window.PB_ICON_V_ANIMS && window.PB_ICON_V_ANIMS[iconName]) || '';
       return (
-        '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+        '<svg class="pb-icon pb-icon-sm' + (vAnim ? ' ' + vAnim : '') + '" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
         svgInner +
         '</svg>'
       );
@@ -37630,8 +37635,8 @@ var qrcode = (function() {
         var stdBugBtn = document.createElement('button');
         stdBugBtn.type = 'button';
         stdBugBtn.id = 'btn-exam-ws-admin-capture-bug';
-        stdBugBtn.className = 'btn btn-outline btn-sm pb-bugshot-trigger-btn';
-        setBtnVectorIcon(stdBugBtn, 'admin-crop', 'Capture Bug', 'Capture & Annotate Bug Screenshot (Admin Preview Only)');
+        stdBugBtn.className = 'btn btn-outline btn-sm pb-bugshot-trigger-btn pb-vbtn';
+        setBtnVectorIcon(stdBugBtn, 'bug-capture', 'Capture Bug', 'Capture & Annotate Bug Screenshot (Admin Preview Only)');
         stdBugBtn.addEventListener('click', function () {
           if (window.PBAdminPreviewBugCapture && typeof window.PBAdminPreviewBugCapture.capture === 'function') {
             window.PBAdminPreviewBugCapture.capture({
@@ -46791,98 +46796,111 @@ var qrcode = (function() {
       var manifestMeta = null;
       var checkedUserVersionKey = '';
       var pendingModalVersion = '';
+      var activeRole = 'STUDENT';
+      var activeSlideIndex = 0;
+      var lastDirection = 'next';
       var bound = false;
 
-      var CHANGELOG_TEMPLATE = {
-        studentCards: [
+      function ic(name, sizePx) {
+        return typeof window.pbIcon === 'function' ? window.pbIcon(name, { size: sizePx || 18 }) : '';
+      }
+
+      var SLIDES_BY_ROLE = {
+        STUDENT: [
           {
-            icon: 'stat-questions',
-            tone: 'emerald',
-            badge: 'NEW',
-            title: 'Mobile & iPad Answer Sheet Bar',
-            summary: 'Smooth touch scrolling on phones and iPads with a compact bottom Answer Sheet bar and fairer touch proctoring.',
-            howTo: 'Tap **Answer Sheet** on the bottom bar anytime to bubble answers, then tap again to return to the exam paper.'
+            kind: 'overview',
+            heroType: 'student-overview',
+            title: "What's New",
+            subtitle: 'Smoother mobile exams, faster PDF navigation, and clearer score insights.',
+            rows: [
+              {
+                icon: 'omr-sheet',
+                tone: 'emerald',
+                title: 'Mobile & iPad Answer Sheet Bar',
+                desc: 'Tap the bottom bar anytime to bubble answers with smooth touch scrolling and fairer focus proctoring.'
+              },
+              {
+                icon: 'q0-set-code',
+                tone: 'teal',
+                title: 'Complex MCQ & Set Code (Q0)',
+                desc: 'Answer multi-statement 1 (Yes) / 2 (No) questions right on the exam paper and bubble Q0 (1 or 2).'
+              },
+              {
+                icon: 'class-benchmark',
+                tone: 'amber',
+                title: 'Best Score & Class Benchmarks',
+                desc: 'Review your Best Score alongside anonymized Class Max, Min, and Avg with one-click PDF downloads.'
+              }
+            ]
           },
           {
-            icon: 'mode-cma',
-            tone: 'teal',
-            badge: 'NEW',
-            title: 'Complex MCQ & Set Code (Q0)',
-            summary: 'Answer multi-statement Yes/No items directly on the exam paper and bubble your booklet Set Code (1 or 2).',
-            howTo: 'Select **1 (Yes) / 2 (No)** on each sub-statement and verify **Q0** at the top of the OMR sheet before submitting.'
+            kind: 'spotlight',
+            heroType: 'student-exam',
+            eyebrow: 'EXAM EXPERIENCE',
+            eyebrowTone: 'emerald',
+            title: 'Built for Phones, iPads & Split-Screen CBT',
+            desc: 'The compact bottom OMR bar stays within thumb reach on phones and tablets, while Complex MCQ sub-statements and Question 0 Set Code (1 / 2) render cleanly inside the exam workspace.',
+            howToIcon: 'omr-sheet',
+            howTo: 'Tap **Answer Sheet** on the bottom bar anytime to bubble answers, and verify **Q0** at the top of the OMR sheet before submitting.'
           },
           {
-            icon: 'open-exam-paper',
-            tone: 'sky',
-            badge: 'IMPROVED',
-            title: 'PDF Exam Annotations & Quick Jump',
-            summary: 'Write or highlight directly on PDF exam booklets with instant navigation from the OMR answer sheet.',
-            howTo: 'Pick **Pen** or **Highlight** on the toolbar to annotate, or **double-click** any item number in the OMR sheet to jump straight to that question.'
-          },
-          {
-            icon: 'view-past-result',
-            tone: 'amber',
-            badge: 'NEW',
-            title: 'Best Score & Class Benchmarks',
-            summary: 'Compare your best exam score against your class **Max, Min, and Avg** with one-click official PDF downloads.',
-            howTo: 'Open any published exam result to inspect your **Best Score**, **Class Max / Min / Avg**, and download the PDF when released.'
+            kind: 'spotlight',
+            heroType: 'student-pdf-scores',
+            eyebrow: 'PDF & SCORES',
+            eyebrowTone: 'sky',
+            title: 'Annotate PDF Booklets & Track Class Benchmarks',
+            desc: 'Write or highlight directly over PDF exam booklets, jump straight to any question from the OMR sheet, and compare your Best Score against Class Max, Min, and Avg once results are released.',
+            howToIcon: 'pdf-annotate',
+            howTo: 'Pick **Pen** or **Highlight** on the toolbar to annotate, or **double-click** any item number in the OMR sheet to jump directly to that page.'
           }
         ],
-        adminCards: [
+        ADMIN: [
           {
-            icon: 'view-past-result',
-            tone: 'emerald',
-            badge: 'NEW',
-            title: 'Per-Exam Leaderboard & Class Stats',
-            summary: 'Instant per-exam summary showing **Rank 1, 2, 3**, duration, scores, and Class Max / Min / Avg at a glance.',
-            howTo: 'Select any exam in **Exam Results** to inspect ranked student performance and class benchmarks immediately.'
+            kind: 'overview',
+            heroType: 'admin-overview',
+            title: "What's New",
+            subtitle: 'Cleaner exam rankings, tighter student exam controls, and faster studio tools.',
+            rows: [
+              {
+                icon: 'leaderboard',
+                tone: 'emerald',
+                title: 'Per-Exam Leaderboard & Class Stats',
+                desc: 'Inspect Rank 1, 2, 3, duration, and Class Max / Min / Avg immediately when selecting an exam.'
+              },
+              {
+                icon: 'mode-lockdown',
+                tone: 'teal',
+                title: 'Mode Lockdown, Q0 & PDF Booklets',
+                desc: 'Lock Standard vs. CMA mode, enable Q0 Set Code (1/2), and upload PDF booklets with Quick OMR keys.'
+              },
+              {
+                icon: 'bug-capture',
+                tone: 'rose',
+                title: 'Preview Bug Capture & Real File Cleanup',
+                desc: 'Annotate live Preview screenshots with build diagnostics and safely clean unreferenced Drive files (>24h).'
+              }
+            ]
           },
           {
-            icon: 'security',
-            tone: 'amber',
-            badge: 'NEW',
-            title: 'Flexible Score Exclusion Rules',
-            summary: 'Keep test runs out of class averages and top scores across single attempts, one exam, or all exams.',
-            howTo: 'Use the row **Actions** menu or **Manage Exclusions** to exclude an attempt, exam, or test account globally.'
+            kind: 'spotlight',
+            heroType: 'admin-results',
+            eyebrow: 'RESULTS & ANALYTICS',
+            eyebrowTone: 'emerald',
+            title: 'Admin Leaderboard & Flexible Score Exclusions',
+            desc: 'Rank 1, 2, 3 remains strictly Admin-only while students see only their Best Score and Class Max / Min / Avg. Exclude single test attempts, one exam, or a test account globally without deleting records.',
+            howToIcon: 'score-exclude',
+            howTo: 'Select any exam in **Exam Results** to view rankings, or open **Manage Exclusions** to exclude test runs from class statistics.'
           },
           {
-            icon: 'mode-cma',
-            tone: 'teal',
-            badge: 'NEW',
-            title: 'Mode Lockdown & Q0 Set Code',
-            summary: 'Control whether students take Standard, CMA, or choose freely, and lock student PDF download presets.',
-            howTo: 'Configure **Allowed Student Mode**, **Enable Q0 (1/2)**, and PDF presets directly inside **Exam Builder**.'
-          },
-          {
-            icon: 'open-exam-paper',
-            tone: 'sky',
-            badge: 'IMPROVED',
-            title: 'Direct PDF Booklet & Quick OMR Key',
-            summary: 'Fast direct-blob PDF booklet uploads with clean full-page rendering and double-click OMR question jump.',
-            howTo: 'Switch Content Source to **PDF Booklet**, upload your `.pdf`, and bubble the **Quick OMR Answer-Key Grid** without re-typing.'
-          },
-          {
-            icon: 'preview',
-            tone: 'emerald',
-            badge: 'NEW',
-            title: 'Admin Preview Bug Capture',
-            summary: 'Screenshot and annotate UI issues directly inside Admin Preview with auto-attached build diagnostics.',
-            howTo: 'Click **Capture Bug** in the Admin Preview toolbar, mark the issue with arrows or text notes, and click **Copy Image**.'
-          },
-          {
-            icon: 'scan-files',
-            tone: 'sky',
-            badge: 'IMPROVED',
-            title: 'Real Unused File Cleanup',
-            summary: 'Accurately scans all portal tables for unreferenced files older than 24 hours before touching Google Drive.',
-            howTo: 'Click **Scan Unused Files (Preview)** to inspect orphan files first, then **Remove Unused Files** to safely move them to Trash.'
+            kind: 'spotlight',
+            heroType: 'admin-tools',
+            eyebrow: 'EXAM BUILDER & TOOLS',
+            eyebrowTone: 'sky',
+            title: 'PDF Booklets, Bug Capture & Unused File Cleanup',
+            desc: 'Upload PDF booklets directly with a Quick OMR Answer-Key Grid, capture annotated screenshots inside Admin Preview, and scan all 12 portal tables before moving eligible >24h orphan files to Trash.',
+            howToIcon: 'orphan-cleanup',
+            howTo: 'Use **Capture Bug** in Admin Preview to mark UI issues, or run **Scan Unused Files (Preview)** before cleaning Drive storage.'
           }
-        ],
-        adminNotes: [
-          'Student ranking (Rank 1, 2, 3) is strictly Admin-only; students see only their own Best Score alongside anonymized Class Max, Min, and Avg.',
-          'Score exclusions are non-destructive and reversible; excluding a test account immediately updates Admin Leaderboard rankings and published Class Stats.',
-          'Timed formal exams lock navigation and exit controls until submission, and exceeding 3 off-screen switches automatically submits the attempt.',
-          'Unused file cleanup always skips files uploaded within the last 24 hours and moves eligible orphans to Google Drive Trash rather than permanently deleting them.'
         ]
       };
 
@@ -46916,100 +46934,244 @@ var qrcode = (function() {
         }
       }
 
-      function buildFeatureCardGrid(cards) {
-        var grid = document.createElement('div');
-        grid.className = 'pb-release-cards-grid';
-        for (var i = 0; i < cards.length; i++) {
-          var item = cards[i];
-          var card = document.createElement('article');
-          card.className = 'pb-release-feature-card';
-
-          var head = document.createElement('div');
-          head.className = 'pb-release-card-head';
-
-          var iconBox = document.createElement('span');
-          iconBox.className = 'pb-release-card-icon is-' + (item.tone || 'emerald');
-          iconBox.setAttribute('aria-hidden', 'true');
-          if (typeof window.pbIcon === 'function') {
-            iconBox.innerHTML = window.pbIcon(item.icon || 'whats-new', { size: 18 });
-          }
-          head.appendChild(iconBox);
-
-          var titleWrap = document.createElement('div');
-          titleWrap.className = 'pb-release-card-title-wrap';
-          var titleEl = document.createElement('h3');
-          titleEl.className = 'pb-release-card-title';
-          titleEl.textContent = item.title || '';
-          titleWrap.appendChild(titleEl);
-
-          if (item.badge) {
-            var pill = document.createElement('span');
-            pill.className = 'pb-release-pill ' + (String(item.badge).toUpperCase() === 'IMPROVED' ? 'is-improved' : 'is-new');
-            pill.textContent = item.badge;
-            titleWrap.appendChild(pill);
-          }
-          head.appendChild(titleWrap);
-          card.appendChild(head);
-
-          var summaryEl = document.createElement('p');
-          summaryEl.className = 'pb-release-card-summary';
-          appendRichInlineText(summaryEl, item.summary || '');
-          card.appendChild(summaryEl);
-
-          if (item.howTo) {
-            var howToEl = document.createElement('div');
-            howToEl.className = 'pb-release-howto';
-            var lead = document.createElement('strong');
-            lead.className = 'pb-release-howto-lead';
-            lead.textContent = 'How to use:';
-            howToEl.appendChild(lead);
-            appendRichInlineText(howToEl, item.howTo);
-            card.appendChild(howToEl);
-          }
-
-          grid.appendChild(card);
+      function buildHeroIllustrationHtml(heroType) {
+        if (heroType === 'student-overview') {
+          return (
+            '<div class="pb-wn-illus-cluster">' +
+              '<span class="pb-wn-glass-tile is-teal">' + ic('omr-sheet', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-main">' +
+                '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
+              '</span>' +
+              '<span class="pb-wn-glass-tile is-sky">' + ic('q0-set-code', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-amber">' + ic('class-benchmark', 24) + '</span>' +
+            '</div>'
+          );
         }
-        return grid;
+        if (heroType === 'student-exam') {
+          return (
+            '<div class="pb-wn-mock-stack">' +
+              '<div class="pb-wn-mock-row">' +
+                '<span class="pb-wn-chip is-teal">' + ic('q0-set-code', 15) + '<span>Q0: 1 / 2</span></span>' +
+                '<span class="pb-wn-chip">' + ic('mode-cma', 15) + '<span>1 (Yes) &bull; 2 (No)</span></span>' +
+              '</div>' +
+              '<div class="pb-wn-mock-bar">' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('omr-sheet', 15) + '<span>Answer Sheet (12/40)</span></span>' +
+                '<span class="pb-wn-chip">' + ic('submit-exam', 15) + '<span>Submit</span></span>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+        if (heroType === 'student-pdf-scores') {
+          return (
+            '<div class="pb-wn-mock-stack">' +
+              '<div class="pb-wn-stat-strip">' +
+                '<span class="pb-wn-squircle is-amber" style="width:32px;height:32px;border-radius:9px;">' + ic('class-benchmark', 17) + '</span>' +
+                '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Best</span><span class="pb-wn-stat-val is-best">92%</span></div>' +
+                '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Max</span><span class="pb-wn-stat-val">96%</span></div>' +
+                '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Avg</span><span class="pb-wn-stat-val">78%</span></div>' +
+                '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Min</span><span class="pb-wn-stat-val">54%</span></div>' +
+              '</div>' +
+              '<div class="pb-wn-mock-row">' +
+                '<span class="pb-wn-chip is-sky">' + ic('pdf-annotate', 15) + '<span>Double-click OMR to jump</span></span>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+        if (heroType === 'admin-overview') {
+          return (
+            '<div class="pb-wn-illus-cluster">' +
+              '<span class="pb-wn-glass-tile">' + ic('leaderboard', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-main is-teal">' + ic('mode-lockdown', 28) + '</span>' +
+              '<span class="pb-wn-glass-tile is-rose">' + ic('bug-capture', 24) + '</span>' +
+            '</div>'
+          );
+        }
+        if (heroType === 'admin-results') {
+          return (
+            '<div class="pb-wn-mock-stack">' +
+              '<div class="pb-wn-stat-strip">' +
+                '<span class="pb-wn-squircle is-emerald" style="width:32px;height:32px;border-radius:9px;">' + ic('leaderboard', 17) + '</span>' +
+                '<span class="pb-wn-rank-badge r1">1</span>' +
+                '<span class="pb-wn-rank-badge r2">2</span>' +
+                '<span class="pb-wn-rank-badge r3">3</span>' +
+                '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Max</span><span class="pb-wn-stat-val is-best">98%</span></div>' +
+                '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Avg</span><span class="pb-wn-stat-val">81%</span></div>' +
+              '</div>' +
+              '<div class="pb-wn-mock-row">' +
+                '<span class="pb-wn-chip is-amber">' + ic('score-exclude', 15) + '<span>Exclude Test Account</span></span>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+        return (
+          '<div class="pb-wn-mock-stack">' +
+            '<div class="pb-wn-mock-row">' +
+              '<span class="pb-wn-chip is-sky">' + ic('pdf-annotate', 15) + '<span>PDF Booklet + Quick OMR</span></span>' +
+              '<span class="pb-wn-chip is-teal">' + ic('q0-set-code', 15) + '<span>Q0 (1/2)</span></span>' +
+            '</div>' +
+            '<div class="pb-wn-mock-row">' +
+              '<span class="pb-wn-chip is-rose">' + ic('bug-capture', 15) + '<span>Capture Bug</span></span>' +
+              '<span class="pb-wn-chip">' + ic('orphan-cleanup', 15) + '<span>Clean &gt;24h Orphans</span></span>' +
+            '</div>' +
+          '</div>'
+        );
       }
 
-      function buildAdminNotesDetails(notes) {
-        var details = document.createElement('details');
-        details.className = 'pb-release-admin-details';
-        var summary = document.createElement('summary');
-        summary.textContent = 'Admin Notes & Operational Details';
-        details.appendChild(summary);
+      function getSlidesForActiveRole() {
+        return activeRole === 'ADMIN' ? SLIDES_BY_ROLE.ADMIN : SLIDES_BY_ROLE.STUDENT;
+      }
 
-        var ul = document.createElement('ul');
-        ul.className = 'pb-release-admin-notes-list';
-        for (var i = 0; i < notes.length; i++) {
-          var li = document.createElement('li');
-          li.textContent = notes[i];
-          ul.appendChild(li);
+      function renderActiveSlide(opt_skipAnim) {
+        var slides = getSlidesForActiveRole();
+        if (activeSlideIndex < 0) activeSlideIndex = 0;
+        if (activeSlideIndex >= slides.length) activeSlideIndex = slides.length - 1;
+        var slide = slides[activeSlideIndex];
+
+        var heroStage = document.getElementById('release-notes-hero-stage');
+        if (heroStage) {
+          heroStage.innerHTML = buildHeroIllustrationHtml(slide.heroType);
         }
-        details.appendChild(ul);
-        return details;
+
+        var body = document.getElementById('release-notes-modal-body');
+        if (body) {
+          while (body.firstChild) body.removeChild(body.firstChild);
+          var wrap = document.createElement('div');
+          wrap.className = 'pb-wn-slide-content' + (opt_skipAnim ? '' : (lastDirection === 'prev' ? ' is-enter-prev' : ' is-enter-next'));
+
+          if (slide.kind === 'overview') {
+            var h2 = document.createElement('h2');
+            h2.id = 'release-notes-modal-title';
+            h2.className = 'pb-wn-title';
+            h2.textContent = slide.title;
+            wrap.appendChild(h2);
+
+            if (slide.subtitle) {
+              var sub = document.createElement('p');
+              sub.className = 'pb-wn-subtitle';
+              sub.textContent = slide.subtitle;
+              wrap.appendChild(sub);
+            }
+
+            var rowsWrap = document.createElement('div');
+            rowsWrap.className = 'pb-wn-rows';
+            for (var r = 0; r < slide.rows.length; r++) {
+              var rowData = slide.rows[r];
+              var row = document.createElement('div');
+              row.className = 'pb-wn-row pb-vbtn';
+
+              var sq = document.createElement('span');
+              sq.className = 'pb-wn-squircle is-' + (rowData.tone || 'emerald');
+              sq.setAttribute('aria-hidden', 'true');
+              sq.innerHTML = ic(rowData.icon, 19);
+              row.appendChild(sq);
+
+              var copy = document.createElement('div');
+              copy.className = 'pb-wn-row-copy';
+              var rt = document.createElement('h3');
+              rt.className = 'pb-wn-row-title';
+              rt.textContent = rowData.title;
+              var rd = document.createElement('p');
+              rd.className = 'pb-wn-row-desc';
+              rd.textContent = rowData.desc;
+              copy.appendChild(rt);
+              copy.appendChild(rd);
+              row.appendChild(copy);
+              rowsWrap.appendChild(row);
+            }
+            wrap.appendChild(rowsWrap);
+          } else {
+            if (slide.eyebrow) {
+              var eb = document.createElement('span');
+              eb.className = 'pb-wn-eyebrow' + (slide.eyebrowTone && slide.eyebrowTone !== 'emerald' ? ' is-' + slide.eyebrowTone : '');
+              eb.textContent = slide.eyebrow;
+              wrap.appendChild(eb);
+            }
+            var sh2 = document.createElement('h2');
+            sh2.id = 'release-notes-modal-title';
+            sh2.className = 'pb-wn-spot-title';
+            sh2.textContent = slide.title;
+            wrap.appendChild(sh2);
+
+            var sp = document.createElement('p');
+            sp.className = 'pb-wn-spot-desc';
+            sp.textContent = slide.desc;
+            wrap.appendChild(sp);
+
+            if (slide.howTo) {
+              var ht = document.createElement('p');
+              ht.className = 'pb-wn-howto-inline pb-vbtn';
+              var icoSpan = document.createElement('span');
+              icoSpan.setAttribute('aria-hidden', 'true');
+              icoSpan.style.display = 'inline-flex';
+              icoSpan.innerHTML = ic(slide.howToIcon || 'whats-new', 16);
+              ht.appendChild(icoSpan);
+
+              var txtSpan = document.createElement('span');
+              var lead = document.createElement('strong');
+              lead.textContent = 'How to use: ';
+              txtSpan.appendChild(lead);
+              appendRichInlineText(txtSpan, slide.howTo);
+              ht.appendChild(txtSpan);
+              wrap.appendChild(ht);
+            }
+          }
+
+          body.appendChild(wrap);
+          body.scrollTop = 0;
+        }
+
+        // Update pagination dots
+        var dotsWrap = document.getElementById('release-notes-dots');
+        if (dotsWrap) {
+          while (dotsWrap.firstChild) dotsWrap.removeChild(dotsWrap.firstChild);
+          for (var d = 0; d < slides.length; d++) {
+            (function (idx) {
+              var dot = document.createElement('button');
+              dot.type = 'button';
+              dot.className = 'pb-wn-dot' + (idx === activeSlideIndex ? ' is-active' : '');
+              dot.setAttribute('role', 'tab');
+              dot.setAttribute('aria-selected', idx === activeSlideIndex ? 'true' : 'false');
+              dot.setAttribute('aria-label', 'Go to slide ' + (idx + 1) + ' of ' + slides.length);
+              dot.addEventListener('click', function () {
+                if (idx === activeSlideIndex) return;
+                lastDirection = idx > activeSlideIndex ? 'next' : 'prev';
+                activeSlideIndex = idx;
+                renderActiveSlide(false);
+              });
+              dotsWrap.appendChild(dot);
+            })(d);
+          }
+        }
+
+        var isFirst = activeSlideIndex === 0;
+        var isLast = activeSlideIndex === slides.length - 1;
+        var skipBtn = document.getElementById('btn-release-notes-skip');
+        var backBtn = document.getElementById('btn-release-notes-back');
+        var ackBtn = document.getElementById('btn-release-notes-ack');
+        if (skipBtn) skipBtn.classList.toggle('hidden', isLast);
+        if (backBtn) backBtn.classList.toggle('hidden', isFirst);
+        if (ackBtn) ackBtn.textContent = isLast ? 'Got it' : 'Next';
       }
 
       function renderForRole(roleStr, versionStr) {
-        var isAdmin = String(roleStr || '').toUpperCase() === 'ADMIN';
-        setText('release-notes-version-badge', 'Build ' + versionStr);
-        setText('release-notes-role-badge', isAdmin ? 'Admin Update' : 'Student Update');
-        setText(
-          'release-notes-modal-title',
-          isAdmin ? "What's New — Admin Tools & Exam Controls" : "What's New in Pattanabhumi Biology"
-        );
-        var builtAt = manifestMeta && manifestMeta.builtAtUtc ? formatExplicitBangkokLabel('', manifestMeta.builtAtUtc) : '';
-        setText('release-notes-built-at', builtAt ? 'Published ' + builtAt : '');
+        activeRole = String(roleStr || '').toUpperCase() === 'ADMIN' ? 'ADMIN' : 'STUDENT';
+        activeSlideIndex = 0;
+        lastDirection = 'next';
+        setText('release-notes-version-badge', "What's New \u2022 Build " + versionStr);
+        renderActiveSlide(true);
+      }
 
-        var body = document.getElementById('release-notes-modal-body');
-        if (!body) return;
-        while (body.firstChild) body.removeChild(body.firstChild);
-        if (isAdmin) {
-          body.appendChild(buildFeatureCardGrid(CHANGELOG_TEMPLATE.adminCards));
-          body.appendChild(buildAdminNotesDetails(CHANGELOG_TEMPLATE.adminNotes));
-        } else {
-          body.appendChild(buildFeatureCardGrid(CHANGELOG_TEMPLATE.studentCards));
+      function stepSlide(delta) {
+        var slides = getSlidesForActiveRole();
+        var nextIdx = activeSlideIndex + delta;
+        if (nextIdx < 0) return;
+        if (nextIdx >= slides.length) {
+          dismissModal();
+          return;
         }
+        lastDirection = delta >= 0 ? 'next' : 'prev';
+        activeSlideIndex = nextIdx;
+        renderActiveSlide(false);
       }
 
       function readLocalSeen(userId) {
@@ -47088,15 +47250,28 @@ var qrcode = (function() {
         if (bound) return;
         bound = true;
         var ackBtn = document.getElementById('btn-release-notes-ack');
-        var closeBtn = document.getElementById('btn-release-notes-close');
+        var backBtn = document.getElementById('btn-release-notes-back');
+        var skipBtn = document.getElementById('btn-release-notes-skip');
         var backdrop = document.getElementById('modal-release-notes');
-        if (ackBtn) ackBtn.addEventListener('click', dismissModal);
-        if (closeBtn) closeBtn.addEventListener('click', dismissModal);
+        if (ackBtn) ackBtn.addEventListener('click', function () { stepSlide(1); });
+        if (backBtn) backBtn.addEventListener('click', function () { stepSlide(-1); });
+        if (skipBtn) skipBtn.addEventListener('click', dismissModal);
         if (backdrop) {
           backdrop.addEventListener('click', function (evt) {
             if (evt.target === backdrop) dismissModal();
           });
         }
+        document.addEventListener('keydown', function (evt) {
+          var modalEl = document.getElementById('modal-release-notes');
+          if (!modalEl || modalEl.classList.contains('hidden')) return;
+          if (evt.key === 'ArrowRight') {
+            evt.preventDefault();
+            stepSlide(1);
+          } else if (evt.key === 'ArrowLeft') {
+            evt.preventDefault();
+            stepSlide(-1);
+          }
+        });
         ['btn-admin-open-release-notes', 'btn-profile-open-release-notes', 'btn-footer-release-notes'].forEach(function (btnId) {
           var b = document.getElementById(btnId);
           if (b) {
@@ -48277,7 +48452,7 @@ var qrcode = (function() {
         'btn-admin-cms-save-draft': { busy: 'Saving...', done: 'Saved!', icon: 'save-draft' },
         'btn-forms-save-draft': { busy: 'Saving...', done: 'Saved!', icon: 'save-draft' },
         'btn-exam-editor-save-draft': { busy: 'Saving...', done: 'Saved!', icon: 'save-draft' },
-        'btn-admin-orphan-dry-run': { busy: 'Scanning...', done: 'Scan Complete!', icon: 'scan-files' },
+        'btn-admin-orphan-dry-run': { busy: 'Scanning...', done: 'Scan Complete!', icon: 'orphan-cleanup' },
         'btn-pdf-export-print': { busy: 'Exporting...', done: 'PDF Ready!', icon: 'export-pdf' }
       };
 
@@ -48333,8 +48508,17 @@ var qrcode = (function() {
         'btn-save-admin-settings': { icon: 'save-settings', pos: 'left' },
         'btn-admin-cms-save-draft': { icon: 'save-draft', pos: 'left' },
         'btn-admin-cms-reset-default': { icon: 'reset-default', pos: 'left' },
-        'btn-admin-orphan-dry-run': { icon: 'scan-files', pos: 'left' },
+        'btn-admin-orphan-dry-run': { icon: 'orphan-cleanup', pos: 'left' },
         'btn-admin-orphan-execute': { icon: 'remove-files', pos: 'left' },
+        'btn-admin-manage-exclusions': { icon: 'score-exclude', pos: 'left' },
+        'btn-payment-upload-receipt': { icon: 'drag-drop-upload', pos: 'left' },
+        'btn-assessment-editor-upload-pdf': { icon: 'drag-drop-upload', pos: 'left' },
+        'btn-forms-upload-exam-paper-pdf': { icon: 'drag-drop-upload', pos: 'left' },
+        'btn-exam-editor-upload-paper-pdf': { icon: 'drag-drop-upload', pos: 'left' },
+        'btn-course-editor-load-current-crop': { icon: 'crop-frame', pos: 'left' },
+        'btn-admin-billing-tab-queue': { icon: 'slip-verify', pos: 'left' },
+        'btn-exam-result-retake': { icon: 'retake', pos: 'left' },
+        'btn-exam-result-close': { icon: 'back-arrow', pos: 'left' },
         'btn-admin-config-prompt-dismiss': { icon: 'remind-later', pos: 'left' },
         'btn-admin-security-alerts-mark-all': { icon: 'mark-all-read', pos: 'left' },
         'btn-admin-security-alerts-view-all': { icon: 'remind-later', pos: 'left' },
@@ -48419,6 +48603,7 @@ var qrcode = (function() {
         }
         btn.setAttribute('data-pb-icon', spec.icon);
         btn.setAttribute('data-pb-decorated', sig);
+        btn.classList.add('pb-vbtn');
         if (PB_ICON_ANIM_BY_KEY[spec.icon]) {
           btn.setAttribute('data-pb-anim', PB_ICON_ANIM_BY_KEY[spec.icon]);
         }
@@ -48426,9 +48611,10 @@ var qrcode = (function() {
           btn.classList.add(window.PB_ICON_ANIMS[spec.icon]);
         }
 
+        var vAnimCls = (typeof window !== 'undefined' && window.PB_ICON_V_ANIMS && window.PB_ICON_V_ANIMS[spec.icon]) || '';
         var existingSvg = btn.querySelector(':scope > svg.pb-icon, :scope > svg');
         if (existingSvg) {
-          existingSvg.setAttribute('class', 'pb-icon pb-icon-sm');
+          existingSvg.setAttribute('class', 'pb-icon pb-icon-sm' + (vAnimCls ? ' ' + vAnimCls : ''));
           existingSvg.setAttribute('width', '16');
           existingSvg.setAttribute('height', '16');
           existingSvg.setAttribute('viewBox', '0 0 24 24');
@@ -48486,7 +48672,8 @@ var qrcode = (function() {
             if (!b || b.classList.contains('pb-icon-only-btn') || b.classList.contains('modal-close-btn') || b.classList.contains('pb-word-fmt-btn') || b.classList.contains('pb-mcal-seg-btn') || b.classList.contains('pb-mcal-filter-pill') || b.classList.contains('section-selector-card')) {
               continue;
             }
-            var spec = (b.id && EXACT_ID_ICON_MAP[b.id]) || resolveIconSpecByLabel(b.textContent, b);
+            var explicitIcon = b.getAttribute('data-pb-icon');
+            var spec = (b.id && EXACT_ID_ICON_MAP[b.id]) || (explicitIcon ? { icon: explicitIcon, pos: 'left' } : null) || resolveIconSpecByLabel(b.textContent, b);
             if (spec) {
               applyIconToButton(b, spec);
             }

@@ -885,6 +885,37 @@
   font-size: 0.92rem;
 }
 
+.cma-split-resizer {
+  width: 14px;
+  flex-shrink: 0;
+  background: #f1f5f9;
+  border-left: 1px solid #cbd5e1;
+  border-right: 1px solid #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  color: #64748b;
+  user-select: none;
+  touch-action: none;
+  z-index: 26;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.cma-split-resizer:hover,
+.cma-split-resizer.is-dragging {
+  background: #e2e8f0;
+  color: #0f766e;
+}
+.cma-split-resizer .pb-icon {
+  width: 12px;
+  height: 12px;
+}
+@media (max-width: 1023px) {
+  .cma-split-resizer {
+    display: none;
+  }
+}
+
 /* Right Pane (~274px): Official CMA OMR Answer Sheet (กระดาษคำตอบ) */
 .cma-right-omr {
   width: 278px;

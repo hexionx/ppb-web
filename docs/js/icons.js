@@ -1,4 +1,4 @@
-/* Pattanabhumi Biology (ppb-web) — Unified 1.85px Vector Icon Registry (102 Unique Icons) */
+/* Pattanabhumi Biology (ppb-web) — Unified 1.85px Vector Icon Registry (122 Unique Icons) */
 window.PB_ICONS = {
   "home": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>",
   "about-us": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>",
@@ -101,7 +101,27 @@ window.PB_ICONS = {
   "alert-offline": "<path d=\"M12 20h.01\"/><path d=\"M8.5 16.429a5 5 0 0 1 7 0\"/><path d=\"M5 12.859a10 10 0 0 1 5.17-2.69\"/><path d=\"M19 12.859a10 10 0 0 0-2.007-1.523\"/><path d=\"M2 8.82a15 15 0 0 1 4.177-2.643\"/><path d=\"M22 8.82a15 15 0 0 0-11.288-3.764\"/><path d=\"m2 2 20 20\"/>",
   "alert-storage": "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\"/><path d=\"M3 5V19A9 3 0 0 0 21 19V5\"/><path d=\"M3 12A9 3 0 0 0 21 12\"/>",
   "announcements": "<path d=\"m3 11 18-5v12L3 14v-3z\"/><path d=\"M11.6 16.8a3 3 0 1 1-5.8-1.6\"/>",
-  "email-prefs": "<path d=\"M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8\"/><path d=\"m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7\"/><path d=\"m16 19 2 2 4-4\"/>"
+  "email-prefs": "<path d=\"M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8\"/><path d=\"m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7\"/><path d=\"m16 19 2 2 4-4\"/>",
+  "back-arrow": "<path class=\"pb-left\" d=\"m12 19-7-7 7-7\"/><path class=\"pb-left\" d=\"M19 12H5\"/>",
+  "retake": "<path class=\"pb-rot\" d=\"M3 12a9 9 0 1 0 3-6.7L3 8\"/><path class=\"pb-rot\" d=\"M3 3v5h5\"/>",
+  "drag-drop-upload": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"3\" stroke-dasharray=\"3.5 2.5\"/><path class=\"pb-up\" d=\"M12 15V9m-3 3 3-3 3 3\"/>",
+  "drag-reposition": "<path class=\"pb-move\" d=\"M12 3v18M3 12h18\"/><path class=\"pb-move\" d=\"m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3\"/>",
+  "drag-handle": "<circle cx=\"9\" cy=\"6\" r=\"1.15\" fill=\"currentColor\"/><circle cx=\"15\" cy=\"6\" r=\"1.15\" fill=\"currentColor\"/><circle cx=\"9\" cy=\"12\" r=\"1.15\" fill=\"currentColor\"/><circle cx=\"15\" cy=\"12\" r=\"1.15\" fill=\"currentColor\"/><circle cx=\"9\" cy=\"18\" r=\"1.15\" fill=\"currentColor\"/><circle cx=\"15\" cy=\"18\" r=\"1.15\" fill=\"currentColor\"/>",
+  "split-grip": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2.5\"/><path d=\"M12 4v16\"/><path class=\"pb-sl\" d=\"m9 10-2 2 2 2\"/><path class=\"pb-sr\" d=\"m15 10 2 2-2 2\"/>",
+  "omr-sheet": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2.5\"/><circle class=\"pb-dot-1\" cx=\"9\" cy=\"8.5\" r=\"1.3\"/><path d=\"M13 8.5h3.5\"/><circle class=\"pb-dot-2\" cx=\"9\" cy=\"12.5\" r=\"1.3\" fill=\"currentColor\"/><path d=\"M13 12.5h3.5\"/><circle cx=\"9\" cy=\"16.5\" r=\"1.3\"/><path d=\"M13 16.5h3.5\"/>",
+  "q0-set-code": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><path d=\"M8 9.5h2v5\"/><path d=\"M8 14.5h2\"/><path class=\"pb-slash\" d=\"m12.5 14.5 2-5\"/><circle cx=\"16.5\" cy=\"12\" r=\"1.8\"/>",
+  "pdf-annotate": "<path d=\"M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h7\"/><path d=\"M14 2.5V7h4.5\"/><path class=\"pb-pen\" d=\"M18.2 12.8a1.8 1.8 0 0 1 2.5 2.5L15 21l-3.3.8.8-3.3 5.7-5.7Z\"/>",
+  "class-benchmark": "<path d=\"M3 20h18\"/><path class=\"pb-bar-1\" d=\"M7 20v-6\"/><path class=\"pb-bar-2\" d=\"M12 20V8\"/><path class=\"pb-bar-3\" d=\"M17 20v-9\"/><circle cx=\"12\" cy=\"5.5\" r=\"1.2\" fill=\"currentColor\"/>",
+  "leaderboard": "<path d=\"M8 21v-7h8v7\"/><path d=\"M3 21v-4h5v4\"/><path d=\"M16 21v-5h5v5\"/><path class=\"pb-crown\" d=\"m9 9 1.5-3.5L12 8l1.5-2.5L15 9H9Z\"/>",
+  "score-exclude": "<circle cx=\"10\" cy=\"8\" r=\"3.5\"/><path d=\"M3.5 20a6.5 6.5 0 0 1 10-5.4\"/><circle cx=\"17.5\" cy=\"17.5\" r=\"3.8\"/><path class=\"pb-slash\" d=\"m15 15 5 5\"/>",
+  "mode-lockdown": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 20h8M12 16v4\"/><rect x=\"9.5\" y=\"9\" width=\"5\" height=\"4\" rx=\"1\"/><path class=\"pb-shackle\" d=\"M10.5 9V7.8a1.5 1.5 0 0 1 3 0V9\"/>",
+  "bug-capture": "<path d=\"M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M4 17v2a1 1 0 0 0 1 1h2M17 20h2a1 1 0 0 0 1-1v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path class=\"pb-scan\" d=\"M7 12h10\"/>",
+  "orphan-cleanup": "<path d=\"M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5L14 2.5Z\"/><path d=\"M14 2.5v6h6\"/><path class=\"pb-spark\" d=\"m12 11.5.9 2.1L15 14.5l-2.1.9L12 17.5l-.9-2.1-2.1-.9 2.1-.9.9-2.1Z\"/>",
+  "slip-verify": "<path d=\"M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21V3Z\"/><path class=\"pb-chk\" d=\"m9 11.5 2 2 4-4\"/>",
+  "auto-save-cloud": "<path d=\"M6.5 19h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.6 9.5 3.8 3.8 0 0 0 6.5 19Z\"/><path class=\"pb-chk\" d=\"m9.5 14 1.8 1.8 3.5-3.6\"/>",
+  "eye-toggle": "<path d=\"M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z\"/><circle class=\"pb-pupil\" cx=\"12\" cy=\"12\" r=\"2.8\"/>",
+  "crop-frame": "<path d=\"M6 2v14a2 2 0 0 0 2 2h14\"/><path d=\"M18 22V8a2 2 0 0 0-2-2H2\"/>",
+  "keyboard-shortcut": "<rect x=\"2.5\" y=\"5\" width=\"19\" height=\"14\" rx=\"2.5\"/><path d=\"M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M8 14.5h8\"/>"
 };
 
 window.PB_ICON_ANIMS = {
@@ -206,7 +226,50 @@ window.PB_ICON_ANIMS = {
   "alert-offline": "pb-anim-shake",
   "alert-storage": "pb-anim-pop",
   "announcements": "pb-anim-bell",
-  "email-prefs": "pb-anim-pop"
+  "email-prefs": "pb-anim-pop",
+  "back-arrow": "pb-anim-slide-left",
+  "retake": "pb-anim-spin-ccw",
+  "drag-drop-upload": "pb-anim-float-up",
+  "drag-reposition": "pb-anim-pop",
+  "drag-handle": "pb-anim-pop",
+  "split-grip": "pb-anim-pop",
+  "omr-sheet": "pb-anim-pop",
+  "q0-set-code": "pb-anim-pop",
+  "pdf-annotate": "pb-anim-write",
+  "class-benchmark": "pb-anim-bounce",
+  "leaderboard": "pb-anim-float-up",
+  "score-exclude": "pb-anim-pop",
+  "mode-lockdown": "pb-anim-pop",
+  "bug-capture": "pb-anim-zoom",
+  "orphan-cleanup": "pb-anim-sparkle",
+  "slip-verify": "pb-anim-pop",
+  "auto-save-cloud": "pb-anim-pop",
+  "eye-toggle": "pb-anim-blink",
+  "crop-frame": "pb-anim-pop",
+  "keyboard-shortcut": "pb-anim-pop"
+};
+
+window.PB_ICON_V_ANIMS = {
+  "back-arrow": "pb-a-left",
+  "retake": "pb-a-spin",
+  "drag-drop-upload": "pb-a-up",
+  "drag-reposition": "pb-a-pop",
+  "drag-handle": "pb-a-pop",
+  "split-grip": "pb-a-split",
+  "omr-sheet": "pb-a-pop",
+  "q0-set-code": "pb-a-pop",
+  "pdf-annotate": "pb-a-pen",
+  "class-benchmark": "pb-a-bars",
+  "leaderboard": "pb-a-float",
+  "score-exclude": "pb-a-pop",
+  "mode-lockdown": "pb-a-lock",
+  "bug-capture": "pb-a-scan",
+  "orphan-cleanup": "pb-a-spark",
+  "slip-verify": "pb-a-check",
+  "auto-save-cloud": "pb-a-check",
+  "eye-toggle": "pb-a-eye",
+  "crop-frame": "pb-a-pop",
+  "keyboard-shortcut": "pb-a-pop"
 };
 
 window.PB_ICON_ALIASES = {
@@ -253,7 +316,8 @@ window.PB_ICON_ALIASES = {
   "cat-assigned": "inspect-grade",
   "stat-schedule": "calendar",
   "chevron-left": "prev-question",
-  "chevron-right": "next-question"
+  "chevron-right": "next-question",
+  "questions": "omr-sheet"
 };
 
 window.resolvePbIconPaths = function (name) {
@@ -269,7 +333,12 @@ window.pbIcon = function (name, opts) {
   var paths = window.resolvePbIconPaths(name);
   if (!paths) return '';
   var sizeClass = o.sizeClass || 'pb-icon-sm';
-  var extraCls = o.className ? (' ' + o.className) : '';
+  var vAnim = (window.PB_ICON_V_ANIMS && window.PB_ICON_V_ANIMS[name]) || '';
+  var rawExtra = String(o.className || '').trim();
+  if (vAnim && rawExtra.indexOf('pb-a-') === -1) {
+    rawExtra = rawExtra ? (rawExtra + ' ' + vAnim) : vAnim;
+  }
+  var extraCls = rawExtra ? (' ' + rawExtra) : '';
   var sizePx = o.size || (sizeClass === 'pb-icon-lg' ? 24 : (sizeClass === 'pb-icon-md' ? 20 : 16));
   var idAttr = o.id ? (' id="' + String(o.id).replace(/"/g, '&quot;') + '"') : '';
   return '<svg' + idAttr + ' class="pb-icon ' + sizeClass + extraCls + '" width="' + sizePx + '" height="' + sizePx + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths + '</svg>';
