@@ -1105,6 +1105,232 @@
     };
   }
 
+  async function fetchAllPaginatedTableRows(sb, tableName, selectCols, opt_eqCol, opt_eqVal) {
+    var pageSize = 1000;
+    var offset = 0;
+    var allRows = [];
+    for (var guard = 0; guard < 100; guard++) {
+      var q = sb.from(tableName).select(selectCols || '*').range(offset, offset + pageSize - 1);
+      if (opt_eqCol !== undefined && opt_eqVal !== undefined) {
+        q = q.eq(opt_eqCol, opt_eqVal);
+      }
+      var res = await q;
+      if (res && res.error) {
+        throw pbError(
+          'ERR_ORPHAN_SCAN_ABORTED',
+          'Aborted orphan file scan because reference query on "' + tableName + '" failed: ' + (res.error.message || 'Database error.')
+        );
+      }
+      var batch = Array.isArray(res && res.data) ? res.data : [];
+      for (var i = 0; i < batch.length; i++) allRows.push(batch[i]);
+      if (batch.length < pageSize) break;
+      offset += pageSize;
+    }
+    return allRows;
+  }
+
+  async function moveDriveFileToTrashSafe(driveFileId) {
+    if (!driveFileId) return { ok: true, skipped: true };
+    if (!global.PB_DRIVE || typeof global.PB_DRIVE.fetchDriveOAuthToken !== 'function') {
+      throw pbError('ERR_DRIVE_UNAVAILABLE', 'Google Drive OAuth helper is unavailable.');
+    }
+    var url = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(driveFileId) + '?supportsAllDrives=true';
+    var attemptTrash = async function (forceRefresh) {
+      var tok = await global.PB_DRIVE.fetchDriveOAuthToken(Boolean(forceRefresh));
+      return await fetch(url, {
+        method: 'PATCH',
+        headers: {
+          Authorization: 'Bearer ' + tok,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ trashed: true })
+      });
+    };
+    var resp = await attemptTrash(false);
+    if (resp.status === 401) {
+      resp = await attemptTrash(true);
+    }
+    if (resp.status === 404) {
+      return { ok: true, alreadyGone: true };
+    }
+    if (!resp.ok) {
+      var errTxt = '';
+      try { errTxt = await resp.text(); } catch (_eTxt) {}
+      throw pbError('ERR_DRIVE_TRASH_FAILED', 'Drive API returned HTTP ' + resp.status + (errTxt ? ': ' + errTxt.slice(0, 140) : ''));
+    }
+    return { ok: true };
+  }
+
+  async function handleAdminCleanupOrphanFiles(payload, sessionToken) {
+    var ses = await requireSession(sessionToken, ['ADMIN']);
+    var req = payload && typeof payload === 'object' ? payload : {};
+    var isDryRun = req.dryRun !== undefined
+      ? (req.dryRun !== false)
+      : (String(req.mode || 'DRY_RUN').toUpperCase() !== 'EXECUTE');
+    var minAgeMin = Math.max(60, Math.min(43200, Number(req.minAgeMinutes) || 1440));
+    var graceMs = minAgeMin * 60000;
+    var sb = getSupabase();
+
+    // 1. Fetch ALL ACTIVE file registry rows via paginated queries (never capped at 500)
+    var activeFiles = await fetchAllPaginatedTableRows(
+      sb,
+      'files',
+      'file_id,drive_file_id,original_filename,purpose,size_bytes,created_at_utc,status',
+      'status',
+      'ACTIVE'
+    );
+
+    // 2. Exhaustive reference scan across every table that can hold a fil_... reference.
+    // Safety Guard: ANY failed table query aborts immediately so referenced files are NEVER misclassified.
+    var refTables = [
+      'settings',
+      'billing_settings',
+      'courses',
+      'sections',
+      'cards',
+      'assessments',
+      'exam_sets',
+      'question_versions',
+      'question_options',
+      'shared_stimuli',
+      'payments',
+      'invoices'
+    ];
+    var tableResults = await Promise.all(
+      refTables.map(function (tbl) {
+        return fetchAllPaginatedTableRows(sb, tbl, '*');
+      })
+    );
+
+    var referencedFileIds = {};
+    var fileIdRe = /fil_[A-Za-z0-9_-]{4,64}/g;
+    for (var t = 0; t < tableResults.length; t++) {
+      var serialized = JSON.stringify(tableResults[t] || []);
+      var matches = serialized.match(fileIdRe);
+      if (matches) {
+        for (var m = 0; m < matches.length; m++) {
+          referencedFileIds[matches[m]] = true;
+        }
+      }
+    }
+
+    // 3. Classify every ACTIVE file conservatively (24h grace window)
+    var nowMs = Date.now();
+    var referencedCount = 0;
+    var graceProtectedCount = 0;
+    var eligibleOrphans = [];
+    var totalOrphanBytes = 0;
+
+    for (var f = 0; f < activeFiles.length; f++) {
+      var row = activeFiles[f];
+      var fid = cleanSingleLine(row.file_id, 64);
+      if (!fid) continue;
+      if (referencedFileIds[fid]) {
+        referencedCount += 1;
+        continue;
+      }
+      var createdMs = row.created_at_utc ? Date.parse(row.created_at_utc) : NaN;
+      if (!isFinite(createdMs) || (nowMs - createdMs) < graceMs) {
+        graceProtectedCount += 1;
+        continue;
+      }
+      var sz = Math.max(0, Number(row.size_bytes) || 0);
+      totalOrphanBytes += sz;
+      eligibleOrphans.push({
+        fileId: fid,
+        driveFileId: cleanSingleLine(row.drive_file_id, 128),
+        originalFilename: row.original_filename || fid,
+        purpose: row.purpose || 'OTHER',
+        sizeBytes: sz,
+        createdAtUtc: row.created_at_utc || '',
+        createdAtBangkok: row.created_at_utc ? formatBangkokTimestamp(row.created_at_utc) : ''
+      });
+    }
+
+    // Sort oldest orphans first for clear inspection
+    eligibleOrphans.sort(function (a, b) {
+      return (Date.parse(a.createdAtUtc || '') || 0) - (Date.parse(b.createdAtUtc || '') || 0);
+    });
+
+    if (isDryRun) {
+      return {
+        dryRun: true,
+        scannedTablesCount: refTables.length,
+        activeFileCount: activeFiles.length,
+        referencedCount: referencedCount,
+        graceProtectedCount: graceProtectedCount,
+        eligibleOrphanCount: eligibleOrphans.length,
+        totalOrphanBytes: totalOrphanBytes,
+        eligibleOrphans: eligibleOrphans.map(function (o) {
+          return {
+            fileId: o.fileId,
+            originalFilename: o.originalFilename,
+            purpose: o.purpose,
+            sizeBytes: o.sizeBytes,
+            createdAtUtc: o.createdAtUtc,
+            createdAtBangkok: o.createdAtBangkok
+          };
+        }),
+        cleanedCount: 0,
+        failedCount: 0
+      };
+    }
+
+    // 4. Safe Removal: Move to Google Drive Trash (30-day recovery) + mark files.status = 'DELETED'
+    var cleanedCount = 0;
+    var failedCount = 0;
+    var freedBytes = 0;
+    var failedDetails = [];
+
+    for (var k = 0; k < eligibleOrphans.length; k++) {
+      var orph = eligibleOrphans[k];
+      try {
+        if (orph.driveFileId) {
+          await moveDriveFileToTrashSafe(orph.driveFileId);
+        }
+        throwIfPgErr(
+          await sb.from('files').update({ status: 'DELETED' }).eq('file_id', orph.fileId),
+          'Mark orphan file deleted'
+        );
+        cleanedCount += 1;
+        freedBytes += orph.sizeBytes;
+      } catch (errClean) {
+        failedCount += 1;
+        failedDetails.push({
+          fileId: orph.fileId,
+          originalFilename: orph.originalFilename,
+          error: (errClean && errClean.message) || 'Cleanup failed'
+        });
+      }
+    }
+
+    await writeAuditEvent(ses.userId, 'ADMIN', 'ADMIN_ORPHAN_FILES_CLEANED', 'FileStorage', 'ORPHAN_CLEANUP', {
+      scannedTablesCount: refTables.length,
+      activeFileCount: activeFiles.length,
+      referencedCount: referencedCount,
+      graceProtectedCount: graceProtectedCount,
+      eligibleOrphanCount: eligibleOrphans.length,
+      cleanedCount: cleanedCount,
+      failedCount: failedCount,
+      freedBytes: freedBytes
+    });
+
+    return {
+      dryRun: false,
+      scannedTablesCount: refTables.length,
+      activeFileCount: Math.max(0, activeFiles.length - cleanedCount),
+      referencedCount: referencedCount,
+      graceProtectedCount: graceProtectedCount,
+      eligibleOrphanCount: failedCount,
+      totalOrphanBytes: Math.max(0, totalOrphanBytes - freedBytes),
+      freedBytes: freedBytes,
+      cleanedCount: cleanedCount,
+      failedCount: failedCount,
+      failedDetails: failedDetails,
+      eligibleOrphans: []
+    };
+  }
+
   // ==================== COURSES, SECTIONS, CARDS, ASSESSMENTS & SCORES ====================
 
   function mapCourseRowToDto(c, secCount, cardCount, enrCount) {
@@ -3196,18 +3422,7 @@
       } else if (action === 'admin.removeFileReference') {
         data = await handleAdminRemoveFileReference(payload, token);
       } else if (action === 'admin.cleanupOrphanFiles') {
-        await requireSession(token, ['ADMIN']);
-        var sbOrph = getSupabase();
-        var fRes = await sbOrph.from('files').select('file_id,status').eq('status', 'ACTIVE').limit(500);
-        var activeRows = fRes && Array.isArray(fRes.data) ? fRes.data : [];
-        data = {
-          activeFileCount: activeRows.length,
-          referencedCount: activeRows.length,
-          graceProtectedCount: 0,
-          eligibleOrphanCount: 0,
-          cleanedCount: 0,
-          message: 'Supabase file registry is up to date.'
-        };
+        data = await handleAdminCleanupOrphanFiles(payload, token);
       } else if (action === 'admin.listCourses') {
         data = await handleAdminListCourses(payload, token);
       } else if (action === 'admin.getCourseEditorDetail') {

@@ -37624,6 +37624,9 @@ var qrcode = (function() {
         oldStdBugBtn.parentNode.removeChild(oldStdBugBtn);
       }
       if (isAdmPrevWs && isCurrentSessionAdminUser() && exitCourseBtn && exitCourseBtn.parentNode) {
+        if (window.PBAdminPreviewBugCapture && typeof window.PBAdminPreviewBugCapture.preloadForAdminPreview === 'function') {
+          window.PBAdminPreviewBugCapture.preloadForAdminPreview();
+        }
         var stdBugBtn = document.createElement('button');
         stdBugBtn.type = 'button';
         stdBugBtn.id = 'btn-exam-ws-admin-capture-bug';
@@ -37633,6 +37636,7 @@ var qrcode = (function() {
           if (window.PBAdminPreviewBugCapture && typeof window.PBAdminPreviewBugCapture.capture === 'function') {
             window.PBAdminPreviewBugCapture.capture({
               targetEl: document.getElementById('view-exam-workspace'),
+              triggerBtn: stdBugBtn,
               examCode: (snap.exam && snap.exam.examCode) || 'EXAM',
               modeLabel: 'Standard Mode'
             });
@@ -39434,15 +39438,23 @@ var qrcode = (function() {
           if (secWrap) secWrap.classList.remove('hidden');
           if (itemsWrap) itemsWrap.classList.remove('hidden');
 
-          // Render Student Class Benchmark Card (Max / Min / Avg) strictly when published & participantCount >= 1
+          // Render Student Best Score + Class Benchmark Card (Max / Min / Avg — strictly NO student ranking)
           var cs = d.classStats && typeof d.classStats === 'object' ? d.classStats : null;
+          var bestSco = d.studentBestScore && typeof d.studentBestScore === 'object' ? d.studentBestScore : null;
           if (benchCard) {
             if (cs && Number(cs.participantCount) >= 1) {
               benchCard.classList.remove('hidden');
               var pCnt = Number(cs.participantCount) || 0;
               setText('exam-result-bench-participants', String(pCnt) + (pCnt === 1 ? ' Student' : ' Students'));
-              setText('exam-result-bench-mine-score', d.scoreSummary.scoreDisplay || '-');
-              setText('exam-result-bench-mine-pct', d.scoreSummary.percentageFormatted || '-');
+              var mineLabel = (bestSco && bestSco.totalSubmittedAttempts > 1) ? 'Your Best Score' : 'Your Best Score';
+              var mineDisplay = (bestSco && bestSco.bestScoreDisplay) ? bestSco.bestScoreDisplay : (d.scoreSummary.scoreDisplay || '-');
+              var minePctTxt = (bestSco && bestSco.bestPercentageFormatted) ? bestSco.bestPercentageFormatted : (d.scoreSummary.percentageFormatted || '-');
+              if (bestSco && !bestSco.isCurrentAttemptBest && d.scoreSummary.scoreDisplay) {
+                minePctTxt += ' (This attempt: ' + d.scoreSummary.scoreDisplay + ')';
+              }
+              setText('exam-result-bench-mine-label', mineLabel);
+              setText('exam-result-bench-mine-score', mineDisplay);
+              setText('exam-result-bench-mine-pct', minePctTxt);
               setText('exam-result-bench-max-score', cs.maxScoreDisplay || cs.maxScore || '-');
               setText('exam-result-bench-max-pct', cs.maxPct || '-');
               setText('exam-result-bench-avg-score', cs.avgScoreDisplay || cs.avgScore || '-');
@@ -39457,9 +39469,11 @@ var qrcode = (function() {
               var minP = parsePctSafe(cs.minPct);
               var avgP = parsePctSafe(cs.avgPct);
               var maxP = parsePctSafe(cs.maxPct);
-              var mineP = typeof d.scoreSummary.percentageValue === 'number'
-                ? Math.max(0, Math.min(100, d.scoreSummary.percentageValue))
-                : parsePctSafe(d.scoreSummary.percentageFormatted);
+              var mineP = (bestSco && typeof bestSco.bestPercentageValue === 'number')
+                ? Math.max(0, Math.min(100, bestSco.bestPercentageValue))
+                : (typeof d.scoreSummary.percentageValue === 'number'
+                  ? Math.max(0, Math.min(100, d.scoreSummary.percentageValue))
+                  : parsePctSafe(d.scoreSummary.percentageFormatted));
 
               var rangeFill = document.getElementById('exam-result-bench-range-fill');
               var avgTick = document.getElementById('exam-result-bench-avg-tick');
@@ -39474,7 +39488,7 @@ var qrcode = (function() {
               }
               if (mineDot) {
                 mineDot.style.left = mineP + '%';
-                mineDot.title = 'Your Score: ' + (d.scoreSummary.scoreDisplay || '') + ' (' + (d.scoreSummary.percentageFormatted || '') + ')';
+                mineDot.title = 'Your Best Score: ' + mineDisplay + ' (' + ((bestSco && bestSco.bestPercentageFormatted) || d.scoreSummary.percentageFormatted || '') + ')';
               }
               setText(
                 'exam-result-bench-legend-mid',
@@ -44237,22 +44251,101 @@ var qrcode = (function() {
         });
       });
 
+      function formatBytesHumanSafe(bytesVal) {
+        var b = Math.max(0, Number(bytesVal) || 0);
+        if (b >= 1048576) return (b / 1048576).toFixed(2) + ' MB';
+        if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+        return b + ' B';
+      }
+
+      var lastOrphanDryRunSnapshot = null;
+
+      function renderAdminOrphanPreviewList(d) {
+        var wrap = document.getElementById('admin-step8-orphan-preview-wrap');
+        if (!wrap) return;
+        while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+        var list = Array.isArray(d && d.eligibleOrphans) ? d.eligibleOrphans : [];
+        if (list.length === 0) {
+          wrap.classList.add('hidden');
+          return;
+        }
+        wrap.classList.remove('hidden');
+        var det = document.createElement('details');
+        det.open = true;
+        det.style.border = '1px solid #CBD5E1';
+        det.style.borderRadius = '10px';
+        det.style.padding = '10px 12px';
+        det.style.background = '#F8FAFC';
+
+        var sum = document.createElement('summary');
+        sum.style.cursor = 'pointer';
+        sum.style.fontWeight = '700';
+        sum.style.fontSize = '0.84rem';
+        sum.style.color = '#0F172A';
+        sum.textContent =
+          'Preview Eligible Orphan Files (' +
+          list.length +
+          ' files • ' +
+          formatBytesHumanSafe(d.totalOrphanBytes || 0) +
+          ' reclaimable — moved to Google Drive Trash on removal)';
+        det.appendChild(sum);
+
+        var tblWrap = document.createElement('div');
+        tblWrap.className = 'pb-scores-table-wrap';
+        tblWrap.style.marginTop = '8px';
+        tblWrap.style.maxHeight = '260px';
+        tblWrap.style.overflowY = 'auto';
+
+        var tbl = document.createElement('table');
+        tbl.className = 'pb-scores-table';
+        tbl.innerHTML =
+          '<thead><tr>' +
+            '<th scope="col">Filename</th>' +
+            '<th scope="col">Purpose</th>' +
+            '<th scope="col">Size</th>' +
+            '<th scope="col">Uploaded</th>' +
+          '</tr></thead><tbody></tbody>';
+        var tbody = tbl.querySelector('tbody');
+        for (var i = 0; i < list.length; i++) {
+          var item = list[i];
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td');
+          td1.style.fontWeight = '600';
+          td1.textContent = item.originalFilename || item.fileId;
+          var td2 = document.createElement('td');
+          td2.textContent = item.purpose || 'OTHER';
+          var td3 = document.createElement('td');
+          td3.style.whiteSpace = 'nowrap';
+          td3.textContent = formatBytesHumanSafe(item.sizeBytes || 0);
+          var td4 = document.createElement('td');
+          td4.style.whiteSpace = 'nowrap';
+          td4.style.fontSize = '0.78rem';
+          td4.textContent = item.createdAtBangkok || item.createdAtUtc || '-';
+          tr.appendChild(td1);
+          tr.appendChild(td2);
+          tr.appendChild(td3);
+          tr.appendChild(td4);
+          tbody.appendChild(tr);
+        }
+        tblWrap.appendChild(tbl);
+        det.appendChild(tblWrap);
+        wrap.appendChild(det);
+      }
+
       bindActionButton('btn-admin-orphan-dry-run', function () {
-        setText('admin-step8-orphan-status', 'Scanning Files table for unreferenced orphans (24h grace)...');
-        var minDelay = new Promise(function (r) { setTimeout(r, 340); });
-        return Promise.all([
-          rpcCallEnvelope('admin.cleanupOrphanFiles', {
-            mode: 'DRY_RUN',
-            minAgeMinutes: 1440
-          }),
-          minDelay
-        ]).then(function (arr) {
-          var env = arr[0] || {};
+        setText('admin-step8-orphan-status', 'Scanning all database references and active files (24h grace window)...');
+        return rpcCallEnvelope('admin.cleanupOrphanFiles', {
+          dryRun: true,
+          mode: 'DRY_RUN',
+          minAgeMinutes: 1440
+        }).then(function (env) {
           var d = env.data || {};
-          var activeCnt = d.activeFileCount !== undefined ? d.activeFileCount : 0;
-          var refCnt = d.referencedCount !== undefined ? d.referencedCount : activeCnt;
-          var graceCnt = d.graceProtectedCount !== undefined ? d.graceProtectedCount : 0;
-          var eligCnt = d.eligibleOrphanCount !== undefined ? d.eligibleOrphanCount : 0;
+          lastOrphanDryRunSnapshot = d;
+          var activeCnt = Number(d.activeFileCount || 0);
+          var refCnt = Number(d.referencedCount || 0);
+          var graceCnt = Number(d.graceProtectedCount || 0);
+          var eligCnt = Number(d.eligibleOrphanCount || 0);
+          var reclaimStr = formatBytesHumanSafe(d.totalOrphanBytes || 0);
           var msg =
             'Dry-Run Scan Complete: ' +
             activeCnt +
@@ -44262,8 +44355,11 @@ var qrcode = (function() {
             graceCnt +
             ' protected by 24h grace window, ' +
             eligCnt +
-            ' eligible orphans).';
+            ' eligible orphans • ' +
+            reclaimStr +
+            ' reclaimable).';
           setText('admin-step8-orphan-status', msg);
+          renderAdminOrphanPreviewList(d);
           if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
             PBNotify.toast('success', 'Unused File Scan Complete', msg);
           }
@@ -44272,18 +44368,40 @@ var qrcode = (function() {
       });
 
       bindActionButton('btn-admin-orphan-execute', function () {
-        setText('admin-step8-orphan-status', 'Executing conservative orphan cleanup...');
+        var previewInfo = lastOrphanDryRunSnapshot;
+        var confirmPrompt = previewInfo && Number(previewInfo.eligibleOrphanCount || 0) > 0
+          ? ('Move ' +
+              previewInfo.eligibleOrphanCount +
+              ' unused file(s) (' +
+              formatBytesHumanSafe(previewInfo.totalOrphanBytes || 0) +
+              ') to Google Drive Trash (recoverable for 30 days) and mark them DELETED in Supabase?')
+          : 'Scan and move all unreferenced files older than 24 hours to Google Drive Trash (recoverable for 30 days) and mark them DELETED in Supabase?';
+        if (typeof window.confirm === 'function' && !window.confirm(confirmPrompt)) {
+          return Promise.resolve();
+        }
+        setText('admin-step8-orphan-status', 'Verifying references and moving eligible unused files to Google Drive Trash...');
         return rpcCallEnvelope('admin.cleanupOrphanFiles', {
+          dryRun: false,
           mode: 'EXECUTE',
           minAgeMinutes: 1440
         }).then(function (env) {
           var d = env.data || {};
-          setText(
-            'admin-step8-orphan-status',
+          lastOrphanDryRunSnapshot = d;
+          var cleaned = Number(d.cleanedCount || 0);
+          var failed = Number(d.failedCount || 0);
+          var freedStr = formatBytesHumanSafe(d.freedBytes || 0);
+          var doneMsg =
             'Cleanup Complete: ' +
-              d.cleanedCount +
-              ' eligible orphan file(s) marked DELETED and trashed in Drive.'
-          );
+            cleaned +
+            ' unused file(s) moved to Google Drive Trash (' +
+            freedStr +
+            ' freed)' +
+            (failed > 0 ? (', ' + failed + ' failed.') : '.');
+          setText('admin-step8-orphan-status', doneMsg);
+          renderAdminOrphanPreviewList(d);
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast(failed > 0 ? 'warning' : 'success', 'Unused File Cleanup Complete', doneMsg);
+          }
           renderDiagnosticResult('PASS: Conservative orphan file cleanup executed', d);
         });
       });
@@ -48695,6 +48813,7 @@ var qrcode = (function() {
       }
 
       function resolveBuildVersionString() {
+        if (window.__PB_PORTAL_VERSION_TAG__) return String(window.__PB_PORTAL_VERSION_TAG__);
         var el = document.getElementById('footer-build-version') || document.querySelector('[data-build-version]');
         if (el && el.textContent && el.textContent.trim()) return el.textContent.trim();
         var sc = document.querySelector('script[src*="js/app.js?v="]');
@@ -48703,6 +48822,22 @@ var qrcode = (function() {
           if (m && m[1]) return m[1];
         }
         return 'live';
+      }
+
+      var preloadScheduled = false;
+      function preloadForAdminPreview() {
+        if (preloadScheduled || typeof window.html2canvas === 'function') return;
+        if (!isStrictAdminPreviewNow()) return;
+        preloadScheduled = true;
+        var runPreload = function () {
+          if (!isStrictAdminPreviewNow()) return;
+          ensureHtml2CanvasLoaded().catch(function () {});
+        };
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(runPreload, { timeout: 2500 });
+        } else {
+          setTimeout(runPreload, 1500);
+        }
       }
 
       async function captureViaDisplayMediaFallback() {
@@ -49063,6 +49198,15 @@ var qrcode = (function() {
         var targetEl = o.targetEl || document.getElementById('pb-cma-cbt-root') || document.getElementById('view-exam-workspace');
         if (!targetEl) return;
 
+        var trigBtn = o.triggerBtn || null;
+        var prevBtnHtml = trigBtn ? trigBtn.innerHTML : '';
+        if (trigBtn) {
+          trigBtn.disabled = true;
+          trigBtn.innerHTML =
+            '<svg class="pb-icon pb-icon-sm pb-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>' +
+            '<span>Capturing...</span>';
+        }
+
         meta = {
           examCode: String(o.examCode || 'EXAM').trim() || 'EXAM',
           modeLabel: String(o.modeLabel || 'Admin Preview'),
@@ -49071,59 +49215,72 @@ var qrcode = (function() {
           buildVersion: resolveBuildVersionString()
         };
 
-        if (typeof PBNotify === 'object' && PBNotify) {
-          PBNotify.toast('info', 'Capturing Preview...', 'Preparing high-resolution screenshot for annotation.');
-        }
-
         var capturedCanvas = null;
         try {
-          var h2c = await ensureHtml2CanvasLoaded();
-          var dpr = Math.min(2, Math.max(1, Number(window.devicePixelRatio) || 1));
-          capturedCanvas = await h2c(targetEl, {
-            scale: dpr,
-            useCORS: true,
-            allowTaint: false,
-            backgroundColor: '#ffffff',
-            logging: false,
-            ignoreElements: function (el) {
-              return el && (el.id === 'pbToastStack' || el.id === 'modal-admin-preview-screenshot');
-            }
-          });
-          // Verify canvas is untainted before opening annotator
-          capturedCanvas.toDataURL('image/png');
-        } catch (_eH2c) {
           try {
-            capturedCanvas = await captureViaDisplayMediaFallback();
-          } catch (_eFallback) {
-            if (typeof PBNotify === 'object' && PBNotify) {
-              PBNotify.toast(
-                'warning',
-                'Capture Fallback Notice',
-                'A cross-origin image blocked direct canvas capture. You can use your OS screenshot shortcut (PrintScreen is enabled in Admin Preview).'
-              );
+            var h2c = await ensureHtml2CanvasLoaded();
+            var dpr = Math.min(1.5, Math.max(1, Number(window.devicePixelRatio) || 1));
+            var rect = targetEl.getBoundingClientRect();
+            var capW = Math.max(1, Math.min(window.innerWidth, Math.round(rect.width || window.innerWidth)));
+            var capH = Math.max(1, Math.min(window.innerHeight, Math.round(rect.height || window.innerHeight)));
+            capturedCanvas = await h2c(targetEl, {
+              scale: dpr,
+              width: capW,
+              height: capH,
+              windowWidth: window.innerWidth,
+              windowHeight: window.innerHeight,
+              scrollX: 0,
+              scrollY: 0,
+              useCORS: true,
+              allowTaint: false,
+              backgroundColor: '#ffffff',
+              logging: false,
+              ignoreElements: function (el) {
+                return el && (el.id === 'pbToastStack' || el.id === 'modal-admin-preview-screenshot');
+              }
+            });
+            // Verify canvas is untainted before opening annotator
+            capturedCanvas.toDataURL('image/png');
+          } catch (_eH2c) {
+            try {
+              capturedCanvas = await captureViaDisplayMediaFallback();
+            } catch (_eFallback) {
+              if (typeof PBNotify === 'object' && PBNotify) {
+                PBNotify.toast(
+                  'warning',
+                  'Capture Fallback Notice',
+                  'A cross-origin image blocked direct canvas capture. You can use your OS screenshot shortcut (PrintScreen is enabled in Admin Preview).'
+                );
+              }
+              return;
             }
-            return;
+          }
+
+          if (!capturedCanvas) return;
+          ensureModalDom();
+          shapes = [];
+          activeShape = null;
+          baseImg = capturedCanvas;
+          canvasEl.width = capturedCanvas.width;
+          canvasEl.height = capturedCanvas.height;
+          redraw();
+
+          var pill = document.getElementById('pb-bugshot-meta-pill');
+          if (pill) {
+            pill.textContent = meta.examCode + ' • ' + meta.modeLabel + ' • ' + meta.viewport + ' • Build ' + meta.buildVersion;
+          }
+          modalEl.classList.remove('hidden');
+        } finally {
+          if (trigBtn) {
+            trigBtn.disabled = false;
+            trigBtn.innerHTML = prevBtnHtml;
           }
         }
-
-        if (!capturedCanvas) return;
-        ensureModalDom();
-        shapes = [];
-        activeShape = null;
-        baseImg = capturedCanvas;
-        canvasEl.width = capturedCanvas.width;
-        canvasEl.height = capturedCanvas.height;
-        redraw();
-
-        var pill = document.getElementById('pb-bugshot-meta-pill');
-        if (pill) {
-          pill.textContent = meta.examCode + ' • ' + meta.modeLabel + ' • ' + meta.viewport + ' • Build ' + meta.buildVersion;
-        }
-        modalEl.classList.remove('hidden');
       }
 
       return {
         capture: capture,
+        preloadForAdminPreview: preloadForAdminPreview,
         close: close
       };
     })();

@@ -12913,7 +12913,7 @@
   }
   .pb-exam-mobile-nav-btn,
   .pb-exam-mobile-nav-close {
-    display: none;
+    display: none !important;
   }
   @media (max-width: 960px) {
     .pb-exam-workspace-grid {
@@ -12921,7 +12921,7 @@
     }
     .pb-exam-mobile-nav-btn,
     .pb-exam-mobile-nav-close {
-      display: inline-flex;
+      display: inline-flex !important;
     }
     .pb-exam-navigator-card {
       display: none;
@@ -20055,7 +20055,7 @@
       box-sizing: border-box;
     }
     .site-header .desktop-nav {
-      gap: 8px !important;
+      gap: 10px !important;
       padding: 5px 12px !important;
     }
     .site-header .desktop-nav .nav-link:focus-visible,

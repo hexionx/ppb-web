@@ -1281,12 +1281,9 @@
     var courseId = (snap && snap.attempt && snap.attempt.courseId) || (snap && snap.exam && snap.exam.courseId) || '';
     host.innerHTML =
       headerHtml +
-      '<div class="cma-pdf-booklet-bar" id="cma-pdf-booklet-bar">' +
+      '<div class="cma-pdf-booklet-bar" id="cma-pdf-booklet-status-bar">' +
         '<span id="cma-pdf-booklet-status" style="font-weight:700;color:#0f766e;">' + esc(tr('pdfLoading')) + '</span>' +
-        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-          '<div class="cma-pdf-page-pills" id="cma-pdf-page-pills"></div>' +
-          '<button type="button" class="cma-pdf-page-pill hidden" id="cma-btn-retry-pdf">' + esc(tr('pdfRetryBtn')) + '</button>' +
-        '</div>' +
+        '<button type="button" class="cma-pdf-page-pill hidden" id="cma-btn-retry-pdf">' + esc(tr('pdfRetryBtn')) + '</button>' +
       '</div>' +
       '<div id="cma-pdf-pages-stage"></div>' +
       labAppendixHtml;
@@ -1330,28 +1327,9 @@
 
       var numPages = pdfDoc.numPages || 1;
       st.pdfTotalPages = numPages;
-      var statusEl = document.getElementById('cma-pdf-booklet-status');
-      var pillsEl = document.getElementById('cma-pdf-page-pills');
+      var statusBar = document.getElementById('cma-pdf-booklet-status-bar');
       var pagesStage = document.getElementById('cma-pdf-pages-stage');
       if (!pagesStage) return;
-
-      if (statusEl) {
-        statusEl.style.color = '#0f766e';
-        statusEl.textContent = tr('pdfJumpLabel');
-      }
-      if (pillsEl) {
-        var pillBtns = '';
-        for (var p = 1; p <= numPages; p++) {
-          pillBtns += '<button type="button" class="cma-pdf-page-pill" data-cma-pdf-page="' + p + '">' + p + '</button>';
-        }
-        pillsEl.innerHTML = pillBtns;
-        pillsEl.addEventListener('click', function (ev) {
-          var pb = ev.target && ev.target.closest ? ev.target.closest('[data-cma-pdf-page]') : null;
-          if (!pb) return;
-          var pgTarget = document.getElementById('cma-pdf-page-wrap-' + pb.getAttribute('data-cma-pdf-page'));
-          if (pgTarget) scrollLeftPaneToTarget(pgTarget, 'start');
-        });
-      }
 
       // Use balanced canvas scale on iPad/touch devices so 20-40 page booklets never exceed Safari GPU memory
       var isTouchLike = Boolean(
@@ -1367,11 +1345,7 @@
         var wrap = document.createElement('div');
         wrap.className = 'cma-pdf-page-wrap';
         wrap.id = 'cma-pdf-page-wrap-' + pageNo;
-
-        var badge = document.createElement('div');
-        badge.className = 'cma-pdf-page-badge';
-        badge.innerHTML = '<span>' + esc(tr('pdfPageFmt', { p: pageNo, t: numPages })) + '</span><span>PDF Booklet</span>';
-        wrap.appendChild(badge);
+        wrap.setAttribute('data-pdf-page', String(pageNo));
 
         var canvas = document.createElement('canvas');
         canvas.className = 'cma-pdf-page-canvas';
@@ -1387,6 +1361,7 @@
         } catch (_ePdfTextIdx) {}
         applyZoom(st.zoom);
       }
+      if (statusBar) statusBar.classList.add('hidden');
       renderAllStrokes();
     } catch (_pdfErr) {
       if (myToken !== st.pdfRenderToken) return;
@@ -2294,6 +2269,9 @@
       String((st.sessionUser && st.sessionUser.role) || '').toUpperCase() === 'ADMIN'
     );
     if (isStrictAdminPreview) {
+      if (global.PBAdminPreviewBugCapture && typeof global.PBAdminPreviewBugCapture.preloadForAdminPreview === 'function') {
+        global.PBAdminPreviewBugCapture.preloadForAdminPreview();
+      }
       var tbRight = root.querySelector('.cma-toolbar-right');
       if (tbRight) {
         var bugBtn = document.createElement('button');
@@ -2306,6 +2284,7 @@
           if (global.PBAdminPreviewBugCapture && typeof global.PBAdminPreviewBugCapture.capture === 'function') {
             global.PBAdminPreviewBugCapture.capture({
               targetEl: root,
+              triggerBtn: bugBtn,
               examCode: (snap.exam && snap.exam.examCode) || 'EXAM',
               modeLabel: 'CMA CBT'
             });

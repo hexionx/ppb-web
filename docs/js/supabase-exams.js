@@ -4684,6 +4684,46 @@
       }
     }
 
+    // Compute student's own Best Score across submitted, published attempts for this exam (never expose any ranking)
+    var studentBestScoreDto = null;
+    if (rel.effectivePublicationStatus === 'PUBLISHED') {
+      var ownPublished = (hist || []).filter(function (h) {
+        if (!h) return false;
+        var stOk = h.attempt_status === 'SUBMITTED' || h.attempt_status === 'EXPIRED_SUBMITTED';
+        var grOk = h.grading_status === 'GRADED' || h.grading_status === 'REGRADED';
+        if (!stOk || !grOk) return false;
+        return resolveEffectiveReleaseState(h, ex, Date.now()).effectivePublicationStatus === 'PUBLISHED';
+      });
+      if (ownPublished.length === 0 && receiptDto.publishedScoreResult) {
+        ownPublished = [att];
+      }
+      if (ownPublished.length > 0) {
+        var bestH = ownPublished[0];
+        for (var bh = 1; bh < ownPublished.length; bh++) {
+          var cand = ownPublished[bh];
+          var cTot = Number(cand.total_score_bp) || 0;
+          var bTot = Number(bestH.total_score_bp) || 0;
+          if (cTot > bTot || (cTot === bTot && computeAttemptTimeSpentSeconds(cand) < computeAttemptTimeSpentSeconds(bestH))) {
+            bestH = cand;
+          }
+        }
+        var bScoreBp = Number(bestH.total_score_bp) || 0;
+        var bMaxBp = Number(bestH.max_score_bp) || 100;
+        var bPctVal = Math.round((Number(bestH.percentage_bp) || 0) / 10) / 10;
+        studentBestScoreDto = {
+          bestAttemptId: bestH.attempt_id,
+          bestAttemptNumber: Number(bestH.attempt_number) || 1,
+          totalSubmittedAttempts: ownPublished.length,
+          isCurrentAttemptBest: bestH.attempt_id === att.attempt_id,
+          bestScoreBp: bScoreBp,
+          maxScoreBp: bMaxBp,
+          bestScoreDisplay: formatPointsBp(bScoreBp) + ' / ' + formatPointsBp(bMaxBp),
+          bestPercentageValue: bPctVal,
+          bestPercentageFormatted: bPctVal.toFixed(1) + '%'
+        };
+      }
+    }
+
     return {
       scorePublished: rel.effectivePublicationStatus === 'PUBLISHED',
       explanationsReleased: includeExp,
@@ -4702,6 +4742,7 @@
       releasePolicyNotice: receiptDto.releasePolicyExplanation,
       receipt: receiptDto,
       scoreSummary: receiptDto.publishedScoreResult,
+      studentBestScore: studentBestScoreDto,
       classStats: classStatsDto,
       sectionBreakdown: secBreakdown,
       items: reviewItems,
