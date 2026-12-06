@@ -2440,19 +2440,35 @@
     var compState = submitted.length > 0 ? 'COMPLETED' : (inProg ? 'IN_PROGRESS' : 'NOT_STARTED');
 
     var chosen = null;
+    var bestPub = null;
+    var latestPub = null;
     if (pubScored.length > 0) {
+      bestPub = pubScored[0];
+      latestPub = pubScored[pubScored.length - 1];
+      pubScored.forEach(function (x) {
+        var xBp = Number(x.att.total_score_bp) || 0;
+        var bBp = Number(bestPub.att.total_score_bp) || 0;
+        if (xBp > bBp || (xBp === bBp && computeAttemptTimeSpentSeconds(x.att) < computeAttemptTimeSpentSeconds(bestPub.att))) {
+          bestPub = x;
+        }
+      });
       if (ex.aggregation_rule === 'FIRST_PUBLISHED') chosen = pubScored[0];
-      else if (ex.aggregation_rule === 'LATEST_PUBLISHED') chosen = pubScored[pubScored.length - 1];
-      else {
-        chosen = pubScored[0];
-        pubScored.forEach(function (x) { if ((Number(x.att.total_score_bp) || 0) > (Number(chosen.att.total_score_bp) || 0)) chosen = x; });
-      }
+      else if (ex.aggregation_rule === 'LATEST_PUBLISHED') chosen = latestPub;
+      else chosen = bestPub;
     }
 
     var pubSummary = chosen ? {
       attemptId: chosen.att.attempt_id,
       scoreDisplay: formatPointsBp(chosen.att.total_score_bp) + ' / ' + formatPointsBp(chosen.att.max_score_bp),
       percentageFormatted: (Math.round((Number(chosen.att.percentage_bp) || 0) / 10) / 10).toFixed(1) + '%',
+      bestAttemptId: bestPub ? bestPub.att.attempt_id : chosen.att.attempt_id,
+      bestScoreDisplay: bestPub ? (formatPointsBp(bestPub.att.total_score_bp) + ' / ' + formatPointsBp(bestPub.att.max_score_bp)) : (formatPointsBp(chosen.att.total_score_bp) + ' / ' + formatPointsBp(chosen.att.max_score_bp)),
+      bestPercentageFormatted: bestPub ? ((Math.round((Number(bestPub.att.percentage_bp) || 0) / 10) / 10).toFixed(1) + '%') : ((Math.round((Number(chosen.att.percentage_bp) || 0) / 10) / 10).toFixed(1) + '%'),
+      latestAttemptId: latestPub ? latestPub.att.attempt_id : chosen.att.attempt_id,
+      latestScoreDisplay: latestPub ? (formatPointsBp(latestPub.att.total_score_bp) + ' / ' + formatPointsBp(latestPub.att.max_score_bp)) : '',
+      latestPercentageFormatted: latestPub ? ((Math.round((Number(latestPub.att.percentage_bp) || 0) / 10) / 10).toFixed(1) + '%') : '',
+      publishedAttemptCount: pubScored.length,
+      submittedAttemptCount: submitted.length,
       passedFlag: Boolean(chosen.att.passed_flag),
       explanationsReleased: chosen.rel.effectiveExplanationStatus === 'RELEASED'
     } : null;
@@ -2500,6 +2516,8 @@
       allowedAttempts: isUnlimited ? 'UNLIMITED' : effMaxAtt,
       allowedAttemptsDisplay: isUnlimited ? 'Unlimited' : String(effMaxAtt),
       attemptsUsed: attUsed,
+      submittedAttemptCount: submitted.length,
+      publishedAttemptCount: pubScored.length,
       remainingAttempts: isUnlimited ? 'UNLIMITED' : remAtt,
       aggregationRule: ex.aggregation_rule || 'BEST_PUBLISHED',
       scoreReleasePolicy: ex.score_release_policy || 'MANUAL_ADMIN',
@@ -4080,19 +4098,27 @@
       });
     }
 
-    // Sort in Leaderboard order when viewing a specific exam (Ranked 1, 2, 3... -> Multi-Attempt Non-Counting -> In Progress -> Excluded)
-    if (fEx && fEx !== 'ALL') {
-      items.sort(function (a, b) {
-        var bucketA = a.rank ? 0 : (a.isNonCountingDuplicateAttempt ? 1 : (a.attemptStatus === 'IN_PROGRESS' ? 2 : 3));
-        var bucketB = b.rank ? 0 : (b.isNonCountingDuplicateAttempt ? 1 : (b.attemptStatus === 'IN_PROGRESS' ? 2 : 3));
-        if (bucketA !== bucketB) return bucketA - bucketB;
-        if (bucketA === 0) return a.rank - b.rank;
-        if (bucketA === 2) return (Date.parse(b.startedAtUtc || '') || 0) - (Date.parse(a.startedAtUtc || '') || 0);
-        var sDiff = (b.totalScoreBp || 0) - (a.totalScoreBp || 0);
-        if (sDiff !== 0) return sDiff;
-        return (Date.parse(b.submittedAtUtc || '') || 0) - (Date.parse(a.submittedAtUtc || '') || 0);
-      });
-    }
+    // Strict 2-tier leaderboard sort for BOTH specific exam and All Exams:
+    // Tier 1 (Top): Ranked students (rank >= 1) ordered by rank ASC -> pct DESC -> timeUsedSeconds ASC
+    // Tier 2 (Bottom): All unranked / excluded / non-counted rows ordered by submittedAtUtc DESC (fallback startedAtUtc DESC)
+    items.sort(function (a, b) {
+      var aRankNum = (a.rank !== null && a.rank !== undefined && Number(a.rank) >= 1) ? Number(a.rank) : 0;
+      var bRankNum = (b.rank !== null && b.rank !== undefined && Number(b.rank) >= 1) ? Number(b.rank) : 0;
+      var aRanked = aRankNum >= 1 ? 0 : 1;
+      var bRanked = bRankNum >= 1 ? 0 : 1;
+      if (aRanked !== bRanked) return aRanked - bRanked;
+      if (aRanked === 0) {
+        if (aRankNum !== bRankNum) return aRankNum - bRankNum;
+        var pctDiff = (Number(b.percentageNum) || 0) - (Number(a.percentageNum) || 0);
+        if (Math.abs(pctDiff) > 0.0001) return pctDiff;
+        var durDiff = (Number(a.timeUsedSeconds) || 0) - (Number(b.timeUsedSeconds) || 0);
+        if (durDiff !== 0) return durDiff;
+        return (Date.parse(a.submittedAtUtc || '') || 0) - (Date.parse(b.submittedAtUtc || '') || 0);
+      }
+      var aTs = Date.parse(a.submittedAtUtc || a.startedAtUtc || '') || 0;
+      var bTs = Date.parse(b.submittedAtUtc || b.startedAtUtc || '') || 0;
+      return bTs - aTs;
+    });
 
     var overallStats = selectedExamStats;
     if (!overallStats) {
@@ -4729,6 +4755,38 @@
       }
     }
 
+    var bestAttIdForHist = studentBestScoreDto ? studentBestScoreDto.bestAttemptId : '';
+    var sortedAttemptHistory = (hist || [])
+      .filter(function (h) {
+        return h && (h.attempt_status === 'SUBMITTED' || h.attempt_status === 'EXPIRED_SUBMITTED');
+      })
+      .sort(function (a, b) {
+        return (Number(a.attempt_number) || 0) - (Number(b.attempt_number) || 0);
+      })
+      .map(function (h) {
+        var hRel = resolveEffectiveReleaseState(h, ex, Date.now());
+        var hPub = hRel.effectivePublicationStatus === 'PUBLISHED' && (h.grading_status === 'GRADED' || h.grading_status === 'REGRADED');
+        var sBp = Number(h.total_score_bp) || 0;
+        var mBp = Number(h.max_score_bp) || 100;
+        var pVal = Math.round((Number(h.percentage_bp) || 0) / 10) / 10;
+        return {
+          attemptId: h.attempt_id,
+          attemptNumber: Number(h.attempt_number) || 1,
+          scoreEarned: formatPointsBp(sBp),
+          maxScore: formatPointsBp(mBp),
+          scoreDisplay: formatPointsBp(sBp) + ' / ' + formatPointsBp(mBp),
+          pct: pVal,
+          pctFormatted: pVal.toFixed(1) + '%',
+          submittedAtUtc: h.submitted_at_utc || '',
+          submittedAtBangkok: h.submitted_at_utc ? fmtBkk(h.submitted_at_utc) : '-',
+          status: h.attempt_status,
+          attemptStatus: h.attempt_status,
+          gradingStatus: h.grading_status,
+          scorePublished: hPub,
+          isBest: Boolean(bestAttIdForHist && h.attempt_id === bestAttIdForHist)
+        };
+      });
+
     return {
       scorePublished: rel.effectivePublicationStatus === 'PUBLISHED',
       explanationsReleased: includeExp,
@@ -4751,7 +4809,8 @@
       classStats: classStatsDto,
       sectionBreakdown: secBreakdown,
       items: reviewItems,
-      attemptsHistory: hist.map(function (h) { return { attemptId: h.attempt_id, attemptNumber: Number(h.attempt_number) || 1, attemptStatus: h.attempt_status }; })
+      attemptHistory: sortedAttemptHistory,
+      attemptsHistory: sortedAttemptHistory
     };
   }
 

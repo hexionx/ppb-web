@@ -26672,3 +26672,531 @@
       width: 100%;
     }
   }
+
+  /* =========================================================================
+   * Part 1: Minimalist 3-Col Student Exam Cards, Segmented Filter & Attempt Switcher
+   * ========================================================================= */
+  .pb-stu-exam-filter-strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    margin: 12px 0 14px 0;
+    background: #F1F5F9;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    flex-wrap: wrap;
+  }
+  .pb-stu-exam-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #475569;
+    font-family: inherit;
+    font-size: 0.83rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .pb-stu-exam-filter-pill:hover {
+    color: #0F172A;
+    background: rgba(255, 255, 255, 0.65);
+  }
+  .pb-stu-exam-filter-pill.is-active {
+    background: #FFFFFF;
+    color: #065F46;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  }
+  .pb-stu-exam-filter-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #E2E8F0;
+    color: #334155;
+    font-size: 0.72rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-stu-exam-filter-pill.is-active .pb-stu-exam-filter-count {
+    background: #D1FAE5;
+    color: #065F46;
+  }
+
+  /* Responsive 3-column Desktop / 2-column Tablet / 1-column Mobile grid */
+  #student-course-exams-grid.pb-exam-catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 16px !important;
+    align-items: stretch;
+  }
+  @media (max-width: 1099px) {
+    #student-course-exams-grid.pb-exam-catalog-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+  }
+  @media (max-width: 699px) {
+    #student-course-exams-grid.pb-exam-catalog-grid {
+      grid-template-columns: 1fr !important;
+    }
+  }
+
+  /* Minimalist Student Exam Card */
+  .pb-stu-exam-card-v2 {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    background: #FFFFFF !important;
+    border: 1px solid #E2E8F0 !important;
+    border-top: 1px solid #E2E8F0 !important;
+    border-radius: 16px !important;
+    padding: 18px 20px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease !important;
+    min-width: 0;
+  }
+  .pb-stu-exam-card-v2:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.12) !important;
+    border-color: #CBD5E1 !important;
+  }
+  .pb-stu-exam-card-v2.is-in-progress {
+    border-color: #99F6E4 !important;
+    box-shadow: 0 2px 10px -4px rgba(13, 148, 136, 0.16) !important;
+  }
+  .pb-stu-exam-card-v2.is-completed-tone {
+    background: #F8FAFC !important;
+    border-color: #E2E8F0 !important;
+  }
+  .pb-stu-exam-card-v2.is-completed-tone:hover {
+    background: #FFFFFF !important;
+  }
+  .pb-stu-exam-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .pb-stu-exam-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #64748B;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pb-stu-exam-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .pb-stu-exam-status-pill.is-progress {
+    background: #CCFBF1;
+    color: #0F766E;
+  }
+  .pb-stu-exam-status-pill.is-open {
+    background: #DCFCE7;
+    color: #166534;
+  }
+  .pb-stu-exam-status-pill.is-completed {
+    background: #E0F2FE;
+    color: #0369A1;
+  }
+  .pb-stu-exam-status-pill.is-closed {
+    background: #F1F5F9;
+    color: #64748B;
+  }
+  .pb-stu-exam-title {
+    margin: 0;
+    font-size: 1.04rem;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+  .pb-stu-exam-desc {
+    margin: -4px 0 0 0;
+    font-size: 0.84rem;
+    color: #475569;
+    line-height: 1.48;
+  }
+  .pb-stu-exam-desc-text.is-clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .pb-stu-exam-desc-more {
+    display: inline-block;
+    margin-top: 3px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #0F766E;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .pb-stu-exam-desc-more:hover {
+    text-decoration: underline;
+  }
+  .pb-stu-exam-meta-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding-top: 2px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #334155;
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-stu-exam-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .pb-stu-exam-meta-item svg.pb-icon {
+    width: 14px;
+    height: 14px;
+    color: #64748B;
+    flex-shrink: 0;
+  }
+  .pb-stu-exam-deadline-line {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.76rem;
+    color: #64748B;
+    line-height: 1.35;
+  }
+  .pb-stu-exam-deadline-line svg.pb-icon {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+  }
+  .pb-stu-exam-score-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: #ECFDF5;
+    color: #065F46;
+    font-size: 0.82rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-stu-exam-score-latest {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #047857;
+  }
+  .pb-stu-exam-pending-note {
+    font-size: 0.79rem;
+    font-weight: 600;
+    color: #64748B;
+  }
+  .pb-stu-exam-pdf-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .pb-stu-exam-pdf-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #0F766E;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .pb-stu-exam-pdf-btn:hover {
+    background: #F0FDFA;
+    border-color: #14B8A6;
+  }
+  .pb-stu-exam-pdf-btn svg.pb-icon {
+    width: 13px;
+    height: 13px;
+  }
+  .pb-stu-exam-footer {
+    margin-top: auto;
+    padding-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pb-stu-exam-footer .btn {
+    flex: 1 1 0;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  /* Multi-Attempt Switcher inside #modal-student-exam-result */
+  .pb-result-attempt-switcher {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+  }
+  .pb-result-attempt-switcher-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .pb-result-attempt-switcher-label {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .pb-result-attempt-loading {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #0F766E;
+  }
+  .pb-result-attempt-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pb-result-attempt-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.79rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+    transition: all 0.15s ease;
+  }
+  .pb-result-attempt-tab:hover {
+    border-color: #0F766E;
+    color: #0F766E;
+  }
+  .pb-result-attempt-tab.is-active {
+    background: #065F46;
+    border-color: #065F46;
+    color: #FFFFFF;
+  }
+  .pb-result-attempt-best-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #FEF3C7;
+    color: #92400E;
+    font-size: 0.69rem;
+    font-weight: 800;
+  }
+  .pb-result-attempt-tab.is-active .pb-result-attempt-best-tag {
+    background: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+  }
+
+  /* Part 2: Admin Leaderboard Unranked Divider Row */
+  .pb-lb-divider-row td {
+    padding: 9px 14px !important;
+    background: #F8FAFC !important;
+    border-top: 1px dashed #CBD5E1 !important;
+    border-bottom: 1px solid #E2E8F0 !important;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #64748B;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-align: left !important;
+  }
+
+  /* Part 3: Pre-Exam PWA App-Mode Gate Modal (#modal-pwa-exam-gate) */
+  .pb-pwa-gate-dialog {
+    max-width: 470px;
+    width: 94%;
+    padding: 24px 24px 20px !important;
+    border-radius: 20px !important;
+  }
+  .pb-pwa-gate-hero {
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .pb-pwa-gate-icon-frame {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 12px;
+    border-radius: 18px;
+    background: #FFFFFF;
+    border: 1.5px solid #D1FAE5;
+    box-shadow: 0 8px 20px -8px rgba(6, 95, 70, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .pb-pwa-gate-app-icon {
+    width: 64px;
+    height: 64px;
+    display: block;
+    border-radius: 14px;
+  }
+  .pb-pwa-gate-pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #ECFDF5;
+    color: #065F46;
+    font-size: 0.73rem;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  .pb-pwa-gate-title {
+    margin: 0 0 6px 0;
+    font-size: 1.18rem;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.3;
+  }
+  .pb-pwa-gate-subtitle {
+    margin: 0;
+    font-size: 0.85rem;
+    color: #475569;
+    line-height: 1.5;
+  }
+  .pb-pwa-gate-inapp-box {
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+    background: #FFFBEB;
+    border: 1px solid #F59E0B;
+    color: #78350F;
+  }
+  .pb-pwa-gate-inapp-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: #92400E;
+  }
+  .pb-pwa-gate-install-wrap {
+    margin-bottom: 14px;
+  }
+  .pb-pwa-gate-steps {
+    list-style: none;
+    margin: 0 0 16px 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    counter-reset: pwa-step;
+  }
+  .pb-pwa-gate-steps li {
+    counter-increment: pwa-step;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    font-size: 0.85rem;
+    color: #1E293B;
+    line-height: 1.45;
+  }
+  .pb-pwa-gate-steps li::before {
+    content: counter(pwa-step);
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: #065F46;
+    color: #FFFFFF;
+    font-size: 0.76rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+  }
+  .pb-pwa-gate-guide-row {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .pb-pwa-gate-guide-btn {
+    width: 100%;
+    justify-content: center;
+    text-decoration: none;
+  }
+  .pb-pwa-gate-other-guides {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: #64748B;
+    margin-bottom: 16px;
+  }
+  .pb-pwa-gate-other-guides a {
+    color: #0F766E;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .pb-pwa-gate-other-guides a:hover {
+    text-decoration: underline;
+  }
+  .pb-pwa-gate-footer {
+    display: flex;
+    justify-content: center;
+    padding-top: 12px;
+    border-top: 1px solid #E2E8F0;
+  }

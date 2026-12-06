@@ -608,8 +608,13 @@
       resolvePublicMediaAssetDto(sMap.INSTRUCTOR_PORTRAIT_FILE_ID, 0),
       resolvePublicMediaAssetDto(sMap.HERO_CARD_1_FILE_ID, 1),
       resolvePublicMediaAssetDto(sMap.HERO_CARD_2_FILE_ID, 2),
-      resolvePublicMediaAssetDto(sMap.HERO_CARD_3_FILE_ID, 3)
+      resolvePublicMediaAssetDto(sMap.HERO_CARD_3_FILE_ID, 3),
+      sb.from('settings').select('setting_value').eq('setting_key', 'REQUIRE_PWA_FOR_MOBILE_EXAMS').maybeSingle().catch(function () { return null; })
     ]);
+    var pwaSettingRow = mediaResults[5] && !mediaResults[5].error ? mediaResults[5].data : null;
+    var pwaSettingRaw = (pwaSettingRow && pwaSettingRow.setting_value !== undefined && pwaSettingRow.setting_value !== null)
+      ? String(pwaSettingRow.setting_value)
+      : String(sMap.REQUIRE_PWA_FOR_MOBILE_EXAMS || 'true');
 
     var logoDto = mediaResults[0];
     var logoPayload = logoDto && logoDto.available
@@ -634,6 +639,7 @@
       contact: contact,
       privacyNoticeVersion: sMap.CURRENT_PRIVACY_NOTICE_VERSION || '2026-10-v1',
       privacyNoticeDocumentText: sMap.PRIVACY_NOTICE_DOCUMENT_TEXT || '',
+      requirePwaForMobileExams: pwaSettingRaw.trim().toLowerCase() !== 'false',
       hasAnyUserAccount: Boolean(d.hasAnyUserAccount),
       dekConfig: dekCfg,
       publicContent: pubContent,
@@ -709,7 +715,8 @@
         bankAccountNumber: byKey.BANK_ACCOUNT_NUMBER || '',
         logoFileIdOverride: byKey.LOGO_FILE_ID || '',
         rdcwAutoVerifyEnabled: String(byKey.RDCW_AUTO_VERIFY_ENABLED || 'true').toLowerCase() !== 'false',
-        rdcwAutoApproveMatched: String(byKey.RDCW_AUTO_APPROVE_MATCHED || 'true').toLowerCase() !== 'false'
+        rdcwAutoApproveMatched: String(byKey.RDCW_AUTO_APPROVE_MATCHED || 'true').toLowerCase() !== 'false',
+        requirePwaForMobileExams: String(byKey.REQUIRE_PWA_FOR_MOBILE_EXAMS || 'true').toLowerCase() !== 'false'
       },
       versions: versions,
       logoUploadFeature: {
@@ -761,6 +768,7 @@
     if (req.logoFileIdOverride !== undefined) updates.LOGO_FILE_ID = cleanSingleLine(req.logoFileIdOverride, 120);
     if (req.rdcwAutoVerifyEnabled !== undefined) updates.RDCW_AUTO_VERIFY_ENABLED = req.rdcwAutoVerifyEnabled ? 'true' : 'false';
     if (req.rdcwAutoApproveMatched !== undefined) updates.RDCW_AUTO_APPROVE_MATCHED = req.rdcwAutoApproveMatched ? 'true' : 'false';
+    if (req.requirePwaForMobileExams !== undefined) updates.REQUIRE_PWA_FOR_MOBILE_EXAMS = req.requirePwaForMobileExams ? 'true' : 'false';
 
     await upsertSettingKeys(ses.userId, updates);
     await writeAuditEvent(ses.userId, 'ADMIN', 'ADMIN_SETTINGS_UPDATED', 'Setting', 'SCHOOL_SETTINGS', { keys: Object.keys(updates) });
