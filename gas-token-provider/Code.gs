@@ -168,10 +168,11 @@ function doGet(e) {
   }
 
   var expectedSecret = pbReadConfiguredSecret_();
-  if (!expectedSecret || !pbConstantTimeEquals_(providedSecret, expectedSecret)) {
+  if (!expectedSecret || expectedSecret === DEFAULT_FALLBACK_SECRET_ || !pbConstantTimeEquals_(providedSecret, expectedSecret)) {
     return pbJsonResponse_({
       ok: false,
-      error: 'Unauthorized: invalid or missing secret.'
+      code: 'ERR_UNAUTHORIZED',
+      error: 'Unauthorized: invalid, missing, or unconfigured GAS secret.'
     });
   }
 

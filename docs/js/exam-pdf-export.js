@@ -2868,10 +2868,117 @@
     }
   }
 
+  /**
+   * Direct one-click locked PDF export for Students — strictly uses the Admin's saved
+   * `examDto.pdfConfig` preset without ever exposing editable configuration controls.
+   */
+  async function directStudentExport(examDto, opts) {
+    if (!examDto || state.isPrinting) return;
+    state.isPrinting = true;
+    var o = opts && typeof opts === 'object' ? opts : {};
+    var prevExam = state.exam;
+    var prevConfig = state.config;
+    var prevReview = state.studentReview;
+    var triggerBtn = o.triggerBtn || null;
+    var origBtnText = triggerBtn ? triggerBtn.textContent : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = 'Preparing PDF...';
+    }
+    try {
+      state.exam = examDto;
+      state.schoolMeta = o.schoolMeta || {};
+      state.studentReview = o.studentReview || null;
+
+      // Start strictly from the Admin's saved exam_sets.pdf_config preset
+      var lockedCfg = buildDefaultConfig(examDto, state.schoolMeta);
+      var requestedMode = o.exportMode === 'answer_key' || o.exportMode === 'student_review' || o.exportMode === 'clean'
+        ? o.exportMode
+        : 'student_review';
+      lockedCfg.exportMode = requestedMode;
+      lockedCfg.includeAnswerKey = Boolean(o.includeAnswerKey);
+      state.config = lockedCfg;
+
+      // 1. Ensure private Thai web fonts are loaded
+      await loadPrivateFonts(lockedCfg.template);
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+
+      // 2. Preload images & paginate using the locked preset
+      var assets = await preloadAllExamImageUrls(examDto, lockedCfg);
+      var paged = paginateQuestionBlocks(examDto, lockedCfg, assets.fileUrlMap);
+      var built = lockedCfg.template === 'cma'
+        ? buildCmaDocumentHtml(examDto, lockedCfg, assets, paged)
+        : (lockedCfg.template === 'posn'
+            ? buildPosnDocumentHtml(examDto, lockedCfg, assets, paged)
+            : buildAlevelDocumentHtml(examDto, lockedCfg, assets, paged));
+
+      // 3. Populate isolated #pb-pdf-print-root without opening any editable modal
+      var printRoot = document.getElementById('pb-pdf-print-root');
+      if (!printRoot) {
+        printRoot = document.createElement('div');
+        printRoot.id = 'pb-pdf-print-root';
+        printRoot.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(printRoot);
+      }
+      printRoot.className = 'pb-pdf-doc pb-pdf-tpl-' + lockedCfg.template;
+      printRoot.innerHTML = built.pagesHtml.join('');
+
+      await waitForAllImages(printRoot);
+      await new Promise(function (r) { setTimeout(r, 80); });
+
+      var originalTitle = document.title;
+      document.title = buildCleanPdfFilename(examDto, lockedCfg);
+      document.body.classList.add('pb-pdf-printing-active');
+      var restored = false;
+      var cleanup = function () {
+        if (restored) return;
+        restored = true;
+        document.body.classList.remove('pb-pdf-printing-active');
+        document.title = originalTitle;
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup);
+      window.print();
+      setTimeout(cleanup, 1500);
+    } catch (err) {
+      if (global.PBNotify && typeof global.PBNotify.toast === 'function') {
+        global.PBNotify.toast('danger', 'PDF Download Error', (err && err.message) || 'Could not generate printable PDF.');
+      }
+    } finally {
+      state.exam = prevExam;
+      state.config = prevConfig;
+      state.studentReview = prevReview;
+      state.isPrinting = false;
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = origBtnText;
+      }
+    }
+  }
+
   async function openModal(examDto, opts) {
     if (!examDto) return;
-    bindModalEventsOnce();
     var o = opts && typeof opts === 'object' ? opts : {};
+    // Guard: non-Admin student callers must NEVER see the editable PDF configuration modal
+    var curRole = '';
+    try {
+      if (global.PBClientCore && typeof global.PBClientCore.getCurrentUserRole === 'function') {
+        curRole = String(global.PBClientCore.getCurrentUserRole() || '').toUpperCase();
+      } else if (global.PB_PORTAL_APP && typeof global.PB_PORTAL_APP.getCurrentUserRole === 'function') {
+        curRole = String(global.PB_PORTAL_APP.getCurrentUserRole() || '').toUpperCase();
+      }
+    } catch (_eRole) {}
+    if (o.forceLockedStudentMode || (curRole && curRole !== 'ADMIN')) {
+      return directStudentExport(examDto, {
+        schoolMeta: o.schoolMeta,
+        studentReview: o.studentReview,
+        exportMode: (o.configOverrides && o.configOverrides.exportMode) || 'student_review',
+        includeAnswerKey: Boolean(o.configOverrides && o.configOverrides.includeAnswerKey)
+      });
+    }
+    bindModalEventsOnce();
     state.exam = examDto;
     state.schoolMeta = o.schoolMeta || {};
     state.onConfigSaved = typeof o.onConfigSaved === 'function' ? o.onConfigSaved : null;
@@ -2904,6 +3011,7 @@
 
   global.PBExamPdfExport = {
     openModal: openModal,
+    directStudentExport: directStudentExport,
     closeModal: closeModal,
     loadPrivateFonts: loadPrivateFonts,
     renderLivePreview: renderLivePreview,

@@ -1,48 +1,48 @@
 # Pattanabhumi Biology LMS — GitHub Pages + Supabase + Direct Google Drive
 
-Frontend static portal served from **`docs/`** on **GitHub Pages**, backed by **Supabase (PostgreSQL + RLS + SECURITY DEFINER Auth RPCs)** and **client-side Direct Google Drive REST v3 uploads** authorized via a lightweight standalone Apps Script token endpoint (`gas-token-provider/`).
-
-See **[MIGRATION_GUIDE.md](MIGRATION_GUIDE.md)** for full step-by-step setup, CSV migration, and deployment instructions.
+Static Single-Page Application (SPA) served from **`docs/`** on **GitHub Pages**, backed by **Supabase (PostgreSQL + RLS + Edge Functions)** and **client-side Direct Google Drive REST v3 uploads** authorized through the session-verified `mint-drive-token` Edge Function and decoupled Apps Script token/mailer endpoints (`gas-token-provider/`).
 
 ---
 
-## Architecture
+## Current Architecture
 
 ```text
 Browser (GitHub Pages: docs/)
-  ├── @supabase/supabase-js (CDN) -> PostgreSQL tables + pb_* RPC functions
-  ├── docs/js/drive-storage.js    -> HTML5 Canvas compression (1280px, 0.8) + Direct Drive API v3 + lh3.googleusercontent.com URLs
-  ├── docs/js/supabase-backend.js -> Auth/Sessions, CMS, Courses, Files, Invoices/PromptPay, Calendar
-  ├── docs/js/supabase-exams.js   -> Question Bank, Stimuli, Exam Builder, Auto/Manual Grading, Analytics & Anti-Copy Integrity
-  ├── docs/js/api.js              -> google.script.run drop-in shim delegating to PBSupabaseBackend
-  └── gas-token-provider/Code.gs  -> Lightweight OAuth token getter (ScriptApp.getOAuthToken())
+  ├── docs/index.html                -> Generated SPA shell + versioned asset cache-bust hashes
+  ├── docs/js/config.js              -> SUPABASE_URL, SUPABASE_ANON_KEY, DRIVE_TOKEN_EDGE_FUNCTION, GOOGLE_DRIVE_FOLDER_ID
+  ├── docs/js/api.js                 -> Drop-in RPC shim delegating to PBSupabaseBackend
+  ├── docs/js/drive-storage.js       -> HTML5 Canvas image compression + Direct Drive API v3 uploads/downloads via mint-drive-token
+  ├── docs/js/supabase-backend.js    -> Auth/Sessions, CMS, Courses, Files, Tuition Invoices/PromptPay, Calendar
+  ├── docs/js/supabase-exams.js      -> Question Bank, Exam Builder, Auto/Manual Grading, Results & Proctoring
+  ├── docs/js/cma-exam-module.js     -> Official CMA (ศรว.) Split-Screen CBT Runner, PDF.js Booklet Viewer & Synced OMR Sheet
+  ├── docs/js/exam-pdf-export.js     -> 3-Template A4 PDF Exporter (A-Level, POSN, CMA) + Printable A-Level OMR Sheet + Student Locked Direct Export
+  ├── docs/js/app.js                 -> Generated UI controller (built from local src/ClientCore.html)
+  └── Supabase Edge Functions
+       ├── mint-drive-token          -> Session-verified proxy minting short-lived Drive OAuth tokens (no GAS secrets in browser)
+       └── send-admin-email-otp /    -> Server-to-server Gmail OTP & announcement dispatch
+           send-announcement-email
 ```
 
 ---
 
 ## Repository Layout
 
-| Path | Description | Manual Setup Needed? |
-|---|---|---|
-| [`schema.sql`](schema.sql) | 36-table PostgreSQL schema, RLS policies & `SECURITY DEFINER` auth/session RPCs (`pb_*`) | Run in Supabase SQL Editor |
-| [`gas-token-provider/Code.gs`](gas-token-provider/Code.gs) | Standalone Apps Script Web App issuing Drive OAuth tokens (`doGet`) | Deploy to Apps Script (`Anyone`) |
-| [`gas-token-provider/appsscript.json`](gas-token-provider/appsscript.json) | Manifest scoping the token provider to `drive` | Copy into standalone script |
-| [`docs/js/config.js`](docs/js/config.js) | Supabase URL/Key, GAS Token URL/Secret & Drive Folder ID | Fill values before publish |
-| [`docs/js/drive-storage.js`](docs/js/drive-storage.js) | `getGoogleDriveImageUrl()`, Canvas compressor & Drive multipart uploader | Built & ready |
-| [`docs/js/supabase-backend.js`](docs/js/supabase-backend.js) | Primary Supabase query/RPC data router | Built & ready |
-| [`docs/js/supabase-exams.js`](docs/js/supabase-exams.js) | Native online examination, scoring, results & integrity handlers | Built & ready |
-| [`docs/js/api.js`](docs/js/api.js) | Drop-in `google.script.run` bridge to `PBSupabaseBackend` | Built & ready |
-| `docs/index.html`, `docs/css/styles.css`, `docs/js/app.js` | Generated frontend UI (preserved layout/forms/UX) | Generated via build script |
-| [`tools/build-from-apps-script.ps1`](tools/build-from-apps-script.ps1) | Rebuilds `docs/` from `ClientCore.html` / `Index.html` / `Styles.html` | Run after editing source HTML |
-| [`MIGRATION_GUIDE.md`](MIGRATION_GUIDE.md) | Complete step-by-step migration & deployment manual | Follow step by step |
-| `backend/` | Reference legacy Apps Script source kept in sync with UI edits | Archival / reference |
+| Path | Description |
+|---|---|
+| `docs/` | Published GitHub Pages static bundle (`index.html`, `version.json`, `css/`, `js/`, `assets/`, `fonts/`) |
+| `supabase/migrations/` | PostgreSQL schema updates, RLS policies, and storage lockdown migrations (review & apply via Supabase SQL Editor) |
+| `supabase/functions/` | Supabase Edge Functions (`mint-drive-token`, email OTP/announcement functions) |
+| `gas-token-provider/drive-only/` | Decoupled Drive-ONLY Apps Script project (`drive` scope only; zero Gmail scopes) |
+| `gas-token-provider/mailer-only/` | Decoupled Gmail-ONLY Apps Script project (`doPost` server-to-server only; `doGet` disabled) |
+| `gas-token-provider/Code.gs` | Hardened legacy Apps Script script (rejects fallback secret in both `doGet` and `doPost`) |
+| `tools/build-from-apps-script.ps1` | Rebuilds `docs/index.html`, `docs/css/styles.css`, `docs/js/app.js`, and `docs/version.json` from local `src/` |
 
 ---
 
-## Quick Start
+## Build & Deployment
 
-1. Run [`schema.sql`](schema.sql) in your Supabase project's **SQL Editor**.
-2. Deploy [`gas-token-provider/Code.gs`](gas-token-provider/Code.gs) as a standalone Apps Script Web App (`Execute as: Me`, `Access: Anyone`) with Script Property `GAS_SECRET_KEY`.
-3. Fill [`docs/js/config.js`](docs/js/config.js) with `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GAS_TOKEN_WEBAPP_URL`, `GAS_SECRET_KEY`, and `GOOGLE_DRIVE_FOLDER_ID`.
-4. Commit & push, then enable **GitHub Pages** on branch `main` folder `/docs`.
-5. Follow [`MIGRATION_GUIDE.md`](MIGRATION_GUIDE.md) to import any legacy Google Sheets CSVs cleanly in FK order.
+1. Edit source templates inside local `src/` (`src/StatusView.html`, `src/Styles.html`, `src/ClientCore.html`) or standalone modules in `docs/js/` and `docs/css/`.
+2. Run `powershell -ExecutionPolicy Bypass -File tools/build-from-apps-script.ps1` to regenerate `docs/` and bump cache-busting hashes in `docs/index.html` and `docs/version.json`.
+3. Apply any new SQL migrations under `supabase/migrations/` in **Supabase Dashboard &rarr; SQL Editor** (e.g., `20261206_lockdown_exam_pdf_assets_storage_rls.sql`).
+4. See [`gas-token-provider/README.md`](gas-token-provider/README.md) for secret rotation and deploying the decoupled `drive-only/` and `mailer-only/` Apps Script projects.
+5. Commit and push `main` to publish via GitHub Pages (`/docs`).

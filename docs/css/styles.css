@@ -12427,20 +12427,43 @@
   /* ==========================================================================
      EXAM PHASE 5: STUDENT EXAMINATION WORKSPACE & ANSWER-SHEET NAVIGATOR
      ========================================================================== */
+  #view-exam-workspace {
+    overscroll-behavior-y: contain;
+  }
   .pb-exam-ws-header-card {
     position: sticky;
-    top: 64px;
+    top: env(safe-area-inset-top, 0px);
     z-index: 40;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 12px;
-    padding: 14px 18px;
-    margin-bottom: 16px;
+    gap: 10px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
     background: rgba(255, 255, 255, 0.96);
     border: 1px solid rgba(15, 61, 46, 0.16);
     box-shadow: 0 6px 20px rgba(15, 61, 46, 0.08);
+  }
+  @media (max-width: 1024px) {
+    .pb-exam-ws-header-card {
+      top: env(safe-area-inset-top, 0px);
+      padding: 8px 12px;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .pb-exam-ws-header-card h2,
+    #exam-ws-title {
+      font-size: 1.02rem !important;
+      line-height: 1.25;
+      margin: 2px 0 0 0 !important;
+    }
+  }
+  @media (max-width: 768px), (max-height: 700px) {
+    .pb-exam-ws-header-card {
+      position: static;
+      top: 0;
+    }
   }
   .pb-exam-ws-header-right {
     display: flex;
@@ -19357,7 +19380,8 @@
   }
   @media (max-width: 640px) {
     .pb-exam-ws-header-card {
-      top: 56px;
+      position: static;
+      top: 0;
       padding: 10px 12px;
       gap: 8px;
       margin-bottom: 12px;
@@ -24464,7 +24488,7 @@
 
   body[data-active-view="examWorkspace"] .pb-exam-ws-header-card,
   body.pb-exam-lockdown-active .pb-exam-ws-header-card {
-    top: 10px;
+    top: env(safe-area-inset-top, 0px);
   }
 
   @media (min-width: 961px) {

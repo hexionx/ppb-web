@@ -25,8 +25,8 @@
   function isDriveConfigured() {
     var cfg = getConfig();
     return (
-      isValueConfigured(cfg.GAS_TOKEN_WEBAPP_URL) &&
-      isValueConfigured(cfg.GAS_SECRET_KEY) &&
+      isSupabaseConfigured() &&
+      isValueConfigured(cfg.DRIVE_TOKEN_EDGE_FUNCTION) &&
       isValueConfigured(cfg.GOOGLE_DRIVE_FOLDER_ID)
     );
   }

@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="09ea78dc" />
+    <meta name="pb-build-version" content="3e002bb2" />
     <base target="_self" />
     <title>Pattanabhumi Biology — Learning Portal</title>
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
@@ -19,10 +19,10 @@
       href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=1b04d3d8" />
+    <link rel="stylesheet" href="css/styles.css?v=6118a78f" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.css?v=b9ecd7b9" />
     <link rel="stylesheet" href="css/pb_notifications.css?v=99084f68" />
-    <link rel="stylesheet" href="css/pb_cma_cbt.css?v=da023144" />
+    <link rel="stylesheet" href="css/pb_cma_cbt.css?v=7d29a8ea" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -8719,8 +8719,8 @@
           </div>
         </div>
 
-        <!-- Per-Exam Student Interface Mode, Content Source (Typed vs PDF Booklet) & CMA System Language -->
-        <div class="pb-forms-cma-config-bar" style="margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #cbd5e1; display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; align-items: end;">
+        <!-- Per-Exam Student Interface Mode, Allowed Student Mode Policy, Content Source & CMA System Language -->
+        <div class="pb-forms-cma-config-bar" style="margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #cbd5e1; display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; align-items: end;">
           <div class="form-group" style="margin: 0;">
             <label for="select-forms-content-source" class="form-label" style="font-size: 0.78rem;">Exam Content Source</label>
             <select id="select-forms-content-source" class="form-input">
@@ -8729,7 +8729,15 @@
             </select>
           </div>
           <div class="form-group" style="margin: 0;">
-            <label for="select-forms-ui-mode" class="form-label" style="font-size: 0.78rem;">Exam Interface Mode (Per-Exam)</label>
+            <label for="select-forms-student-mode-policy" class="form-label" style="font-size: 0.78rem;">Allowed Student Mode (Lock)</label>
+            <select id="select-forms-student-mode-policy" class="form-input">
+              <option value="standard_only" selected>Locked: Standard Mode Only</option>
+              <option value="cma_only">Locked: CMA CBT Only (ศรว.)</option>
+              <option value="student_choice">Allow Student to Choose (Standard / CMA)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin: 0;">
+            <label for="select-forms-ui-mode" class="form-label" style="font-size: 0.78rem;">Default Interface Mode</label>
             <select id="select-forms-ui-mode" class="form-input">
               <option value="standard" selected>Standard Portal Mode</option>
               <option value="cma">CMA CBT Split-Screen (ศรว.)</option>
@@ -8749,6 +8757,10 @@
               <option value="posn">POSN / สอวน. (THSarabunPSK)</option>
               <option value="cma">CMA / ศรว. (Item: 001 + OMR)</option>
             </select>
+          </div>
+          <div class="form-group" style="margin: 0;">
+            <label for="input-forms-touch-offscreen-limit" class="form-label" style="font-size: 0.78rem;">iPad / Mobile Off-Screen Limit</label>
+            <input type="number" id="input-forms-touch-offscreen-limit" class="form-input" min="1" max="20" value="5" title="Number of genuine app/tab switches allowed on iPad/mobile before auto-submit (default: 5)" />
           </div>
           <div class="form-group" style="margin: 0;">
             <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 0.8rem; font-weight: 700; color: #0f172a; cursor: pointer;">
@@ -12045,7 +12057,10 @@
     <div class="pb-modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-border);">
       <div style="display: flex; gap: 8px; flex-wrap: wrap;">
         <button type="button" class="btn btn-outline btn-sm hidden" id="btn-exam-result-export-pdf" data-pb-icon="export-pdf">
-          Export Review PDF
+          Download Exam Review PDF
+        </button>
+        <button type="button" class="btn btn-outline btn-sm hidden" id="btn-exam-result-download-key-pdf" data-pb-icon="export-pdf">
+          Download Answer Key PDF
         </button>
         <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-exam-result-retake" data-pb-icon="retake">
           Retake Exam
@@ -12151,15 +12166,42 @@
 
       <!-- Exam Interface Mode, Per-Exam CMA System Language & Paper Template Selector -->
       <div class="pb-lobby-mode-card" id="exam-inst-cma-lobby-card">
-        <div id="exam-lobby-student-summary" class="hidden" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-          <div style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.86rem; font-weight: 700; color: #0f172a;">
-            <svg class="pb-icon pb-icon-sm" style="color: #059669;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-            <span id="exam-lobby-student-summary-text">Examination Interface: Standard Portal Mode</span>
+        <div id="exam-lobby-student-summary" class="hidden" style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <div style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.86rem; font-weight: 700; color: #0f172a;">
+              <svg class="pb-icon pb-icon-sm" style="color: #059669;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              <span id="exam-lobby-student-summary-text">Examination Interface: Standard Portal Mode</span>
+            </div>
+            <span class="badge badge-ok" id="exam-lobby-student-proctor-badge">Anti-Fraud Proctoring Active</span>
           </div>
-          <span class="badge badge-ok" id="exam-lobby-student-proctor-badge">Anti-Fraud Proctoring Active</span>
+          <div id="exam-lobby-student-mode-chooser" class="hidden" style="padding-top: 6px; border-top: 1px dashed #cbd5e1;">
+            <div class="pb-inst-section-heading" style="margin-bottom: 6px;">Choose Your Preferred Exam Interface</div>
+            <div class="pb-lobby-seg-group" style="--seg-cols: 2;" role="group" aria-label="Choose examination interface mode">
+              <button type="button" class="pb-lobby-seg-btn pb-anim-pop is-active" data-student-lobby-mode="standard">
+                <span>Standard Portal Mode</span>
+              </button>
+              <button type="button" class="pb-lobby-seg-btn pb-anim-pop" data-student-lobby-mode="cma">
+                <span>CMA CBT Split-Screen (ศรว.)</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <div id="exam-lobby-admin-controls">
+          <div style="margin-bottom: 10px;">
+            <div class="pb-inst-section-heading" style="margin-bottom: 6px;">Allowed Student Mode Policy (Per-Exam Lock)</div>
+            <div class="pb-lobby-seg-group" style="--seg-cols: 3;" role="group" aria-label="Select allowed student interface mode policy">
+              <button type="button" class="pb-lobby-seg-btn pb-anim-pop is-active" data-lobby-mode-policy="standard_only">
+                <span>Standard Only</span>
+              </button>
+              <button type="button" class="pb-lobby-seg-btn pb-anim-pop" data-lobby-mode-policy="cma_only">
+                <span>CMA CBT Only</span>
+              </button>
+              <button type="button" class="pb-lobby-seg-btn pb-anim-pop" data-lobby-mode-policy="student_choice">
+                <span>Student Choice</span>
+              </button>
+            </div>
+          </div>
           <div class="pb-lobby-admin-grid">
             <div>
               <div class="pb-inst-section-heading" style="margin-bottom: 6px;">Examination Interface Mode</div>
@@ -13415,11 +13457,11 @@
     <script src="js/config.js?v=c6ccc00f"></script>
     <script src="js/drive-storage.js?v=9747a173"></script>
     <script src="js/supabase-backend.js?v=86725e1f"></script>
-    <script src="js/supabase-exams.js?v=767b54d7"></script>
+    <script src="js/supabase-exams.js?v=2161c7b6"></script>
     <script src="js/tuition-invoice.js?v=1e38732a"></script>
-    <script src="js/exam-pdf-export.js?v=f8d5dbf6"></script>
-    <script src="js/cma-exam-module.js?v=ff43b612"></script>
-    <script src="js/api.js?v=afd08d1a"></script>
-    <script src="js/app.js?v=51a9ec94"></script>
+    <script src="js/exam-pdf-export.js?v=d1aec25b"></script>
+    <script src="js/cma-exam-module.js?v=46e3d49c"></script>
+    <script src="js/api.js?v=9cd97d85"></script>
+    <script src="js/app.js?v=79501945"></script>
   </body>
 </html>

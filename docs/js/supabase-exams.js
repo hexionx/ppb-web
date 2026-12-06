@@ -3935,6 +3935,7 @@
       examCode: ex.exam_code,
       examTitle: ex.title,
       instructionsRichText: asRichDoc(ex.instructions_richtext_json || ''),
+      pdfConfig: asJsonObj(ex.pdf_config, {}),
       gradingStatus: att.grading_status,
       publicationStatus: rel.effectivePublicationStatus,
       explanationStatus: rel.effectiveExplanationStatus,
@@ -4488,7 +4489,14 @@
     var examSetId = clean(req.examSetId, 64);
     if (!examSetId) throw err('ERR_VALIDATION_FAILED', 'examSetId is required.');
     var rawCfg = req.pdfConfig && typeof req.pdfConfig === 'object' && !Array.isArray(req.pdfConfig) ? req.pdfConfig : {};
-    var serialized = JSON.stringify(rawCfg);
+    // Preserve existing exam_sets.pdf_config keys (such as paperSourceMode, paperPdfFileId, studentModePolicy, cmaLanguage)
+    var curRow = okPg(
+      await sb().from('exam_sets').select('exam_set_id, pdf_config').eq('exam_set_id', examSetId).maybeSingle(),
+      'Load existing exam PDF configuration'
+    );
+    if (!curRow) throw err('ERR_NOT_FOUND', 'Examination set not found.');
+    var mergedCfg = Object.assign({}, asJsonObj(curRow.pdf_config, {}), rawCfg);
+    var serialized = JSON.stringify(mergedCfg);
     if (serialized.length > 65536) {
       throw err('ERR_VALIDATION_FAILED', 'PDF configuration payload is too large (max 64 KB).');
     }
