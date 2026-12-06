@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="a38a20d5" />
+    <meta name="pb-build-version" content="077499d8" />
     <base target="_self" />
     <title>Pattanabhumi Biology — Learning Portal</title>
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
@@ -19,7 +19,7 @@
       href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=1dc33f0e" />
+    <link rel="stylesheet" href="css/styles.css?v=44f99f89" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.css?v=b9ecd7b9" />
     <link rel="stylesheet" href="css/pb_notifications.css?v=9f0500c4" />
     <link rel="stylesheet" href="css/pb_cma_cbt.css?v=0e72d927" />
@@ -8360,18 +8360,21 @@
           <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-refresh-attempts-list" data-pb-icon="refresh-queue">
             Refresh
           </button>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-admin-manage-exclusions" data-pb-icon="admin-users">
+            Manage Exclusions
+          </button>
           <button type="button" class="btn btn-outline btn-sm" id="btn-admin-run-exam-maintenance" data-pb-icon="timer-sweep">
             Timer &amp; Release Sweep
           </button>
           <button type="button" class="btn btn-primary btn-sm" id="btn-admin-open-regrade-analytics-modal" data-pb-icon="publication-analytics">
-            Publish, Regrade &amp; Item Analytics
+            Publish, Regrade &amp; Analytics
           </button>
         </div>
       </div>
 
       <form id="form-admin-attempts-filter" class="pb-lb-filter-bar" onsubmit="return false;">
         <div class="form-group pb-lb-filter-exam">
-          <label for="select-admin-attempts-exam-filter" class="form-label">Examination Set (ชุดข้อสอบ)</label>
+          <label for="select-admin-attempts-exam-filter" class="form-label">Examination Set</label>
           <select id="select-admin-attempts-exam-filter" class="form-input">
             <option value="ALL">All Examination Sets</option>
           </select>
@@ -8404,27 +8407,27 @@
       <!-- Clean Per-Exam Summary KPI Strip (Active, Non-Excluded Student Attempts Only) -->
       <div class="pb-lb-kpi-strip" id="admin-exam-leaderboard-kpi-strip" aria-label="Examination class summary metrics">
         <div class="pb-lb-kpi-card">
-          <div class="pb-lb-kpi-label">Participants <span class="pb-lb-kpi-th">(จำนวนผู้เข้าสอบ)</span></div>
+          <div class="pb-lb-kpi-label">Participants</div>
           <div class="pb-lb-kpi-value" id="lb-kpi-participants">0</div>
-          <div class="pb-lb-kpi-sub" id="lb-kpi-participants-sub">Active non-excluded attempts</div>
+          <div class="pb-lb-kpi-sub" id="lb-kpi-participants-sub">Active ranked students</div>
         </div>
         <div class="pb-lb-kpi-card is-accent-max">
-          <div class="pb-lb-kpi-label">Max Score <span class="pb-lb-kpi-th">(คะแนนสูงสุด)</span></div>
+          <div class="pb-lb-kpi-label">Max Score</div>
           <div class="pb-lb-kpi-value" id="lb-kpi-max-score">-</div>
           <div class="pb-lb-kpi-sub" id="lb-kpi-max-pct">-</div>
         </div>
         <div class="pb-lb-kpi-card is-accent-min">
-          <div class="pb-lb-kpi-label">Min Score <span class="pb-lb-kpi-th">(คะแนนต่ำสุด)</span></div>
+          <div class="pb-lb-kpi-label">Min Score</div>
           <div class="pb-lb-kpi-value" id="lb-kpi-min-score">-</div>
           <div class="pb-lb-kpi-sub" id="lb-kpi-min-pct">-</div>
         </div>
         <div class="pb-lb-kpi-card is-accent-avg">
-          <div class="pb-lb-kpi-label">Average Score <span class="pb-lb-kpi-th">(คะแนนเฉลี่ย)</span></div>
+          <div class="pb-lb-kpi-label">Average Score</div>
           <div class="pb-lb-kpi-value" id="lb-kpi-avg-score">-</div>
           <div class="pb-lb-kpi-sub" id="lb-kpi-avg-pct">-</div>
         </div>
         <div class="pb-lb-kpi-card">
-          <div class="pb-lb-kpi-label">Avg Time Spent <span class="pb-lb-kpi-th">(เวลาเฉลี่ยที่ใช้)</span></div>
+          <div class="pb-lb-kpi-label">Avg Time Spent</div>
           <div class="pb-lb-kpi-value" id="lb-kpi-avg-time">-</div>
           <div class="pb-lb-kpi-sub" id="lb-kpi-pass-rate">Pass rate: -</div>
         </div>
@@ -8803,8 +8806,8 @@
             <label for="select-forms-expected-set-code" class="form-label" style="font-size: 0.78rem;">Q0 Expected Set Code</label>
             <select id="select-forms-expected-set-code" class="form-input">
               <option value="" selected>Any (Record Only)</option>
-              <option value="1">Set 1 (ชุดที่ 1)</option>
-              <option value="2">Set 2 (ชุดที่ 2)</option>
+              <option value="1">Set 1</option>
+              <option value="2">Set 2</option>
             </select>
           </div>
           <div class="form-group" style="margin: 0;">
@@ -12071,29 +12074,29 @@
       <div id="exam-result-class-benchmark-card" class="pb-student-benchmark-card hidden" aria-label="Class score statistics">
         <div class="pb-student-benchmark-head">
           <div class="pb-student-benchmark-title-group">
-            <span class="pb-student-benchmark-title">Class Statistics <span class="pb-student-benchmark-th">(สถิติของคลาส)</span></span>
+            <span class="pb-student-benchmark-title">Class Statistics</span>
             <span class="pb-student-benchmark-sub">Compare your published score with the class Max, Average, and Min</span>
           </div>
           <span class="badge badge-ok" id="exam-result-bench-participants">0 Students</span>
         </div>
         <div class="pb-student-benchmark-grid">
           <div class="pb-student-bench-tile is-mine">
-            <div class="pb-student-bench-lbl">Your Score <span class="pb-student-bench-th">(คะแนนของคุณ)</span></div>
+            <div class="pb-student-bench-lbl">Your Score</div>
             <div class="pb-student-bench-val" id="exam-result-bench-mine-score">-</div>
             <div class="pb-student-bench-pct" id="exam-result-bench-mine-pct">-</div>
           </div>
           <div class="pb-student-bench-tile is-max">
-            <div class="pb-student-bench-lbl">Class Max <span class="pb-student-bench-th">(คะแนนสูงสุด)</span></div>
+            <div class="pb-student-bench-lbl">Class Max</div>
             <div class="pb-student-bench-val" id="exam-result-bench-max-score">-</div>
             <div class="pb-student-bench-pct" id="exam-result-bench-max-pct">-</div>
           </div>
           <div class="pb-student-bench-tile is-avg">
-            <div class="pb-student-bench-lbl">Class Average <span class="pb-student-bench-th">(คะแนนเฉลี่ย)</span></div>
+            <div class="pb-student-bench-lbl">Class Average</div>
             <div class="pb-student-bench-val" id="exam-result-bench-avg-score">-</div>
             <div class="pb-student-bench-pct" id="exam-result-bench-avg-pct">-</div>
           </div>
           <div class="pb-student-bench-tile is-min">
-            <div class="pb-student-bench-lbl">Class Min <span class="pb-student-bench-th">(คะแนนต่ำสุด)</span></div>
+            <div class="pb-student-bench-lbl">Class Min</div>
             <div class="pb-student-bench-val" id="exam-result-bench-min-score">-</div>
             <div class="pb-student-bench-pct" id="exam-result-bench-min-pct">-</div>
           </div>
@@ -12176,7 +12179,7 @@
       <div>
         <span class="badge" style="background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5;">PERMANENT DELETE</span>
         <h2 id="delete-attempt-modal-title" style="margin: 6px 0 0 0; font-size: 1.12rem; color: #991B1B;">
-          Delete Examination Attempt (ลบคะแนนสอบ)
+          Delete Examination Attempt
         </h2>
       </div>
       <button type="button" class="pb-icon-only-btn modal-close-btn" id="btn-delete-attempt-header-close" aria-label="Close delete confirmation" title="Close">
@@ -12190,7 +12193,7 @@
         <div>This permanently deletes the attempt, its recorded answers, and score history, and recalculates class Max / Min / Avg and Rankings immediately. The student can retake the exam afterward if allowed.</div>
       </div>
       <div class="form-group" style="margin-bottom: 10px;">
-        <label for="input-delete-attempt-reason" class="form-label">Mandatory Audit Reason (เหตุผลในการลบคะแนน, min 3 characters)</label>
+        <label for="input-delete-attempt-reason" class="form-label">Mandatory Audit Reason (min 3 characters)</label>
         <input type="text" id="input-delete-attempt-reason" class="form-input" placeholder="e.g., Teacher test run score on phuwadet.khu" required minlength="3" maxlength="300" />
       </div>
       <div id="delete-attempt-status-text" style="font-size: 0.83rem; color: #B91C1C; margin-bottom: 10px;"></div>
@@ -12199,6 +12202,84 @@
         <button type="submit" class="btn btn-danger btn-sm" id="btn-delete-attempt-submit" data-pb-icon="delete">Delete Score Permanently</button>
       </div>
     </form>
+  </div>
+</div>
+
+<!-- Admin Modal: Manage Included / Excluded Students & Multi-Attempt Rule (#modal-admin-exam-exclusions) -->
+<div
+  id="modal-admin-exam-exclusions"
+  class="modal-backdrop pb-modal-backdrop hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="exam-exclusions-modal-title"
+>
+  <div class="pb-modal-dialog" style="max-width: 780px; width: 95%;">
+    <div class="pb-modal-header" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
+      <div>
+        <span class="badge badge-ok" id="exam-exclusions-scope-badge">SCORE COUNTING RULES</span>
+        <h2 id="exam-exclusions-modal-title" style="margin: 6px 0 0 0; font-size: 1.15rem; color: var(--color-brand-deep);">
+          Manage Included / Excluded Students
+        </h2>
+        <p id="exam-exclusions-modal-sub" style="margin: 3px 0 0 0; font-size: 0.83rem; color: var(--color-text-secondary);">
+          Configure global test accounts, per-exam exclusions, and how multiple attempts per student are counted in class statistics and rankings.
+        </p>
+      </div>
+      <button type="button" class="pb-icon-only-btn modal-close-btn" id="btn-exam-exclusions-header-close" aria-label="Close exclusion manager" title="Close">
+        <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="pb-modal-body" style="max-height: 70vh; overflow-y: auto; margin-top: 12px;">
+      <!-- Multi-Attempt Counting Rule (Per Exam) -->
+      <div class="status-item" id="exam-exclusions-rule-box" style="margin-bottom: 12px; padding: 12px 14px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+          <div>
+            <div class="status-label" style="margin-bottom: 2px;">Multi-Attempt Counting Rule (This Exam)</div>
+            <div style="font-size: 0.78rem; color: var(--color-text-secondary);">Choose which valid attempt counts in Rank 1, 2, 3 and Class Max / Min / Avg when a student submits multiple attempts.</div>
+          </div>
+          <select id="select-exam-stats-attempt-rule" class="form-input" style="max-width: 240px;">
+            <option value="highest">Highest Score (Default)</option>
+            <option value="latest">Latest Attempt</option>
+            <option value="first">First Attempt</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Global Excluded Accounts Summary -->
+      <div class="status-item" style="margin-bottom: 12px; padding: 12px 14px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
+          <div class="status-label" style="margin: 0;">Global Excluded Accounts (All Exams)</div>
+          <span class="badge" id="exam-exclusions-global-count-badge">0 Global Exclusions</span>
+        </div>
+        <div id="exam-exclusions-global-chips" class="pb-excl-global-chips"></div>
+      </div>
+
+      <!-- Searchable Student Directory with Per-Exam & Global Checkboxes -->
+      <div class="form-group" style="margin-bottom: 10px;">
+        <label for="input-exam-exclusions-search" class="form-label" style="font-size: 0.78rem;">Filter Students by Name or Username</label>
+        <input type="search" id="input-exam-exclusions-search" class="form-input" placeholder="Search e.g. phuwadet.khu..." />
+      </div>
+
+      <div class="pb-scores-table-wrap">
+        <table class="pb-scores-table pb-excl-modal-table" aria-label="Student score exclusion settings">
+          <thead>
+            <tr>
+              <th scope="col">Student</th>
+              <th scope="col" style="text-align: center; width: 90px;">Attempts</th>
+              <th scope="col" style="text-align: center; width: 155px;" id="th-excl-this-exam">Exclude (This Exam)</th>
+              <th scope="col" style="text-align: center; width: 165px;">Exclude (All Exams)</th>
+            </tr>
+          </thead>
+          <tbody id="exam-exclusions-student-tbody"></tbody>
+        </table>
+      </div>
+      <div id="exam-exclusions-status-text" style="font-size: 0.83rem; color: var(--color-text-secondary); margin-top: 8px;"></div>
+    </div>
+
+    <div class="pb-modal-footer" style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--color-border);">
+      <button type="button" class="btn btn-outline btn-sm" id="btn-exam-exclusions-cancel">Cancel</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-exam-exclusions-save" data-pb-icon="save">Save &amp; Recalculate Stats</button>
+    </div>
   </div>
 </div>
 
@@ -12382,7 +12463,7 @@
           <div id="exam-lobby-lab-toggle-row" style="margin-top: 10px; padding-top: 9px; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
             <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.83rem; font-weight: 700; color: #0f172a; cursor: pointer;">
               <input type="checkbox" id="chk-lobby-cma-include-lab" checked />
-              <span>Include Normal Lab Reference Table (ตารางค่าปกติทางห้องปฏิบัติการ)</span>
+              <span>Include Normal Lab Reference Table</span>
             </label>
             <div style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-exam-inst-save-cma-config" data-pb-icon="save" title="Save Interface Mode, CMA Language &amp; Template as the default for this exam">
@@ -12442,7 +12523,7 @@
           <strong style="display: block; margin-bottom: 3px; color: #92400E;">Active Examination Security &amp; Do Not Disturb Advisory</strong>
           <span>
             &bull; <strong>Fullscreen &amp; Focus Protection:</strong> Desktop and Android browsers enter Fullscreen mode automatically (iOS/iPhone Safari adjusts fairly without fullscreen lock). Switching apps, pulling down notifications, or taking screenshots immediately blurs the exam and records an off-screen warning (exceeding <strong>3 warnings</strong> auto-submits/disqualifies the attempt).<br />
-            &bull; <strong>Mobile &amp; Tablet Test-Takers:</strong> Please enable <strong>Do Not Disturb (ห้ามรบกวน)</strong> before starting so incoming chat banners or accidental swipes do not trigger off-screen warnings.
+            &bull; <strong>Mobile &amp; Tablet Test-Takers:</strong> Please enable <strong>Do Not Disturb</strong> before starting so incoming chat banners or accidental swipes do not trigger off-screen warnings.
           </span>
         </div>
         <div id="exam-inst-integrity-ack-wrap" class="pb-inst-integrity-ack-wrap">
@@ -12871,7 +12952,7 @@
           <div style="display: flex; flex-direction: column; gap: 7px; margin-top: 10px;" data-pdf-tpl-only="cma">
             <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer;">
               <input type="checkbox" id="chk-pdf-cma-include-lab" checked />
-              <span>Include Normal Lab Reference Table (ตารางค่าปกติทางห้องปฏิบัติการ)</span>
+              <span>Include Normal Lab Reference Table</span>
             </label>
             <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.81rem; font-weight: 600; cursor: pointer;">
               <input type="checkbox" id="chk-pdf-cma-cover-header" />
@@ -12881,7 +12962,7 @@
           <div style="display: flex; flex-direction: column; gap: 7px; margin-top: 10px; padding-top: 9px; border-top: 1px dashed #cbd5e1;">
             <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700; color: #0f172a; cursor: pointer;">
               <input type="checkbox" id="chk-pdf-cma-omr-sheet" />
-              <span>Append Printable OMR Answer Sheet (กระดาษคำตอบ)</span>
+              <span>Append Printable OMR Answer Sheet</span>
             </label>
             <div class="form-group" style="margin: 0;">
               <label class="form-label" for="select-pdf-omr-layout" style="font-size: 0.76rem; margin-bottom: 3px;">OMR Answer Sheet Right-Side Format</label>
@@ -13585,12 +13666,12 @@
     <script src="js/pb_notifications.js?v=beba1602"></script>
     <script src="js/config.js?v=c6ccc00f"></script>
     <script src="js/drive-storage.js?v=9747a173"></script>
-    <script src="js/supabase-backend.js?v=349d8ec3"></script>
-    <script src="js/supabase-exams.js?v=8aeb1db2"></script>
+    <script src="js/supabase-backend.js?v=df79eb7c"></script>
+    <script src="js/supabase-exams.js?v=84b70c16"></script>
     <script src="js/tuition-invoice.js?v=1e38732a"></script>
     <script src="js/exam-pdf-export.js?v=44c7c423"></script>
-    <script src="js/cma-exam-module.js?v=13daabd2"></script>
+    <script src="js/cma-exam-module.js?v=566670db"></script>
     <script src="js/api.js?v=9cd97d85"></script>
-    <script src="js/app.js?v=34e7e4e2"></script>
+    <script src="js/app.js?v=a9e65f4a"></script>
   </body>
 </html>

@@ -1585,12 +1585,13 @@
     };
   }
 
-  function mapAssessmentScoreRowDto(r, crsMap, asmMap) {
+  function mapAssessmentScoreRowDto(r, crsMap, asmMap, userMap) {
     var maxP = Number(r.max_points || 0);
     var scP = Number(r.score_points || 0);
     var pct = maxP > 0 ? Math.round((scP * 1000) / maxP) / 10 : 0;
     var c = crsMap ? crsMap[r.course_id] : null;
     var a = asmMap ? asmMap[r.assessment_id] : null;
+    var u = userMap ? userMap[r.student_user_id] : null;
     return {
       scoreId: r.score_id,
       courseId: r.course_id,
@@ -1599,6 +1600,8 @@
       assessmentId: r.assessment_id,
       assessmentTitle: a ? a.title : r.assessment_id,
       studentUserId: r.student_user_id,
+      studentUsername: u ? (u.username || '') : '',
+      studentFullName: u ? (u.fullName || '') : '',
       scorePoints: scP,
       maxPoints: maxP,
       percentageFormatted: pct.toFixed(1) + '%',
@@ -1618,18 +1621,27 @@
     if (req.courseId) q = q.eq('course_id', req.courseId);
     if (req.status && isAdminView && req.status !== 'ALL') q = q.eq('status', req.status);
 
-    var all = await Promise.all([
+    var queries = [
       q,
       sb.from('courses').select('course_id,course_code,title'),
       sb.from('assessments').select('assessment_id,title')
-    ]);
+    ];
+    if (isAdminView) {
+      queries.push(sb.rpc('pb_admin_list_users', { p_session_token: sessionToken, p_limit: 500 }));
+    }
+    var all = await Promise.all(queries);
     var rows = throwIfPgErr(all[0]) || [];
-    var crsMap = {}, asmMap = {};
+    var crsMap = {}, asmMap = {}, userMap = {};
     (throwIfPgErr(all[1]) || []).forEach(function (c) { crsMap[c.course_id] = c; });
     (throwIfPgErr(all[2]) || []).forEach(function (a) { asmMap[a.assessment_id] = a; });
+    if (isAdminView && all[3]) {
+      try {
+        ((unwrapRpcResult(all[3]) || {}).users || []).forEach(function (u) { userMap[u.userId] = u; });
+      } catch (_eScoreUsers) {}
+    }
 
     var scores = rows.map(function (r) {
-      return mapAssessmentScoreRowDto(r, crsMap, asmMap);
+      return mapAssessmentScoreRowDto(r, crsMap, asmMap, userMap);
     });
     return { scores: scores };
   }
@@ -3329,6 +3341,7 @@
     normalizeRichTextDoc: normalizeRichTextDoc,
     throwIfPgErr: throwIfPgErr,
     writeAuditEvent: writeAuditEvent,
+    upsertSettingKeys: upsertSettingKeys,
     dispatch: dispatch
   };
 })(window);

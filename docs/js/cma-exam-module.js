@@ -2283,6 +2283,38 @@
     root.setAttribute('data-proctoring-active', 'true');
     applyStaticLanguageToChrome();
 
+    // Inject Admin-Preview-Only Bug Screenshot button strictly when Admin Preview is active (never for Students)
+    var existingBugBtn = document.getElementById('cma-btn-admin-capture-bug');
+    if (existingBugBtn && existingBugBtn.parentNode) {
+      existingBugBtn.parentNode.removeChild(existingBugBtn);
+    }
+    var isStrictAdminPreview = Boolean(
+      snap.attempt &&
+      snap.attempt._isAdminPreview === true &&
+      String((st.sessionUser && st.sessionUser.role) || '').toUpperCase() === 'ADMIN'
+    );
+    if (isStrictAdminPreview) {
+      var tbRight = root.querySelector('.cma-toolbar-right');
+      if (tbRight) {
+        var bugBtn = document.createElement('button');
+        bugBtn.type = 'button';
+        bugBtn.id = 'cma-btn-admin-capture-bug';
+        bugBtn.className = 'cma-tool-btn pb-bugshot-trigger-btn pb-anim-pop';
+        bugBtn.title = 'Capture & Annotate Bug Screenshot (Admin Preview Only)';
+        bugBtn.innerHTML = iconSvg('admin-crop') + '<span>Capture Bug</span>';
+        bugBtn.addEventListener('click', function () {
+          if (global.PBAdminPreviewBugCapture && typeof global.PBAdminPreviewBugCapture.capture === 'function') {
+            global.PBAdminPreviewBugCapture.capture({
+              targetEl: root,
+              examCode: (snap.exam && snap.exam.examCode) || 'EXAM',
+              modeLabel: 'CMA CBT'
+            });
+          }
+        });
+        tbRight.insertBefore(bugBtn, tbRight.firstChild);
+      }
+    }
+
     // Populate Row 1 Examinee & Subject Metadata
     var subjEl = document.getElementById('cma-hdr-subject');
     var idEl = document.getElementById('cma-hdr-exam-id');
@@ -2348,6 +2380,10 @@
     if (st.clockTimer) {
       clearInterval(st.clockTimer);
       st.clockTimer = null;
+    }
+    var bugBtnCleanup = document.getElementById('cma-btn-admin-capture-bug');
+    if (bugBtnCleanup && bugBtnCleanup.parentNode) {
+      bugBtnCleanup.parentNode.removeChild(bugBtnCleanup);
     }
     var bd = document.getElementById('cma-dialog-backdrop');
     if (bd) bd.classList.add('hidden');

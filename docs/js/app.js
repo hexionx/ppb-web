@@ -37618,6 +37618,29 @@ var qrcode = (function() {
           : 'Exit to Course';
       }
 
+      // Admin-Preview-Only Bug Screenshot Button in Standard Mode Preview (never rendered for Students)
+      var oldStdBugBtn = document.getElementById('btn-exam-ws-admin-capture-bug');
+      if (oldStdBugBtn && oldStdBugBtn.parentNode) {
+        oldStdBugBtn.parentNode.removeChild(oldStdBugBtn);
+      }
+      if (isAdmPrevWs && isCurrentSessionAdminUser() && exitCourseBtn && exitCourseBtn.parentNode) {
+        var stdBugBtn = document.createElement('button');
+        stdBugBtn.type = 'button';
+        stdBugBtn.id = 'btn-exam-ws-admin-capture-bug';
+        stdBugBtn.className = 'btn btn-outline btn-sm pb-bugshot-trigger-btn';
+        setBtnVectorIcon(stdBugBtn, 'admin-crop', 'Capture Bug', 'Capture & Annotate Bug Screenshot (Admin Preview Only)');
+        stdBugBtn.addEventListener('click', function () {
+          if (window.PBAdminPreviewBugCapture && typeof window.PBAdminPreviewBugCapture.capture === 'function') {
+            window.PBAdminPreviewBugCapture.capture({
+              targetEl: document.getElementById('view-exam-workspace'),
+              examCode: (snap.exam && snap.exam.examCode) || 'EXAM',
+              modeLabel: 'Standard Mode'
+            });
+          }
+        });
+        exitCourseBtn.parentNode.insertBefore(stdBugBtn, exitCourseBtn);
+      }
+
       var wsPdfParsed =
         typeof extractExamPdfAttachmentsFromRichText === 'function'
           ? extractExamPdfAttachmentsFromRichText(snap.exam.instructionsRichText || snap.exam.descriptionRichText)
@@ -38395,6 +38418,327 @@ var qrcode = (function() {
       if (prev) sel.value = prev;
     }
 
+    var lastAdminAttemptsBundlePhase6 = null;
+    var activeLbPopoverMenuEl = null;
+
+    function closeAdminLeaderboardActionMenuPhase6() {
+      if (activeLbPopoverMenuEl) {
+        activeLbPopoverMenuEl.classList.add('hidden');
+        while (activeLbPopoverMenuEl.firstChild) activeLbPopoverMenuEl.removeChild(activeLbPopoverMenuEl.firstChild);
+      }
+    }
+
+    function ensureAdminLeaderboardActionPopover() {
+      if (!activeLbPopoverMenuEl) {
+        activeLbPopoverMenuEl = document.getElementById('pb-lb-row-action-popover');
+      }
+      if (!activeLbPopoverMenuEl) {
+        activeLbPopoverMenuEl = document.createElement('div');
+        activeLbPopoverMenuEl.id = 'pb-lb-row-action-popover';
+        activeLbPopoverMenuEl.className = 'pb-lb-menu-popover hidden';
+        activeLbPopoverMenuEl.setAttribute('role', 'menu');
+        document.body.appendChild(activeLbPopoverMenuEl);
+        document.addEventListener('click', function (ev) {
+          if (!activeLbPopoverMenuEl || activeLbPopoverMenuEl.classList.contains('hidden')) return;
+          if (ev.target && ev.target.closest && (ev.target.closest('#pb-lb-row-action-popover') || ev.target.closest('.pb-lb-more-trigger'))) {
+            return;
+          }
+          closeAdminLeaderboardActionMenuPhase6();
+        });
+        window.addEventListener('scroll', closeAdminLeaderboardActionMenuPhase6, true);
+        window.addEventListener('resize', closeAdminLeaderboardActionMenuPhase6);
+      }
+      return activeLbPopoverMenuEl;
+    }
+
+    function runAdminAttemptManageOperationPhase6(att, operation, successTitle, successMsg) {
+      if (!att || !att.attemptId) return Promise.resolve();
+      var exSel = document.getElementById('select-admin-attempts-exam-filter');
+      var stSel = document.getElementById('select-admin-attempts-status-filter');
+      var grSel = document.getElementById('select-admin-attempts-grading-filter');
+      closeAdminLeaderboardActionMenuPhase6();
+      return rpcCallEnvelope('admin.attempts.manage', {
+        attemptId: att.attemptId,
+        operation: operation,
+        reason: successTitle || ('Admin action: ' + operation),
+        returnExamFilter: exSel ? exSel.value : 'ALL',
+        attemptStatus: stSel ? stSel.value : 'ALL',
+        gradingStatus: grSel ? grSel.value : 'ALL'
+      })
+        .then(function (env) {
+          renderAdminAttemptsQueueTablePhase6(env.data);
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast('success', successTitle || 'Updated', successMsg || 'Rankings and class statistics recalculated.');
+          }
+          return env.data;
+        })
+        .catch(function (err) {
+          setText('admin-attempts-status-banner', 'Error: ' + ((err && err.message) || 'Failed to update exclusion'));
+        });
+    }
+
+    function openAdminLeaderboardRowActionMenuPhase6(att, anchorBtn) {
+      var pop = ensureAdminLeaderboardActionPopover();
+      var wasOpenForSame = !pop.classList.contains('hidden') && pop.dataset.attemptId === att.attemptId;
+      closeAdminLeaderboardActionMenuPhase6();
+      if (wasOpenForSame) return;
+
+      pop.dataset.attemptId = att.attemptId;
+      var who = att.studentUsername || att.studentFullName || 'Student';
+      var addItem = function (iconKey, label, isDanger, onClickFn) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pb-lb-menu-item' + (isDanger ? ' is-danger' : '');
+        btn.setAttribute('role', 'menuitem');
+        var icHtml = typeof window.pbIcon === 'function' ? window.pbIcon(iconKey, { size: 15 }) : '';
+        btn.innerHTML = icHtml + '<span></span>';
+        btn.querySelector('span').textContent = label;
+        btn.addEventListener('click', function () {
+          closeAdminLeaderboardActionMenuPhase6();
+          onClickFn();
+        });
+        pop.appendChild(btn);
+      };
+      var addSep = function () {
+        var sep = document.createElement('div');
+        sep.className = 'pb-lb-menu-sep';
+        pop.appendChild(sep);
+      };
+
+      var isSubmitted = att.attemptStatus === 'SUBMITTED' || att.attemptStatus === 'EXPIRED_SUBMITTED';
+      if (!att.isAdminRole && att.excludeReason !== 'INVALIDATED') {
+        if (isSubmitted) {
+          if (att.isAttemptExcluded) {
+            addItem('eye', 'Include This Attempt', false, function () {
+              runAdminAttemptManageOperationPhase6(att, 'INCLUDE_ATTEMPT', 'Attempt Included', 'Attempt #' + att.attemptNumber + ' for ' + who + ' is now eligible for stats.');
+            });
+          } else {
+            addItem('eye-off', 'Exclude This Attempt', false, function () {
+              runAdminAttemptManageOperationPhase6(att, 'EXCLUDE_ATTEMPT', 'Attempt Excluded', 'Attempt #' + att.attemptNumber + ' for ' + who + ' excluded from stats.');
+            });
+          }
+        }
+        if (att.isExamExcludedUser) {
+          addItem('eye', 'Include Student (This Exam)', false, function () {
+            runAdminAttemptManageOperationPhase6(att, 'INCLUDE_USER_EXAM', 'Student Included (This Exam)', who + ' included in statistics for this exam.');
+          });
+        } else {
+          addItem('eye-off', 'Exclude Student (This Exam)', false, function () {
+            runAdminAttemptManageOperationPhase6(att, 'EXCLUDE_USER_EXAM', 'Student Excluded (This Exam)', 'All attempts by ' + who + ' excluded from this exam.');
+          });
+        }
+        if (att.isGloballyExcludedUser) {
+          addItem('eye', 'Remove Global Exclusion', false, function () {
+            runAdminAttemptManageOperationPhase6(att, 'INCLUDE_USER_GLOBAL', 'Removed Global Exclusion', who + ' removed from the Global Excluded Accounts list.');
+          });
+        } else {
+          addItem('eye-off', 'Exclude Student (All Exams)', false, function () {
+            runAdminAttemptManageOperationPhase6(att, 'EXCLUDE_USER_GLOBAL', 'Excluded Across All Exams', who + ' added to Global Excluded Accounts across all exams.');
+          });
+        }
+        addSep();
+      }
+      addItem('delete', 'Delete Attempt', true, function () {
+        openAdminDeleteAttemptModalPhase6(att);
+      });
+
+      pop.classList.remove('hidden');
+      var rect = anchorBtn.getBoundingClientRect();
+      var popW = pop.offsetWidth || 236;
+      var popH = pop.offsetHeight || 190;
+      var left = Math.max(8, Math.min(window.innerWidth - popW - 8, rect.right - popW));
+      var top = (rect.bottom + popH + 10 > window.innerHeight)
+        ? Math.max(8, rect.top - popH - 6)
+        : (rect.bottom + 6);
+      pop.style.left = left + 'px';
+      pop.style.top = top + 'px';
+    }
+
+    function openAdminManageExclusionsModalPhase6() {
+      var data = lastAdminAttemptsBundlePhase6 || {};
+      var selExam = data.selectedExam || null;
+      var students = Array.isArray(data.studentDirectory) ? data.studentDirectory : [];
+      var ruleBox = document.getElementById('exam-exclusions-rule-box');
+      var ruleSel = document.getElementById('select-exam-stats-attempt-rule');
+      var scopeBadge = document.getElementById('exam-exclusions-scope-badge');
+      var thThisExam = document.getElementById('th-excl-this-exam');
+      var searchInp = document.getElementById('input-exam-exclusions-search');
+      var statusEl = document.getElementById('exam-exclusions-status-text');
+      if (statusEl) statusEl.textContent = '';
+      if (searchInp) searchInp.value = '';
+
+      var draftExamExcl = {};
+      var draftGlobalExcl = {};
+      (Array.isArray(data.examExcludedUserIds) ? data.examExcludedUserIds : []).forEach(function (id) { draftExamExcl[id] = true; });
+      (Array.isArray(data.globalExcludedUserIds) ? data.globalExcludedUserIds : []).forEach(function (id) { draftGlobalExcl[id] = true; });
+
+      if (scopeBadge) {
+        scopeBadge.textContent = selExam ? ('EXAM: ' + selExam.examCode) : 'GLOBAL SCOPE (ALL EXAMS)';
+      }
+      if (ruleBox) ruleBox.classList.toggle('hidden', !selExam);
+      if (ruleSel) ruleSel.value = data.statsAttemptRule || 'highest';
+      if (thThisExam) thThisExam.classList.toggle('hidden', !selExam);
+
+      function renderGlobalChips() {
+        var chipHost = document.getElementById('exam-exclusions-global-chips');
+        var cntBadge = document.getElementById('exam-exclusions-global-count-badge');
+        if (!chipHost) return;
+        while (chipHost.firstChild) chipHost.removeChild(chipHost.firstChild);
+        var globIds = Object.keys(draftGlobalExcl).filter(function (id) { return draftGlobalExcl[id]; });
+        if (cntBadge) {
+          cntBadge.textContent = String(globIds.length) + (globIds.length === 1 ? ' Global Exclusion' : ' Global Exclusions');
+        }
+        if (globIds.length === 0) {
+          var emptySpan = document.createElement('span');
+          emptySpan.style.fontSize = '0.8rem';
+          emptySpan.style.color = '#64748B';
+          emptySpan.textContent = 'No students are globally excluded across all exams.';
+          chipHost.appendChild(emptySpan);
+          return;
+        }
+        globIds.forEach(function (uid) {
+          var stu = students.find(function (s) { return s.userId === uid; });
+          var chip = document.createElement('span');
+          chip.className = 'pb-excl-chip';
+          var txt = document.createElement('span');
+          txt.textContent = stu ? ((stu.fullName || stu.username) + (stu.username ? ' (@' + stu.username + ')' : '')) : uid;
+          chip.appendChild(txt);
+          var rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'pb-excl-chip-rm';
+          rm.title = 'Remove Global Exclusion';
+          rm.setAttribute('aria-label', 'Remove Global Exclusion');
+          rm.textContent = '\u00D7';
+          rm.addEventListener('click', function () {
+            delete draftGlobalExcl[uid];
+            renderGlobalChips();
+            renderStudentRows();
+          });
+          chip.appendChild(rm);
+          chipHost.appendChild(chip);
+        });
+      }
+
+      function renderStudentRows() {
+        var tbody = document.getElementById('exam-exclusions-student-tbody');
+        if (!tbody) return;
+        while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+        var q = String((searchInp && searchInp.value) || '').trim().toLowerCase();
+        var filtered = students.filter(function (s) {
+          if (!q) return true;
+          return String(s.fullName || '').toLowerCase().indexOf(q) !== -1 ||
+            String(s.username || '').toLowerCase().indexOf(q) !== -1;
+        });
+        if (filtered.length === 0) {
+          var trE = document.createElement('tr');
+          var tdE = document.createElement('td');
+          tdE.colSpan = selExam ? 4 : 3;
+          tdE.style.textAlign = 'center';
+          tdE.style.color = '#64748B';
+          tdE.textContent = 'No students match your search.';
+          trE.appendChild(tdE);
+          tbody.appendChild(trE);
+          return;
+        }
+        filtered.forEach(function (s) {
+          var tr = document.createElement('tr');
+          var tdInfo = document.createElement('td');
+          var nDiv = document.createElement('div');
+          nDiv.style.fontWeight = '700';
+          nDiv.style.color = 'var(--color-brand-deep)';
+          nDiv.textContent = s.fullName || s.username || s.userId;
+          tdInfo.appendChild(nDiv);
+          if (s.username) {
+            var uDiv = document.createElement('div');
+            uDiv.style.fontSize = '0.75rem';
+            uDiv.style.color = '#64748B';
+            uDiv.textContent = '@' + s.username;
+            tdInfo.appendChild(uDiv);
+          }
+          tr.appendChild(tdInfo);
+
+          var tdCnt = document.createElement('td');
+          tdCnt.style.textAlign = 'center';
+          tdCnt.style.fontWeight = '700';
+          tdCnt.textContent = String(s.attemptCountInExam || 0);
+          tr.appendChild(tdCnt);
+
+          if (selExam) {
+            var tdEx = document.createElement('td');
+            tdEx.style.textAlign = 'center';
+            var cbEx = document.createElement('input');
+            cbEx.type = 'checkbox';
+            cbEx.checked = Boolean(draftExamExcl[s.userId]);
+            cbEx.setAttribute('aria-label', 'Exclude ' + (s.username || s.fullName) + ' for this exam');
+            cbEx.addEventListener('change', function () {
+              if (cbEx.checked) draftExamExcl[s.userId] = true;
+              else delete draftExamExcl[s.userId];
+            });
+            tdEx.appendChild(cbEx);
+            tr.appendChild(tdEx);
+          }
+
+          var tdGl = document.createElement('td');
+          tdGl.style.textAlign = 'center';
+          var cbGl = document.createElement('input');
+          cbGl.type = 'checkbox';
+          cbGl.checked = Boolean(draftGlobalExcl[s.userId]);
+          cbGl.setAttribute('aria-label', 'Exclude ' + (s.username || s.fullName) + ' across all exams');
+          cbGl.addEventListener('change', function () {
+            if (cbGl.checked) draftGlobalExcl[s.userId] = true;
+            else delete draftGlobalExcl[s.userId];
+            renderGlobalChips();
+          });
+          tdGl.appendChild(cbGl);
+          tr.appendChild(tdGl);
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      renderGlobalChips();
+      renderStudentRows();
+      if (searchInp) {
+        searchInp.oninput = function () { renderStudentRows(); };
+      }
+
+      var saveBtn = document.getElementById('btn-exam-exclusions-save');
+      if (saveBtn) {
+        saveBtn.onclick = function () {
+          var exSel = document.getElementById('select-admin-attempts-exam-filter');
+          var stSel = document.getElementById('select-admin-attempts-status-filter');
+          var grSel = document.getElementById('select-admin-attempts-grading-filter');
+          saveBtn.disabled = true;
+          setText('exam-exclusions-status-text', 'Saving exclusion settings and recalculating rankings & class benchmarks...');
+          var payloadSave = {
+            examSetId: selExam ? selExam.examSetId : (exSel ? exSel.value : 'ALL'),
+            globalExcludedUserIds: Object.keys(draftGlobalExcl).filter(function (id) { return draftGlobalExcl[id]; }),
+            attemptStatus: stSel ? stSel.value : 'ALL',
+            gradingStatus: grSel ? grSel.value : 'ALL'
+          };
+          if (selExam) {
+            payloadSave.examExcludedUserIds = Object.keys(draftExamExcl).filter(function (id) { return draftExamExcl[id]; });
+            payloadSave.statsAttemptRule = ruleSel ? ruleSel.value : 'highest';
+          }
+          rpcCallEnvelope('admin.exams.saveExclusionConfig', payloadSave)
+            .then(function (env) {
+              saveBtn.disabled = false;
+              closeModalDialog('modal-admin-exam-exclusions');
+              renderAdminAttemptsQueueTablePhase6(env.data);
+              if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                PBNotify.toast('success', 'Exclusion Rules Saved', 'Leaderboard rankings and class statistics have been recalculated.');
+              }
+            })
+            .catch(function (err) {
+              saveBtn.disabled = false;
+              setText('exam-exclusions-status-text', 'Error: ' + ((err && err.message) || 'Failed to save exclusion rules'));
+            });
+        };
+      }
+
+      openModalDialog('modal-admin-exam-exclusions', 'input-exam-exclusions-search');
+    }
+
     function openAdminDeleteAttemptModalPhase6(att) {
       if (!att || !att.attemptId) return;
       var idInp = document.getElementById('input-delete-attempt-id');
@@ -38414,50 +38758,15 @@ var qrcode = (function() {
       openModalDialog('modal-admin-delete-attempt-confirm', 'input-delete-attempt-reason');
     }
 
-    function toggleAdminAttemptStatsExclusionPhase6(att, triggerBtn) {
-      if (!att || !att.attemptId) return Promise.resolve();
-      var nextOp = att.isManuallyExcluded ? 'INCLUDE_IN_STATS' : 'EXCLUDE_FROM_STATS';
-      var exSel = document.getElementById('select-admin-attempts-exam-filter');
-      var stSel = document.getElementById('select-admin-attempts-status-filter');
-      var grSel = document.getElementById('select-admin-attempts-grading-filter');
-      if (triggerBtn) triggerBtn.disabled = true;
-      return rpcCallEnvelope('admin.attempts.manage', {
-        attemptId: att.attemptId,
-        operation: nextOp,
-        reason: nextOp === 'EXCLUDE_FROM_STATS'
-          ? 'Excluded test/non-class attempt from exam statistics & ranking'
-          : 'Restored attempt into exam statistics & ranking',
-        returnExamFilter: exSel ? exSel.value : 'ALL',
-        attemptStatus: stSel ? stSel.value : 'ALL',
-        gradingStatus: grSel ? grSel.value : 'ALL'
-      })
-        .then(function (env) {
-          if (triggerBtn) triggerBtn.disabled = false;
-          renderAdminAttemptsQueueTablePhase6(env.data);
-          var who = att.studentUsername || att.studentFullName || 'Attempt';
-          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-            PBNotify.toast(
-              'success',
-              nextOp === 'EXCLUDE_FROM_STATS' ? 'Excluded from Class Stats' : 'Restored to Class Stats',
-              nextOp === 'EXCLUDE_FROM_STATS'
-                ? who + ' removed from Max/Min/Avg and Rankings.'
-                : who + ' included in Max/Min/Avg and Rankings.'
-            );
-          }
-          return env.data;
-        })
-        .catch(function (err) {
-          if (triggerBtn) triggerBtn.disabled = false;
-          setText('admin-attempts-status-banner', 'Error: ' + ((err && err.message) || 'Failed to update exclusion'));
-        });
-    }
-
     function renderAdminAttemptsQueueTablePhase6(bundle) {
+      lastAdminAttemptsBundlePhase6 = bundle || {};
       var data = bundle || {};
       var attempts = Array.isArray(data.attempts) ? data.attempts : [];
       var summary = data.summary || {};
       var clsStats = data.examClassStats || null;
       var selExam = data.selectedExam || null;
+      var attemptRule = String(data.statsAttemptRule || (clsStats && clsStats.statsAttemptRule) || 'highest');
+      var ruleLabel = attemptRule === 'latest' ? 'Latest Attempt' : (attemptRule === 'first' ? 'First Attempt' : 'Highest Score');
 
       setText('admin-attempts-total-badge', String(summary.totalAttempts || attempts.length) + ' Attempts');
       setText(
@@ -38473,14 +38782,14 @@ var qrcode = (function() {
         exclBadge.classList.toggle('hidden', exclCnt <= 0);
       }
 
-      // Populate Top 5-Card Per-Exam Summary KPI Strip (Strictly Active Non-Excluded Attempts)
+      // Populate Top 5-Card Per-Exam Summary KPI Strip (Strictly Active Non-Excluded Student Attempts)
       var pCount = clsStats ? Number(clsStats.participantCount || 0) : 0;
       setText('lb-kpi-participants', String(pCount));
       setText(
         'lb-kpi-participants-sub',
         selExam
-          ? (selExam.examCode + (exclCnt > 0 ? ' (' + exclCnt + ' excluded)' : ' • Active ranked'))
-          : ('All exams' + (exclCnt > 0 ? ' (' + exclCnt + ' excluded)' : ' • Select an exam for exact rank'))
+          ? (selExam.examCode + ' • ' + ruleLabel + (exclCnt > 0 ? ' • ' + exclCnt + ' excluded' : ''))
+          : ('All exams' + (exclCnt > 0 ? ' • ' + exclCnt + ' excluded' : ' • Select an exam for exact rank'))
       );
       setText('lb-kpi-max-score', clsStats && pCount > 0 ? (clsStats.maxScoreDisplay || '-') : '-');
       setText('lb-kpi-max-pct', clsStats && pCount > 0 ? (clsStats.maxPct || '-') : '-');
@@ -38497,8 +38806,8 @@ var qrcode = (function() {
       setText(
         'admin-attempts-status-banner',
         selExam
-          ? ('Showing ranked leaderboard for [' + selExam.examCode + '] ' + selExam.title + ' — Tie-break: Score DESC, then shorter Time Spent ASC. Admin & Invalidated attempts are excluded automatically.')
-          : 'Tip: Select a specific Examination Set above to view exact Rank 1, 2, 3 leaderboard ordering and class benchmark snapshot.'
+          ? ('Ranked leaderboard for [' + selExam.examCode + '] ' + selExam.title + ' • Counting rule: ' + ruleLabel + ' per student • Tie-break: Score DESC, then shorter Time Spent ASC.')
+          : 'Select a specific Examination Set above to view exact Rank 1, 2, 3 leaderboard ordering and class benchmark snapshot.'
       );
 
       var tbody = document.getElementById('admin-attempts-table-tbody');
@@ -38521,11 +38830,11 @@ var qrcode = (function() {
       for (var i = 0; i < attempts.length; i++) {
         (function (att) {
           var tr = document.createElement('tr');
-          if (att.isExcludedFromStats) {
+          if (att.isExcludedFromStats || att.isNonCountingDuplicateAttempt) {
             tr.className = 'pb-lb-row-excluded';
           }
 
-          // Col 1: Rank (1, 2, 3... or — badge for excluded/in-progress)
+          // Col 1: Rank (1, 2, 3... or — badge for excluded / duplicate / in-progress)
           var tdRank = document.createElement('td');
           tdRank.style.textAlign = 'center';
           var rPill = document.createElement('span');
@@ -38537,12 +38846,14 @@ var qrcode = (function() {
           } else {
             rPill.className = 'pb-lb-rank-pill is-unranked';
             rPill.textContent = '\u2014';
-            rPill.title = att.isExcludedFromStats ? 'Excluded from Rankings & Stats' : 'Not ranked yet';
+            rPill.title = att.isExcludedFromStats
+              ? 'Excluded from Rankings & Class Statistics'
+              : (att.isNonCountingDuplicateAttempt ? 'Secondary attempt (not counted under multi-attempt rule)' : 'Not ranked yet');
           }
           tdRank.appendChild(rPill);
           tr.appendChild(tdRank);
 
-          // Col 2: Student (Full Name + @username + Q0 Set Code badge + Excluded badge)
+          // Col 2: Student (Full Name + @username + Q0 Set Code badge + Clear Exclusion Badge)
           var tdStu = document.createElement('td');
           var stuName = document.createElement('div');
           stuName.className = 'pb-lb-stu-name';
@@ -38568,11 +38879,20 @@ var qrcode = (function() {
           }
           if (att.isExcludedFromStats) {
             var exPill = document.createElement('span');
-            exPill.className = 'pb-lb-excluded-pill';
+            exPill.className = 'pb-lb-excluded-pill' + (att.excludeReason === 'GLOBAL_EXCLUDED' ? ' is-global' : '');
             exPill.textContent = att.excludeReason === 'ADMIN_ROLE'
-              ? 'Admin Test (Auto-Excluded)'
-              : (att.excludeReason === 'INVALIDATED' ? 'Invalidated (Excluded)' : 'Excluded from Stats');
+              ? 'Admin Account'
+              : (att.excludeReason === 'INVALIDATED'
+                ? 'Invalidated'
+                : (att.excludeReason === 'GLOBAL_EXCLUDED'
+                  ? 'Excluded (All Exams)'
+                  : (att.excludeReason === 'EXAM_EXCLUDED' ? 'Excluded (This Exam)' : 'Excluded (Attempt)')));
             metaRow.appendChild(exPill);
+          } else if (att.isNonCountingDuplicateAttempt) {
+            var dupPill = document.createElement('span');
+            dupPill.className = 'pb-lb-excluded-pill is-dup';
+            dupPill.textContent = 'Not Counted (Multi-Attempt)';
+            metaRow.appendChild(dupPill);
           }
           tdStu.appendChild(metaRow);
 
@@ -38606,7 +38926,7 @@ var qrcode = (function() {
           }
           tr.appendChild(tdScore);
 
-          // Col 4: Time Spent (formatted cleanly, e.g. 42m 15s)
+          // Col 4: Time Spent
           var tdTime = document.createElement('td');
           tdTime.className = 'pb-lb-time-cell';
           tdTime.textContent = att.timeUsedFormatted || '-';
@@ -38652,7 +38972,7 @@ var qrcode = (function() {
           tdStatus.appendChild(subAtDiv);
           tr.appendChild(tdStatus);
 
-          // Col 6: Actions (Inspect/Grade, Exclude/Include Toggle, Delete Attempt)
+          // Col 6: Compact Actions (Inspect + Clean Popover Menu for Exclusions & Delete)
           var tdAct = document.createElement('td');
           var actWrap = document.createElement('div');
           actWrap.className = 'pb-lb-actions';
@@ -38673,30 +38993,17 @@ var qrcode = (function() {
           });
           actWrap.appendChild(inspBtn);
 
-          // Exclude / Include from Stats toggle (for non-admin, non-invalidated submitted attempts)
-          if (!att.isAdminRole && att.excludeReason !== 'INVALIDATED' && (att.attemptStatus === 'SUBMITTED' || att.attemptStatus === 'EXPIRED_SUBMITTED')) {
-            var exBtn = document.createElement('button');
-            exBtn.type = 'button';
-            exBtn.className = att.isManuallyExcluded ? 'btn btn-secondary btn-sm' : 'btn btn-outline btn-sm';
-            var exLbl = att.isManuallyExcluded ? 'Include in Stats' : 'Exclude';
-            var exTip = att.isManuallyExcluded
-              ? 'Include in Class Stats & Ranking (นับรวมสถิติ)'
-              : 'Exclude from Class Stats & Ranking (ไม่นับรวมสถิติ)';
-            setBtnVectorIcon(exBtn, att.isManuallyExcluded ? 'eye' : 'eye-off', exLbl, exTip);
-            exBtn.addEventListener('click', function () {
-              toggleAdminAttemptStatsExclusionPhase6(att, exBtn);
-            });
-            actWrap.appendChild(exBtn);
-          }
-
-          var delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'btn btn-danger-outline btn-sm';
-          setBtnVectorIcon(delBtn, 'delete', 'Delete', 'Delete Attempt Score Permanently (ลบคะแนนสอบ)');
-          delBtn.addEventListener('click', function () {
-            openAdminDeleteAttemptModalPhase6(att);
+          var moreBtn = document.createElement('button');
+          moreBtn.type = 'button';
+          moreBtn.className = 'btn btn-outline btn-sm pb-lb-more-trigger';
+          moreBtn.setAttribute('aria-haspopup', 'menu');
+          moreBtn.setAttribute('aria-label', 'Exclusion and delete actions for ' + (att.studentUsername || att.studentFullName || 'student'));
+          setBtnVectorIcon(moreBtn, att.isExcludedFromStats ? 'eye' : 'eye-off', 'Actions \u25BE', 'Exclude / Include / Delete Attempt');
+          moreBtn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            openAdminLeaderboardRowActionMenuPhase6(att, moreBtn);
           });
-          actWrap.appendChild(delBtn);
+          actWrap.appendChild(moreBtn);
 
           tdAct.appendChild(actWrap);
           tr.appendChild(tdAct);
@@ -38904,6 +39211,32 @@ var qrcode = (function() {
         return loadAdminAttemptsQueuePhase6();
       });
 
+      var manageExclBtn = document.getElementById('btn-admin-manage-exclusions');
+      if (manageExclBtn && !(manageExclBtn.dataset && manageExclBtn.dataset.boundExcl)) {
+        if (manageExclBtn.dataset) manageExclBtn.dataset.boundExcl = '1';
+        manageExclBtn.addEventListener('click', function () {
+          if (!lastAdminAttemptsBundlePhase6 || !Array.isArray(lastAdminAttemptsBundlePhase6.studentDirectory)) {
+            loadAdminAttemptsQueuePhase6().then(function () {
+              openAdminManageExclusionsModalPhase6();
+            });
+          } else {
+            openAdminManageExclusionsModalPhase6();
+          }
+        });
+      }
+      var exclModal = document.getElementById('modal-admin-exam-exclusions');
+      var exclClose1 = document.getElementById('btn-exam-exclusions-header-close');
+      var exclClose2 = document.getElementById('btn-exam-exclusions-cancel');
+      function closeExclModal() { closeModalDialog('modal-admin-exam-exclusions'); }
+      if (exclClose1) exclClose1.addEventListener('click', closeExclModal);
+      if (exclClose2) exclClose2.addEventListener('click', closeExclModal);
+      if (exclModal && !exclModal.dataset.boundBackdrop) {
+        exclModal.dataset.boundBackdrop = '1';
+        exclModal.addEventListener('click', function (evt) {
+          if (evt.target === exclModal) closeExclModal();
+        });
+      }
+
       var filterForm = document.getElementById('form-admin-attempts-filter');
       if (filterForm) {
         filterForm.addEventListener('submit', function (evt) {
@@ -39107,7 +39440,7 @@ var qrcode = (function() {
             if (cs && Number(cs.participantCount) >= 1) {
               benchCard.classList.remove('hidden');
               var pCnt = Number(cs.participantCount) || 0;
-              setText('exam-result-bench-participants', String(pCnt) + (pCnt === 1 ? ' Student (1 คน)' : ' Students (' + pCnt + ' คน)'));
+              setText('exam-result-bench-participants', String(pCnt) + (pCnt === 1 ? ' Student' : ' Students'));
               setText('exam-result-bench-mine-score', d.scoreSummary.scoreDisplay || '-');
               setText('exam-result-bench-mine-pct', d.scoreSummary.percentageFormatted || '-');
               setText('exam-result-bench-max-score', cs.maxScoreDisplay || cs.maxScore || '-');
@@ -40065,19 +40398,12 @@ var qrcode = (function() {
         if (!guardState.proctoringActive || guardState.isInvalidated || !isAnyExamRunnerOpen()) {
           return;
         }
-        var isTh = getActiveProctoringLang() === 'th';
-        var dispReason = isTh && reasonLabelTh ? reasonLabelTh : reasonLabel;
+        // Admin Preview never triggers proctoring blur shields or blocks screenshots
         if (guardState.isAdminPreview) {
-          showProctoringBlurShield(
-            isTh ? 'โหมดตัวอย่างผู้ดูแลระบบ — จำลองระบบป้องกันการสลับหน้าจอ' : 'Admin Preview — Off-Screen Blur Simulation',
-            isTh
-              ? 'ตรวจพบ: ' + dispReason + ' ในการสอบจริงของนักเรียน ระบบจะเบลอข้อสอบทันทีและนับจำนวนครั้ง (ครบเกิน ' + guardState.maxOffScreenWarnings + ' ครั้งจะส่งข้อสอบอัตโนมัติ)'
-              : 'Detected ' + reasonLabel + '. In a live student attempt, this blurs the exam and increments the ' + guardState.maxOffScreenWarnings + '-strike off-screen counter.',
-            isTh ? 'ตรวจสอบระบบป้องกันการทุจริต' : 'Preview Security Check',
-            false
-          );
           return;
         }
+        var isTh = getActiveProctoringLang() === 'th';
+        var dispReason = isTh && reasonLabelTh ? reasonLabelTh : reasonLabel;
         var nowMs = Date.now();
         if (nowMs - guardState.lastOffScreenAtMs < OFFSCREEN_COOLDOWN_MS) {
           return;
@@ -40173,7 +40499,7 @@ var qrcode = (function() {
       }
 
       function onDocumentVisibilityChange() {
-        if (!guardState.proctoringActive || !isAnyExamRunnerOpen()) return;
+        if (!guardState.proctoringActive || guardState.isAdminPreview || !isAnyExamRunnerOpen()) return;
         if (document.visibilityState === 'hidden') {
           if (guardState.isTouchDevice) {
             // On iPad/mobile, debounce transient visibility flickers (e.g. notification shade / swipe edge)
@@ -40204,7 +40530,7 @@ var qrcode = (function() {
       }
 
       function onWindowBlur() {
-        if (!guardState.proctoringActive || !isAnyExamRunnerOpen()) return;
+        if (!guardState.proctoringActive || guardState.isAdminPreview || !isAnyExamRunnerOpen()) return;
         // On iPad/iOS/mobile, routine touch scrolling, Safari address bar gestures, or touch selection emit transient window.blur — ignore blur alone
         if (guardState.isTouchDevice || isTouchOrMobileDevice()) return;
         var activeEl = document.activeElement;
@@ -40213,7 +40539,7 @@ var qrcode = (function() {
       }
 
       function onFullscreenChange() {
-        if (!guardState.proctoringActive || !isAnyExamRunnerOpen()) return;
+        if (!guardState.proctoringActive || guardState.isAdminPreview || !isAnyExamRunnerOpen()) return;
         if (guardState.fullscreenEnforced && isFullscreenFairlySupported() && !isCurrentlyInFullscreen() && !guardState.isInvalidated) {
           var isTh = getActiveProctoringLang() === 'th';
           showProctoringBlurShield(
@@ -40228,7 +40554,7 @@ var qrcode = (function() {
       }
 
       function onGlobalProctoringKeyDown(evt) {
-        if (!guardState.proctoringActive || !isAnyExamRunnerOpen() || !evt) return;
+        if (!guardState.proctoringActive || guardState.isAdminPreview || !isAnyExamRunnerOpen() || !evt) return;
         var key = String(evt.key || '');
         var keyLower = key.toLowerCase();
         var code = Number(evt.keyCode || evt.which || 0);
@@ -41531,6 +41857,14 @@ var qrcode = (function() {
           } else if (activeModalId === 'modal-admin-delete-attempt-confirm') {
             evt.preventDefault();
             closeModalDialog('modal-admin-delete-attempt-confirm');
+          } else if (activeModalId === 'modal-admin-exam-exclusions') {
+            evt.preventDefault();
+            closeModalDialog('modal-admin-exam-exclusions');
+          } else if (activeModalId === 'modal-admin-preview-screenshot') {
+            evt.preventDefault();
+            if (window.PBAdminPreviewBugCapture && typeof window.PBAdminPreviewBugCapture.close === 'function') {
+              window.PBAdminPreviewBugCapture.close();
+            }
           } else if (activeModalId === 'modal-admin-assigned-assessment-preview') {
             evt.preventDefault();
             closeAdminAssignedAssessmentPreviewPopup();
@@ -48294,6 +48628,506 @@ var qrcode = (function() {
       });
     })();
     window.PBUiUpgradeEngine = PBUiUpgradeEngine;
+
+    // ========================================================================
+    // ADMIN-PREVIEW-ONLY BUG SCREENSHOT & ANNOTATION TOOL (Zero Initial Weight)
+    // Strictly guarded to Admin Preview sessions (never exposed to Students)
+    // ========================================================================
+    var PBAdminPreviewBugCapture = (function () {
+      var HTML2CANVAS_CDN = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+      var h2cPromise = null;
+      var modalEl = null;
+      var canvasEl = null;
+      var ctx = null;
+      var baseImg = null;
+      var shapes = [];
+      var activeShape = null;
+      var tool = 'pen'; // 'pen' | 'rect' | 'circle' | 'arrow' | 'text'
+      var color = '#DC2626';
+      var pendingTextPt = null;
+      var meta = { examCode: 'EXAM', modeLabel: 'Admin Preview', viewport: '', timestampBkk: '', buildVersion: '' };
+
+      function isStrictAdminPreviewNow() {
+        if (!isCurrentSessionAdminUser()) return false;
+        var snap = (window.PBExamAutosaveEngine && typeof window.PBExamAutosaveEngine.getSnapshot === 'function')
+          ? window.PBExamAutosaveEngine.getSnapshot()
+          : null;
+        return Boolean(snap && snap.attempt && snap.attempt._isAdminPreview === true);
+      }
+
+      function ensureHtml2CanvasLoaded() {
+        if (typeof window.html2canvas === 'function') return Promise.resolve(window.html2canvas);
+        if (h2cPromise) return h2cPromise;
+        h2cPromise = new Promise(function (resolve, reject) {
+          var s = document.createElement('script');
+          s.src = HTML2CANVAS_CDN;
+          s.async = true;
+          s.crossOrigin = 'anonymous';
+          s.onload = function () {
+            if (typeof window.html2canvas === 'function') resolve(window.html2canvas);
+            else { h2cPromise = null; reject(new Error('html2canvas did not initialize.')); }
+          };
+          s.onerror = function () {
+            h2cPromise = null;
+            reject(new Error('Failed to load html2canvas from CDN.'));
+          };
+          document.head.appendChild(s);
+        });
+        return h2cPromise;
+      }
+
+      function formatBkkNowStamp() {
+        try {
+          return new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Bangkok',
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+          }).format(new Date()) + ' ICT';
+        } catch (_e) {
+          return new Date().toISOString();
+        }
+      }
+
+      function formatFileStamp() {
+        var d = new Date();
+        var p = function (n) { return (n < 10 ? '0' : '') + n; };
+        return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+      }
+
+      function resolveBuildVersionString() {
+        var el = document.getElementById('footer-build-version') || document.querySelector('[data-build-version]');
+        if (el && el.textContent && el.textContent.trim()) return el.textContent.trim();
+        var sc = document.querySelector('script[src*="js/app.js?v="]');
+        if (sc) {
+          var m = String(sc.getAttribute('src') || '').match(/v=([a-z0-9]+)/i);
+          if (m && m[1]) return m[1];
+        }
+        return 'live';
+      }
+
+      async function captureViaDisplayMediaFallback() {
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+          throw new Error('Screen capture API is unavailable in this browser.');
+        }
+        var stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'never' }, audio: false });
+        try {
+          var vid = document.createElement('video');
+          vid.srcObject = stream;
+          vid.muted = true;
+          await vid.play();
+          await new Promise(function (r) { setTimeout(r, 120); });
+          var c = document.createElement('canvas');
+          c.width = vid.videoWidth || window.innerWidth;
+          c.height = vid.videoHeight || window.innerHeight;
+          c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height);
+          return c;
+        } finally {
+          stream.getTracks().forEach(function (t) { try { t.stop(); } catch (_eStop) {} });
+        }
+      }
+
+      function ensureModalDom() {
+        if (modalEl && document.body.contains(modalEl)) return modalEl;
+        modalEl = document.createElement('div');
+        modalEl.id = 'modal-admin-preview-screenshot';
+        modalEl.className = 'pb-bugshot-backdrop hidden';
+        modalEl.setAttribute('role', 'dialog');
+        modalEl.setAttribute('aria-modal', 'true');
+        modalEl.setAttribute('aria-label', 'Annotate Bug Screenshot');
+        modalEl.innerHTML =
+          '<div class="pb-bugshot-dialog">' +
+            '<div class="pb-bugshot-header">' +
+              '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                '<span class="badge" style="background:#EF4444;color:#FFFFFF;border:none;">ADMIN PREVIEW</span>' +
+                '<strong style="font-size:1rem;">Annotate Bug Screenshot</strong>' +
+                '<span id="pb-bugshot-meta-pill" style="font-size:0.75rem;color:#94A3B8;"></span>' +
+              '</div>' +
+              '<button type="button" class="pb-icon-only-btn modal-close-btn" id="btn-bugshot-close" aria-label="Close screenshot annotator" title="Close" style="background:rgba(255,255,255,0.12);color:#FFFFFF;border-color:rgba(255,255,255,0.22);">' +
+                (typeof window.pbIcon === 'function' ? window.pbIcon('close', { size: 16 }) : '&times;') +
+              '</button>' +
+            '</div>' +
+            '<div class="pb-bugshot-toolbar">' +
+              '<div class="pb-bugshot-tool-group" role="group" aria-label="Annotation tools">' +
+                '<button type="button" class="pb-bugshot-tool-btn is-active" data-bug-tool="pen">Pen</button>' +
+                '<button type="button" class="pb-bugshot-tool-btn" data-bug-tool="rect">Rectangle</button>' +
+                '<button type="button" class="pb-bugshot-tool-btn" data-bug-tool="circle">Circle</button>' +
+                '<button type="button" class="pb-bugshot-tool-btn" data-bug-tool="arrow">Arrow</button>' +
+                '<button type="button" class="pb-bugshot-tool-btn" data-bug-tool="text">Text Note</button>' +
+              '</div>' +
+              '<div class="pb-bugshot-tool-group" role="group" aria-label="Annotation colors">' +
+                '<button type="button" class="pb-bugshot-color-dot is-active" data-bug-color="#DC2626" style="background:#DC2626;" aria-label="Red" title="Red"></button>' +
+                '<button type="button" class="pb-bugshot-color-dot" data-bug-color="#EA580C" style="background:#EA580C;" aria-label="Orange" title="Orange"></button>' +
+                '<button type="button" class="pb-bugshot-color-dot" data-bug-color="#2563EB" style="background:#2563EB;" aria-label="Blue" title="Blue"></button>' +
+                '<button type="button" class="pb-bugshot-color-dot" data-bug-color="#16A34A" style="background:#16A34A;" aria-label="Green" title="Green"></button>' +
+              '</div>' +
+              '<div class="pb-bugshot-tool-group">' +
+                '<button type="button" class="pb-bugshot-tool-btn" id="btn-bugshot-undo">Undo</button>' +
+                '<button type="button" class="pb-bugshot-tool-btn" id="btn-bugshot-clear">Clear Annotations</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="pb-bugshot-note-bar hidden" id="pb-bugshot-note-bar">' +
+              '<input type="text" id="input-bugshot-note-text" class="form-input" style="flex:1;min-height:36px;" placeholder="Type Thai or English callout note, then click Place Note..." maxlength="120" />' +
+              '<button type="button" class="btn btn-primary btn-sm" id="btn-bugshot-place-note">Place Note</button>' +
+              '<button type="button" class="btn btn-outline btn-sm" id="btn-bugshot-cancel-note">Cancel</button>' +
+            '</div>' +
+            '<div class="pb-bugshot-canvas-wrap">' +
+              '<canvas id="pb-bugshot-canvas" class="pb-bugshot-canvas"></canvas>' +
+            '</div>' +
+            '<div class="pb-bugshot-footer">' +
+              '<label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;font-weight:700;color:#0F172A;cursor:pointer;">' +
+                '<input type="checkbox" id="chk-bugshot-metadata-strip" checked style="width:16px;height:16px;accent-color:#059669;" />' +
+                '<span>Include Auto-Metadata Footer (Build, Exam, Mode, Viewport, Time)</span>' +
+              '</label>' +
+              '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="btn-bugshot-copy">Copy Image</button>' +
+                '<button type="button" class="btn btn-primary btn-sm" id="btn-bugshot-download">Download PNG</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(modalEl);
+
+        canvasEl = document.getElementById('pb-bugshot-canvas');
+        ctx = canvasEl.getContext('2d');
+
+        document.getElementById('btn-bugshot-close').addEventListener('click', close);
+        modalEl.addEventListener('click', function (ev) { if (ev.target === modalEl) close(); });
+
+        modalEl.querySelectorAll('[data-bug-tool]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            tool = b.getAttribute('data-bug-tool') || 'pen';
+            modalEl.querySelectorAll('[data-bug-tool]').forEach(function (x) {
+              x.classList.toggle('is-active', x === b);
+            });
+            hideNoteBar();
+          });
+        });
+        modalEl.querySelectorAll('[data-bug-color]').forEach(function (cBtn) {
+          cBtn.addEventListener('click', function () {
+            color = cBtn.getAttribute('data-bug-color') || '#DC2626';
+            modalEl.querySelectorAll('[data-bug-color]').forEach(function (x) {
+              x.classList.toggle('is-active', x === cBtn);
+            });
+          });
+        });
+        document.getElementById('btn-bugshot-undo').addEventListener('click', function () {
+          if (shapes.length > 0) { shapes.pop(); redraw(); }
+        });
+        document.getElementById('btn-bugshot-clear').addEventListener('click', function () {
+          shapes = [];
+          hideNoteBar();
+          redraw();
+        });
+        document.getElementById('btn-bugshot-place-note').addEventListener('click', commitPendingNote);
+        document.getElementById('btn-bugshot-cancel-note').addEventListener('click', hideNoteBar);
+        document.getElementById('input-bugshot-note-text').addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter') { ev.preventDefault(); commitPendingNote(); }
+          else if (ev.key === 'Escape') { ev.preventDefault(); hideNoteBar(); }
+        });
+
+        document.getElementById('btn-bugshot-copy').addEventListener('click', copyExportedImage);
+        document.getElementById('btn-bugshot-download').addEventListener('click', downloadExportedImage);
+
+        // Unified mouse + iPad touch / Apple Pencil pointer events
+        canvasEl.addEventListener('pointerdown', function (ev) {
+          if (!baseImg) return;
+          ev.preventDefault();
+          var pt = getCanvasPt(ev);
+          if (tool === 'text') {
+            pendingTextPt = pt;
+            var bar = document.getElementById('pb-bugshot-note-bar');
+            var inp = document.getElementById('input-bugshot-note-text');
+            if (bar) bar.classList.remove('hidden');
+            if (inp) { inp.value = ''; inp.focus(); }
+            return;
+          }
+          if (canvasEl.setPointerCapture) {
+            try { canvasEl.setPointerCapture(ev.pointerId); } catch (_eCap) {}
+          }
+          var lw = Math.max(3, Math.round(canvasEl.width / 320));
+          if (tool === 'pen') {
+            activeShape = { type: 'pen', color: color, width: lw, points: [pt] };
+          } else {
+            activeShape = { type: tool, color: color, width: lw, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+          }
+          redraw();
+        });
+
+        canvasEl.addEventListener('pointermove', function (ev) {
+          if (!activeShape) return;
+          ev.preventDefault();
+          var pt = getCanvasPt(ev);
+          if (activeShape.type === 'pen') {
+            activeShape.points.push(pt);
+          } else {
+            activeShape.x2 = pt.x;
+            activeShape.y2 = pt.y;
+          }
+          redraw();
+        });
+
+        function endStroke() {
+          if (!activeShape) return;
+          shapes.push(activeShape);
+          activeShape = null;
+          redraw();
+        }
+        canvasEl.addEventListener('pointerup', endStroke);
+        canvasEl.addEventListener('pointercancel', endStroke);
+
+        return modalEl;
+      }
+
+      function hideNoteBar() {
+        pendingTextPt = null;
+        var bar = document.getElementById('pb-bugshot-note-bar');
+        if (bar) bar.classList.add('hidden');
+      }
+
+      function commitPendingNote() {
+        var inp = document.getElementById('input-bugshot-note-text');
+        var txt = inp ? String(inp.value || '').trim() : '';
+        if (pendingTextPt && txt) {
+          shapes.push({ type: 'text', color: color, x: pendingTextPt.x, y: pendingTextPt.y, text: txt });
+          redraw();
+        }
+        hideNoteBar();
+      }
+
+      function getCanvasPt(ev) {
+        var rect = canvasEl.getBoundingClientRect();
+        var sx = rect.width > 0 ? (canvasEl.width / rect.width) : 1;
+        var sy = rect.height > 0 ? (canvasEl.height / rect.height) : 1;
+        return {
+          x: (ev.clientX - rect.left) * sx,
+          y: (ev.clientY - rect.top) * sy
+        };
+      }
+
+      function drawShape(targetCtx, s, canvasW) {
+        if (!s) return;
+        targetCtx.save();
+        targetCtx.strokeStyle = s.color || '#DC2626';
+        targetCtx.fillStyle = s.color || '#DC2626';
+        targetCtx.lineWidth = s.width || Math.max(3, Math.round(canvasW / 320));
+        targetCtx.lineCap = 'round';
+        targetCtx.lineJoin = 'round';
+
+        if (s.type === 'pen' && Array.isArray(s.points) && s.points.length > 0) {
+          targetCtx.beginPath();
+          targetCtx.moveTo(s.points[0].x, s.points[0].y);
+          for (var i = 1; i < s.points.length; i++) targetCtx.lineTo(s.points[i].x, s.points[i].y);
+          targetCtx.stroke();
+        } else if (s.type === 'rect') {
+          targetCtx.strokeRect(s.x1, s.y1, s.x2 - s.x1, s.y2 - s.y1);
+        } else if (s.type === 'circle') {
+          var cx = (s.x1 + s.x2) / 2;
+          var cy = (s.y1 + s.y2) / 2;
+          var rx = Math.abs(s.x2 - s.x1) / 2;
+          var ry = Math.abs(s.y2 - s.y1) / 2;
+          targetCtx.beginPath();
+          targetCtx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+          targetCtx.stroke();
+        } else if (s.type === 'arrow') {
+          targetCtx.beginPath();
+          targetCtx.moveTo(s.x1, s.y1);
+          targetCtx.lineTo(s.x2, s.y2);
+          targetCtx.stroke();
+          var ang = Math.atan2(s.y2 - s.y1, s.x2 - s.x1);
+          var headLen = Math.max(14, (s.width || 4) * 4.5);
+          targetCtx.beginPath();
+          targetCtx.moveTo(s.x2, s.y2);
+          targetCtx.lineTo(s.x2 - headLen * Math.cos(ang - Math.PI / 6), s.y2 - headLen * Math.sin(ang - Math.PI / 6));
+          targetCtx.lineTo(s.x2 - headLen * Math.cos(ang + Math.PI / 6), s.y2 - headLen * Math.sin(ang + Math.PI / 6));
+          targetCtx.closePath();
+          targetCtx.fill();
+        } else if (s.type === 'text' && s.text) {
+          var fontPx = Math.max(16, Math.round(canvasW / 54));
+          targetCtx.font = '700 ' + fontPx + 'px "Sarabun", "Inter", system-ui, sans-serif';
+          var padX = Math.round(fontPx * 0.6);
+          var padY = Math.round(fontPx * 0.36);
+          var tw = targetCtx.measureText(s.text).width;
+          var boxW = tw + padX * 2;
+          var boxH = fontPx + padY * 2;
+          var bx = Math.max(6, Math.min(canvasW - boxW - 6, s.x));
+          var by = Math.max(6, s.y - boxH / 2);
+          var r = Math.min(10, boxH / 2);
+          targetCtx.beginPath();
+          targetCtx.moveTo(bx + r, by);
+          targetCtx.lineTo(bx + boxW - r, by);
+          targetCtx.quadraticCurveTo(bx + boxW, by, bx + boxW, by + r);
+          targetCtx.lineTo(bx + boxW, by + boxH - r);
+          targetCtx.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - r, by + boxH);
+          targetCtx.lineTo(bx + r, by + boxH);
+          targetCtx.quadraticCurveTo(bx, by + boxH, bx, by + boxH - r);
+          targetCtx.lineTo(bx, by + r);
+          targetCtx.quadraticCurveTo(bx, by, bx + r, by);
+          targetCtx.closePath();
+          targetCtx.fillStyle = s.color || '#DC2626';
+          targetCtx.fill();
+          targetCtx.fillStyle = '#FFFFFF';
+          targetCtx.textBaseline = 'middle';
+          targetCtx.fillText(s.text, bx + padX, by + boxH / 2 + 1);
+        }
+        targetCtx.restore();
+      }
+
+      function redraw() {
+        if (!ctx || !canvasEl || !baseImg) return;
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+        ctx.drawImage(baseImg, 0, 0, canvasEl.width, canvasEl.height);
+        for (var i = 0; i < shapes.length; i++) drawShape(ctx, shapes[i], canvasEl.width);
+        if (activeShape) drawShape(ctx, activeShape, canvasEl.width);
+      }
+
+      function renderFinalExportCanvas() {
+        var includeMeta = Boolean((document.getElementById('chk-bugshot-metadata-strip') || {}).checked);
+        var footerH = includeMeta ? Math.max(36, Math.round(canvasEl.width / 34)) : 0;
+        var out = document.createElement('canvas');
+        out.width = canvasEl.width;
+        out.height = canvasEl.height + footerH;
+        var oCtx = out.getContext('2d');
+        oCtx.drawImage(baseImg, 0, 0, canvasEl.width, canvasEl.height);
+        for (var i = 0; i < shapes.length; i++) drawShape(oCtx, shapes[i], canvasEl.width);
+        if (includeMeta) {
+          oCtx.fillStyle = '#0F172A';
+          oCtx.fillRect(0, canvasEl.height, out.width, footerH);
+          oCtx.fillStyle = '#E2E8F0';
+          var fPx = Math.max(13, Math.round(footerH * 0.42));
+          oCtx.font = '600 ' + fPx + 'px "Inter", system-ui, sans-serif';
+          oCtx.textBaseline = 'middle';
+          var stampText =
+            'Build: ' + meta.buildVersion +
+            '  |  Exam: ' + meta.examCode +
+            '  |  Mode: ' + meta.modeLabel +
+            '  |  Viewport: ' + meta.viewport +
+            '  |  ' + meta.timestampBkk;
+          oCtx.fillText(stampText, 14, canvasEl.height + footerH / 2);
+        }
+        return out;
+      }
+
+      function copyExportedImage() {
+        var outCanvas = renderFinalExportCanvas();
+        if (!navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof ClipboardItem === 'undefined') {
+          if (typeof PBNotify === 'object' && PBNotify) {
+            PBNotify.toast('warning', 'Clipboard Copy Unavailable', 'Your browser blocked direct image clipboard copy. Use Download PNG instead.');
+          }
+          return;
+        }
+        outCanvas.toBlob(function (blob) {
+          if (!blob) return;
+          navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+            .then(function () {
+              if (typeof PBNotify === 'object' && PBNotify) {
+                PBNotify.toast('success', 'Screenshot Copied', 'Annotated PNG copied to clipboard — ready to paste.');
+              }
+            })
+            .catch(function () {
+              if (typeof PBNotify === 'object' && PBNotify) {
+                PBNotify.toast('warning', 'Clipboard Permission Denied', 'Click Download PNG to save the annotated screenshot.');
+              }
+            });
+        }, 'image/png');
+      }
+
+      function downloadExportedImage() {
+        var outCanvas = renderFinalExportCanvas();
+        var safeCode = String(meta.examCode || 'EXAM').replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 32);
+        var filename = 'bug-preview-' + safeCode + '-' + formatFileStamp() + '.png';
+        outCanvas.toBlob(function (blob) {
+          if (!blob) return;
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(function () {
+            if (a.parentNode) a.parentNode.removeChild(a);
+            URL.revokeObjectURL(url);
+          }, 500);
+          if (typeof PBNotify === 'object' && PBNotify) {
+            PBNotify.toast('success', 'PNG Downloaded', 'Saved as ' + filename);
+          }
+        }, 'image/png');
+      }
+
+      function close() {
+        hideNoteBar();
+        if (modalEl) modalEl.classList.add('hidden');
+      }
+
+      async function capture(opts) {
+        if (!isStrictAdminPreviewNow()) return;
+        var o = opts || {};
+        var targetEl = o.targetEl || document.getElementById('pb-cma-cbt-root') || document.getElementById('view-exam-workspace');
+        if (!targetEl) return;
+
+        meta = {
+          examCode: String(o.examCode || 'EXAM').trim() || 'EXAM',
+          modeLabel: String(o.modeLabel || 'Admin Preview'),
+          viewport: window.innerWidth + 'x' + window.innerHeight,
+          timestampBkk: formatBkkNowStamp(),
+          buildVersion: resolveBuildVersionString()
+        };
+
+        if (typeof PBNotify === 'object' && PBNotify) {
+          PBNotify.toast('info', 'Capturing Preview...', 'Preparing high-resolution screenshot for annotation.');
+        }
+
+        var capturedCanvas = null;
+        try {
+          var h2c = await ensureHtml2CanvasLoaded();
+          var dpr = Math.min(2, Math.max(1, Number(window.devicePixelRatio) || 1));
+          capturedCanvas = await h2c(targetEl, {
+            scale: dpr,
+            useCORS: true,
+            allowTaint: false,
+            backgroundColor: '#ffffff',
+            logging: false,
+            ignoreElements: function (el) {
+              return el && (el.id === 'pbToastStack' || el.id === 'modal-admin-preview-screenshot');
+            }
+          });
+          // Verify canvas is untainted before opening annotator
+          capturedCanvas.toDataURL('image/png');
+        } catch (_eH2c) {
+          try {
+            capturedCanvas = await captureViaDisplayMediaFallback();
+          } catch (_eFallback) {
+            if (typeof PBNotify === 'object' && PBNotify) {
+              PBNotify.toast(
+                'warning',
+                'Capture Fallback Notice',
+                'A cross-origin image blocked direct canvas capture. You can use your OS screenshot shortcut (PrintScreen is enabled in Admin Preview).'
+              );
+            }
+            return;
+          }
+        }
+
+        if (!capturedCanvas) return;
+        ensureModalDom();
+        shapes = [];
+        activeShape = null;
+        baseImg = capturedCanvas;
+        canvasEl.width = capturedCanvas.width;
+        canvasEl.height = capturedCanvas.height;
+        redraw();
+
+        var pill = document.getElementById('pb-bugshot-meta-pill');
+        if (pill) {
+          pill.textContent = meta.examCode + ' • ' + meta.modeLabel + ' • ' + meta.viewport + ' • Build ' + meta.buildVersion;
+        }
+        modalEl.classList.remove('hidden');
+      }
+
+      return {
+        capture: capture,
+        close: close
+      };
+    })();
+    window.PBAdminPreviewBugCapture = PBAdminPreviewBugCapture;
 
     function safeStartApplicationShell() {
       try {

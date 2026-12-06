@@ -2525,6 +2525,7 @@
         if (!isAdminPreview) {
           delete cfg.expectedSetCode;
           delete cfg.excludedAttemptIds;
+          delete cfg.excludedUserIds;
         }
         return cfg;
       })()
@@ -3156,6 +3157,7 @@
           var cfg = Object.assign({}, asJsonObj(exRow.pdf_config, {}));
           delete cfg.expectedSetCode;
           delete cfg.excludedAttemptIds;
+          delete cfg.excludedUserIds;
           return cfg;
         })()
       },
@@ -3574,18 +3576,73 @@
     return 0;
   }
 
-  function getExcludedAttemptIdsFromExam(examRow) {
-    var cfg = asJsonObj(examRow && examRow.pdf_config, {});
-    var raw = Array.isArray(cfg.excludedAttemptIds) ? cfg.excludedAttemptIds : [];
+  var GLOBAL_EXCLUDED_USERS_SETTING_KEY = 'EXAM_STATS_EXCLUDED_USER_IDS_JSON';
+
+  function sanitizeIdList(rawArr) {
+    var arr = Array.isArray(rawArr) ? rawArr : [];
     var seen = {}, list = [];
-    for (var i = 0; i < raw.length; i++) {
-      var id = clean(raw[i], 64);
+    for (var i = 0; i < arr.length; i++) {
+      var id = clean(arr[i], 64);
       if (id && !seen[id]) {
         seen[id] = true;
         list.push(id);
       }
     }
     return { list: list, map: seen };
+  }
+
+  function normalizeStatsAttemptRule(rawRule) {
+    var r = String(rawRule || 'highest').trim().toLowerCase();
+    if (r === 'latest' || r === 'first' || r === 'highest') return r;
+    return 'highest';
+  }
+
+  function getExcludedAttemptIdsFromExam(examRow) {
+    var cfg = asJsonObj(examRow && examRow.pdf_config, {});
+    return sanitizeIdList(cfg.excludedAttemptIds);
+  }
+
+  function getExcludedUserIdsFromExam(examRow) {
+    var cfg = asJsonObj(examRow && examRow.pdf_config, {});
+    return sanitizeIdList(cfg.excludedUserIds);
+  }
+
+  function getStatsAttemptRuleFromExam(examRow) {
+    var cfg = asJsonObj(examRow && examRow.pdf_config, {});
+    return normalizeStatsAttemptRule(cfg.statsAttemptRule);
+  }
+
+  async function loadGlobalExcludedUserIds() {
+    try {
+      var res = await sb()
+        .from('settings')
+        .select('setting_value')
+        .eq('setting_key', GLOBAL_EXCLUDED_USERS_SETTING_KEY)
+        .maybeSingle();
+      if (res && !res.error && res.data && res.data.setting_value) {
+        var parsed = asJsonArr(res.data.setting_value, []);
+        return sanitizeIdList(parsed);
+      }
+    } catch (_eGlobalExcl) {}
+    return { list: [], map: {} };
+  }
+
+  async function saveGlobalExcludedUserIds(actorUserId, rawIds) {
+    var cleanSet = sanitizeIdList(rawIds);
+    var entries = {};
+    entries[GLOBAL_EXCLUDED_USERS_SETTING_KEY] = JSON.stringify(cleanSet.list);
+    if (typeof B().upsertSettingKeys === 'function') {
+      await B().upsertSettingKeys(actorUserId || 'ADMIN', entries);
+    } else {
+      okPg(await sb().from('settings').upsert([{
+        setting_key: GLOBAL_EXCLUDED_USERS_SETTING_KEY,
+        setting_value: entries[GLOBAL_EXCLUDED_USERS_SETTING_KEY],
+        updated_by_user_id: actorUserId || 'ADMIN',
+        updated_at_utc: nowIso(),
+        version: 1
+      }], { onConflict: 'setting_key' }), 'Save global excluded exam users');
+    }
+    return cleanSet;
   }
 
   async function loadAttemptSetCodesMap(attemptIds) {
@@ -3621,10 +3678,14 @@
     return out;
   }
 
-  function computeExamLeaderboardAndClassStats(examRow, rawAttemptsForExam, userMap, q0ByAttemptId) {
-    var excl = getExcludedAttemptIdsFromExam(examRow);
+  function computeExamLeaderboardAndClassStats(examRow, rawAttemptsForExam, userMap, q0ByAttemptId, globalExcludedUserMap) {
+    var exclAtt = getExcludedAttemptIdsFromExam(examRow);
+    var exclExamUsr = getExcludedUserIdsFromExam(examRow);
+    var exclGlobalUsr = globalExcludedUserMap && typeof globalExcludedUserMap === 'object' ? globalExcludedUserMap : {};
+    var attemptRule = getStatsAttemptRuleFromExam(examRow);
+
     var metaById = {};
-    var eligible = [];
+    var eligiblePool = [];
     var excludedSubmittedCount = 0;
     var atts = Array.isArray(rawAttemptsForExam) ? rawAttemptsForExam : [];
 
@@ -3634,13 +3695,22 @@
       var isAdminRole = Boolean(u && String(u.role || '').toUpperCase() === 'ADMIN');
       var isInvalidated = att.attempt_status === 'INVALIDATED' || att.attempt_status === 'INVALIDATED_COPY_POLICY';
       var isSubmitted = att.attempt_status === 'SUBMITTED' || att.attempt_status === 'EXPIRED_SUBMITTED';
-      var isManuallyExcluded = Boolean(excl.map[att.attempt_id]);
+      var isGloballyExcludedUser = Boolean(exclGlobalUsr[att.student_user_id]);
+      var isExamExcludedUser = Boolean(exclExamUsr.map[att.student_user_id]);
+      var isAttemptExcluded = Boolean(exclAtt.map[att.attempt_id]);
+
       var excludeReason = isAdminRole
         ? 'ADMIN_ROLE'
-        : (isInvalidated ? 'INVALIDATED' : (isManuallyExcluded ? 'MANUAL_EXCLUDED' : ''));
+        : (isInvalidated
+          ? 'INVALIDATED'
+          : (isGloballyExcludedUser
+            ? 'GLOBAL_EXCLUDED'
+            : (isExamExcludedUser
+              ? 'EXAM_EXCLUDED'
+              : (isAttemptExcluded ? 'ATTEMPT_EXCLUDED' : ''))));
       var isExcludedFromStats = Boolean(excludeReason);
       var timeSec = computeAttemptTimeSpentSeconds(att);
-      var isEligible = isSubmitted && !isExcludedFromStats;
+      var isEligibleRaw = isSubmitted && !isExcludedFromStats;
       if (isSubmitted && isExcludedFromStats) excludedSubmittedCount += 1;
 
       var meta = {
@@ -3648,10 +3718,14 @@
         isAdminRole: isAdminRole,
         isInvalidated: isInvalidated,
         isSubmitted: isSubmitted,
-        isManuallyExcluded: isManuallyExcluded,
+        isGloballyExcludedUser: isGloballyExcludedUser,
+        isExamExcludedUser: isExamExcludedUser,
+        isAttemptExcluded: isAttemptExcluded,
+        isManuallyExcluded: isAttemptExcluded,
         isExcludedFromStats: isExcludedFromStats,
+        isNonCountingDuplicateAttempt: false,
         excludeReason: excludeReason,
-        isEligible: isEligible,
+        isEligible: false,
         timeSpentSeconds: timeSec,
         timeSpentFormatted: isSubmitted
           ? (timeSec > 0 ? fmtDurationSec(timeSec) : '0s')
@@ -3660,10 +3734,51 @@
         rank: null
       };
       metaById[att.attempt_id] = meta;
-      if (isEligible) {
-        eligible.push({ att: att, meta: meta });
+      if (isEligibleRaw) {
+        eligiblePool.push({ att: att, meta: meta });
       }
     }
+
+    // Apply per-student multi-attempt counting rule ('highest' | 'latest' | 'first') so each student counts once
+    var byStudent = {};
+    eligiblePool.forEach(function (rec) {
+      var uid = rec.att.student_user_id || rec.att.attempt_id;
+      if (!byStudent[uid]) byStudent[uid] = [];
+      byStudent[uid].push(rec);
+    });
+
+    var eligible = [];
+    Object.keys(byStudent).forEach(function (uid) {
+      var list = byStudent[uid];
+      list.sort(function (a, b) {
+        var subA = Date.parse(a.att.submitted_at_utc || '') || 0;
+        var subB = Date.parse(b.att.submitted_at_utc || '') || 0;
+        if (attemptRule === 'latest') {
+          if (subB !== subA) return subB - subA;
+          return (Number(b.att.attempt_number) || 0) - (Number(a.att.attempt_number) || 0);
+        }
+        if (attemptRule === 'first') {
+          if (subA !== subB) return subA - subB;
+          return (Number(a.att.attempt_number) || 0) - (Number(b.att.attempt_number) || 0);
+        }
+        // Default: 'highest' (Score DESC -> Shorter Time Spent ASC -> Earlier Submission ASC)
+        var sDiff = (Number(b.att.total_score_bp) || 0) - (Number(a.att.total_score_bp) || 0);
+        if (sDiff !== 0) return sDiff;
+        var tA = a.meta.timeSpentSeconds > 0 ? a.meta.timeSpentSeconds : Number.MAX_SAFE_INTEGER;
+        var tB = b.meta.timeSpentSeconds > 0 ? b.meta.timeSpentSeconds : Number.MAX_SAFE_INTEGER;
+        if (tA !== tB) return tA - tB;
+        return subA - subB;
+      });
+      for (var k = 0; k < list.length; k++) {
+        if (k === 0) {
+          list[k].meta.isEligible = true;
+          eligible.push(list[k]);
+        } else {
+          list[k].meta.isEligible = false;
+          list[k].meta.isNonCountingDuplicateAttempt = true;
+        }
+      }
+    });
 
     // Rank eligible attempts: Score DESC -> Time Spent ASC -> Earlier Submission ASC
     eligible.sort(function (a, b) {
@@ -3737,10 +3852,18 @@
       passRateFormatted: n > 0 ? (((passCnt / n) * 100).toFixed(1) + '%') : '0.0%',
       avgTimeSpentSeconds: avgTimeSec,
       avgTimeSpentFormatted: timeSamples > 0 ? fmtDurationSec(avgTimeSec) : '-',
+      statsAttemptRule: attemptRule,
       updatedAtUtc: nowIso()
     };
 
-    return { metaById: metaById, classStats: classStats, eligibleCount: n };
+    return {
+      metaById: metaById,
+      classStats: classStats,
+      eligibleCount: n,
+      statsAttemptRule: attemptRule,
+      excludedUserIds: exclExamUsr.list,
+      excludedAttemptIds: exclAtt.list
+    };
   }
 
   async function persistExamClassStatsSnapshot(examSetId, classStats, opt_excludedAttemptIds) {
@@ -3785,19 +3908,48 @@
       var all = await Promise.all([
         sb().from('exam_sets').select('exam_set_id,exam_code,title,exam_mode,pdf_config').eq('exam_set_id', examSetId).maybeSingle(),
         sb().from('exam_attempts').select('*').eq('exam_set_id', examSetId),
-        sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 200 })
+        sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 500 }),
+        loadGlobalExcludedUserIds()
       ]);
       var ex = okPg(all[0]);
       if (!ex) return null;
       var atts = okPg(all[1]) || [];
       var uMap = {};
       ((B().unwrapRpcResult(all[2]) || {}).users || []).forEach(function (u) { uMap[u.userId] = u; });
-      var calc = computeExamLeaderboardAndClassStats(ex, atts, uMap, {});
+      var globalExcl = all[3] || { list: [], map: {} };
+      var calc = computeExamLeaderboardAndClassStats(ex, atts, uMap, {}, globalExcl.map);
       await persistExamClassStatsSnapshot(examSetId, calc.classStats);
       return calc.classStats;
     } catch (_eRec) {
       return null;
     }
+  }
+
+  async function recomputeAllExamsClassStatsAdmin(token) {
+    try {
+      var all = await Promise.all([
+        sb().from('exam_sets').select('exam_set_id,exam_code,title,exam_mode,pdf_config'),
+        sb().from('exam_attempts').select('*'),
+        sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 500 }),
+        loadGlobalExcludedUserIds()
+      ]);
+      var exs = okPg(all[0]) || [], atts = okPg(all[1]) || [];
+      var uMap = {};
+      ((B().unwrapRpcResult(all[2]) || {}).users || []).forEach(function (u) { uMap[u.userId] = u; });
+      var globalExcl = all[3] || { list: [], map: {} };
+      var byEx = {};
+      atts.forEach(function (a) {
+        if (!byEx[a.exam_set_id]) byEx[a.exam_set_id] = [];
+        byEx[a.exam_set_id].push(a);
+      });
+      for (var i = 0; i < exs.length; i++) {
+        var ex = exs[i];
+        var list = byEx[ex.exam_set_id] || [];
+        if (list.length === 0 && !(asJsonObj(ex.pdf_config, {}).classStatsSnapshot)) continue;
+        var calc = computeExamLeaderboardAndClassStats(ex, list, uMap, {}, globalExcl.map);
+        await persistExamClassStatsSnapshot(ex.exam_set_id, calc.classStats);
+      }
+    } catch (_eRecAll) {}
   }
 
   async function handleAdminListAttempts(payload, token) {
@@ -3808,12 +3960,15 @@
       sb().from('exam_attempts').select('*'),
       sb().from('exam_sets').select('exam_set_id,exam_code,title,exam_mode,pdf_config'),
       sb().from('courses').select('course_id,course_code'),
-      sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 200 })
+      sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 500 }),
+      loadGlobalExcludedUserIds()
     ]);
     var atts = okPg(all[0]) || [], exMap = {}, cMap = {}, uMap = {};
+    var usersList = ((B().unwrapRpcResult(all[3]) || {}).users || []);
     (okPg(all[1]) || []).forEach(function (e) { exMap[e.exam_set_id] = e; });
     (okPg(all[2]) || []).forEach(function (c) { cMap[c.course_id] = c; });
-    ((B().unwrapRpcResult(all[3]) || {}).users || []).forEach(function (u) { uMap[u.userId] = u; });
+    usersList.forEach(function (u) { uMap[u.userId] = u; });
+    var globalExcl = all[4] || { list: [], map: {} };
 
     var byExamAtts = {};
     atts.forEach(function (a) {
@@ -3829,25 +3984,32 @@
     var metaByAttId = {};
     var classStatsByExamId = {};
     Object.keys(byExamAtts).forEach(function (eid) {
-      var resCalc = computeExamLeaderboardAndClassStats(exMap[eid] || {}, byExamAtts[eid], uMap, q0Map);
+      var resCalc = computeExamLeaderboardAndClassStats(exMap[eid] || {}, byExamAtts[eid], uMap, q0Map, globalExcl.map);
       classStatsByExamId[eid] = resCalc.classStats;
       Object.keys(resCalc.metaById).forEach(function (aid) {
         metaByAttId[aid] = resCalc.metaById[aid];
       });
     });
 
+    var selectedExamRow = (fEx && fEx !== 'ALL' && exMap[fEx]) ? exMap[fEx] : null;
     var selectedExamStats = null;
-    if (fEx && fEx !== 'ALL' && exMap[fEx]) {
-      selectedExamStats = classStatsByExamId[fEx] || computeExamLeaderboardAndClassStats(exMap[fEx], [], uMap, {}).classStats;
+    var selectedExamExclUsers = { list: [], map: {} };
+    var selectedStatsAttemptRule = 'highest';
+    if (selectedExamRow) {
+      selectedExamExclUsers = getExcludedUserIdsFromExam(selectedExamRow);
+      selectedStatsAttemptRule = getStatsAttemptRuleFromExam(selectedExamRow);
+      selectedExamStats = classStatsByExamId[fEx] || computeExamLeaderboardAndClassStats(selectedExamRow, [], uMap, {}, globalExcl.map).classStats;
       await persistExamClassStatsSnapshot(fEx, selectedExamStats);
     }
 
     var counts = { totalAttempts: 0, inProgressCount: 0, submittedCount: 0, pendingManualGradingCount: 0, gradedCount: 0, publishedCount: 0, excludedCount: 0 };
+    var attemptCountByUserInScope = {};
     var items = [];
     for (var i = atts.length - 1; i >= 0; i--) {
       var att = atts[i];
       if (fEx && fEx !== 'ALL' && att.exam_set_id !== fEx) continue;
 
+      attemptCountByUserInScope[att.student_user_id] = (attemptCountByUserInScope[att.student_user_id] || 0) + 1;
       counts.totalAttempts += 1;
       if (att.attempt_status === 'IN_PROGRESS') counts.inProgressCount += 1;
       if (att.attempt_status === 'SUBMITTED' || att.attempt_status === 'EXPIRED_SUBMITTED') counts.submittedCount += 1;
@@ -3901,7 +4063,11 @@
         passedFlag: Boolean(att.passed_flag),
         rank: m.rank !== undefined ? m.rank : null,
         isExcludedFromStats: Boolean(m.isExcludedFromStats),
-        isManuallyExcluded: Boolean(m.isManuallyExcluded),
+        isManuallyExcluded: Boolean(m.isAttemptExcluded),
+        isAttemptExcluded: Boolean(m.isAttemptExcluded),
+        isExamExcludedUser: Boolean(m.isExamExcludedUser),
+        isGloballyExcludedUser: Boolean(m.isGloballyExcludedUser),
+        isNonCountingDuplicateAttempt: Boolean(m.isNonCountingDuplicateAttempt),
         isAdminRole: Boolean(m.isAdminRole),
         excludeReason: m.excludeReason || '',
         setCodeQ0: m.setCodeQ0 || '',
@@ -3909,35 +4075,60 @@
       });
     }
 
-    // Sort in Leaderboard order when viewing a specific exam (Ranked 1, 2, 3... -> In Progress -> Excluded/Invalidated)
+    // Sort in Leaderboard order when viewing a specific exam (Ranked 1, 2, 3... -> Multi-Attempt Non-Counting -> In Progress -> Excluded)
     if (fEx && fEx !== 'ALL') {
       items.sort(function (a, b) {
-        var bucketA = a.rank ? 0 : (a.attemptStatus === 'IN_PROGRESS' ? 1 : 2);
-        var bucketB = b.rank ? 0 : (b.attemptStatus === 'IN_PROGRESS' ? 1 : 2);
+        var bucketA = a.rank ? 0 : (a.isNonCountingDuplicateAttempt ? 1 : (a.attemptStatus === 'IN_PROGRESS' ? 2 : 3));
+        var bucketB = b.rank ? 0 : (b.isNonCountingDuplicateAttempt ? 1 : (b.attemptStatus === 'IN_PROGRESS' ? 2 : 3));
         if (bucketA !== bucketB) return bucketA - bucketB;
         if (bucketA === 0) return a.rank - b.rank;
-        if (bucketA === 1) return (Date.parse(b.startedAtUtc || '') || 0) - (Date.parse(a.startedAtUtc || '') || 0);
+        if (bucketA === 2) return (Date.parse(b.startedAtUtc || '') || 0) - (Date.parse(a.startedAtUtc || '') || 0);
         var sDiff = (b.totalScoreBp || 0) - (a.totalScoreBp || 0);
         if (sDiff !== 0) return sDiff;
         return (Date.parse(b.submittedAtUtc || '') || 0) - (Date.parse(a.submittedAtUtc || '') || 0);
       });
     }
 
-    // Aggregate summary across filtered set when ALL exams selected
     var overallStats = selectedExamStats;
     if (!overallStats) {
       var aggCalc = computeExamLeaderboardAndClassStats({}, atts.filter(function (a) {
-        return !((exMap[a.exam_set_id] && getExcludedAttemptIdsFromExam(exMap[a.exam_set_id]).map[a.attempt_id]));
-      }), uMap, q0Map);
+        var exR = exMap[a.exam_set_id];
+        if (!exR) return true;
+        if (getExcludedAttemptIdsFromExam(exR).map[a.attempt_id]) return false;
+        if (getExcludedUserIdsFromExam(exR).map[a.student_user_id]) return false;
+        return true;
+      }), uMap, q0Map, globalExcl.map);
       overallStats = aggCalc.classStats;
     }
+
+    var studentDirectory = usersList
+      .filter(function (u) { return String(u.role || '').toUpperCase() !== 'ADMIN'; })
+      .map(function (u) {
+        return {
+          userId: u.userId,
+          username: u.username || '',
+          fullName: u.fullName || u.username || u.userId,
+          status: u.status || 'ACTIVE',
+          attemptCountInExam: attemptCountByUserInScope[u.userId] || 0,
+          isGloballyExcluded: Boolean(globalExcl.map[u.userId]),
+          isExamExcluded: Boolean(selectedExamExclUsers.map[u.userId])
+        };
+      })
+      .sort(function (a, b) {
+        if (b.attemptCountInExam !== a.attemptCountInExam) return b.attemptCountInExam - a.attemptCountInExam;
+        return String(a.fullName || '').localeCompare(String(b.fullName || ''));
+      });
 
     return {
       attempts: items,
       summary: counts,
       examClassStats: overallStats,
-      selectedExam: fEx && fEx !== 'ALL' && exMap[fEx]
-        ? { examSetId: fEx, examCode: exMap[fEx].exam_code, title: exMap[fEx].title, examMode: exMap[fEx].exam_mode }
+      globalExcludedUserIds: globalExcl.list,
+      examExcludedUserIds: selectedExamExclUsers.list,
+      statsAttemptRule: selectedStatsAttemptRule,
+      studentDirectory: studentDirectory,
+      selectedExam: selectedExamRow
+        ? { examSetId: fEx, examCode: selectedExamRow.exam_code, title: selectedExamRow.title, examMode: selectedExamRow.exam_mode }
         : null
     };
   }
@@ -4227,20 +4418,78 @@
     return await handleAdminListAttempts({ examSetId: examSetId }, token);
   }
 
+  async function handleAdminUpdateGlobalExcludedUsers(payload, token) {
+    var admin = await B().requireSession(token, ['ADMIN']);
+    var req = payload || {};
+    var saved = await saveGlobalExcludedUserIds(admin.userId, req.excludedUserIds || []);
+    await B().writeAuditEvent(admin.userId, 'ADMIN', 'ADMIN_EXAM_GLOBAL_EXCLUDED_USERS_UPDATED', 'Setting', GLOBAL_EXCLUDED_USERS_SETTING_KEY, {
+      excludedUserCount: saved.list.length,
+      reason: clean(req.reason, 300) || 'Updated global excluded exam accounts'
+    });
+    await recomputeAllExamsClassStatsAdmin(token);
+    var returnExamFilter = req.returnExamFilter !== undefined ? clean(req.returnExamFilter, 64) : 'ALL';
+    return await handleAdminListAttempts({
+      examSetId: returnExamFilter || 'ALL',
+      attemptStatus: req.attemptStatus || 'ALL',
+      gradingStatus: req.gradingStatus || 'ALL'
+    }, token);
+  }
+
+  async function handleAdminSaveExclusionConfig(payload, token) {
+    var admin = await B().requireSession(token, ['ADMIN']);
+    var req = payload || {};
+    var examSetId = clean(req.examSetId, 64);
+    var globalChanged = Array.isArray(req.globalExcludedUserIds);
+    if (globalChanged) {
+      await saveGlobalExcludedUserIds(admin.userId, req.globalExcludedUserIds);
+    }
+    if (examSetId && examSetId !== 'ALL') {
+      var ex = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', examSetId).maybeSingle());
+      if (ex) {
+        var nextCfg = Object.assign({}, asJsonObj(ex.pdf_config, {}));
+        if (Array.isArray(req.examExcludedUserIds)) {
+          nextCfg.excludedUserIds = sanitizeIdList(req.examExcludedUserIds).list;
+        }
+        if (req.statsAttemptRule !== undefined) {
+          nextCfg.statsAttemptRule = normalizeStatsAttemptRule(req.statsAttemptRule);
+        }
+        okPg(await sb().from('exam_sets').update({ pdf_config: nextCfg, updated_at_utc: nowIso() }).eq('exam_set_id', examSetId));
+      }
+    }
+    await B().writeAuditEvent(admin.userId, 'ADMIN', 'ADMIN_EXAM_EXCLUSION_CONFIG_SAVED', 'ExamSet', examSetId || 'GLOBAL', {
+      globalUpdated: globalChanged,
+      statsAttemptRule: req.statsAttemptRule || ''
+    });
+    if (globalChanged) {
+      await recomputeAllExamsClassStatsAdmin(token);
+    } else if (examSetId && examSetId !== 'ALL') {
+      await recomputeAndPersistExamClassStatsAdmin(examSetId, token);
+    }
+    return await handleAdminListAttempts({
+      examSetId: examSetId || 'ALL',
+      attemptStatus: req.attemptStatus || 'ALL',
+      gradingStatus: req.gradingStatus || 'ALL'
+    }, token);
+  }
+
   async function handleAdminManageAttempt(payload, token) {
     var admin = await B().requireSession(token, ['ADMIN']);
     var req = payload || {}, attemptId = clean(req.attemptId, 64), op = String(req.operation || '').toUpperCase(), reason = clean(req.reason, 400);
     if (!attemptId) throw err('ERR_VALIDATION_FAILED', 'attemptId is required.');
-    if ((op === 'EXCLUDE_FROM_STATS' || op === 'INCLUDE_IN_STATS') && (!reason || reason.length < 3)) {
-      reason = op === 'EXCLUDE_FROM_STATS'
-        ? 'Excluded test/non-class attempt from exam statistics'
-        : 'Restored attempt into exam statistics';
+    var isExclusionToggleOp =
+      op === 'EXCLUDE_FROM_STATS' || op === 'INCLUDE_IN_STATS' ||
+      op === 'EXCLUDE_ATTEMPT' || op === 'INCLUDE_ATTEMPT' ||
+      op === 'EXCLUDE_USER_EXAM' || op === 'INCLUDE_USER_EXAM' ||
+      op === 'EXCLUDE_USER_GLOBAL' || op === 'INCLUDE_USER_GLOBAL';
+    if (isExclusionToggleOp && (!reason || reason.length < 3)) {
+      reason = 'Admin updated score-counting exclusion (' + op + ')';
     }
     if (!reason || reason.length < 3) throw err('ERR_VALIDATION_FAILED', 'Audit reason (min 3 characters) is required.', { reason: 'Required.' });
     var att = okPg(await sb().from('exam_attempts').select('*').eq('attempt_id', attemptId).single());
     var ex = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', att.exam_set_id).maybeSingle());
     var now = nowIso();
     var targetExamId = att.exam_set_id;
+    var needsAllExamsRefresh = false;
 
     if (op === 'EXTEND_TIME') {
       var extraM = Math.max(1, Math.min(240, parseInt(req.extraMinutes, 10) || 15));
@@ -4250,14 +4499,25 @@
       okPg(await sb().from('exam_attempts').update({ attempt_status: 'IN_PROGRESS', effective_deadline_utc: nextDead, grace_deadline_utc: nextGrace, updated_at_utc: now }).eq('attempt_id', attemptId));
     } else if (op === 'INVALIDATE_ATTEMPT') {
       okPg(await sb().from('exam_attempts').update({ attempt_status: 'INVALIDATED', publication_status: 'WITHHELD', explanation_status: 'WITHHELD', active_lease_token: '', updated_at_utc: now }).eq('attempt_id', attemptId));
-    } else if (op === 'EXCLUDE_FROM_STATS' || op === 'INCLUDE_IN_STATS') {
+    } else if (op === 'EXCLUDE_FROM_STATS' || op === 'INCLUDE_IN_STATS' || op === 'EXCLUDE_ATTEMPT' || op === 'INCLUDE_ATTEMPT') {
       var curExcl = getExcludedAttemptIdsFromExam(ex);
       var nextExcl = curExcl.list.filter(function (id) { return id !== attemptId; });
-      if (op === 'EXCLUDE_FROM_STATS') nextExcl.push(attemptId);
+      if (op === 'EXCLUDE_FROM_STATS' || op === 'EXCLUDE_ATTEMPT') nextExcl.push(attemptId);
       var updatedCfg = Object.assign({}, asJsonObj(ex ? ex.pdf_config : {}, {}), { excludedAttemptIds: nextExcl });
       okPg(await sb().from('exam_sets').update({ pdf_config: updatedCfg, updated_at_utc: now }).eq('exam_set_id', targetExamId));
+    } else if (op === 'EXCLUDE_USER_EXAM' || op === 'INCLUDE_USER_EXAM') {
+      var curExclUsr = getExcludedUserIdsFromExam(ex);
+      var nextExclUsr = curExclUsr.list.filter(function (uid) { return uid !== att.student_user_id; });
+      if (op === 'EXCLUDE_USER_EXAM' && att.student_user_id) nextExclUsr.push(att.student_user_id);
+      var updatedCfgU = Object.assign({}, asJsonObj(ex ? ex.pdf_config : {}, {}), { excludedUserIds: nextExclUsr });
+      okPg(await sb().from('exam_sets').update({ pdf_config: updatedCfgU, updated_at_utc: now }).eq('exam_set_id', targetExamId));
+    } else if (op === 'EXCLUDE_USER_GLOBAL' || op === 'INCLUDE_USER_GLOBAL') {
+      var curGlob = await loadGlobalExcludedUserIds();
+      var nextGlob = curGlob.list.filter(function (uid) { return uid !== att.student_user_id; });
+      if (op === 'EXCLUDE_USER_GLOBAL' && att.student_user_id) nextGlob.push(att.student_user_id);
+      await saveGlobalExcludedUserIds(admin.userId, nextGlob);
+      needsAllExamsRefresh = true;
     } else if (op === 'DELETE_ATTEMPT') {
-      // Delete dependent child rows cleanly before deleting exam_attempts row
       okPg(await sb().from('attempt_responses').delete().eq('attempt_id', attemptId), 'Delete attempt responses');
       okPg(await sb().from('attempt_items').delete().eq('attempt_id', attemptId), 'Delete attempt items');
       okPg(await sb().from('result_revisions').delete().eq('attempt_id', attemptId), 'Delete result revisions');
@@ -4266,7 +4526,6 @@
       try { await sb().from('exam_integrity_events').delete().eq('attempt_id', attemptId); } catch (_eDelInt) {}
       okPg(await sb().from('exam_attempts').delete().eq('attempt_id', attemptId), 'Delete exam attempt');
 
-      // Also prune from excludedAttemptIds if present
       if (ex) {
         var curExclDel = getExcludedAttemptIdsFromExam(ex);
         if (curExclDel.map[attemptId]) {
@@ -4286,8 +4545,11 @@
       reason: reason
     });
     var returnExamFilter = req.returnExamFilter !== undefined ? clean(req.returnExamFilter, 64) : targetExamId;
-    // Always refresh snapshot for the affected exam even if Admin is currently viewing ALL
-    await recomputeAndPersistExamClassStatsAdmin(targetExamId, token);
+    if (needsAllExamsRefresh) {
+      await recomputeAllExamsClassStatsAdmin(token);
+    } else {
+      await recomputeAndPersistExamClassStatsAdmin(targetExamId, token);
+    }
     return await handleAdminListAttempts({
       examSetId: returnExamFilter || 'ALL',
       attemptStatus: req.attemptStatus || 'ALL',
@@ -4371,6 +4633,7 @@
     if (ses.role !== 'ADMIN') {
       delete sanitizedPdfCfg.expectedSetCode;
       delete sanitizedPdfCfg.excludedAttemptIds;
+      delete sanitizedPdfCfg.excludedUserIds;
     }
 
     // Privacy-safe Class Benchmark (Max / Min / Avg) — strictly anonymized aggregates only
@@ -4379,16 +4642,16 @@
       var cachedSnap = exPdfCfgFull.classStatsSnapshot && typeof exPdfCfgFull.classStatsSnapshot === 'object'
         ? exPdfCfgFull.classStatsSnapshot
         : null;
-      var exclInfo = getExcludedAttemptIdsFromExam(ex);
       var liveStats = null;
       try {
+        var globalExclStu = await loadGlobalExcludedUserIds();
         var peerRes = await sb()
           .from('exam_attempts')
           .select('attempt_id,student_user_id,attempt_status,grading_status,total_score_bp,max_score_bp,percentage_bp,passed_flag,started_at_utc,submitted_at_utc,time_used_seconds')
           .eq('exam_set_id', ex.exam_set_id);
         var peerRows = (peerRes && !peerRes.error && Array.isArray(peerRes.data)) ? peerRes.data : [];
         if (peerRows.length > 0) {
-          var liveCalc = computeExamLeaderboardAndClassStats(ex, peerRows, {}, {});
+          var liveCalc = computeExamLeaderboardAndClassStats(ex, peerRows, {}, {}, globalExclStu.map);
           // If RLS limits student to only their own row(s), prefer Admin-computed snapshot when snapshot has >= participants
           var distinctPeerStudents = {};
           peerRows.forEach(function (pr) { if (pr.student_user_id) distinctPeerStudents[pr.student_user_id] = true; });
@@ -4455,14 +4718,16 @@
       sb().from('attempt_items').select('*').eq('exam_set_id', examSetId),
       sb().from('attempt_responses').select('*'),
       sb().from('question_bank').select('*'),
-      sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 200 })
+      sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 500 }),
+      loadGlobalExcludedUserIds()
     ]);
     var atts = okPg(all[0]) || [], atis = okPg(all[1]) || [], resps = okPg(all[2]) || [], qbs = okPg(all[3]) || [];
     var uMap = {};
     ((B().unwrapRpcResult(all[4]) || {}).users || []).forEach(function (u) { uMap[u.userId] = u; });
+    var globalExclAn = all[5] || { list: [], map: {} };
     var qbMap = {}; qbs.forEach(function (q) { qbMap[q.question_id] = q; });
 
-    var lbCalc = computeExamLeaderboardAndClassStats(ex, atts, uMap, {});
+    var lbCalc = computeExamLeaderboardAndClassStats(ex, atts, uMap, {}, globalExclAn.map);
     await persistExamClassStatsSnapshot(examSetId, lbCalc.classStats);
 
     var validIds = {}, statusCounts = { total: atts.length, submitted: 0, inProgress: 0, invalidated: 0, published: 0, excluded: lbCalc.classStats.excludedCount || 0 };
@@ -5044,6 +5309,8 @@
     if (action === 'admin.exams.seedSampleExamSets') return await handleAdminSeedSampleExams(payload, token);
     if (action === 'admin.exams.analytics') return await handleAdminGetAnalytics(payload, token);
     if (action === 'admin.exams.setExcludedAttempts') return await handleAdminSetExcludedAttempts(payload, token);
+    if (action === 'admin.exams.updateGlobalExcludedUsers') return await handleAdminUpdateGlobalExcludedUsers(payload, token);
+    if (action === 'admin.exams.saveExclusionConfig') return await handleAdminSaveExclusionConfig(payload, token);
     if (action === 'admin.exams.runMaintenance') return await handleAdminRunMaintenance(payload, token);
     if (action === 'exams.list') return await handleStudentListExams(payload, token);
     if (action === 'exams.getInstructions') return await handleStudentGetInstructions(payload, token);
