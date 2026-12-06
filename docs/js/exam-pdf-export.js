@@ -1183,9 +1183,13 @@
       });
     }
 
-    // Measure exact rendered heights in active template typography
+    // Measure exact rendered heights in active template typography.
+    // Reserve a safe ~24mm+ vertical buffer (plus extra cushion when explanations/review blocks are enabled)
+    // so iPadOS/iOS Safari print headers/footers and US Letter fallback never spill stray lines onto blank pages.
     var host = createMeasurementHost(cfg);
-    var usableHeightMm = cfg.template === 'alevel' ? 238 : (cfg.template === 'cma' ? 246 : 248);
+    var baseUsableMm = cfg.template === 'alevel' ? 220 : (cfg.template === 'cma' ? 224 : 226);
+    var hasExplanationsOrReview = Boolean(cfg.includeAnswerKey || cfg.exportMode === 'student_review');
+    var usableHeightMm = hasExplanationsOrReview ? (baseUsableMm - 8) : baseUsableMm;
     var maxPagePx = mmToPx(usableHeightMm);
 
     var measured = blocks.map(function (blk) {

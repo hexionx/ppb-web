@@ -22323,7 +22323,7 @@
   /* ==================== ISOLATED A4 PRINT MEDIA RULES ==================== */
   @page {
     size: A4 portrait;
-    margin: 0;
+    margin: 6mm;
   }
 
   @media print {
@@ -22332,7 +22332,8 @@
       margin: 0 !important;
       padding: 0 !important;
       background: #FFFFFF !important;
-      width: 210mm !important;
+      width: 100% !important;
+      max-width: 210mm !important;
       height: auto !important;
       overflow: visible !important;
     }
@@ -22344,28 +22345,133 @@
     body.pb-pdf-printing-active > #pb-pdf-print-root {
       display: block !important;
       position: static !important;
-      margin: 0 !important;
+      margin: 0 auto !important;
       padding: 0 !important;
-      width: 210mm !important;
+      width: 100% !important;
+      max-width: 198mm !important;
     }
 
+    /* Never force fixed 297mm height in @media print (prevents iPad Safari blank alternating pages) */
     #pb-pdf-print-root .pb-pdf-page {
-      width: 210mm !important;
-      height: 297mm !important;
-      min-height: 297mm !important;
-      margin: 0 !important;
-      padding: 15mm !important;
+      width: 100% !important;
+      max-width: 198mm !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      overflow: visible !important;
+      margin: 0 auto !important;
+      padding: 10mm 13mm !important;
       box-shadow: none !important;
       border: none !important;
+      page-break-inside: auto !important;
+      break-inside: auto !important;
+    }
+
+    #pb-pdf-print-root .pb-pdf-page:not(:last-child) {
       page-break-after: always !important;
       break-after: page !important;
-      page-break-inside: avoid !important;
-      break-inside: avoid !important;
     }
 
     #pb-pdf-print-root .pb-pdf-page:last-child {
       page-break-after: auto !important;
       break-after: auto !important;
+    }
+
+    /* Compact OMR Answer Sheet print layout so full sheet + bottom barcode fits comfortably under 250mm on iPad */
+    #pb-pdf-print-root .pb-pdf-page.pb-al-omr-page,
+    #pb-pdf-print-root .pb-pdf-page.pb-cma-omr-page {
+      padding: 4mm 6mm !important;
+      page-break-inside: avoid !important;
+      break-inside: avoid !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-timing-track {
+      height: 2.6mm !important;
+      margin-bottom: 1.5mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-timing-track.is-bottom {
+      margin-top: 1.4mm !important;
+      margin-bottom: 0 !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-body-split {
+      gap: 2.8mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-left-col,
+    #pb-pdf-print-root .pb-al-omr-right-col {
+      gap: 2mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-box {
+      padding: 1.8mm 2.2mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-brand-head {
+      padding-bottom: 1.4mm !important;
+      margin-bottom: 1.4mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-logo {
+      width: 10.5mm !important;
+      height: 10.5mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-sheet-title {
+      font-size: 12pt !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-sheet-sub {
+      font-size: 9pt !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-fill-line {
+      font-size: 9.2pt !important;
+      line-height: 1.32 !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-dots {
+      height: 2.8mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-sec-bar {
+      font-size: 9.2pt !important;
+      padding: 0.9mm 2mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-seat-table {
+      margin-top: 1.1mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-seat-table th,
+    #pb-pdf-print-root .pb-al-omr-seat-table td {
+      padding: 0.42mm 0 !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-seat-write {
+      height: 4mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-bubble {
+      width: 3.6mm !important;
+      height: 3.6mm !important;
+      font-size: 7.2pt !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-bubble.is-sm {
+      width: 3.1mm !important;
+      height: 3.1mm !important;
+      font-size: 6.4pt !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-q0-row {
+      margin-top: 1.2mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-q0-opt {
+      font-size: 9.2pt !important;
+      padding: 0.7mm 1.6mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-mcq-3col {
+      gap: 1.6mm !important;
+      margin-top: 1.2mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-mcq-table th {
+      padding: 0.45mm 0.6mm !important;
+      font-size: 8pt !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-mcq-table td {
+      padding: 0.42mm 0.5mm !important;
+    }
+    #pb-pdf-print-root .pb-al-omr-complex-grid {
+      gap: 1.6mm !important;
+      margin-top: 1.2mm !important;
+    }
+    #pb-pdf-print-root .pb-pdf-barcode-svg {
+      max-height: 24px !important;
+      width: auto !important;
     }
 
     #pb-pdf-print-root .pb-pdf-question-item,
@@ -24935,10 +25041,6 @@
   }
 
   @media print {
-    @page {
-      size: A4 portrait;
-      margin: 12mm;
-    }
     body.pb-printing-tuition-invoice > *:not(#pb-printable-invoice-stage) {
       display: none !important;
     }
@@ -24958,7 +25060,7 @@
       box-shadow: none !important;
       max-width: 100% !important;
       min-width: 0 !important;
-      padding: 4mm 6mm !important;
+      padding: 8mm 10mm !important;
     }
     .pb-inv-no-print {
       display: none !important;

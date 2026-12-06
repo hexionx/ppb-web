@@ -623,7 +623,7 @@ async function handleProxiedDriveDownload(
   }
 
   const mediaUrl =
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(cleanDriveId)}?alt=media&supportsAllDrives=true`;
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(cleanDriveId)}?alt=media&supportsAllDrives=true&acknowledgeAbuse=true`;
 
   const fetchMedia = async (forceRefresh: boolean) => {
     const tokInfo = await getServerDriveOAuthToken(
@@ -638,34 +638,94 @@ async function handleProxiedDriveDownload(
   };
 
   let mediaResp = await fetchMedia(false);
-  if (mediaResp.status === 401) {
+  if (mediaResp.status === 401 || mediaResp.status === 403) {
     mediaResp = await fetchMedia(true);
   }
 
-  if (!mediaResp.ok) {
-    return jsonResponse(
-      {
-        ok: false,
-        error: {
-          code: "ERR_DRIVE_DOWNLOAD_FAILED",
-          message: `Failed to fetch file from Google Drive (HTTP ${mediaResp.status}).`,
-        },
-      },
-      502,
+  let finalBody: BodyInit | null = null;
+  let finalContentType = "";
+
+  if (mediaResp.ok) {
+    finalBody = mediaResp.body;
+    finalContentType = String(
+      fileRow?.mime_type ||
+        mediaResp.headers.get("Content-Type") ||
+        "application/octet-stream",
     );
+  } else {
+    // Capture Google Drive's actual error reason/message for clear diagnostics
+    const driveStatus = mediaResp.status;
+    let driveErrDetail = "";
+    try {
+      const errRaw = await mediaResp.text();
+      const errJson = JSON.parse(errRaw);
+      const gErr = errJson?.error || {};
+      const gReason = String(gErr?.errors?.[0]?.reason || "").trim();
+      const gMsg = String(gErr?.message || "").trim();
+      driveErrDetail = [gReason ? `[${gReason}]` : "", gMsg]
+        .filter(Boolean)
+        .join(" ");
+    } catch (_ignoreParseErr) {}
+
+    // Server-side public download fallback on 403 (files shared anyone:reader; Deno has no browser CORS restriction)
+    if (driveStatus === 403) {
+      const publicCandidates = [
+        `https://drive.google.com/uc?export=download&confirm=t&id=${encodeURIComponent(cleanDriveId)}`,
+        `https://drive.usercontent.google.com/download?id=${encodeURIComponent(cleanDriveId)}&export=download&confirm=t`,
+      ];
+      for (const pubUrl of publicCandidates) {
+        try {
+          const pubResp = await fetch(pubUrl, {
+            method: "GET",
+            redirect: "follow",
+            headers: {
+              "Accept": "*/*",
+              "User-Agent": "Mozilla/5.0 (compatible; PPBLearningProxy/1.0)",
+            },
+          });
+          if (!pubResp.ok) continue;
+          const pubCt = String(pubResp.headers.get("Content-Type") || "").toLowerCase();
+          if (pubCt.includes("text/html") || pubCt.includes("application/xhtml")) {
+            continue;
+          }
+          const buf = new Uint8Array(await pubResp.arrayBuffer());
+          if (buf.byteLength === 0) continue;
+          // Guard against HTML login/error pages served with generic Content-Type
+          const headProbe = new TextDecoder().decode(buf.slice(0, 64)).trimStart().toLowerCase();
+          if (headProbe.startsWith("<!doctype") || headProbe.startsWith("<html")) {
+            continue;
+          }
+          finalBody = buf;
+          finalContentType = String(
+            fileRow?.mime_type ||
+              pubResp.headers.get("Content-Type") ||
+              "application/octet-stream",
+          );
+          break;
+        } catch (_ignorePubErr) {}
+      }
+    }
+
+    if (!finalBody) {
+      const detailSuffix = driveErrDetail ? ` — ${driveErrDetail}` : "";
+      return jsonResponse(
+        {
+          ok: false,
+          error: {
+            code: "ERR_DRIVE_DOWNLOAD_FAILED",
+            message: `Failed to fetch file from Google Drive (HTTP ${driveStatus})${detailSuffix}.`,
+          },
+        },
+        502,
+      );
+    }
   }
 
-  const contentType = String(
-    fileRow?.mime_type ||
-      mediaResp.headers.get("Content-Type") ||
-      "application/octet-stream",
-  );
-
-  return new Response(mediaResp.body, {
+  return new Response(finalBody, {
     status: 200,
     headers: {
       ...corsHeaders,
-      "Content-Type": contentType,
+      "Content-Type": finalContentType || "application/octet-stream",
       "Cache-Control": "private, max-age=300",
       "X-PB-Drive-File-Id": cleanDriveId,
     },
