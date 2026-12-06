@@ -2496,6 +2496,70 @@
     };
   }
 
+  async function handlePaymentVerifySlip(payload, sessionToken) {
+    var req = payload || {};
+    var paymentId = cleanSingleLine(req.paymentId, 64);
+    if (!paymentId) {
+      return { fallbackToManual: true, status: 'MANUAL_REVIEW', reason: 'MISSING_PAYMENT_ID' };
+    }
+    try {
+      var res = await invokePortalEdgeFunction('verify-payment-slip', {
+        sessionToken: sessionToken,
+        paymentId: paymentId,
+        qrPayload: req.qrPayload ? String(req.qrPayload) : '',
+        imageBase64: req.imageBase64 ? String(req.imageBase64) : '',
+        mimeType: req.mimeType ? String(req.mimeType) : 'image/jpeg',
+        filename: req.filename ? String(req.filename) : 'slip.jpg'
+      }, 'ERR_SLIP_VERIFY');
+      return res || { fallbackToManual: true, status: 'MANUAL_REVIEW', reason: 'EMPTY_RESPONSE' };
+    } catch (err) {
+      return {
+        fallbackToManual: true,
+        status: 'MANUAL_REVIEW',
+        reason: 'EDGE_CALL_FAILED',
+        rdcwMessage: (err && err.message) || 'Automatic verification unavailable; routed to manual review.'
+      };
+    }
+  }
+
+  async function handleAdminUpdateRdcwSettings(payload, sessionToken) {
+    await requireSession(sessionToken, ['ADMIN']);
+    var req = payload || {};
+    var sb = getSupabase();
+    var nowIso = nowUtcIso();
+    var rowsToUpsert = [];
+    if (req.autoVerifyEnabled !== undefined) {
+      rowsToUpsert.push({
+        setting_key: 'RDCW_AUTO_VERIFY_ENABLED',
+        setting_value: req.autoVerifyEnabled ? 'true' : 'false',
+        updated_at_utc: nowIso
+      });
+    }
+    if (req.autoApproveMatched !== undefined) {
+      rowsToUpsert.push({
+        setting_key: 'RDCW_AUTO_APPROVE_MATCHED',
+        setting_value: req.autoApproveMatched ? 'true' : 'false',
+        updated_at_utc: nowIso
+      });
+    }
+    if (rowsToUpsert.length > 0) {
+      throwIfPgErr(await sb.from('settings').upsert(rowsToUpsert, { onConflict: 'setting_key' }), 'Save RDCW settings');
+    }
+    var curRows = throwIfPgErr(
+      await sb.from('settings')
+        .select('setting_key,setting_value')
+        .in('setting_key', ['RDCW_AUTO_VERIFY_ENABLED', 'RDCW_AUTO_APPROVE_MATCHED'])
+    ) || [];
+    var sMap = {};
+    curRows.forEach(function (r) { sMap[r.setting_key] = String(r.setting_value || ''); });
+    return {
+      rdcwSettings: {
+        autoVerifyEnabled: String(sMap.RDCW_AUTO_VERIFY_ENABLED || 'true').toLowerCase() !== 'false',
+        autoApproveMatched: String(sMap.RDCW_AUTO_APPROVE_MATCHED || 'false').toLowerCase() === 'true'
+      }
+    };
+  }
+
   async function handleAdminListPendingPayments(payload, sessionToken) {
     await requireSession(sessionToken, ['ADMIN']);
     var sb = getSupabase();
@@ -2503,12 +2567,32 @@
       sb.from('payments').select('*').order('created_at_utc', { ascending: false }).limit(150),
       sb.from('invoices').select('*'),
       buildRecipientDetailsFromSettings(),
-      sb.rpc('pb_admin_list_users', { p_session_token: sessionToken, p_limit: 200 })
+      sb.rpc('pb_admin_list_users', { p_session_token: sessionToken, p_limit: 200 }),
+      sb.from('audit_events')
+        .select('target_entity_id,summary_json,created_at_utc')
+        .eq('event_type', 'RDCW_SLIP_VERIFY')
+        .eq('target_entity_type', 'PAYMENT')
+        .order('created_at_utc', { ascending: false })
+        .limit(250),
+      sb.from('settings')
+        .select('setting_key,setting_value')
+        .in('setting_key', ['RDCW_AUTO_VERIFY_ENABLED', 'RDCW_AUTO_APPROVE_MATCHED'])
     ]);
     var payRows = throwIfPgErr(all[0], 'List payments') || [];
     var invRows = throwIfPgErr(all[1]) || [];
     var recip = all[2];
     var usersList = (unwrapRpcResult(all[3]) || {}).users || [];
+    var rdcwAudits = (all[4] && !all[4].error && Array.isArray(all[4].data)) ? all[4].data : [];
+    var rdcwSetRows = (all[5] && !all[5].error && Array.isArray(all[5].data)) ? all[5].data : [];
+    var rdcwByPaymentId = {};
+    rdcwAudits.forEach(function (ev) {
+      var pid = String(ev.target_entity_id || '');
+      if (pid && !rdcwByPaymentId[pid] && ev.summary_json && typeof ev.summary_json === 'object') {
+        rdcwByPaymentId[pid] = ev.summary_json;
+      }
+    });
+    var rdcwSetMap = {};
+    rdcwSetRows.forEach(function (r) { rdcwSetMap[r.setting_key] = String(r.setting_value || ''); });
     var invMap = {}, usrMap = {};
     invRows.forEach(function (i) { invMap[i.invoice_id] = i; });
     usersList.forEach(function (u) { usrMap[u.userId] = u; });
@@ -2521,6 +2605,7 @@
         var d = mapPaymentRowDto(p, invMap, recip, null, itemsByInvId);
         var u = usrMap[p.user_id];
         if (u) { d.studentUsername = u.username; d.studentFullName = u.fullName; d.studentEmail = u.email; }
+        d.rdcwVerification = rdcwByPaymentId[p.payment_id] || null;
         return d;
       });
     var awaitingCnt = payRows.filter(function (p) { return p.status === 'AWAITING_VERIFICATION'; }).length;
@@ -2531,6 +2616,10 @@
     return {
       payments: items,
       totalReturned: items.length,
+      rdcwSettings: {
+        autoVerifyEnabled: String(rdcwSetMap.RDCW_AUTO_VERIFY_ENABLED || 'true').toLowerCase() !== 'false',
+        autoApproveMatched: String(rdcwSetMap.RDCW_AUTO_APPROVE_MATCHED || 'false').toLowerCase() === 'true'
+      },
       queueCounts: {
         totalPayments: payRows.length,
         awaitingVerification: awaitingCnt,
@@ -3426,6 +3515,10 @@
         data = await handleDirectFileUpload(payload, token, true);
       } else if (action === 'payment.uploadReceipt') {
         data = await handleDirectFileUpload(Object.assign({ purpose: 'PAYMENT_RECEIPT' }, payload), token, false);
+      } else if (action === 'payment.verifySlip') {
+        data = await handlePaymentVerifySlip(payload, token);
+      } else if (action === 'admin.updateRdcwSettings') {
+        data = await handleAdminUpdateRdcwSettings(payload, token);
       } else if (action === 'file.getContent') {
         data = await handleFileGetContent(payload, token);
       } else if (action === 'admin.listFiles') {

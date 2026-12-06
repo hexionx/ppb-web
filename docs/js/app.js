@@ -23082,6 +23082,24 @@ var qrcode = (function() {
         }
       }
 
+      var rdcwCfg = bundle.rdcwSettings;
+      if (rdcwCfg && typeof rdcwCfg === 'object') {
+        var chkAutoVer = document.getElementById('chk-admin-rdcw-auto-verify');
+        var chkAutoApp = document.getElementById('chk-admin-rdcw-auto-approve');
+        var rdcwStEl = document.getElementById('admin-rdcw-settings-status');
+        if (chkAutoVer) chkAutoVer.checked = Boolean(rdcwCfg.autoVerifyEnabled);
+        if (chkAutoApp) {
+          chkAutoApp.checked = Boolean(rdcwCfg.autoApproveMatched);
+          chkAutoApp.disabled = !rdcwCfg.autoVerifyEnabled;
+        }
+        if (rdcwStEl) {
+          rdcwStEl.className = rdcwCfg.autoVerifyEnabled ? 'badge badge-ok' : 'badge';
+          rdcwStEl.textContent = rdcwCfg.autoVerifyEnabled
+            ? (rdcwCfg.autoApproveMatched ? 'Auto-Verify + Auto-Approve' : 'Auto-Verify Active')
+            : 'Manual Review Only';
+        }
+      }
+
       if (!tbody) {
         return;
       }
@@ -23246,6 +23264,74 @@ var qrcode = (function() {
             var revTsDom = createCompactTableTimestampDom(p.reviewedAtBangkok, '', 'Rev:');
             revTsDom.style.marginTop = '4px';
             tdSt.appendChild(revTsDom);
+          }
+
+          /* RDCW Automatic Slip Verification Badge & Verified Details */
+          if (p.rdcwVerification && typeof p.rdcwVerification === 'object') {
+            var rv = p.rdcwVerification;
+            var rvStatus = String(rv.status || '').toUpperCase();
+            var rvReason = String(rv.reason || '').toUpperCase();
+            var rvBox = document.createElement('div');
+            var rvTone = rvStatus === 'RDCW_VERIFIED' ? 'is-verified' : (rvStatus === 'MISMATCH_WARNING' ? 'is-mismatch' : 'is-fallback');
+            rvBox.className = 'pb-rdcw-box ' + rvTone;
+
+            var rvBadge = document.createElement('div');
+            rvBadge.className = 'pb-rdcw-badge ' + rvTone;
+            var rvIconSvg =
+              rvStatus === 'RDCW_VERIFIED'
+                ? '<svg class="pb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
+                : rvStatus === 'MISMATCH_WARNING'
+                ? '<svg class="pb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+                : '<svg class="pb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+            var rvLabel =
+              rvStatus === 'RDCW_VERIFIED'
+                ? (rv.autoApproved ? 'RDCW Verified (Auto-Paid)' : 'RDCW Verified')
+                : rvStatus === 'MISMATCH_WARNING'
+                ? 'Mismatch Warning'
+                : (rvReason === 'QUOTA_EXCEEDED' || rvReason === 'SUBSCRIPTION_EXPIRED'
+                  ? 'Manual Review \u2014 Quota/Expired Fallback'
+                  : rvReason === 'DISABLED_BY_ADMIN'
+                  ? 'Manual Review (Auto-Verify Off)'
+                  : 'Manual Review Fallback');
+            rvBadge.innerHTML = rvIconSvg + '<span>' + escapeHtmlClient(rvLabel) + '</span>';
+            rvBox.appendChild(rvBadge);
+
+            if (rv.transRef) {
+              var refMeta = document.createElement('div');
+              refMeta.className = 'pb-rdcw-meta';
+              refMeta.textContent = 'Ref: ' + rv.transRef;
+              rvBox.appendChild(refMeta);
+            }
+            if (rv.senderName) {
+              var sndMeta = document.createElement('div');
+              sndMeta.className = 'pb-rdcw-meta';
+              sndMeta.textContent = 'Sender: ' + rv.senderName;
+              rvBox.appendChild(sndMeta);
+            }
+            if (rv.transDate || rv.transTime) {
+              var dtRaw = String(rv.transDate || '').trim();
+              var dtFmt = /^\d{8}$/.test(dtRaw)
+                ? (dtRaw.slice(0, 4) + '-' + dtRaw.slice(4, 6) + '-' + dtRaw.slice(6, 8))
+                : dtRaw;
+              var tmMeta = document.createElement('div');
+              tmMeta.className = 'pb-rdcw-meta';
+              tmMeta.textContent = 'Slip Time: ' + [dtFmt, rv.transTime || ''].filter(Boolean).join(' ');
+              rvBox.appendChild(tmMeta);
+            }
+            if (Array.isArray(rv.mismatchDetails) && rv.mismatchDetails.length > 0) {
+              var mmMeta = document.createElement('div');
+              mmMeta.className = 'pb-rdcw-meta';
+              mmMeta.style.color = '#991B1B';
+              mmMeta.style.fontWeight = '700';
+              mmMeta.textContent = rv.mismatchDetails.join(' ');
+              rvBox.appendChild(mmMeta);
+            } else if (rvStatus === 'MANUAL_REVIEW' && rv.rdcwMessage && (rvReason === 'QUOTA_EXCEEDED' || rvReason === 'SUBSCRIPTION_EXPIRED')) {
+              var fbMeta = document.createElement('div');
+              fbMeta.className = 'pb-rdcw-meta';
+              fbMeta.textContent = rv.rdcwMessage;
+              rvBox.appendChild(fbMeta);
+            }
+            tdSt.appendChild(rvBox);
           }
 
           /* Column 5: Receipt Thumbnail & Full-Size View */
@@ -45791,6 +45877,64 @@ var qrcode = (function() {
         });
       }
 
+      function tryExtractQrPayloadFromFile(fileObj) {
+        if (!fileObj || typeof window === 'undefined' || typeof window.BarcodeDetector !== 'function' || typeof window.createImageBitmap !== 'function') {
+          return Promise.resolve('');
+        }
+        if (!/^image\//i.test(String(fileObj.type || ''))) {
+          return Promise.resolve('');
+        }
+        return window.createImageBitmap(fileObj)
+          .then(function (bmp) {
+            var detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+            return detector.detect(bmp).then(function (codes) {
+              try { if (bmp && typeof bmp.close === 'function') bmp.close(); } catch (_e) {}
+              if (Array.isArray(codes) && codes.length > 0 && codes[0] && codes[0].rawValue) {
+                return String(codes[0].rawValue).trim();
+              }
+              return '';
+            });
+          })
+          .catch(function () { return ''; });
+      }
+
+      function bindAdminRdcwSettingsControls() {
+        var chkVer = document.getElementById('chk-admin-rdcw-auto-verify');
+        var chkApp = document.getElementById('chk-admin-rdcw-auto-approve');
+        var stEl = document.getElementById('admin-rdcw-settings-status');
+        if (!chkVer || chkVer.dataset.boundRdcw) return;
+        chkVer.dataset.boundRdcw = '1';
+        var saveRdcw = function () {
+          var enVer = Boolean(chkVer.checked);
+          var enApp = enVer && Boolean(chkApp && chkApp.checked);
+          if (chkApp) {
+            if (!enVer) chkApp.checked = false;
+            chkApp.disabled = !enVer;
+          }
+          if (stEl) { stEl.className = 'badge'; stEl.textContent = 'Saving...'; }
+          rpcCallEnvelope('admin.updateRdcwSettings', {
+            autoVerifyEnabled: enVer,
+            autoApproveMatched: enApp
+          }, { suppressErrorBanner: true })
+            .then(function (env) {
+              var s = (env && env.data && env.data.rdcwSettings) || { autoVerifyEnabled: enVer, autoApproveMatched: enApp };
+              if (stEl) {
+                stEl.className = s.autoVerifyEnabled ? 'badge badge-ok' : 'badge';
+                stEl.textContent = s.autoVerifyEnabled
+                  ? (s.autoApproveMatched ? 'Auto-Verify + Auto-Approve' : 'Auto-Verify Active')
+                  : 'Manual Review Only';
+              }
+              PBNotify.toast('success', 'Slip Verification Updated', stEl ? stEl.textContent : 'Settings saved.');
+            })
+            .catch(function () {
+              if (stEl) { stEl.className = 'badge badge-danger'; stEl.textContent = 'Save failed'; }
+            });
+        };
+        chkVer.addEventListener('change', saveRdcw);
+        if (chkApp) chkApp.addEventListener('change', saveRdcw);
+      }
+      bindAdminRdcwSettingsControls();
+
       bindActionButton('btn-payment-upload-receipt', function () {
         if (!activePaymentSessionDto || !activePaymentSessionDto.paymentId) {
           setText(
@@ -45801,15 +45945,23 @@ var qrcode = (function() {
         }
         var fileInp = document.getElementById('input-payment-receipt-file');
         var fileObj = fileInp && fileInp.files && fileInp.files[0];
+        var capturedFileData = null;
+        var capturedQrPayload = '';
         setText(
           'payment-receipt-upload-status',
-          'Stage 1/2: Reading receipt file locally (<= 200 MB)...'
+          'Stage 1/3: Reading receipt file locally (<= 200 MB)...'
         );
-        return readBrowserFileAsBase64Step8(fileObj, 'input-payment-receipt-file')
-          .then(function (fileData) {
+        return Promise.all([
+          readBrowserFileAsBase64Step8(fileObj, 'input-payment-receipt-file'),
+          tryExtractQrPayloadFromFile(fileObj)
+        ])
+          .then(function (pair) {
+            var fileData = pair[0];
+            capturedFileData = fileData;
+            capturedQrPayload = pair[1] || '';
             setText(
               'payment-receipt-upload-status',
-              'Stage 2/2: Uploading receipt to secure storage and recording...'
+              'Stage 2/3: Uploading receipt to secure storage and recording...'
             );
             var bkkNowUpload = new Date(Date.now() + 7 * 3600 * 1000);
             var uploadSubFolder = String(bkkNowUpload.getUTCFullYear() + 543) + '-' + String(bkkNowUpload.getUTCMonth() + 1).padStart(2, '0');
@@ -45832,7 +45984,7 @@ var qrcode = (function() {
             activePaymentSessionDto.status = 'RECEIPT_UPLOADED';
             setText(
               'payment-receipt-upload-status',
-              'Slip saved (' + (d.storageFilename || uploaded.originalFilename || fid) + ') in Drive ' + (d.folderName || 'Payment_Slips') + '.'
+              'Stage 3/3: Slip saved — running automatic slip check...'
             );
             var badge = document.getElementById('payment-uploaded-receipt-id-badge');
             if (badge) {
@@ -45844,16 +45996,70 @@ var qrcode = (function() {
             if (confirmBtn) {
               confirmBtn.disabled = false;
             }
-            setText(
-              'payment-confirm-submission-status',
-              'Valid receipt verified. Click "Confirm Payment Submission" to submit for verification.'
-            );
             renderPrivateImagePreviewStep8(
               'payment-receipt-thumbnail-box',
               fid,
               '',
               uploaded.originalFilename || 'Transfer Receipt (' + fid + ')'
             );
+
+            // Invoke server-side RDCW Slip Verify with automatic fallback to Manual Review
+            return rpcCallEnvelope('payment.verifySlip', {
+              paymentId: activePaymentSessionDto.paymentId,
+              qrPayload: capturedQrPayload,
+              imageBase64: capturedFileData ? capturedFileData.dataBase64 : '',
+              mimeType: capturedFileData ? capturedFileData.mimeType : 'image/jpeg',
+              filename: capturedFileData ? capturedFileData.originalFilename : 'slip.jpg'
+            }, { suppressErrorBanner: true })
+              .then(function (vEnv) {
+                var vr = (vEnv && vEnv.data) || {};
+                var rvRec = (vr && vr.data) || vr || {};
+                var st = String(vr.status || rvRec.status || 'MANUAL_REVIEW').toUpperCase();
+                if (vr.autoApproved || rvRec.autoApproved) {
+                  setText('payment-receipt-upload-status', 'Slip verified and payment approved automatically (PAID).');
+                  if (badge) {
+                    badge.className = 'badge badge-ok';
+                    badge.textContent = 'Verified & Paid Automatically';
+                  }
+                  stopPaymentCountdownTimerStep11();
+                  activePaymentSessionDto = null;
+                  switchStudentPaymentStepper('paid');
+                  return loadStudentPaymentSummaryStep11({ autoSwitchStepper: false });
+                }
+                if (st === 'RDCW_VERIFIED') {
+                  setText(
+                    'payment-receipt-upload-status',
+                    'Slip saved & pre-verified automatically (' + (rvRec.transRef || fid) + '). Click "Confirm Payment Submission" below.'
+                  );
+                  if (badge) {
+                    badge.className = 'badge badge-ok';
+                    badge.textContent = 'Receipt Pre-Verified';
+                  }
+                  setText(
+                    'payment-confirm-submission-status',
+                    'Slip pre-verified. Click "Confirm Payment Submission" to finalize.'
+                  );
+                } else {
+                  setText(
+                    'payment-receipt-upload-status',
+                    'Slip saved (' + (d.storageFilename || uploaded.originalFilename || fid) + '). Click "Confirm Payment Submission" for administrator review.'
+                  );
+                  setText(
+                    'payment-confirm-submission-status',
+                    'Receipt attached. Click "Confirm Payment Submission" to submit for administrator review.'
+                  );
+                }
+              })
+              .catch(function () {
+                setText(
+                  'payment-receipt-upload-status',
+                  'Slip saved (' + (d.storageFilename || uploaded.originalFilename || fid) + '). Click "Confirm Payment Submission" for administrator review.'
+                );
+                setText(
+                  'payment-confirm-submission-status',
+                  'Receipt attached. Click "Confirm Payment Submission" to submit for administrator review.'
+                );
+              });
           })
           .catch(function (err) {
             PBUploadProgress.completeAndHide('input-payment-receipt-file');
@@ -47462,8 +47668,8 @@ var qrcode = (function() {
               {
                 icon: 'mode-lockdown',
                 tone: 'rose',
-                title: 'Exam Recovery & Security Hardening',
-                desc: 'Zero-loss student reload recovery, decoupled Drive-only / Gmail-only services, locked Storage RLS, and aligned navbar pill.'
+                title: 'RDCW Slip Verify & Security Hardening',
+                desc: 'Server-side slip verification with automatic manual-review fallback, decoupled Drive/Gmail services, and locked Storage RLS.'
               }
             ]
           },

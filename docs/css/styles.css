@@ -26347,3 +26347,116 @@
       font-size: 0.82rem !important;
     }
   }
+  /* RDCW Automatic Slip Verification Controls & Pending Payments Badges */
+  .pb-rdcw-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 11px 14px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #F0FDFA 0%, #ECFDF5 100%);
+    border: 1px solid #A7F3D0;
+  }
+  .pb-rdcw-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 280px;
+  }
+  .pb-rdcw-bar-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #FFFFFF;
+    border: 1px solid #A7F3D0;
+    color: #047857;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .pb-rdcw-bar-title {
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: #064E3B;
+  }
+  .pb-rdcw-bar-sub {
+    font-size: 0.75rem;
+    color: #475569;
+    line-height: 1.35;
+  }
+  .pb-rdcw-bar-controls {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .pb-rdcw-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #0F172A;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pb-rdcw-box {
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-width: 245px;
+  }
+  .pb-rdcw-box.is-verified {
+    background: #F0FDF4;
+    border-color: #86EFAC;
+  }
+  .pb-rdcw-box.is-fallback {
+    background: #FFFBEB;
+    border-color: #FDE68A;
+  }
+  .pb-rdcw-box.is-mismatch {
+    background: #FEF2F2;
+    border-color: #FECACA;
+  }
+  .pb-rdcw-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+  .pb-rdcw-badge svg.pb-icon {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+  }
+  .pb-rdcw-badge.is-verified {
+    color: #047857;
+  }
+  .pb-rdcw-badge.is-fallback {
+    color: #B45309;
+  }
+  .pb-rdcw-badge.is-mismatch {
+    color: #B91C1C;
+  }
+  .pb-rdcw-meta {
+    font-size: 0.71rem;
+    color: #475569;
+    line-height: 1.3;
+    word-break: break-word;
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-rdcw-meta strong {
+    color: #0F172A;
+  }
