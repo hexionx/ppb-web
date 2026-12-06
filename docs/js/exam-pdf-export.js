@@ -2675,6 +2675,350 @@
     }));
   }
 
+  // ==================== iOS / iPadOS / PWA CLIENT-SIDE DIRECT PDF GENERATOR ====================
+
+  var clientPdfLibsPromise = null;
+  var activePdfReadyBlobUrl = null;
+
+  function isIosLikeDevice() {
+    try {
+      var ua = String((navigator && navigator.userAgent) || '');
+      if (/iPad|iPhone|iPod/i.test(ua)) return true;
+      if (/Macintosh/i.test(ua) && Number(navigator.maxTouchPoints || 0) > 1) return true;
+    } catch (_eIosDet) {}
+    return false;
+  }
+
+  function isStandalonePwaMode() {
+    try {
+      if (typeof window !== 'undefined' && window.navigator && window.navigator.standalone === true) {
+        return true;
+      }
+      if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+        if (window.matchMedia('(display-mode: standalone)').matches) return true;
+        if (window.matchMedia('(display-mode: fullscreen)').matches) return true;
+      }
+    } catch (_ePwaDet) {}
+    return false;
+  }
+
+  function shouldUseDirectPdfBlobExport() {
+    return isIosLikeDevice() || isStandalonePwaMode();
+  }
+
+  function loadExternalScriptOnce(url, globalCheckFn) {
+    if (typeof globalCheckFn === 'function' && globalCheckFn()) {
+      return Promise.resolve();
+    }
+    return new Promise(function (resolve, reject) {
+      var existing = document.querySelector('script[data-pb-pdf-lib="' + url + '"]');
+      if (existing) {
+        if (typeof globalCheckFn === 'function' && globalCheckFn()) {
+          resolve();
+          return;
+        }
+        existing.addEventListener('load', function () { resolve(); });
+        existing.addEventListener('error', function () { reject(new Error('Failed to load PDF library: ' + url)); });
+        return;
+      }
+      var s = document.createElement('script');
+      s.src = url;
+      s.async = true;
+      s.setAttribute('data-pb-pdf-lib', url);
+      s.onload = function () { resolve(); };
+      s.onerror = function () {
+        if (s.parentNode) s.parentNode.removeChild(s);
+        reject(new Error('Failed to load PDF library from CDN. Check internet connection.'));
+      };
+      document.head.appendChild(s);
+    });
+  }
+
+  function ensureClientPdfLibsLoaded() {
+    if (typeof window.html2canvas === 'function' && window.jspdf && typeof window.jspdf.jsPDF === 'function') {
+      return Promise.resolve();
+    }
+    if (!clientPdfLibsPromise) {
+      clientPdfLibsPromise = Promise.all([
+        loadExternalScriptOnce(
+          'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+          function () { return typeof window.html2canvas === 'function'; }
+        ),
+        loadExternalScriptOnce(
+          'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',
+          function () { return Boolean(window.jspdf && typeof window.jspdf.jsPDF === 'function'); }
+        )
+      ]).then(function () {
+        if (typeof window.html2canvas !== 'function' || !window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
+          throw new Error('PDF export libraries did not initialize properly.');
+        }
+      }).catch(function (err) {
+        clientPdfLibsPromise = null;
+        throw err;
+      });
+    }
+    return clientPdfLibsPromise;
+  }
+
+  function formatPdfByteSize(bytes) {
+    var b = Math.max(0, Number(bytes) || 0);
+    if (b >= 1024 * 1024) {
+      return (b / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+    return Math.max(1, Math.round(b / 1024)) + ' KB';
+  }
+
+  async function generateDirectPdfBlobFromPrintRoot(printRoot, filename, onProgress) {
+    if (!printRoot) throw new Error('Print root container is missing.');
+    await ensureClientPdfLibsLoaded();
+
+    var prevBodyPrinting = document.body.classList.contains('pb-pdf-printing-active');
+    var prevBodyIos = document.body.classList.contains('pb-ios-print');
+    document.body.classList.remove('pb-pdf-printing-active');
+    document.body.classList.remove('pb-ios-print');
+    printRoot.classList.add('pb-pdf-capture-stage');
+
+    try {
+      await new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 40); }); });
+
+      var pageEls = Array.prototype.slice.call(printRoot.querySelectorAll('.pb-pdf-page'));
+      if (pageEls.length === 0) {
+        throw new Error('No printable pages were generated for this exam.');
+      }
+
+      var JsPdfCtor = window.jspdf.jsPDF;
+      var pdf = new JsPdfCtor({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+        compress: true
+      });
+
+      var A4_W = 210;
+      var A4_H = 297;
+      var SAFE_MARGIN = 4;
+
+      for (var i = 0; i < pageEls.length; i++) {
+        var pageEl = pageEls[i];
+        if (typeof onProgress === 'function') {
+          onProgress(i + 1, pageEls.length);
+        }
+        // Yield briefly so iPad/iPhone UI updates progress text smoothly and GC runs
+        await new Promise(function (r) { setTimeout(r, 16); });
+
+        var canvas = await window.html2canvas(pageEl, {
+          scale: 1.75,
+          useCORS: true,
+          allowTaint: false,
+          backgroundColor: '#ffffff',
+          logging: false,
+          windowWidth: pageEl.scrollWidth || 794
+        });
+
+        try {
+          var cW = canvas.width || 1;
+          var cH = canvas.height || 1;
+          var pageRatio = cH / cW;
+          var a4Ratio = A4_H / A4_W;
+
+          var drawW, drawH, xMm, yMm;
+          if (pageRatio <= a4Ratio + 0.015) {
+            // Standard exact A4 fit
+            drawW = A4_W;
+            drawH = A4_W * pageRatio;
+            if (drawH > A4_H) {
+              drawH = A4_H;
+              drawW = A4_H / pageRatio;
+            }
+            xMm = (A4_W - drawW) / 2;
+            yMm = 0;
+          } else {
+            // Slightly taller page: fit cleanly inside A4 with 4mm safe margin so nothing clips or spills
+            var maxW = A4_W - SAFE_MARGIN * 2;
+            var maxH = A4_H - SAFE_MARGIN * 2;
+            var fitScale = Math.min(maxW / cW, maxH / cH);
+            drawW = cW * fitScale;
+            drawH = cH * fitScale;
+            xMm = (A4_W - drawW) / 2;
+            yMm = SAFE_MARGIN;
+          }
+
+          if (i > 0) {
+            pdf.addPage('a4', 'portrait');
+          }
+          var imgData = canvas.toDataURL('image/jpeg', 0.92);
+          pdf.addImage(imgData, 'JPEG', xMm, yMm, drawW, drawH, undefined, 'FAST');
+        } finally {
+          // Immediately release canvas GPU/RAM memory on iOS/iPadOS
+          canvas.width = 0;
+          canvas.height = 0;
+        }
+      }
+
+      return pdf.output('blob');
+    } finally {
+      printRoot.classList.remove('pb-pdf-capture-stage');
+      if (prevBodyPrinting) document.body.classList.add('pb-pdf-printing-active');
+      if (prevBodyIos) document.body.classList.add('pb-ios-print');
+    }
+  }
+
+  function ensurePdfReadyModalDom() {
+    var modal = document.getElementById('modal-pb-pdf-ready');
+    if (modal) return modal;
+
+    modal = document.createElement('div');
+    modal.id = 'modal-pb-pdf-ready';
+    modal.className = 'hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'pb-pdf-ready-title');
+    modal.innerHTML =
+      '<div class="pb-pdf-ready-dialog">' +
+        '<div class="pb-pdf-ready-icon-badge" aria-hidden="true">' +
+          '<svg class="pb-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>' +
+            '<path d="M14 2v4a2 2 0 0 0 2 2h4"/>' +
+            '<path d="m9 15 2 2 4-4"/>' +
+          '</svg>' +
+        '</div>' +
+        '<h2 id="pb-pdf-ready-title" class="pb-pdf-ready-title">Your PDF is Ready</h2>' +
+        '<div id="pb-pdf-ready-meta" class="pb-pdf-ready-meta">exam.pdf</div>' +
+        '<p class="pb-pdf-ready-desc">Tap <strong>Save / Share PDF</strong> to save to Files, open in GoodNotes or Notability, or send via AirDrop.</p>' +
+        '<div class="pb-pdf-ready-actions">' +
+          '<button type="button" class="btn btn-primary" id="btn-pb-pdf-ready-share">' +
+            '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>' +
+            '<span>Save / Share PDF</span>' +
+          '</button>' +
+          '<button type="button" class="btn btn-outline" id="btn-pb-pdf-ready-open">' +
+            '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>' +
+            '<span>Open PDF</span>' +
+          '</button>' +
+        '</div>' +
+        '<div class="pb-pdf-ready-close-row">' +
+          '<button type="button" class="btn btn-outline btn-sm" id="btn-pb-pdf-ready-close" style="min-width: 110px; justify-content: center;">Close</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  function openPdfReadyHandoffModal(pdfBlob, rawFilename) {
+    var safePdfName = String(rawFilename || 'Pattanabhumi_Biology_Exam').replace(/\.pdf$/i, '') + '.pdf';
+    if (activePdfReadyBlobUrl) {
+      try { URL.revokeObjectURL(activePdfReadyBlobUrl); } catch (_eRevPrev) {}
+      activePdfReadyBlobUrl = null;
+    }
+    var blobUrl = URL.createObjectURL(pdfBlob);
+    activePdfReadyBlobUrl = blobUrl;
+
+    var modal = ensurePdfReadyModalDom();
+    var metaEl = document.getElementById('pb-pdf-ready-meta');
+    if (metaEl) {
+      metaEl.textContent = safePdfName + ' \u2022 ' + formatPdfByteSize(pdfBlob.size);
+    }
+
+    var closeHandoff = function () {
+      modal.classList.add('hidden');
+      modal.setAttribute('aria-hidden', 'true');
+      var urlToRevoke = blobUrl;
+      setTimeout(function () {
+        if (activePdfReadyBlobUrl === urlToRevoke) {
+          activePdfReadyBlobUrl = null;
+        }
+        try { URL.revokeObjectURL(urlToRevoke); } catch (_eRevLate) {}
+      }, 2500);
+    };
+
+    var shareBtn = document.getElementById('btn-pb-pdf-ready-share');
+    var openBtn = document.getElementById('btn-pb-pdf-ready-open');
+    var closeBtn = document.getElementById('btn-pb-pdf-ready-close');
+
+    if (shareBtn) {
+      shareBtn.onclick = function () {
+        // Fresh synchronous user tap -> native iOS/iPadOS Share Sheet or Blob download fallback
+        var didNativeShare = false;
+        try {
+          if (typeof File === 'function' && navigator.share && typeof navigator.canShare === 'function') {
+            var pdfFile = new File([pdfBlob], safePdfName, { type: 'application/pdf' });
+            if (navigator.canShare({ files: [pdfFile] })) {
+              didNativeShare = true;
+              navigator.share({ files: [pdfFile], title: safePdfName }).catch(function (shErr) {
+                if (shErr && shErr.name === 'AbortError') return;
+                // Fallback to direct anchor download if share failed
+                var aFb = document.createElement('a');
+                aFb.href = blobUrl;
+                aFb.download = safePdfName;
+                aFb.rel = 'noopener';
+                document.body.appendChild(aFb);
+                aFb.click();
+                document.body.removeChild(aFb);
+              });
+            }
+          }
+        } catch (_eShare) {
+          didNativeShare = false;
+        }
+        if (!didNativeShare) {
+          var a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = safePdfName;
+          a.rel = 'noopener';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        }
+      };
+    }
+
+    if (openBtn) {
+      openBtn.onclick = function () {
+        window.open(blobUrl, '_blank', 'noopener');
+      };
+    }
+
+    if (closeBtn) {
+      closeBtn.onclick = closeHandoff;
+    }
+    modal.onclick = function (evt) {
+      if (evt.target === modal) closeHandoff();
+    };
+
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden', 'false');
+    if (shareBtn && typeof shareBtn.focus === 'function') {
+      setTimeout(function () { shareBtn.focus(); }, 30);
+    }
+  }
+
+  function invokeDesktopNativePrintWithSafeCleanup(pdfTitle) {
+    var originalTitle = document.title;
+    document.title = pdfTitle;
+    document.body.classList.add('pb-pdf-printing-active');
+    var restored = false;
+    var fallbackTimer = null;
+    var onFocusCleanup = function () {
+      setTimeout(cleanup, 350);
+    };
+    var cleanup = function () {
+      if (restored) return;
+      restored = true;
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      document.body.classList.remove('pb-pdf-printing-active');
+      document.body.classList.remove('pb-ios-print');
+      document.title = originalTitle;
+      window.removeEventListener('afterprint', cleanup);
+      window.removeEventListener('focus', onFocusCleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.addEventListener('focus', onFocusCleanup);
+    fallbackTimer = setTimeout(cleanup, 60000);
+    window.print();
+  }
+
   async function triggerPrintExport() {
     if (!state.exam || state.isPrinting) return;
     state.isPrinting = true;
@@ -2684,9 +3028,9 @@
     if (printBtn) {
       printBtn.disabled = true;
       if (global.PBUiUpgradeEngine && typeof global.PBUiUpgradeEngine.beginAsyncProgress === 'function') {
-        global.PBUiUpgradeEngine.beginAsyncProgress(printBtn, 'Exporting...');
+        global.PBUiUpgradeEngine.beginAsyncProgress(printBtn, 'Preparing PDF...');
       } else {
-        printBtn.textContent = 'Exporting...';
+        printBtn.textContent = 'Preparing PDF...';
       }
     }
 
@@ -2715,34 +3059,26 @@
       printRoot.className = 'pb-pdf-doc pb-pdf-tpl-' + state.config.template;
       printRoot.innerHTML = built.pagesHtml.join('');
 
-      // 5. Wait for every logo, watermark, QR, and question image to decode before print
+      // 5. Wait for every logo, watermark, QR, and question image to decode before export
       await waitForAllImages(printRoot);
       await new Promise(function (r) { setTimeout(r, 80); });
 
-      // 6. Auto-name exported PDF via document.title & trigger native browser Print -> Save as PDF
-      var isIosPrint = false;
-      try {
-        var uaPrint = String((navigator && navigator.userAgent) || '');
-        isIosPrint = /iPad|iPhone|iPod/i.test(uaPrint) || (/Macintosh/i.test(uaPrint) && Number(navigator.maxTouchPoints || 0) > 1);
-      } catch (_eIosP1) {}
-      var originalTitle = document.title;
       var autoPdfTitle = buildCleanPdfFilename(state.exam, state.config);
-      document.title = autoPdfTitle;
-      document.body.classList.add('pb-pdf-printing-active');
-      if (isIosPrint) document.body.classList.add('pb-ios-print');
-      var restored = false;
-      var cleanup = function () {
-        if (restored) return;
-        restored = true;
-        document.body.classList.remove('pb-pdf-printing-active');
-        document.body.classList.remove('pb-ios-print');
-        document.title = originalTitle;
-        window.removeEventListener('afterprint', cleanup);
-      };
-      window.addEventListener('afterprint', cleanup);
-      exportOk = true;
-      window.print();
-      setTimeout(cleanup, 1500);
+
+      // 6. On iOS/iPadOS or Standalone PWA: generate real A4 PDF Blob + PDF Ready handoff modal
+      if (shouldUseDirectPdfBlobExport()) {
+        var pdfBlob = await generateDirectPdfBlobFromPrintRoot(printRoot, autoPdfTitle, function (curPg, totPg) {
+          if (printBtn) {
+            printBtn.textContent = 'Preparing PDF (' + curPg + '/' + totPg + ')...';
+          }
+        });
+        exportOk = true;
+        openPdfReadyHandoffModal(pdfBlob, autoPdfTitle);
+      } else {
+        // Desktop browsers: keep fast native vector window.print() with safe cleanup
+        exportOk = true;
+        invokeDesktopNativePrintWithSafeCleanup(autoPdfTitle);
+      }
     } catch (err) {
       if (global.PBNotify && typeof global.PBNotify.toast === 'function') {
         global.PBNotify.toast('danger', 'PDF Export Error', (err && err.message) || 'Could not prepare printable PDF.');
@@ -3017,27 +3353,18 @@
       await waitForAllImages(printRoot);
       await new Promise(function (r) { setTimeout(r, 80); });
 
-      var isIosStudentPrint = false;
-      try {
-        var uaStuPrint = String((navigator && navigator.userAgent) || '');
-        isIosStudentPrint = /iPad|iPhone|iPod/i.test(uaStuPrint) || (/Macintosh/i.test(uaStuPrint) && Number(navigator.maxTouchPoints || 0) > 1);
-      } catch (_eIosP2) {}
-      var originalTitle = document.title;
-      document.title = buildCleanPdfFilename(examDto, lockedCfg);
-      document.body.classList.add('pb-pdf-printing-active');
-      if (isIosStudentPrint) document.body.classList.add('pb-ios-print');
-      var restored = false;
-      var cleanup = function () {
-        if (restored) return;
-        restored = true;
-        document.body.classList.remove('pb-pdf-printing-active');
-        document.body.classList.remove('pb-ios-print');
-        document.title = originalTitle;
-        window.removeEventListener('afterprint', cleanup);
-      };
-      window.addEventListener('afterprint', cleanup);
-      window.print();
-      setTimeout(cleanup, 1500);
+      var autoStudentPdfTitle = buildCleanPdfFilename(examDto, lockedCfg);
+
+      if (shouldUseDirectPdfBlobExport()) {
+        var studentPdfBlob = await generateDirectPdfBlobFromPrintRoot(printRoot, autoStudentPdfTitle, function (curPg, totPg) {
+          if (triggerBtn) {
+            triggerBtn.textContent = 'Preparing PDF (' + curPg + '/' + totPg + ')...';
+          }
+        });
+        openPdfReadyHandoffModal(studentPdfBlob, autoStudentPdfTitle);
+      } else {
+        invokeDesktopNativePrintWithSafeCleanup(autoStudentPdfTitle);
+      }
     } catch (err) {
       if (global.PBNotify && typeof global.PBNotify.toast === 'function') {
         global.PBNotify.toast('danger', 'PDF Download Error', (err && err.message) || 'Could not generate printable PDF.');
