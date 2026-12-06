@@ -51,9 +51,31 @@ Deno.serve(async (req: Request) => {
       }, 500);
     }
 
-    const gasWebappUrl = (Deno.env.get("GAS_EMAIL_WEBAPP_URL") || Deno.env.get("GAS_TOKEN_WEBAPP_URL") || "").trim();
-    const gasSecret = (Deno.env.get("GAS_EMAIL_SECRET") || Deno.env.get("GAS_SECRET_KEY") || "").trim();
+    let gasWebappUrl = (Deno.env.get("GAS_EMAIL_WEBAPP_URL") || "").trim();
+    let gasSecret = (Deno.env.get("GAS_EMAIL_SECRET") || "").trim();
     const gasFromEmail = (Deno.env.get("GAS_FROM_EMAIL") || "pattanabhumi.biology@gmail.com").trim();
+    if (!gasWebappUrl || !gasSecret) {
+      const secResp = await fetch(
+        `${supabaseUrl}/rest/v1/private_server_secrets?secret_key=in.(GAS_EMAIL_WEBAPP_URL,GAS_EMAIL_SECRET)&select=secret_key,secret_value`,
+        {
+          headers: {
+            "apikey": serviceRoleKey,
+            "Authorization": `Bearer ${serviceRoleKey}`,
+          },
+        },
+      );
+      if (secResp.ok) {
+        const rows = await secResp.json().catch(() => []);
+        for (const r of Array.isArray(rows) ? rows : []) {
+          if (r.secret_key === "GAS_EMAIL_WEBAPP_URL" && !gasWebappUrl) {
+            gasWebappUrl = String(r.secret_value || "").trim();
+          }
+          if (r.secret_key === "GAS_EMAIL_SECRET" && !gasSecret) {
+            gasSecret = String(r.secret_value || "").trim();
+          }
+        }
+      }
+    }
     const useGasMailer = Boolean(gasWebappUrl && gasSecret);
 
     const resendApiKey = (Deno.env.get("RESEND_API_KEY") || "").trim();
