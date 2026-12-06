@@ -41882,6 +41882,22 @@ var qrcode = (function() {
           } else if (activeModalId === 'modal-admin-assigned-assessment-preview') {
             evt.preventDefault();
             closeAdminAssignedAssessmentPreviewPopup();
+          } else if (
+            activeModalId === 'modal-exam-submission-receipt' ||
+            (document.getElementById('modal-exam-submission-receipt') && !document.getElementById('modal-exam-submission-receipt').classList.contains('hidden'))
+          ) {
+            evt.preventDefault();
+            if (typeof closeStudentSubmissionReceiptAndReturnPhase6 === 'function') {
+              closeStudentSubmissionReceiptAndReturnPhase6();
+            } else {
+              closeModalDialog('modal-exam-submission-receipt');
+            }
+          } else if (
+            activeModalId === 'modal-admin-delete-user' ||
+            (document.getElementById('modal-admin-delete-user') && !document.getElementById('modal-admin-delete-user').classList.contains('hidden'))
+          ) {
+            evt.preventDefault();
+            closeModalDialog('modal-admin-delete-user');
           } else if (activeModalId === 'modal-release-notes') {
             evt.preventDefault();
             if (typeof PBReleaseNotesManager === 'object' && PBReleaseNotesManager && typeof PBReleaseNotesManager.dismissModal === 'function') {
@@ -42764,6 +42780,13 @@ var qrcode = (function() {
           cBtn.addEventListener('click', closeAdminDeleteUserModal);
         }
       });
+      var delUserBackdrop = document.getElementById('modal-admin-delete-user');
+      if (delUserBackdrop && !delUserBackdrop.dataset.boundBackdrop) {
+        delUserBackdrop.dataset.boundBackdrop = '1';
+        delUserBackdrop.addEventListener('click', function (evt) {
+          if (evt.target === delUserBackdrop) closeAdminDeleteUserModal();
+        });
+      }
 
       var deleteUserConfirmForm = document.getElementById('form-admin-delete-user-confirm');
       if (deleteUserConfirmForm) {

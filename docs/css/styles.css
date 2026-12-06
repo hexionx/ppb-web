@@ -644,6 +644,62 @@
     box-shadow: var(--focus-ring);
   }
 
+  /* Global modal header tooltip flip & touch-target guarantee (prevents top/right edge clipping) */
+  .modal-header .modal-close-btn,
+  .pb-modal-header .modal-close-btn,
+  .pb-bugshot-header .modal-close-btn {
+    min-width: 36px;
+    min-height: 36px;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+  @media (max-width: 639px) {
+    .modal-header .modal-close-btn,
+    .pb-modal-header .modal-close-btn,
+    .pb-bugshot-header .modal-close-btn {
+      min-width: 40px;
+      min-height: 40px;
+      width: 40px;
+      height: 40px;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .modal-header .pb-icon-only-btn[data-tip]::after,
+    .pb-modal-header .pb-icon-only-btn[data-tip]::after,
+    .pb-bugshot-header .pb-icon-only-btn[data-tip]::after,
+    .modal-header .modal-close-btn[data-tip]::after,
+    .pb-modal-header .modal-close-btn[data-tip]::after {
+      top: calc(100% + 6px);
+      bottom: auto;
+      transform: translateX(-50%) translateY(-4px);
+    }
+    .modal-header .pb-icon-only-btn[data-tip]:hover::after,
+    .modal-header .pb-icon-only-btn[data-tip]:focus-visible::after,
+    .pb-modal-header .pb-icon-only-btn[data-tip]:hover::after,
+    .pb-modal-header .pb-icon-only-btn[data-tip]:focus-visible::after,
+    .pb-bugshot-header .pb-icon-only-btn[data-tip]:hover::after,
+    .pb-bugshot-header .pb-icon-only-btn[data-tip]:focus-visible::after,
+    .modal-header .modal-close-btn[data-tip]:hover::after,
+    .modal-header .modal-close-btn[data-tip]:focus-visible::after,
+    .pb-modal-header .modal-close-btn[data-tip]:hover::after,
+    .pb-modal-header .modal-close-btn[data-tip]:focus-visible::after {
+      transform: translateX(-50%) translateY(0);
+    }
+    .modal-header .modal-close-btn[data-tip]::after,
+    .pb-modal-header .modal-close-btn[data-tip]::after {
+      left: auto;
+      right: 0;
+      transform: translateY(-4px);
+    }
+    .modal-header .modal-close-btn[data-tip]:hover::after,
+    .modal-header .modal-close-btn[data-tip]:focus-visible::after,
+    .pb-modal-header .modal-close-btn[data-tip]:hover::after,
+    .pb-modal-header .modal-close-btn[data-tip]:focus-visible::after {
+      transform: translateY(0);
+    }
+  }
+
   .privacy-notice-scrollbox {
     max-height: 250px;
     overflow-y: auto;

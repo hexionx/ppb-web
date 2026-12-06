@@ -106,6 +106,40 @@
     opacity: 1;
     transform: translateX(-50%) translateY(0);
   }
+  /* Prevent top/right clipping of data-tip tooltips inside modal headers */
+  .modal-header .pb-icon-only-btn[data-tip]::after,
+  .pb-modal-header .pb-icon-only-btn[data-tip]::after,
+  .pb-bugshot-header .pb-icon-only-btn[data-tip]::after,
+  .modal-header .modal-close-btn[data-tip]::after,
+  .pb-modal-header .modal-close-btn[data-tip]::after {
+    top: calc(100% + 6px);
+    bottom: auto;
+    transform: translateX(-50%) translateY(-4px);
+  }
+  .modal-header .pb-icon-only-btn[data-tip]:hover::after,
+  .modal-header .pb-icon-only-btn[data-tip]:focus-visible::after,
+  .pb-modal-header .pb-icon-only-btn[data-tip]:hover::after,
+  .pb-modal-header .pb-icon-only-btn[data-tip]:focus-visible::after,
+  .pb-bugshot-header .pb-icon-only-btn[data-tip]:hover::after,
+  .pb-bugshot-header .pb-icon-only-btn[data-tip]:focus-visible::after,
+  .modal-header .modal-close-btn[data-tip]:hover::after,
+  .modal-header .modal-close-btn[data-tip]:focus-visible::after,
+  .pb-modal-header .modal-close-btn[data-tip]:hover::after,
+  .pb-modal-header .modal-close-btn[data-tip]:focus-visible::after {
+    transform: translateX(-50%) translateY(0);
+  }
+  .modal-header .modal-close-btn[data-tip]::after,
+  .pb-modal-header .modal-close-btn[data-tip]::after {
+    left: auto;
+    right: 0;
+    transform: translateY(-4px);
+  }
+  .modal-header .modal-close-btn[data-tip]:hover::after,
+  .modal-header .modal-close-btn[data-tip]:focus-visible::after,
+  .pb-modal-header .modal-close-btn[data-tip]:hover::after,
+  .pb-modal-header .modal-close-btn[data-tip]:focus-visible::after {
+    transform: translateY(0);
+  }
 }
 
 /* Desktop Header Notification Bell (Icon-Only + Unread Numeric Pill) */
