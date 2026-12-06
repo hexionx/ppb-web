@@ -19688,72 +19688,308 @@
   }
 
   .pb-release-modal-dialog {
-    max-width: 720px;
+    max-width: 780px;
     width: calc(100% - 28px);
-    max-height: 88vh;
+    max-height: 86vh;
+    padding: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
+    border-radius: 18px;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+  }
+  .pb-release-accent-bar {
+    height: 4px;
+    width: 100%;
+    flex-shrink: 0;
+    background: linear-gradient(90deg, #059669 0%, #0D9488 55%, #0284C7 100%);
+  }
+  .pb-release-modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 18px 22px 15px;
+    margin-bottom: 0;
+    border-bottom: 1px solid #E2E8F0;
+    background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%);
+    flex-shrink: 0;
+  }
+  .pb-release-header-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    min-width: 0;
+  }
+  .pb-release-header-icon {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #059669;
+    margin-top: 2px;
+  }
+  .pb-release-header-icon .pb-icon {
+    width: 20px;
+    height: 20px;
+  }
+  .pb-release-header-copy {
+    min-width: 0;
+  }
+  .pb-release-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-bottom: 5px;
+  }
+  .pb-release-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.45;
+  }
+  .pb-release-meta-pill.is-build {
+    background: #ECFDF5;
+    color: #047857;
+    border: 1px solid #A7F3D0;
+  }
+  .pb-release-meta-pill.is-role {
+    background: #F0F9FF;
+    color: #0369A1;
+    border: 1px solid #BAE6FD;
+  }
+  .pb-release-meta-date {
+    font-size: 0.76rem;
+    color: #64748B;
+    font-weight: 500;
+  }
+  .pb-release-modal-title {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 800;
+    line-height: 1.28;
+    color: #0F172A;
+    letter-spacing: -0.01em;
   }
   .pb-release-modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
-    padding: 4px 2px 12px 2px;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+    padding: 18px 22px 20px;
+    background: #F8FAFC;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
   }
-  .pb-release-block {
-    padding: 13px 15px;
-    border-radius: 12px;
-    border: 1px solid #E2E8F0;
-    background: #F8FAFC;
-  }
-  .pb-release-block h3 {
-    margin: 0 0 8px 0;
-    font-size: 0.95rem;
-    font-weight: 800;
-    color: var(--color-brand-deep);
-  }
-  .pb-release-list {
-    margin: 0;
-    padding-left: 18px;
-    font-size: 0.87rem;
-    line-height: 1.55;
-    color: #334155;
-  }
-  .pb-release-list li + li {
-    margin-top: 5px;
-  }
-  .pb-release-proscons-grid {
+  .pb-release-cards-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .pb-release-feature-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    padding: 15px 16px;
+    display: flex;
+    flex-direction: column;
     gap: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  }
+  .pb-release-feature-card:hover {
+    border-color: #CBD5E1;
+    box-shadow: 0 6px 18px -10px rgba(15, 23, 42, 0.18);
+    transform: translateY(-1px);
+  }
+  .pb-release-card-head {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .pb-release-card-icon {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+  }
+  .pb-release-card-icon .pb-icon {
+    width: 18px;
+    height: 18px;
+  }
+  .pb-release-card-icon.is-emerald {
+    background: #ECFDF5;
+    border-color: #A7F3D0;
+    color: #059669;
+  }
+  .pb-release-card-icon.is-teal {
+    background: #F0FDFA;
+    border-color: #99F6E4;
+    color: #0D9488;
+  }
+  .pb-release-card-icon.is-sky {
+    background: #F0F9FF;
+    border-color: #BAE6FD;
+    color: #0284C7;
+  }
+  .pb-release-card-icon.is-amber {
+    background: #FFFBEB;
+    border-color: #FDE68A;
+    color: #D97706;
+  }
+  .pb-release-card-title-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .pb-release-card-title {
+    margin: 0;
+    font-size: 0.93rem;
+    font-weight: 750;
+    line-height: 1.3;
+    color: #0F172A;
+  }
+  .pb-release-pill {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .pb-release-pill.is-new {
+    background: #ECFDF5;
+    color: #047857;
+    border: 1px solid #A7F3D0;
+  }
+  .pb-release-pill.is-improved {
+    background: #F0F9FF;
+    color: #0369A1;
+    border: 1px solid #BAE6FD;
+  }
+  .pb-release-card-summary {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: #475569;
+  }
+  .pb-release-howto {
+    margin-top: auto;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    font-size: 0.79rem;
+    line-height: 1.48;
+    color: #334155;
+  }
+  .pb-release-howto-lead {
+    color: #0F172A;
+    font-weight: 700;
+    margin-right: 4px;
+  }
+  .pb-release-admin-details {
+    border-radius: 12px;
+    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    overflow: hidden;
+  }
+  .pb-release-admin-details summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 15px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #334155;
+    user-select: none;
+  }
+  .pb-release-admin-details summary::-webkit-details-marker {
+    display: none;
+  }
+  .pb-release-admin-details summary::after {
+    content: '+';
+    font-size: 1rem;
+    font-weight: 700;
+    color: #64748B;
+    line-height: 1;
+  }
+  .pb-release-admin-details[open] summary {
+    border-bottom: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    color: #0F172A;
+  }
+  .pb-release-admin-details[open] summary::after {
+    content: '−';
+  }
+  .pb-release-admin-notes-list {
+    margin: 0;
+    padding: 12px 16px 13px 30px;
+    font-size: 0.81rem;
+    line-height: 1.55;
+    color: #475569;
+  }
+  .pb-release-admin-notes-list li + li {
+    margin-top: 5px;
+  }
+  .pb-release-modal-footer {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 22px;
+    border-top: 1px solid #E2E8F0;
+    background: #FFFFFF;
   }
   @media (max-width: 680px) {
-    .pb-release-proscons-grid {
-      grid-template-columns: 1fr;
+    .pb-release-modal-dialog {
+      width: calc(100% - 20px);
+      max-height: 88vh;
+      border-radius: 16px;
     }
-  }
-  .pb-release-pros-card {
-    padding: 12px 14px;
-    border-radius: 12px;
-    border: 1px solid #A7F3D0;
-    background: #F0FDF4;
-  }
-  .pb-release-cons-card {
-    padding: 12px 14px;
-    border-radius: 12px;
-    border: 1px solid #FDE68A;
-    background: #FFFBEB;
-  }
-  .pb-release-pros-card h4 {
-    margin: 0 0 6px 0;
-    font-size: 0.9rem;
-    color: #166534;
-  }
-  .pb-release-cons-card h4 {
-    margin: 0 0 6px 0;
-    font-size: 0.9rem;
-    color: #92400E;
+    .pb-release-modal-header {
+      padding: 15px 16px 13px;
+    }
+    .pb-release-modal-body {
+      padding: 14px 16px 16px;
+    }
+    .pb-release-cards-grid {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .pb-release-modal-footer {
+      padding: 12px 16px;
+    }
+    .pb-release-modal-footer .btn {
+      width: 100%;
+    }
   }
 
   /* Keep Admin Dashboard top section tabs on one single line */

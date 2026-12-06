@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="97c146f1" />
+    <meta name="pb-build-version" content="48daaad7" />
     <base target="_self" />
     <title>Pattanabhumi Biology — Learning Portal</title>
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
@@ -19,7 +19,7 @@
       href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=c8ffefcc" />
+    <link rel="stylesheet" href="css/styles.css?v=b2fe8c54" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.css?v=b9ecd7b9" />
     <link rel="stylesheet" href="css/pb_notifications.css?v=9f0500c4" />
     <link rel="stylesheet" href="css/pb_cma_cbt.css?v=7c840f7b" />
@@ -12812,25 +12812,31 @@
   aria-hidden="true"
 >
   <div class="modal-dialog modal-dialog-lg pb-release-modal-dialog" role="document">
-    <div class="modal-header" style="align-items: flex-start;">
-      <div>
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
-          <span class="badge badge-ok" id="release-notes-version-badge">Version Build</span>
-          <span class="badge badge-incomplete" id="release-notes-role-badge">Portal Update</span>
-          <span style="font-size: 0.78rem; color: var(--color-text-muted);" id="release-notes-built-at"></span>
+    <div class="pb-release-accent-bar" aria-hidden="true"></div>
+    <div class="modal-header pb-release-modal-header">
+      <div class="pb-release-header-main">
+        <span class="pb-release-header-icon" id="release-notes-header-icon" aria-hidden="true">
+          <svg class="pb-icon pb-icon-md" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>
+        </span>
+        <div class="pb-release-header-copy">
+          <div class="pb-release-meta-row">
+            <span class="pb-release-meta-pill is-build" id="release-notes-version-badge">Build latest</span>
+            <span class="pb-release-meta-pill is-role" id="release-notes-role-badge">Portal Update</span>
+            <span class="pb-release-meta-date" id="release-notes-built-at"></span>
+          </div>
+          <h2 id="release-notes-modal-title" class="pb-release-modal-title">
+            What&apos;s New in Pattanabhumi Biology
+          </h2>
         </div>
-        <h2 id="release-notes-modal-title" style="margin: 0; font-size: 1.28rem; color: var(--color-brand-deep);">
-          What&apos;s New in Pattanabhumi Biology
-        </h2>
       </div>
-      <button type="button" class="modal-close-btn pb-icon-only-btn" id="btn-release-notes-close" aria-label="Close release notes" title="Close" data-tip="Close">
+      <button type="button" class="modal-close-btn pb-icon-only-btn" id="btn-release-notes-close" aria-label="Close What's New" title="Close" data-tip="Close">
         <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
       </button>
     </div>
 
     <div id="release-notes-modal-body" class="pb-release-modal-body"></div>
 
-    <div class="pb-confirm-modal-footer">
+    <div class="pb-release-modal-footer">
       <button type="button" class="btn btn-primary" id="btn-release-notes-ack">
         Got it — Continue
       </button>
@@ -13673,6 +13679,6 @@
     <script src="js/exam-pdf-export.js?v=44c7c423"></script>
     <script src="js/cma-exam-module.js?v=64677bf4"></script>
     <script src="js/api.js?v=9cd97d85"></script>
-    <script src="js/app.js?v=9f972514"></script>
+    <script src="js/app.js?v=c3d7685f"></script>
   </body>
 </html>

@@ -46771,35 +46771,95 @@ var qrcode = (function() {
       var bound = false;
 
       var CHANGELOG_TEMPLATE = {
-        adminUpdated: [
-          'Added Zero-Retyping "Uploaded PDF Booklet + Quick OMR Answer-Key Grid" mode in Exam Builder: upload an existing Exam PDF once, choose Standard MCQ or A-Level 40-Item format, and bubble or bulk-paste the answer key while students annotate the PDF directly in CMA CBT Split-Screen.',
-          'Added Official CMA (ศรว.) circular emblem, anchored Seat Number, Current Time, and Remaining Time in the top-right corner of CMA CBT Mode, and added Printable A-Level OMR Answer Sheets (Right Side: Question 0 Test Version + Q1–35 MCQ + Q36–40 Complex 1=Yes / 2=No) in A4 PDF Export.',
-          'Unified the Active Anti-Fraud & Examination Proctoring Suite across both Standard Mode and CMA CBT Mode: dynamic shifting student watermark, off-screen/blur shield with 3-strike auto-submission, fair Fullscreen API, blocked right-click/selection/PrintScreen/DevTools shortcuts, and per-exam English or Thai UI.',
-          'Expanded the portal to a 102-icon minimalist 24×24 SVG icon system with 21 bespoke vector micro-animations (active on hover, focus, and tap/click across desktop, touch, and responsive viewports) plus Official Thai Tuition Invoices ("ใบแจ้งเก็บค่าเรียน") with dynamic PromptPay QR codes.'
+        studentCards: [
+          {
+            icon: 'stat-questions',
+            tone: 'emerald',
+            badge: 'NEW',
+            title: 'Mobile & iPad Answer Sheet Bar',
+            summary: 'Smooth touch scrolling on phones and iPads with a compact bottom Answer Sheet bar and fairer touch proctoring.',
+            howTo: 'Tap **Answer Sheet** on the bottom bar anytime to bubble answers, then tap again to return to the exam paper.'
+          },
+          {
+            icon: 'mode-cma',
+            tone: 'teal',
+            badge: 'NEW',
+            title: 'Complex MCQ & Set Code (Q0)',
+            summary: 'Answer multi-statement Yes/No items directly on the exam paper and bubble your booklet Set Code (1 or 2).',
+            howTo: 'Select **1 (Yes) / 2 (No)** on each sub-statement and verify **Q0** at the top of the OMR sheet before submitting.'
+          },
+          {
+            icon: 'open-exam-paper',
+            tone: 'sky',
+            badge: 'IMPROVED',
+            title: 'PDF Exam Annotations & Quick Jump',
+            summary: 'Write or highlight directly on PDF exam booklets with instant navigation from the OMR answer sheet.',
+            howTo: 'Pick **Pen** or **Highlight** on the toolbar to annotate, or **double-click** any item number in the OMR sheet to jump straight to that question.'
+          },
+          {
+            icon: 'view-past-result',
+            tone: 'amber',
+            badge: 'NEW',
+            title: 'Best Score & Class Benchmarks',
+            summary: 'Compare your best exam score against your class **Max, Min, and Avg** with one-click official PDF downloads.',
+            howTo: 'Open any published exam result to inspect your **Best Score**, **Class Max / Min / Avg**, and download the PDF when released.'
+          }
         ],
-        adminImproved: [
-          'Administrators can now configure each exam’s default Interface Mode (Standard vs. CMA CBT), CMA System Language (100% English vs. 100% Thai), and Paper Layout Template directly inside Exam Builder or via one-click "Save for This Exam" in the Exam Preview Lobby.',
-          'Standardized Arabic numerals (0–9) across all POSN & CMA PDF exports (including subscripts and superscripts), made all school emblems transparent, and tuned single-row responsive toolbars and tables from 390px mobile through 1440px desktop.',
-          'Eliminated Supabase PostgREST statement timeouts, hardened RLS across all 31 tables, and enforced full top/bottom navigation lockdown during active examinations.'
+        adminCards: [
+          {
+            icon: 'view-past-result',
+            tone: 'emerald',
+            badge: 'NEW',
+            title: 'Per-Exam Leaderboard & Class Stats',
+            summary: 'Instant per-exam summary showing **Rank 1, 2, 3**, duration, scores, and Class Max / Min / Avg at a glance.',
+            howTo: 'Select any exam in **Exam Results** to inspect ranked student performance and class benchmarks immediately.'
+          },
+          {
+            icon: 'security',
+            tone: 'amber',
+            badge: 'NEW',
+            title: 'Flexible Score Exclusion Rules',
+            summary: 'Keep test runs out of class averages and top scores across single attempts, one exam, or all exams.',
+            howTo: 'Use the row **Actions** menu or **Manage Exclusions** to exclude an attempt, exam, or test account globally.'
+          },
+          {
+            icon: 'mode-cma',
+            tone: 'teal',
+            badge: 'NEW',
+            title: 'Mode Lockdown & Q0 Set Code',
+            summary: 'Control whether students take Standard, CMA, or choose freely, and lock student PDF download presets.',
+            howTo: 'Configure **Allowed Student Mode**, **Enable Q0 (1/2)**, and PDF presets directly inside **Exam Builder**.'
+          },
+          {
+            icon: 'open-exam-paper',
+            tone: 'sky',
+            badge: 'IMPROVED',
+            title: 'Direct PDF Booklet & Quick OMR Key',
+            summary: 'Fast direct-blob PDF booklet uploads with clean full-page rendering and double-click OMR question jump.',
+            howTo: 'Switch Content Source to **PDF Booklet**, upload your `.pdf`, and bubble the **Quick OMR Answer-Key Grid** without re-typing.'
+          },
+          {
+            icon: 'preview',
+            tone: 'emerald',
+            badge: 'NEW',
+            title: 'Admin Preview Bug Capture',
+            summary: 'Screenshot and annotate UI issues directly inside Admin Preview with auto-attached build diagnostics.',
+            howTo: 'Click **Capture Bug** in the Admin Preview toolbar, mark the issue with arrows or text notes, and click **Copy Image**.'
+          },
+          {
+            icon: 'scan-files',
+            tone: 'sky',
+            badge: 'IMPROVED',
+            title: 'Real Unused File Cleanup',
+            summary: 'Accurately scans all portal tables for unreferenced files older than 24 hours before touching Google Drive.',
+            howTo: 'Click **Scan Unused Files (Preview)** to inspect orphan files first, then **Remove Unused Files** to safely move them to Trash.'
+          }
         ],
-        adminPros: [
-          'Deliver authentic CMA (ศรว.) split-screen licensing mock exams in either full English or full Thai on a per-exam basis while maintaining 100% anti-fraud security parity with Standard Mode.',
-          'Generate official Thai tuition invoices with scannable dynamic PromptPay QR codes and print-ready A-Level, POSN, or CMA A4 exam booklets in seconds.',
-          'Consistent, tactile vector icon feedback across mouse hover, keyboard focus, and touch taps.'
-        ],
-        adminCons: [
-          'Students automatically launch in the Interface Mode and CMA System Language configured by the administrator for each exam (students cannot override per-exam mode or language).',
+        adminNotes: [
+          'Student ranking (Rank 1, 2, 3) is strictly Admin-only; students see only their own Best Score alongside anonymized Class Max, Min, and Avg.',
+          'Score exclusions are non-destructive and reversible; excluding a test account immediately updates Admin Leaderboard rankings and published Class Stats.',
           'Timed formal exams lock navigation and exit controls until submission, and exceeding 3 off-screen switches automatically submits the attempt.',
-          'Printable A4 PDF export uses the browser Save as PDF dialog (set Paper Size to A4 and Margins to Default/None).'
-        ],
-        studentUpdated: [
-          'Added Official CMA (ศรว.) Split-Screen Examination Mode for designated mock and licensing exams — complete with digital Pen & Highlighter scratch tools, a Normal Laboratory Reference table, and a right-hand OMR Answer Sheet (displayed in full English or full Thai as configured for each exam).',
-          'Integrated Official Thai Tuition Invoices ("ใบแจ้งเก็บค่าเรียน") with instant PromptPay QR scanning directly into Step 2 of Tuition Payments.',
-          'Upgraded Examination Security & Fair Proctoring across all exam modes (automatic fullscreen on supported devices, focus-loss shield reminder, and standardized Arabic numerals 0–9 on all formulas and sub/superscripts).'
-        ],
-        studentImproved: [
-          'Crisp vector icon animations on buttons and tools across desktop, tablet, and mobile screens, paired with non-intrusive status notifications.',
-          'Clearer Thai and English typography, transparent school emblems, and smoother responsive layouts on phones and tablets.'
+          'Unused file cleanup always skips files uploaded within the last 24 hours and moves eligible orphans to Google Drive Trash rather than permanently deleting them.'
         ]
       };
 
@@ -46808,67 +46868,112 @@ var qrcode = (function() {
         return String(ver || 'dev').trim() || 'dev';
       }
 
-      function buildBulletSection(titleText, items) {
-        var card = document.createElement('div');
-        card.className = 'pb-release-block';
-        var h3 = document.createElement('h3');
-        h3.textContent = titleText;
-        card.appendChild(h3);
-        var ul = document.createElement('ul');
-        ul.className = 'pb-release-list';
-        for (var i = 0; i < items.length; i++) {
-          var li = document.createElement('li');
-          li.textContent = items[i];
-          ul.appendChild(li);
+      function appendRichInlineText(targetEl, rawText) {
+        var text = String(rawText || '');
+        var re = /\*\*([^*]+)\*\*|`([^`]+)`/g;
+        var lastIdx = 0;
+        var m;
+        while ((m = re.exec(text)) !== null) {
+          if (m.index > lastIdx) {
+            targetEl.appendChild(document.createTextNode(text.slice(lastIdx, m.index)));
+          }
+          if (m[1] !== undefined) {
+            var strong = document.createElement('strong');
+            strong.textContent = m[1];
+            targetEl.appendChild(strong);
+          } else if (m[2] !== undefined) {
+            var code = document.createElement('code');
+            code.textContent = m[2];
+            targetEl.appendChild(code);
+          }
+          lastIdx = re.lastIndex;
         }
-        card.appendChild(ul);
-        return card;
+        if (lastIdx < text.length) {
+          targetEl.appendChild(document.createTextNode(text.slice(lastIdx)));
+        }
       }
 
-      function buildProsConsSection() {
+      function buildFeatureCardGrid(cards) {
         var grid = document.createElement('div');
-        grid.className = 'pb-release-proscons-grid';
+        grid.className = 'pb-release-cards-grid';
+        for (var i = 0; i < cards.length; i++) {
+          var item = cards[i];
+          var card = document.createElement('article');
+          card.className = 'pb-release-feature-card';
 
-        var pros = document.createElement('div');
-        pros.className = 'pb-release-pros-card';
-        var prosH = document.createElement('h4');
-        prosH.textContent = 'Pros & Operational Benefits';
-        pros.appendChild(prosH);
-        var prosUl = document.createElement('ul');
-        prosUl.className = 'pb-release-list';
-        for (var p = 0; p < CHANGELOG_TEMPLATE.adminPros.length; p++) {
-          var pli = document.createElement('li');
-          pli.textContent = CHANGELOG_TEMPLATE.adminPros[p];
-          prosUl.appendChild(pli);
+          var head = document.createElement('div');
+          head.className = 'pb-release-card-head';
+
+          var iconBox = document.createElement('span');
+          iconBox.className = 'pb-release-card-icon is-' + (item.tone || 'emerald');
+          iconBox.setAttribute('aria-hidden', 'true');
+          if (typeof window.pbIcon === 'function') {
+            iconBox.innerHTML = window.pbIcon(item.icon || 'whats-new', { size: 18 });
+          }
+          head.appendChild(iconBox);
+
+          var titleWrap = document.createElement('div');
+          titleWrap.className = 'pb-release-card-title-wrap';
+          var titleEl = document.createElement('h3');
+          titleEl.className = 'pb-release-card-title';
+          titleEl.textContent = item.title || '';
+          titleWrap.appendChild(titleEl);
+
+          if (item.badge) {
+            var pill = document.createElement('span');
+            pill.className = 'pb-release-pill ' + (String(item.badge).toUpperCase() === 'IMPROVED' ? 'is-improved' : 'is-new');
+            pill.textContent = item.badge;
+            titleWrap.appendChild(pill);
+          }
+          head.appendChild(titleWrap);
+          card.appendChild(head);
+
+          var summaryEl = document.createElement('p');
+          summaryEl.className = 'pb-release-card-summary';
+          appendRichInlineText(summaryEl, item.summary || '');
+          card.appendChild(summaryEl);
+
+          if (item.howTo) {
+            var howToEl = document.createElement('div');
+            howToEl.className = 'pb-release-howto';
+            var lead = document.createElement('strong');
+            lead.className = 'pb-release-howto-lead';
+            lead.textContent = 'How to use:';
+            howToEl.appendChild(lead);
+            appendRichInlineText(howToEl, item.howTo);
+            card.appendChild(howToEl);
+          }
+
+          grid.appendChild(card);
         }
-        pros.appendChild(prosUl);
-
-        var cons = document.createElement('div');
-        cons.className = 'pb-release-cons-card';
-        var consH = document.createElement('h4');
-        consH.textContent = 'Cons, Tradeoffs & Admin Notes';
-        cons.appendChild(consH);
-        var consUl = document.createElement('ul');
-        consUl.className = 'pb-release-list';
-        for (var c = 0; c < CHANGELOG_TEMPLATE.adminCons.length; c++) {
-          var cli = document.createElement('li');
-          cli.textContent = CHANGELOG_TEMPLATE.adminCons[c];
-          consUl.appendChild(cli);
-        }
-        cons.appendChild(consUl);
-
-        grid.appendChild(pros);
-        grid.appendChild(cons);
         return grid;
+      }
+
+      function buildAdminNotesDetails(notes) {
+        var details = document.createElement('details');
+        details.className = 'pb-release-admin-details';
+        var summary = document.createElement('summary');
+        summary.textContent = 'Admin Notes & Operational Details';
+        details.appendChild(summary);
+
+        var ul = document.createElement('ul');
+        ul.className = 'pb-release-admin-notes-list';
+        for (var i = 0; i < notes.length; i++) {
+          var li = document.createElement('li');
+          li.textContent = notes[i];
+          ul.appendChild(li);
+        }
+        details.appendChild(ul);
+        return details;
       }
 
       function renderForRole(roleStr, versionStr) {
         var isAdmin = String(roleStr || '').toUpperCase() === 'ADMIN';
         setText('release-notes-version-badge', 'Build ' + versionStr);
-        setText('release-notes-role-badge', isAdmin ? 'Administrator Full Changelog' : 'Student Update Summary');
+        setText('release-notes-role-badge', isAdmin ? 'Admin Update' : 'Student Update');
         setText(
           'release-notes-modal-title',
-          isAdmin ? 'Portal Update — What Changed & Tradeoffs' : "What's New in Your Student Portal"
+          isAdmin ? "What's New — Admin Tools & Exam Controls" : "What's New in Pattanabhumi Biology"
         );
         var builtAt = manifestMeta && manifestMeta.builtAtUtc ? formatExplicitBangkokLabel('', manifestMeta.builtAtUtc) : '';
         setText('release-notes-built-at', builtAt ? 'Published ' + builtAt : '');
@@ -46877,12 +46982,10 @@ var qrcode = (function() {
         if (!body) return;
         while (body.firstChild) body.removeChild(body.firstChild);
         if (isAdmin) {
-          body.appendChild(buildBulletSection('What Has Been Updated', CHANGELOG_TEMPLATE.adminUpdated));
-          body.appendChild(buildBulletSection('Improvements Made', CHANGELOG_TEMPLATE.adminImproved));
-          body.appendChild(buildProsConsSection());
+          body.appendChild(buildFeatureCardGrid(CHANGELOG_TEMPLATE.adminCards));
+          body.appendChild(buildAdminNotesDetails(CHANGELOG_TEMPLATE.adminNotes));
         } else {
-          body.appendChild(buildBulletSection('Updated Features Relevant to You', CHANGELOG_TEMPLATE.studentUpdated));
-          body.appendChild(buildBulletSection('Portal Improvements', CHANGELOG_TEMPLATE.studentImproved));
+          body.appendChild(buildFeatureCardGrid(CHANGELOG_TEMPLATE.studentCards));
         }
       }
 
@@ -46986,6 +47089,8 @@ var qrcode = (function() {
         bind: bind,
         setManifestMeta: function (meta) {
           manifestMeta = meta && typeof meta === 'object' ? meta : null;
+          var ver = (manifestMeta && manifestMeta.version) ? String(manifestMeta.version).trim() : getCurrentVersionTag();
+          window.__PB_PORTAL_VERSION_TAG__ = ver || getCurrentVersionTag();
           setText('admin-overview-build-version', getCurrentVersionTag());
         },
         checkAndPresentOnce: checkAndPresentOnce,
