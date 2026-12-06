@@ -22332,7 +22332,7 @@
   /* ==================== ISOLATED A4 PRINT MEDIA RULES ==================== */
   @page {
     size: A4 portrait;
-    margin: 6mm;
+    margin: 4mm;
   }
 
   @media print {
@@ -22369,7 +22369,7 @@
       max-height: none !important;
       overflow: visible !important;
       margin: 0 auto !important;
-      padding: 10mm 13mm !important;
+      padding: 4mm 7mm !important;
       box-shadow: none !important;
       border: none !important;
       page-break-inside: auto !important;
@@ -22387,19 +22387,86 @@
       margin-bottom: 0 !important;
     }
 
-    /* Compact OMR Answer Sheet print layout so full sheet + bottom barcode fits comfortably under 250mm on iPad */
+    /* POSN Cover Page print compactness so all 8 instructions fit comfortably on Page 1 with zero spillover */
+    #pb-pdf-print-root .pb-pdf-page.pb-posn-cover-page {
+      padding: 2mm 6mm !important;
+    }
+    #pb-pdf-print-root .pb-posn-slot1-emblem {
+      margin-bottom: 6px !important;
+    }
+    #pb-pdf-print-root .pb-posn-slot1-emblem img {
+      max-height: 52px !important;
+      height: 52px !important;
+      width: auto !important;
+    }
+    #pb-pdf-print-root .pb-posn-emblem.is-circle,
+    #pb-pdf-print-root .pb-posn-emblem.is-square {
+      width: 52px !important;
+      height: 52px !important;
+    }
+    #pb-pdf-print-root .pb-posn-main-title {
+      font-size: 19pt !important;
+      margin-bottom: 4px !important;
+    }
+    #pb-pdf-print-root .pb-posn-slot3-box {
+      width: 100% !important;
+      padding: 2px 0 4px 0 !important;
+      font-size: 14.5pt !important;
+      line-height: 1.25 !important;
+      margin-bottom: 10px !important;
+      white-space: nowrap !important;
+    }
+    #pb-pdf-print-root .pb-posn-meta-grid {
+      margin-bottom: 8px !important;
+      font-size: 14pt !important;
+      line-height: 1.32 !important;
+    }
+    #pb-pdf-print-root .pb-posn-slot2-subject,
+    #pb-pdf-print-root .pb-posn-slot2-code {
+      font-size: 14pt !important;
+    }
+    #pb-pdf-print-root .pb-posn-slot2-date,
+    #pb-pdf-print-root .pb-posn-slot2-time {
+      font-size: 13.5pt !important;
+    }
+    #pb-pdf-print-root .pb-posn-inst-heading {
+      margin-bottom: 4px !important;
+      font-size: 14.5pt !important;
+    }
+    #pb-pdf-print-root .pb-posn-rules-list li {
+      font-size: 13pt !important;
+      line-height: 1.3 !important;
+      margin-bottom: 3px !important;
+    }
+
+    /* Question + Review/Explanation Box compactness in print */
+    #pb-pdf-print-root .pb-pdf-item-review-box {
+      font-size: 11.5pt !important;
+      line-height: 1.32 !important;
+      padding: 6px 10px !important;
+      margin-top: 6px !important;
+    }
+    #pb-pdf-print-root .pb-pdf-question-item {
+      margin-bottom: 8px !important;
+    }
+    #pb-pdf-print-root .pb-posn-running-header {
+      margin-bottom: 8px !important;
+      padding-bottom: 4px !important;
+    }
+
+    /* Compact OMR Answer Sheet print layout so full sheet + bottom barcode + timing track fit on 1 page */
     #pb-pdf-print-root .pb-pdf-page.pb-al-omr-page,
     #pb-pdf-print-root .pb-pdf-page.pb-cma-omr-page {
-      padding: 4mm 6mm !important;
+      padding: 2mm 4mm !important;
       page-break-inside: avoid !important;
       break-inside: avoid !important;
     }
     #pb-pdf-print-root .pb-al-omr-timing-track {
-      height: 2.6mm !important;
-      margin-bottom: 1.5mm !important;
+      height: 2.2mm !important;
+      margin-bottom: 1mm !important;
     }
     #pb-pdf-print-root .pb-al-omr-timing-track.is-bottom {
-      margin-top: 1.4mm !important;
+      margin-top: 1mm !important;
       margin-bottom: 0 !important;
     }
     #pb-pdf-print-root .pb-al-omr-body-split {
@@ -22410,7 +22477,7 @@
       gap: 2mm !important;
     }
     #pb-pdf-print-root .pb-al-omr-box {
-      padding: 1.8mm 2.2mm !important;
+      padding: 1.4mm 2mm !important;
     }
     #pb-pdf-print-root .pb-al-omr-brand-head {
       padding-bottom: 1.4mm !important;
@@ -22442,15 +22509,15 @@
     }
     #pb-pdf-print-root .pb-al-omr-seat-table th,
     #pb-pdf-print-root .pb-al-omr-seat-table td {
-      padding: 0.42mm 0 !important;
+      padding: 0.28mm 0 !important;
     }
     #pb-pdf-print-root .pb-al-omr-seat-write {
       height: 4mm !important;
     }
     #pb-pdf-print-root .pb-al-omr-bubble {
-      width: 3.6mm !important;
-      height: 3.6mm !important;
-      font-size: 7.2pt !important;
+      width: 3.3mm !important;
+      height: 3.3mm !important;
+      font-size: 6.8pt !important;
     }
     #pb-pdf-print-root .pb-al-omr-bubble.is-sm {
       width: 3.1mm !important;
@@ -22473,14 +22540,14 @@
       font-size: 8pt !important;
     }
     #pb-pdf-print-root .pb-al-omr-mcq-table td {
-      padding: 0.42mm 0.5mm !important;
+      padding: 0.28mm 0.4mm !important;
     }
     #pb-pdf-print-root .pb-al-omr-complex-grid {
       gap: 1.6mm !important;
       margin-top: 1.2mm !important;
     }
     #pb-pdf-print-root .pb-pdf-barcode-svg {
-      max-height: 24px !important;
+      max-height: 18px !important;
       width: auto !important;
     }
 

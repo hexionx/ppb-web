@@ -1189,7 +1189,7 @@
     var host = createMeasurementHost(cfg);
     var baseUsableMm = cfg.template === 'alevel' ? 220 : (cfg.template === 'cma' ? 224 : 226);
     var hasExplanationsOrReview = Boolean(cfg.includeAnswerKey || cfg.exportMode === 'student_review');
-    var usableHeightMm = hasExplanationsOrReview ? (baseUsableMm - 8) : baseUsableMm;
+    var usableHeightMm = hasExplanationsOrReview ? (baseUsableMm - 18) : baseUsableMm;
     var maxPagePx = mmToPx(usableHeightMm);
 
     var measured = blocks.map(function (blk) {
