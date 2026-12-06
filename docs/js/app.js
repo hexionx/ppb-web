@@ -3193,8 +3193,23 @@
      * - `localStorage` if `rememberMe === true` (7-day persistent login)
      * - `sessionStorage` if `rememberMe === false` (tab-scoped, survives F5 reload, clears on tab close).
      */
+    function isRunningAsInstalledPwaClient() {
+      try {
+        if (typeof window !== 'undefined' && window.navigator && window.navigator.standalone === true) {
+          return true;
+        }
+        if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+          if (window.matchMedia('(display-mode: standalone)').matches) return true;
+          if (window.matchMedia('(display-mode: fullscreen)').matches) return true;
+        }
+      } catch (_ePwaClientDet) {}
+      return false;
+    }
+
     function storeSessionCredential(rawToken, rememberMe) {
       var cleanTok = typeof rawToken === 'string' ? rawToken.trim() : '';
+      var persistInPwa = isRunningAsInstalledPwaClient();
+      var effectiveRememberMe = Boolean(rememberMe) || persistInPwa;
       inMemorySessionToken = cleanTok || null;
       window.__PB_SESSION_TOKEN__ = inMemorySessionToken;
       if (window.PBSupabaseBackend && typeof window.PBSupabaseBackend.setActiveSessionToken === 'function') {
@@ -3202,7 +3217,7 @@
       }
       var warningBanner = document.getElementById('remember-me-storage-warning');
 
-      if (!rememberMe) {
+      if (!effectiveRememberMe) {
         if (isLocalStorageAvailable()) {
           try {
             window.localStorage.removeItem(STORAGE_KEY_SESSION_TOKEN);
@@ -3588,6 +3603,12 @@
       ensureStep5ModalsExist();
       if (modalId === 'modal-login') {
         setLoginModalPaneMode('signin');
+        if (isRunningAsInstalledPwaClient()) {
+          var remPwaChk = document.getElementById('input-login-remember');
+          if (remPwaChk) {
+            remPwaChk.checked = true;
+          }
+        }
       }
       var modalEl = document.getElementById(modalId);
       if (!modalEl) {
@@ -6926,8 +6947,16 @@
       }
 
       var existingLogoCache = readCachedLogoState();
+      var isInstalledPwaStartup = isRunningAsInstalledPwaClient();
+      if (isInstalledPwaStartup) {
+        var initRemChk = document.getElementById('input-login-remember');
+        if (initRemChk) {
+          initRemChk.checked = true;
+        }
+      }
 
-      /* Fast-path initial paint: If no session token exists to restore, show the Landing Page immediately (0ms delay) */
+      /* Fast-path initial paint: If no session token exists to restore, show the Landing Page immediately (0ms delay).
+       * When a persisted token exists (especially in Installed PWA Mode), keep #view-loading visible so there is zero landing-page flash. */
       if (!candidateToken) {
         var cachedBoot = readCachedBootstrapData();
         if (cachedBoot) {
@@ -6942,6 +6971,10 @@
         syncHeaderNavigation(null);
         showSectionView('landing');
       } else {
+        if (isInstalledPwaStartup) {
+          setText('loading-heading-text', 'Restoring PPB Biology App\u2026');
+          setText('loading-subtitle-text', 'Signing you back in automatically\u2026');
+        }
         showSectionView('loading');
       }
 
@@ -7001,6 +7034,9 @@
           }
 
           if (bootstrapData.session && bootstrapData.session.user) {
+            if (isInstalledPwaStartup && candidateToken) {
+              storeSessionCredential(bootstrapData.session.sessionToken || candidateToken, true);
+            }
             var postUpdPrev = '';
             try {
               postUpdPrev = sessionStorage.getItem('pb_post_update_reload_from') || '';
@@ -7030,6 +7066,15 @@
             var restoreMsg = bootstrapData.sessionRestoreMessage || '';
             clearClientSessionCredential();
             applySessionAndRouteState(null, restoreOutcome, restoreMsg);
+            // In Installed PWA mode, if the stored token expired or was revoked, open Login modal directly
+            if (isInstalledPwaStartup && (hadPersistedToken || restoreOutcome === 'INVALID_OR_EXPIRED' || restoreOutcome === 'SESSION_SUPERSEDED')) {
+              openModalDialog('modal-login', 'input-login-username');
+              setLoginInlineAlert(
+                'warning',
+                restoreOutcome === 'SESSION_SUPERSEDED' ? 'Signed In on Another Device' : 'Session Expired',
+                restoreMsg || 'Your saved session expired. Please sign in again to stay logged in on this device.'
+              );
+            }
           }
         })
         .catch(function (err) {
@@ -7372,7 +7417,11 @@
 
       var username = usernameInput ? usernameInput.value.trim() : '';
       var password = passwordInput ? passwordInput.value : '';
-      var rememberMe = Boolean(rememberInput && rememberInput.checked);
+      var isPwaLogin = isRunningAsInstalledPwaClient();
+      if (isPwaLogin && rememberInput) {
+        rememberInput.checked = true;
+      }
+      var rememberMe = Boolean(rememberInput && rememberInput.checked) || isPwaLogin;
 
       PBNotify.clearFieldError('input-login-username');
       PBNotify.clearFieldError('input-login-password');
@@ -7450,7 +7499,7 @@
             loginData.sessionToken || loginData.authToken || '';
           var storageOutcome = storeSessionCredential(
             issuedToken,
-            Boolean(loginData.rememberMe)
+            Boolean(loginData.rememberMe) || isPwaLogin
           );
 
           var sessionSummary = {
@@ -48515,47 +48564,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'student-overview',
             title: "What's New",
-            subtitle: 'Safer mid-exam recovery, multi-type OMR sheets, and cleaner portal tables.',
+            subtitle: 'Full-screen Home Screen App (PWA) with auto-login, smarter exam sorting, multi-attempt results, and instant slip verification.',
             rows: [
               {
-                icon: 'omr-sheet',
+                icon: 'mode-cma',
                 tone: 'emerald',
-                title: 'Reliable Exam Resume & Multi-Type OMR',
-                desc: 'Saved MCQ, Multi-Select, Complex Yes/No, True/False, Numeric, and Short Answers restore cleanly after any refresh.'
+                title: 'Full-Screen Home Screen App (PWA) & Auto-Login',
+                desc: 'Install PPB Biology on iPad, iPhone, or Android to stay signed in automatically across restarts and take distraction-free exams.'
               },
               {
-                icon: 'mode-cma',
+                icon: 'omr-sheet',
                 tone: 'teal',
-                title: 'Mobile-Ready CBT & Sharper Navigation',
-                desc: 'Compact icon-only mobile toolbar, aligned desktop navbar pill, and smoother iPad OMR drawer resizing.'
+                title: 'Smarter Exam Sorting & Multi-Attempt History',
+                desc: 'To Do exams appear first with Completed at the bottom, and View Past Result lets you switch across all completed attempts.'
               },
               {
                 icon: 'class-benchmark',
                 tone: 'amber',
-                title: 'Best Score, Class Benchmarks & Unified Tables',
-                desc: 'Review your Best Score alongside Class Max, Min, and Avg with clean 2-line ICT dates across Scores and Billing.'
+                title: 'Faster Automatic Tuition Slip Verification',
+                desc: 'Instant QR verification with multi-slip partial payment progress, updated remaining-balance QR, and clear overpayment notices.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'student-exam',
-            eyebrow: 'EXAM EXPERIENCE',
+            eyebrow: 'EXAM EXPERIENCE & APP MODE',
             eyebrowTone: 'emerald',
-            title: 'Zero-Loss Reload Recovery & Multi-Type OMR',
-            desc: 'Whether taking a Standard or PDF Booklet CMA exam, your answers autosave and restore visibly after page refreshes—now supporting Single-Choice, Multi-Select, Complex 1 (Yes) / 2 (No), True/False, Numeric, and Short Answer right inside the OMR sheet.',
+            title: 'Installable App Mode, To Do Sorting & Mobile OMR',
+            desc: 'Take exams inside the installable Home Screen App (PWA) with automatic sign-in on iPad, iPhone, and Android, browse exams sorted To Do first to Completed last, and use the Mobile Bottom OMR Bar with Q0 (1/2), Complex MCQ, and PDF double-click jump.',
             howToIcon: 'omr-sheet',
-            howTo: 'Tap **Answer Sheet** on mobile anytime to bubble or type answers, and verify **Q0** at the top of the OMR sheet before submitting.'
+            howTo: 'Add **PPB Biology** to your Home Screen once—your session stays signed in automatically for full-screen exams.'
           },
           {
             kind: 'spotlight',
             heroType: 'student-pdf-scores',
-            eyebrow: 'SCORES & PORTAL',
+            eyebrow: 'RESULTS & INSTANT SLIP VERIFICATION',
             eyebrowTone: 'sky',
-            title: 'Unified Tables, Class Benchmarks & Safer Files',
-            desc: 'Scores, Tuition Invoices, Payment History, and Calendar reports share one crisp table layout with 2-line ICT timestamps, anonymized Class Max / Min / Avg comparisons, and protected server-side slip uploads and downloads.',
-            howToIcon: 'pdf-annotate',
-            howTo: 'Open **My Profile** to compare your **Best Score** against Class Max, Min, and Avg, or **double-click** any OMR item number to jump straight to that question.'
+            title: 'Multi-Attempt Switcher & Instant Tuition Verification',
+            desc: 'View Past Result opens on your Best attempt by default with smooth skeleton loading alongside anonymized Class Max / Min / Avg, while Tuition Payments verify Thai bank slips instantly with partial transfer tracking and overpayment notices.',
+            howToIcon: 'class-benchmark',
+            howTo: 'Tap any attempt pill inside **View Past Result** to review that attempt\'s answers anytime.'
           }
         ],
         ADMIN: [
@@ -48563,47 +48612,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'admin-overview',
             title: "What's New",
-            subtitle: 'Custom multi-type PDF OMR builder, aligned 5-card analytics, and unified portal tables.',
+            subtitle: 'Custom multi-type PDF OMR builder, ranked Leaderboard + 5-card KPIs, and automated RDCW slip verification with manual fallback.',
             rows: [
               {
                 icon: 'omr-sheet',
                 tone: 'emerald',
                 title: 'Custom Multi-Type PDF OMR Key Builder',
-                desc: 'Mix MCQ, Multi-Select, Complex Yes/No (3–5), True/False, Numeric, and Short Answer groups with inline per-item editing.'
+                desc: 'Mix MCQ, Multi-Select, Complex Yes/No, True/False, Numeric, and Short Answer groups freely with inline per-item editing.'
               },
               {
                 icon: 'leaderboard',
                 tone: 'teal',
-                title: 'Aligned 5-Card KPI Strip & Unified Tables',
-                desc: 'Single-row 5-card class KPIs plus unified 2-column action grids, inline version badges, and 2-line ICT dates everywhere.'
+                title: 'Ranked Leaderboard & 5-Card Class KPIs',
+                desc: 'Rank 1, 2, 3 students stay strictly on top with all excluded or non-counted attempts neatly separated at the bottom.'
               },
               {
                 icon: 'mode-lockdown',
                 tone: 'rose',
-                title: 'RDCW Slip Verify & Security Hardening',
-                desc: 'Server-side slip verification with automatic manual-review fallback, decoupled Drive/Gmail services, and locked Storage RLS.'
+                title: 'Automated RDCW Slip Verify & Mobile PWA Gate',
+                desc: 'Server-side QR verification with partial-payment accumulation, overpayment alerts, automatic manual fallback, and PWA controls.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'admin-tools',
-            eyebrow: 'PDF OMR & EXAM BUILDER',
+            eyebrow: 'EXAM BUILDER & LEADERBOARD',
             eyebrowTone: 'emerald',
-            title: 'Custom Multi-Type Structure & Per-Item Inline Editing',
-            desc: 'Combine any ordered question-type groups (Single-Choice, Multi-Select, Complex Yes/No, True/False, Numeric, Short Answer) with live total-points preview, answer-preserving rebuilds, and per-card type, points, choice stepper, and + Add / Remove controls.',
-            howToIcon: 'omr-sheet',
-            howTo: 'Switch Content Source to **PDF Booklet + Quick OMR** in **Exam Builder**, add groups in the **Custom Structure Builder**, and click **Apply Structure to Grid**.'
+            title: 'Multi-Type OMR Builder, Lockdown & Leaderboard Sorting',
+            desc: 'Build custom PDF Booklet OMR keys mixing MCQ, Complex, Numeric, and Short Answer freely, configure Per-Exam Mode Lockdown, report issues via Admin Preview Bug Capture, and review ranked Leaderboard rows (#1–3 on top, excluded rows at the bottom).',
+            howToIcon: 'score-exclude',
+            howTo: 'Use **Manage Exclusions** to exclude test accounts globally across all exams.'
           },
           {
             kind: 'spotlight',
             heroType: 'admin-results',
-            eyebrow: 'ANALYTICS, TABLES & SECURITY',
+            eyebrow: 'BILLING AUTOMATION & SECURITY',
             eyebrowTone: 'sky',
-            title: '5-Card KPI Strip, Unified Tables & Hardened Backend',
-            desc: 'Exam Results displays all 5 class KPIs in one symmetrical row, every Admin table shares the Exams & Quizzes 2-column action grid with zero desktop overflow, and Drive, Gmail, and Storage RLS are strictly separated.',
-            howToIcon: 'score-exclude',
-            howTo: 'Select an exam in **Exam Results** for the 5-card KPI summary and Rank 1, 2, 3 leaderboard, or use **Capture Bug** in Admin Preview to annotate UI issues.'
+            title: 'RDCW Auto Slip Verify, PWA Gate & File Cleanup',
+            desc: 'RDCW Slip Verify combines client-side jsQR pre-check, multi-slip partial payment accumulation, overpayment email alerts, and automatic fallback to manual review—paired with the Mobile/iPad PWA Exam Gate toggle and real unused Drive file cleanup.',
+            howToIcon: 'mode-lockdown',
+            howTo: 'Toggle **PWA enforcement** or **RDCW auto-verify** anytime inside **Admin Settings**.'
           }
         ]
       };
