@@ -2448,7 +2448,9 @@
       pubScored.forEach(function (x) {
         var xBp = Number(x.att.total_score_bp) || 0;
         var bBp = Number(bestPub.att.total_score_bp) || 0;
-        if (xBp > bBp || (xBp === bBp && computeAttemptTimeSpentSeconds(x.att) < computeAttemptTimeSpentSeconds(bestPub.att))) {
+        var xTs = Date.parse(x.att.submitted_at_utc || '') || 0;
+        var bTs = Date.parse(bestPub.att.submitted_at_utc || '') || 0;
+        if (xBp > bBp || (xBp === bBp && (xTs > bTs || (xTs === bTs && (Number(x.att.attempt_number) || 0) > (Number(bestPub.att.attempt_number) || 0))))) {
           bestPub = x;
         }
       });
@@ -4592,13 +4594,47 @@
     var ses = await B().requireSession(token, ['STUDENT', 'ADMIN']);
     var req = payload || {}, attemptId = clean(req.attemptId, 64), examSetId = clean(req.examSetId, 64);
     var att = attemptId ? okPg(await sb().from('exam_attempts').select('*').eq('attempt_id', attemptId).maybeSingle()) : null;
+    var preloadedEx = null;
     if (!att && examSetId) {
-      var list = okPg(await sb().from('exam_attempts').select('*').eq('exam_set_id', examSetId).eq('student_user_id', ses.userId)) || [];
-      att = list.reverse().find(function (a) { return a.attempt_status === 'SUBMITTED' || a.attempt_status === 'EXPIRED_SUBMITTED'; }) || list[0];
+      var initPair = await Promise.all([
+        sb().from('exam_attempts').select('*').eq('exam_set_id', examSetId).eq('student_user_id', ses.userId),
+        sb().from('exam_sets').select('*').eq('exam_set_id', examSetId).maybeSingle()
+      ]);
+      var list = okPg(initPair[0]) || [];
+      preloadedEx = okPg(initPair[1]) || null;
+      var submittedList = list.filter(function (a) {
+        return a && (a.attempt_status === 'SUBMITTED' || a.attempt_status === 'EXPIRED_SUBMITTED');
+      });
+      var nowPickMs = Date.now();
+      var pubScoredList = preloadedEx
+        ? submittedList.filter(function (a) {
+            var grOk = a.grading_status === 'GRADED' || a.grading_status === 'REGRADED';
+            if (!grOk) return false;
+            return resolveEffectiveReleaseState(a, preloadedEx, nowPickMs).effectivePublicationStatus === 'PUBLISHED';
+          })
+        : [];
+      if (pubScoredList.length > 0) {
+        // Default to highest-scoring (Best) published attempt (tie-break: most recent submitted_at_utc DESC)
+        pubScoredList.sort(function (a, b) {
+          var sDiff = (Number(b.total_score_bp) || 0) - (Number(a.total_score_bp) || 0);
+          if (sDiff !== 0) return sDiff;
+          var tDiff = (Date.parse(b.submitted_at_utc || '') || 0) - (Date.parse(a.submitted_at_utc || '') || 0);
+          if (tDiff !== 0) return tDiff;
+          return (Number(b.attempt_number) || 0) - (Number(a.attempt_number) || 0);
+        });
+        att = pubScoredList[0];
+      } else {
+        submittedList.sort(function (a, b) {
+          return (Date.parse(b.submitted_at_utc || '') || 0) - (Date.parse(a.submitted_at_utc || '') || 0);
+        });
+        att = submittedList[0] || list[0];
+      }
     }
     if (!att) throw err('ERR_NOT_FOUND', 'Submitted attempt result not found.');
     if (att.student_user_id !== ses.userId && ses.role !== 'ADMIN') throw err('ERR_FORBIDDEN_RESOURCE', 'Access denied.');
-    var ex = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', att.exam_set_id).single());
+    var ex = preloadedEx && preloadedEx.exam_set_id === att.exam_set_id
+      ? preloadedEx
+      : okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', att.exam_set_id).single());
     var rel = resolveEffectiveReleaseState(att, ex, Date.now());
     var includeExp = rel.effectiveExplanationStatus === 'RELEASED';
 
@@ -4734,7 +4770,9 @@
           var cand = ownPublished[bh];
           var cTot = Number(cand.total_score_bp) || 0;
           var bTot = Number(bestH.total_score_bp) || 0;
-          if (cTot > bTot || (cTot === bTot && computeAttemptTimeSpentSeconds(cand) < computeAttemptTimeSpentSeconds(bestH))) {
+          var cTs = Date.parse(cand.submitted_at_utc || '') || 0;
+          var bTs = Date.parse(bestH.submitted_at_utc || '') || 0;
+          if (cTot > bTot || (cTot === bTot && (cTs > bTs || (cTs === bTs && (Number(cand.attempt_number) || 0) > (Number(bestH.attempt_number) || 0))))) {
             bestH = cand;
           }
         }
@@ -4756,16 +4794,21 @@
     }
 
     var bestAttIdForHist = studentBestScoreDto ? studentBestScoreDto.bestAttemptId : '';
+    var nowHistMs = Date.now();
+    // Strictly include ONLY completed submitted attempts with an actual published & graded result
+    // (exclude Pending / IN_PROGRESS / ABANDONED / INVALIDATED attempts from YOUR ATTEMPTS)
     var sortedAttemptHistory = (hist || [])
       .filter(function (h) {
-        return h && (h.attempt_status === 'SUBMITTED' || h.attempt_status === 'EXPIRED_SUBMITTED');
+        if (!h) return false;
+        var stOk = h.attempt_status === 'SUBMITTED' || h.attempt_status === 'EXPIRED_SUBMITTED';
+        var grOk = h.grading_status === 'GRADED' || h.grading_status === 'REGRADED';
+        if (!stOk || !grOk) return false;
+        return resolveEffectiveReleaseState(h, ex, nowHistMs).effectivePublicationStatus === 'PUBLISHED';
       })
       .sort(function (a, b) {
         return (Number(a.attempt_number) || 0) - (Number(b.attempt_number) || 0);
       })
       .map(function (h) {
-        var hRel = resolveEffectiveReleaseState(h, ex, Date.now());
-        var hPub = hRel.effectivePublicationStatus === 'PUBLISHED' && (h.grading_status === 'GRADED' || h.grading_status === 'REGRADED');
         var sBp = Number(h.total_score_bp) || 0;
         var mBp = Number(h.max_score_bp) || 100;
         var pVal = Math.round((Number(h.percentage_bp) || 0) / 10) / 10;
@@ -4782,7 +4825,7 @@
           status: h.attempt_status,
           attemptStatus: h.attempt_status,
           gradingStatus: h.grading_status,
-          scorePublished: hPub,
+          scorePublished: true,
           isBest: Boolean(bestAttIdForHist && h.attempt_id === bestAttIdForHist)
         };
       });

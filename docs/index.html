@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="da53cc5b" />
+    <meta name="pb-build-version" content="76ab6245" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -27,7 +27,7 @@
       href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=adb46f23" />
+    <link rel="stylesheet" href="css/styles.css?v=deb2bace" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.css?v=fa37e0d6" />
     <link rel="stylesheet" href="css/pb_notifications.css?v=9f0500c4" />
     <link rel="stylesheet" href="css/pb_cma_cbt.css?v=2bacf5be" />
@@ -12256,7 +12256,78 @@
       <div id="exam-result-attempt-tabs" class="pb-result-attempt-tabs"></div>
     </div>
 
-    <div class="pb-modal-body" style="max-height: 72vh; overflow-y: auto; padding-right: 4px; margin-top: 10px;">
+    <div class="pb-modal-body" id="exam-result-modal-body" style="max-height: 72vh; overflow-y: auto; padding-right: 4px; margin-top: 10px;">
+      <!-- Smooth Shimmer Skeleton Loader (Shown while opening modal or switching attempts) -->
+      <div id="exam-result-skeleton-panel" class="pb-result-skeleton hidden" aria-hidden="true">
+        <div class="pb-result-skeleton-kpi-card">
+          <div class="pb-result-skeleton-row" style="justify-content: space-between; margin-bottom: 12px;">
+            <div class="pb-skel-bar" style="width: 140px; height: 14px;"></div>
+            <div class="pb-skel-bar" style="width: 82px; height: 20px; border-radius: 999px;"></div>
+          </div>
+          <div class="pb-result-skeleton-kpi-grid">
+            <div class="pb-result-skeleton-tile">
+              <div class="pb-skel-bar" style="width: 65%; height: 10px;"></div>
+              <div class="pb-skel-bar" style="width: 80%; height: 22px; margin-top: 8px;"></div>
+              <div class="pb-skel-bar" style="width: 48%; height: 11px; margin-top: 6px;"></div>
+            </div>
+            <div class="pb-result-skeleton-tile">
+              <div class="pb-skel-bar" style="width: 58%; height: 10px;"></div>
+              <div class="pb-skel-bar" style="width: 75%; height: 22px; margin-top: 8px;"></div>
+              <div class="pb-skel-bar" style="width: 44%; height: 11px; margin-top: 6px;"></div>
+            </div>
+            <div class="pb-result-skeleton-tile">
+              <div class="pb-skel-bar" style="width: 68%; height: 10px;"></div>
+              <div class="pb-skel-bar" style="width: 72%; height: 22px; margin-top: 8px;"></div>
+              <div class="pb-skel-bar" style="width: 46%; height: 11px; margin-top: 6px;"></div>
+            </div>
+            <div class="pb-result-skeleton-tile">
+              <div class="pb-skel-bar" style="width: 55%; height: 10px;"></div>
+              <div class="pb-skel-bar" style="width: 70%; height: 22px; margin-top: 8px;"></div>
+              <div class="pb-skel-bar" style="width: 42%; height: 11px; margin-top: 6px;"></div>
+            </div>
+          </div>
+          <div class="pb-skel-bar" style="width: 100%; height: 8px; border-radius: 999px; margin-top: 14px;"></div>
+        </div>
+
+        <div class="pb-result-skeleton-section">
+          <div class="pb-skel-bar" style="width: 170px; height: 13px; margin-bottom: 12px;"></div>
+          <div class="pb-skel-bar" style="width: 100%; height: 30px; margin-bottom: 8px;"></div>
+          <div class="pb-skel-bar" style="width: 100%; height: 30px; margin-bottom: 8px;"></div>
+          <div class="pb-skel-bar" style="width: 100%; height: 30px;"></div>
+        </div>
+
+        <div class="pb-result-skeleton-card">
+          <div class="pb-result-skeleton-row" style="justify-content: space-between; margin-bottom: 10px;">
+            <div class="pb-skel-bar" style="width: 185px; height: 14px;"></div>
+            <div class="pb-skel-bar" style="width: 64px; height: 20px; border-radius: 999px;"></div>
+          </div>
+          <div class="pb-skel-bar" style="width: 94%; height: 12px; margin-bottom: 7px;"></div>
+          <div class="pb-skel-bar" style="width: 76%; height: 12px; margin-bottom: 10px;"></div>
+          <div class="pb-skel-bar" style="width: 48%; height: 24px; border-radius: 8px;"></div>
+        </div>
+
+        <div class="pb-result-skeleton-card">
+          <div class="pb-result-skeleton-row" style="justify-content: space-between; margin-bottom: 10px;">
+            <div class="pb-skel-bar" style="width: 165px; height: 14px;"></div>
+            <div class="pb-skel-bar" style="width: 64px; height: 20px; border-radius: 999px;"></div>
+          </div>
+          <div class="pb-skel-bar" style="width: 89%; height: 12px; margin-bottom: 7px;"></div>
+          <div class="pb-skel-bar" style="width: 62%; height: 12px; margin-bottom: 10px;"></div>
+          <div class="pb-skel-bar" style="width: 42%; height: 24px; border-radius: 8px;"></div>
+        </div>
+
+        <div class="pb-result-skeleton-card">
+          <div class="pb-result-skeleton-row" style="justify-content: space-between; margin-bottom: 10px;">
+            <div class="pb-skel-bar" style="width: 175px; height: 14px;"></div>
+            <div class="pb-skel-bar" style="width: 64px; height: 20px; border-radius: 999px;"></div>
+          </div>
+          <div class="pb-skel-bar" style="width: 91%; height: 12px; margin-bottom: 7px;"></div>
+          <div class="pb-skel-bar" style="width: 68%; height: 12px; margin-bottom: 10px;"></div>
+          <div class="pb-skel-bar" style="width: 45%; height: 24px; border-radius: 8px;"></div>
+        </div>
+      </div>
+
+      <div id="exam-result-loaded-content">
       <div id="exam-result-policy-banner" class="banner banner-info" style="margin-bottom: 12px;">
         <p id="exam-result-policy-text" style="margin: 0; font-size: 0.86rem;"></p>
       </div>
@@ -12337,6 +12408,7 @@
           </div>
         </div>
         <div id="exam-result-items-container" style="display: flex; flex-direction: column; gap: 12px; margin-top: 10px;"></div>
+      </div>
       </div>
     </div>
 
@@ -13931,11 +14003,11 @@
     <script src="js/config.js?v=c6ccc00f"></script>
     <script src="js/drive-storage.js?v=29fc3596"></script>
     <script src="js/supabase-backend.js?v=8d33ab9a"></script>
-    <script src="js/supabase-exams.js?v=02b1f284"></script>
+    <script src="js/supabase-exams.js?v=f8216d7b"></script>
     <script src="js/tuition-invoice.js?v=38634f91"></script>
     <script src="js/exam-pdf-export.js?v=5692dce7"></script>
     <script src="js/cma-exam-module.js?v=58eb4f52"></script>
     <script src="js/api.js?v=9cd97d85"></script>
-    <script src="js/app.js?v=12c81002"></script>
+    <script src="js/app.js?v=225f3b99"></script>
   </body>
 </html>

@@ -31225,252 +31225,322 @@ var qrcode = (function() {
           var exam = rowObj.exam;
           var tier = rowObj.tier;
           var isPractice = exam.examMode === 'PRACTICE';
-          var subCount = Number(exam.submittedAttemptCount || 0);
-          var pubCount = Number(
-            (exam.publishedScoreSummary && exam.publishedScoreSummary.publishedAttemptCount) ||
-              exam.publishedAttemptCount ||
-              (exam.publishedScoreSummary ? 1 : 0)
-          );
-          var isExhausted = exam.availabilityState === 'ATTEMPTS_EXHAUSTED';
-          var isClosed = exam.availabilityState === 'CLOSED';
-          var isUpcoming = exam.availabilityState === 'UPCOMING';
+          var isMock = exam.examMode === 'MOCK_EXAM';
 
           var card = document.createElement('article');
           card.className =
-            'pb-stu-exam-card-v2' +
-            (tier === 0 ? ' is-in-progress' : (tier >= 2 ? ' is-completed-tone' : ''));
+            'pb-exam-set-card pb-student-exam-card pb-themed-exam-card ' +
+            (isPractice
+              ? 'is-practice-quiz is-theme-practice'
+              : isMock
+              ? 'is-mock-exam is-theme-mock'
+              : 'is-assigned-exam is-theme-assigned');
           card.setAttribute('data-exam-tier', String(tier));
 
-          // 1. Top Row (Max 2 items: compact monospace exam code + 1 status pill)
+          var headerWrap = document.createElement('div');
+          headerWrap.className = 'pb-exam-set-card-header';
+
+          // Top Badges Row (Format Badge on Left, Status Badges on Right — exact 386c070 design)
           var topRow = document.createElement('div');
-          topRow.className = 'pb-stu-exam-top-row';
+          topRow.className = 'pb-exam-set-card-top';
 
-          var codeSpan = document.createElement('span');
-          codeSpan.className = 'pb-stu-exam-code';
-          codeSpan.textContent = exam.examCode || 'BIO-EXAM';
-          topRow.appendChild(codeSpan);
+          var leftBadges = document.createElement('div');
+          leftBadges.style.display = 'flex';
+          leftBadges.style.alignItems = 'center';
+          leftBadges.style.gap = '6px';
+          leftBadges.style.flexWrap = 'wrap';
 
-          var statusPill = document.createElement('span');
-          if (tier === 0) {
-            statusPill.className = 'pb-stu-exam-status-pill is-progress';
-            statusPill.textContent = 'In Progress';
-          } else if (isExhausted) {
-            statusPill.className = 'pb-stu-exam-status-pill is-closed';
-            statusPill.textContent = 'Exhausted';
-          } else if (isClosed) {
-            statusPill.className = 'pb-stu-exam-status-pill is-closed';
-            statusPill.textContent = 'Closed';
-          } else if (isUpcoming) {
-            statusPill.className = 'pb-stu-exam-status-pill is-closed';
-            statusPill.textContent = 'Upcoming';
-          } else if (tier === 2) {
-            statusPill.className = 'pb-stu-exam-status-pill is-completed';
-            statusPill.textContent = 'Completed';
-          } else {
-            statusPill.className = 'pb-stu-exam-status-pill is-open';
-            statusPill.textContent = 'Open Now';
-          }
-          topRow.appendChild(statusPill);
-          card.appendChild(topRow);
+          var modeBadge = document.createElement('span');
+          modeBadge.className =
+            'badge ' +
+            (isPractice
+              ? 'pb-exam-badge-practice'
+              : isMock
+              ? 'pb-exam-badge-mock'
+              : 'pb-exam-badge-assigned');
+          modeBadge.textContent = isPractice
+            ? 'Practice Quiz'
+            : isMock
+            ? 'Timed Mock Exam'
+            : 'Assigned Assessment';
+          leftBadges.appendChild(modeBadge);
 
-          // 2. Title & Clamped 2-line Description (Show more only when truncated)
-          var titleH3 = document.createElement('h3');
-          titleH3.className = 'pb-stu-exam-title';
-          titleH3.textContent = exam.title || 'Biology Examination';
-          card.appendChild(titleH3);
-
-          var descClean = String(exam.descriptionPlainText || '').trim();
-          if (descClean) {
-            var descWrap = document.createElement('div');
-            descWrap.className = 'pb-stu-exam-desc';
-            var descP = document.createElement('div');
-            descP.className = 'pb-stu-exam-desc-text' + (descClean.length > 92 ? ' is-clamped' : '');
-            descP.textContent = descClean;
-            descWrap.appendChild(descP);
-            if (descClean.length > 92) {
-              var moreBtn = document.createElement('button');
-              moreBtn.type = 'button';
-              moreBtn.className = 'pb-stu-exam-desc-more';
-              moreBtn.textContent = 'Show more';
-              moreBtn.addEventListener('click', function (ev) {
-                ev.stopPropagation();
-                var expanded = !descP.classList.contains('is-clamped');
-                descP.classList.toggle('is-clamped', expanded);
-                moreBtn.textContent = expanded ? 'Show more' : 'Show less';
-              });
-              descWrap.appendChild(moreBtn);
-            }
-            card.appendChild(descWrap);
-          }
-
-          // 3. Compact Inline Metadata Strip (replaces 4 cream boxes)
-          var metaStrip = document.createElement('div');
-          metaStrip.className = 'pb-stu-exam-meta-strip';
-          var addMeta = function (iconName, labelTxt) {
-            var item = document.createElement('span');
-            item.className = 'pb-stu-exam-meta-item';
-            if (typeof PBIcons === 'object' && PBIcons) {
-              item.appendChild(PBIcons.create(iconName, 'pb-icon'));
-            }
-            var sp = document.createElement('span');
-            sp.textContent = labelTxt;
-            item.appendChild(sp);
-            metaStrip.appendChild(item);
-          };
-          addMeta('stat-questions', String(exam.questionCount || 0) + ' Qs');
-          var ptsRaw = String(exam.maxPointsDisplay || '0').replace(/\s*pts?$/i, '');
-          addMeta('stat-score', ptsRaw + ' pts');
-          addMeta('stat-time', formatCompactExamDuration(exam));
+          var attemptPolicyBadge = document.createElement('span');
           var isUnlimCard =
             exam.allowedAttempts === 'UNLIMITED' ||
             exam.allowedAttemptsDisplay === 'Unlimited' ||
             Number(exam.allowedAttempts) === 0;
-          addMeta(
-            'stat-attempts',
-            String(exam.attemptsUsed || 0) + '/' + (isUnlimCard ? '\u221E' : String(exam.allowedAttempts || 1)) + ' attempts'
-          );
-          card.appendChild(metaStrip);
-
-          // Subtle 1-line deadline caption (no gray bordered box)
-          var hasClose = Boolean(
-            exam.closeAtBangkok &&
-              exam.closeAtBangkok !== 'No Deadline' &&
-              exam.closeAtBangkok !== 'No Closing Deadline'
-          );
-          var hasFutureOpen = Boolean(
-            isUpcoming &&
-              exam.openAtBangkok &&
-              exam.openAtBangkok !== 'Immediate' &&
-              exam.openAtBangkok !== 'Immediately Available'
-          );
-          var deadlineLine = document.createElement('div');
-          deadlineLine.className = 'pb-stu-exam-deadline-line';
-          if (typeof PBIcons === 'object' && PBIcons) {
-            deadlineLine.appendChild(PBIcons.create('calendar', 'pb-icon'));
+          if (isUnlimCard) {
+            attemptPolicyBadge.className = 'badge pb-cat-attempt-unlimited';
+            attemptPolicyBadge.textContent = 'Unlimited Retakes';
+          } else if (Number(exam.allowedAttempts) === 1) {
+            attemptPolicyBadge.className = 'badge pb-cat-attempt-single';
+            attemptPolicyBadge.textContent = 'Single Attempt';
+          } else {
+            attemptPolicyBadge.className = 'badge pb-cat-attempt-multi';
+            attemptPolicyBadge.textContent =
+              String(exam.allowedAttempts || 2) + ' Attempts Max';
           }
-          var dlSpan = document.createElement('span');
-          dlSpan.textContent = hasFutureOpen
-            ? ('Opens ' + exam.openAtBangkok + (hasClose ? ' \u2022 Closes ' + exam.closeAtBangkok : ''))
-            : hasClose
-            ? ('Due ' + exam.closeAtBangkok)
-            : 'No deadline';
-          deadlineLine.appendChild(dlSpan);
-          card.appendChild(deadlineLine);
+          leftBadges.appendChild(attemptPolicyBadge);
 
-          // 4. Clean Score Bar & Optional Exam Paper PDF Strip
-          if (exam.publishedScoreSummary) {
-            var ps = exam.publishedScoreSummary;
-            var bestDisp = ps.bestScoreDisplay || ps.scoreDisplay || '-';
-            var bestPct = ps.bestPercentageFormatted || ps.percentageFormatted || '';
-            var latestDisp = ps.latestScoreDisplay || '';
-            var latestPct = ps.latestPercentageFormatted || '';
-            var scoreBar = document.createElement('div');
-            scoreBar.className = 'pb-stu-exam-score-bar';
-            var bestSpan = document.createElement('span');
-            bestSpan.textContent = 'Best: ' + bestDisp + (bestPct ? ' (' + bestPct + ')' : '');
-            scoreBar.appendChild(bestSpan);
-            if (latestDisp && latestDisp !== bestDisp) {
-              var latSpan = document.createElement('span');
-              latSpan.className = 'pb-stu-exam-score-latest';
-              latSpan.textContent = 'Latest: ' + latestDisp + (latestPct ? ' (' + latestPct + ')' : '');
-              scoreBar.appendChild(latSpan);
+          var rightBadges = document.createElement('div');
+          rightBadges.style.display = 'flex';
+          rightBadges.style.alignItems = 'center';
+          rightBadges.style.gap = '6px';
+          rightBadges.style.flexWrap = 'wrap';
+
+          var isOpenAvail = exam.availabilityState === 'AVAILABLE' || exam.availabilityState === 'IN_PROGRESS_RESUMABLE';
+          var availBadge = document.createElement('span');
+          availBadge.className = 'pb-exam-status-pill ' + (isOpenAvail ? 'is-open' : 'is-exhausted');
+          availBadge.appendChild(PBIcons.create(isOpenAvail ? 'badge-open-now' : 'badge-attempts-exhausted', 'pb-icon-xs'));
+          var availTxt = document.createElement('span');
+          availTxt.textContent = formatFriendlyExamBadgeText(exam.availabilityState);
+          availBadge.appendChild(availTxt);
+          rightBadges.appendChild(availBadge);
+
+          var isDoneComp = exam.completionState === 'COMPLETED';
+          var compBadge = document.createElement('span');
+          compBadge.className = 'pb-exam-status-pill ' + (isDoneComp ? 'is-completed' : 'is-incomplete');
+          compBadge.appendChild(PBIcons.create(isDoneComp ? 'badge-completed' : 'badge-incomplete', 'pb-icon-xs'));
+          var compTxt = document.createElement('span');
+          compTxt.textContent = formatFriendlyExamBadgeText(exam.completionState);
+          compBadge.appendChild(compTxt);
+          rightBadges.appendChild(compBadge);
+
+          topRow.appendChild(leftBadges);
+          topRow.appendChild(rightBadges);
+          headerWrap.appendChild(topRow);
+
+          // Code Subtitle & Title
+          var codeLabel = document.createElement('div');
+          codeLabel.className = 'pb-exam-set-code';
+          codeLabel.textContent =
+            (exam.examCode || 'BIO-QUIZ') +
+            (isPractice
+              ? ' \u2022 Self-Paced Practice & Answer Key'
+              : isMock
+              ? ' \u2022 Timed Mock Examination'
+              : ' \u2022 Assigned Course Assessment');
+          headerWrap.appendChild(codeLabel);
+
+          var titleH3 = document.createElement('h3');
+          titleH3.className = 'pb-exam-set-title';
+          titleH3.textContent = exam.title || 'Biology Practice Quiz';
+          headerWrap.appendChild(titleH3);
+
+          if (exam.descriptionPlainText) {
+            var exDescDom = createCollapsibleDescriptionDom(exam.descriptionPlainText, {
+              clampThreshold: 100,
+              stopPropagation: true
+            });
+            if (exDescDom) {
+              exDescDom.classList.add('pb-exam-set-desc');
+              headerWrap.appendChild(exDescDom);
             }
+          }
+
+          card.appendChild(headerWrap);
+
+          // Uniform 2x2 Metric Grid (4 warm cream stat boxes: Questions, Total Score, Time Limit, Attempts)
+          var metaGrid = document.createElement('div');
+          metaGrid.className = 'pb-exam-set-meta-grid';
+
+          metaGrid.appendChild(
+            createExamMetricBoxDom(
+              'Questions',
+              String(exam.questionCount || 0) +
+                (exam.questionCount === 1 ? ' Question' : ' Questions'),
+              'stat-questions'
+            )
+          );
+          metaGrid.appendChild(
+            createExamMetricBoxDom('Total Score', exam.maxPointsDisplay || '0 pts', 'stat-score')
+          );
+          metaGrid.appendChild(
+            createExamMetricBoxDom(
+              'Time Limit',
+              exam.durationLabel || (isPractice ? 'Untimed (Self-Paced)' : 'Untimed'),
+              'stat-time'
+            )
+          );
+          metaGrid.appendChild(
+            createExamMetricBoxDom(
+              'Attempts',
+              String(exam.attemptsUsed || 0) + ' / ' + (exam.allowedAttemptsDisplay || 'Unlimited'),
+              'stat-attempts'
+            )
+          );
+
+          card.appendChild(metaGrid);
+
+          // Clean Schedule & Feedback Box
+          var schedBox = document.createElement('div');
+          schedBox.className = 'pb-exam-set-schedule-box';
+
+          var openLabel =
+            !exam.openAtBangkok ||
+            exam.openAtBangkok === 'Immediate' ||
+            exam.openAtBangkok === 'Immediately Available'
+              ? 'Available Anytime'
+              : 'Opens ' + exam.openAtBangkok;
+          var closeLabel =
+            !exam.closeAtBangkok ||
+            exam.closeAtBangkok === 'No Deadline' ||
+            exam.closeAtBangkok === 'No Closing Deadline'
+              ? 'No Closing Deadline'
+              : 'Closes ' + exam.closeAtBangkok;
+          var winLine = document.createElement('div');
+          winLine.style.display = 'flex';
+          winLine.style.alignItems = 'center';
+          winLine.style.gap = '6px';
+          winLine.appendChild(PBIcons.create('calendar', 'pb-icon-xs'));
+          var winSpan = document.createElement('span');
+          winSpan.textContent = 'Schedule: ' + openLabel + '  \u2022  ' + closeLabel;
+          winLine.appendChild(winSpan);
+          schedBox.appendChild(winLine);
+
+          if (isPractice) {
+            var pracLine = document.createElement('div');
+            pracLine.style.color = '#065F46';
+            pracLine.style.fontWeight = '600';
+            pracLine.style.display = 'flex';
+            pracLine.style.alignItems = 'center';
+            pracLine.style.gap = '6px';
+            setElementVectorIconLabel(
+              pracLine,
+              'check',
+              exam.allowPerQuestionPracticeFeedback
+                ? 'Instant per-question answer check & explanations enabled'
+                : 'Full answer key & explanations available upon submission',
+              'pb-icon-xs'
+            );
+            schedBox.appendChild(pracLine);
+          }
+          card.appendChild(schedBox);
+
+          // Published Score Banner (if released) or Clean Attempt Summary
+          if (exam.publishedScoreSummary) {
+            var scoreBar = document.createElement('div');
+            scoreBar.className = 'pb-assessment-inline-score-banner';
+            scoreBar.textContent =
+              'Best Score: ' +
+              (exam.publishedScoreSummary.bestScoreDisplay || exam.publishedScoreSummary.scoreDisplay) +
+              ' (' +
+              (exam.publishedScoreSummary.bestPercentageFormatted || exam.publishedScoreSummary.percentageFormatted) +
+              ')';
             card.appendChild(scoreBar);
-          } else if (subCount > 0 || (exam.attemptsUsed > 0 && !exam.canResumeAttempt)) {
-            var pendNote = document.createElement('div');
-            pendNote.className = 'pb-stu-exam-pending-note';
-            pendNote.textContent = 'Submitted \u2022 Awaiting score publication';
-            card.appendChild(pendNote);
+          } else if (exam.attemptsUsed > 0) {
+            var holdNote = document.createElement('div');
+            holdNote.style.fontSize = '0.8rem';
+            holdNote.style.fontWeight = '600';
+            holdNote.style.color = 'var(--color-text-secondary)';
+            holdNote.textContent =
+              'Progress: ' +
+              (exam.attemptStatusSummary || 'Submitted') +
+              '  \u2022  ' +
+              (exam.publicationStatusSummary || 'Awaiting Score Release');
+            card.appendChild(holdNote);
           }
 
           var cardPdfParsed =
             typeof extractExamPdfAttachmentsFromRichText === 'function'
               ? extractExamPdfAttachmentsFromRichText(exam.instructionsRichText)
               : { examPaperPdf: null, answerSheetPdf: null };
-          if (cardPdfParsed.examPaperPdf) {
-            var pdfRow = document.createElement('div');
-            pdfRow.className = 'pb-stu-exam-pdf-row';
-            var pdfBtn = document.createElement('button');
-            pdfBtn.type = 'button';
-            pdfBtn.className = 'pb-stu-exam-pdf-btn';
-            if (typeof PBIcons === 'object' && PBIcons) {
-              pdfBtn.appendChild(PBIcons.create('export-pdf', 'pb-icon'));
+          if (cardPdfParsed.examPaperPdf || cardPdfParsed.answerSheetPdf) {
+            var pdfStrip = document.createElement('div');
+            pdfStrip.className = 'pb-exam-card-pdf-strip';
+            if (cardPdfParsed.examPaperPdf) {
+              var paperChip = document.createElement('span');
+              paperChip.className = 'badge badge-ok';
+              paperChip.textContent = 'Exam Paper PDF';
+              pdfStrip.appendChild(paperChip);
             }
-            var pdfLbl = document.createElement('span');
-            pdfLbl.textContent = 'Exam Paper PDF';
-            pdfBtn.appendChild(pdfLbl);
-            pdfBtn.addEventListener('click', function () {
-              if (cardPdfParsed.examPaperPdf && cardPdfParsed.examPaperPdf.fileId && typeof openOrDownloadExamPdfWithNotice === 'function') {
-                openOrDownloadExamPdfWithNotice(
-                  pdfBtn,
-                  cardPdfParsed.examPaperPdf.fileId,
-                  exam.courseId || currentStudentCourseId || '',
-                  true,
-                  'Exam Paper PDF'
-                );
-              } else {
-                var isAdm = isCurrentSessionAdminUser();
-                openStudentExamInstructionsModalPhase3(exam.examSetId, isAdm);
-              }
-            });
-            pdfRow.appendChild(pdfBtn);
-            card.appendChild(pdfRow);
+            if (cardPdfParsed.answerSheetPdf) {
+              var ansChip = document.createElement('span');
+              ansChip.className = 'badge';
+              ansChip.style.background = '#ECFEFF';
+              ansChip.style.color = '#0E7490';
+              ansChip.textContent = canStudentViewExamAnswerSheetPdf(cardPdfParsed.answerSheetPdf, {
+                isAdminPreview: isCurrentSessionAdminUser(),
+                hasSubmittedAttempt:
+                  (exam.attemptsUsed || 0) > 0 && !exam.canResumeAttempt,
+                explanationsReleased:
+                  Boolean(exam.canViewPublishedResult) || Boolean(exam.publishedScoreSummary)
+              })
+                ? 'Answer Sheet PDF Ready'
+                : 'Answer Sheet PDF Included';
+              pdfStrip.appendChild(ansChip);
+            }
+            card.appendChild(pdfStrip);
           }
 
-          // 5. Balanced Action Footer (margin-top: auto, uniform 36px rounded-rect buttons)
+          // Footer Action Buttons (Stacked pill buttons — exact 386c070 design + PWA Gate & Best-default Result)
           var footerRow = document.createElement('div');
-          footerRow.className = 'pb-stu-exam-footer';
+          footerRow.className = 'pb-exam-set-footer';
 
-          var showPrimaryTakeBtn = Boolean(exam.canResumeAttempt || exam.canStartNewAttempt || isUpcoming);
-          if (showPrimaryTakeBtn) {
-            var primaryBtn = document.createElement('button');
-            primaryBtn.type = 'button';
-            primaryBtn.className = isUpcoming ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm';
-            var primaryLabel = exam.canResumeAttempt
-              ? 'Resume Exam'
-              : isUpcoming
-              ? 'Preview Rules'
-              : (subCount > 0 || pubCount > 0 || exam.attemptsUsed > 0)
-              ? (isPractice ? 'Retake Quiz' : 'Retake Exam')
-              : (isPractice ? 'Start Quiz' : 'Start Exam');
-            setBtnVectorIcon(
-              primaryBtn,
-              exam.canResumeAttempt ? 'play' : 'open-examination',
-              primaryLabel,
-              primaryLabel
-            );
-            primaryBtn.addEventListener('click', function () {
-              var isAdmViewer = isCurrentSessionAdminUser();
-              if (!isUpcoming && PBPwaExamGate.shouldBlockAndOpen(isAdmViewer)) {
-                return;
-              }
-              runButtonWithLoadingState(primaryBtn, 'Opening...', function () {
-                return openStudentExamInstructionsModalPhase3(exam.examSetId, isAdmViewer);
+          var bestAttIdForCard = (exam.publishedScoreSummary && exam.publishedScoreSummary.bestAttemptId) || '';
+          var actBtn = document.createElement('button');
+          actBtn.type = 'button';
+          actBtn.className =
+            exam.canStartNewAttempt || exam.canResumeAttempt
+              ? 'btn btn-primary btn-sm'
+              : 'btn btn-secondary btn-sm';
+
+          var defaultCta = isPractice
+            ? exam.canResumeAttempt
+              ? 'Resume Practice Quiz'
+              : exam.attemptsUsed > 0
+              ? 'Retake Practice Quiz'
+              : 'Start Practice Quiz'
+            : exam.primaryActionLabel || 'View Instructions & Start';
+
+          var isPrimaryViewResult = exam.primaryActionType === 'VIEW_RESULT' && exam.canViewPublishedResult;
+          var actLabel = isPrimaryViewResult
+            ? 'View Past Result'
+            : defaultCta || 'Open Examination';
+          setBtnVectorIcon(
+            actBtn,
+            isPrimaryViewResult ? 'view-past-result' : 'open-examination',
+            actLabel,
+            actLabel
+          );
+
+          actBtn.addEventListener('click', function () {
+            if (isPrimaryViewResult) {
+              runButtonWithLoadingState(actBtn, 'Loading...', function () {
+                return openStudentPublishedExamResultModalPhase7(exam.examSetId, bestAttIdForCard);
+              });
+              return;
+            }
+            var isAdmViewer = isCurrentSessionAdminUser();
+            var isUpcomingEx = exam.availabilityState === 'UPCOMING';
+            if (!isUpcomingEx && PBPwaExamGate.shouldBlockAndOpen(isAdmViewer)) {
+              return;
+            }
+            runButtonWithLoadingState(actBtn, 'Loading...', function () {
+              return openStudentExamInstructionsModalPhase3(exam.examSetId, isAdmViewer);
+            });
+          });
+          footerRow.appendChild(actBtn);
+
+          if (
+            exam.canViewPublishedResult &&
+            !isPrimaryViewResult &&
+            (exam.canStartNewAttempt || exam.canResumeAttempt)
+          ) {
+            var revBtn = document.createElement('button');
+            revBtn.type = 'button';
+            revBtn.className = 'btn btn-outline btn-sm';
+            setBtnVectorIcon(revBtn, 'view-past-result', 'View Past Result', 'View Past Result');
+            revBtn.addEventListener('click', function () {
+              runButtonWithLoadingState(revBtn, 'Opening...', function () {
+                return openStudentPublishedExamResultModalPhase7(exam.examSetId, bestAttIdForCard);
               });
             });
-            footerRow.appendChild(primaryBtn);
+            footerRow.appendChild(revBtn);
           }
 
-          var resultAttemptCnt = Math.max(pubCount, subCount);
-          if (exam.canViewPublishedResult || resultAttemptCnt >= 1) {
-            var viewBtn = document.createElement('button');
-            viewBtn.type = 'button';
-            viewBtn.className = showPrimaryTakeBtn ? 'btn btn-outline btn-sm' : 'btn btn-secondary btn-sm';
-            var viewLbl = resultAttemptCnt > 1
-              ? ('View Results (' + String(resultAttemptCnt) + ')')
-              : 'View Result';
-            setBtnVectorIcon(viewBtn, 'view-past-result', viewLbl, viewLbl);
-            viewBtn.addEventListener('click', function () {
-              runButtonWithLoadingState(viewBtn, 'Opening...', function () {
-                return openStudentPublishedExamResultModalPhase7(exam.examSetId, '');
-              });
-            });
-            footerRow.appendChild(viewBtn);
-          }
-
-          if (footerRow.children.length > 0) {
-            card.appendChild(footerRow);
-          }
+          card.appendChild(footerRow);
           gridEl.appendChild(card);
         })(filtered[i]);
       }
@@ -40545,15 +40615,34 @@ var qrcode = (function() {
 
       var switchBar = document.getElementById('exam-result-attempt-switcher-bar');
       var switchLoad = document.getElementById('exam-result-attempt-loading');
+      var skelPanel = document.getElementById('exam-result-skeleton-panel');
+      var loadedWrap = document.getElementById('exam-result-loaded-content');
+      var tabsHostPre = document.getElementById('exam-result-attempt-tabs');
+
+      // Show smooth shimmer skeleton while loading (both on initial open and when switching attempts)
+      if (skelPanel) skelPanel.classList.remove('hidden');
+      if (loadedWrap) {
+        loadedWrap.classList.add('hidden');
+        loadedWrap.classList.remove('pb-result-fade-in');
+      }
+
       if (opts.isAttemptSwitch) {
         if (switchLoad) switchLoad.classList.remove('hidden');
+        // Keep YOUR ATTEMPTS visible, highlight clicked pill immediately, and disable clicks until resolved
+        if (tabsHostPre) {
+          var preTabs = tabsHostPre.querySelectorAll('.pb-result-attempt-tab');
+          for (var pt = 0; pt < preTabs.length; pt++) {
+            var isTargetTab = preTabs[pt].getAttribute('data-attempt-id') === String(opt_attemptId || '');
+            preTabs[pt].classList.toggle('is-active', isTargetTab);
+            preTabs[pt].setAttribute('aria-selected', isTargetTab ? 'true' : 'false');
+            preTabs[pt].disabled = true;
+          }
+        }
       } else {
         if (switchBar) switchBar.classList.add('hidden');
         if (switchLoad) switchLoad.classList.add('hidden');
         setText('exam-result-title', 'Loading Examination Result...');
         setText('exam-result-policy-text', 'Checking server publication and explanation release rules...');
-        renderTableSkeletonRows('exam-result-sections-tbody', 4, 2);
-        renderModalSkeletonBlock('exam-result-items-container', 2);
       }
 
       return rpcCallEnvelope('exams.getPublishedResult', {
@@ -40562,20 +40651,34 @@ var qrcode = (function() {
       })
         .then(function (env) {
           if (switchLoad) switchLoad.classList.add('hidden');
+          if (skelPanel) skelPanel.classList.add('hidden');
+          if (loadedWrap) {
+            loadedWrap.classList.remove('hidden');
+            // Restart smooth fade-in transition cleanly
+            void loadedWrap.offsetWidth;
+            loadedWrap.classList.add('pb-result-fade-in');
+          }
           var d = env.data || {};
           setText('exam-result-title', (d.examTitle || 'Examination') + ' — Attempt #' + String(d.attemptNumber || 1));
           setText('exam-result-policy-text', d.releasePolicyNotice || '');
 
-          // Render Multi-Attempt Switcher whenever > 1 submitted attempts exist
-          var histList = Array.isArray(d.attemptHistory)
+          // Filter YOUR ATTEMPTS strictly to completed submitted attempts with a real published score
+          // (Never show Pending, IN_PROGRESS, ABANDONED, or INVALIDATED attempts)
+          var rawHistList = Array.isArray(d.attemptHistory)
             ? d.attemptHistory
             : (Array.isArray(d.attemptsHistory) ? d.attemptsHistory : []);
+          var validHistList = rawHistList.filter(function (h) {
+            if (!h || !h.attemptId) return false;
+            var stUp = String(h.status || h.attemptStatus || '').toUpperCase();
+            var isSub = stUp === 'SUBMITTED' || stUp === 'EXPIRED_SUBMITTED';
+            return isSub && h.scorePublished === true && Boolean(h.scoreDisplay);
+          });
           var tabsHost = document.getElementById('exam-result-attempt-tabs');
           if (switchBar && tabsHost) {
             while (tabsHost.firstChild) tabsHost.removeChild(tabsHost.firstChild);
-            if (histList.length > 1) {
+            if (validHistList.length > 1) {
               switchBar.classList.remove('hidden');
-              for (var hi = 0; hi < histList.length; hi++) {
+              for (var hi = 0; hi < validHistList.length; hi++) {
                 (function (hItem) {
                   var isActiveAtt = hItem.attemptId === d.attemptId;
                   var tBtn = document.createElement('button');
@@ -40585,14 +40688,16 @@ var qrcode = (function() {
                   tBtn.setAttribute('aria-selected', isActiveAtt ? 'true' : 'false');
                   tBtn.setAttribute('data-attempt-id', hItem.attemptId);
 
-                  var scoreTxt = hItem.scorePublished && hItem.scoreDisplay
-                    ? (' \u2014 ' + hItem.scoreDisplay + (hItem.pctFormatted ? ' (' + hItem.pctFormatted + ')' : ''))
-                    : ' \u2014 Pending';
                   var lblSpan = document.createElement('span');
-                  lblSpan.textContent = 'Attempt #' + String(hItem.attemptNumber || 1) + scoreTxt;
+                  lblSpan.textContent =
+                    'Attempt #' +
+                    String(hItem.attemptNumber || 1) +
+                    ' \u2014 ' +
+                    hItem.scoreDisplay +
+                    (hItem.pctFormatted ? ' (' + hItem.pctFormatted + ')' : '');
                   tBtn.appendChild(lblSpan);
 
-                  if (hItem.isBest && hItem.scorePublished) {
+                  if (hItem.isBest) {
                     var bestTag = document.createElement('span');
                     bestTag.className = 'pb-result-attempt-best-tag';
                     bestTag.innerHTML =
@@ -40602,11 +40707,11 @@ var qrcode = (function() {
                   }
 
                   tBtn.addEventListener('click', function () {
-                    if (hItem.attemptId === d.attemptId) return;
+                    if (tBtn.disabled || hItem.attemptId === d.attemptId) return;
                     openStudentPublishedExamResultModalPhase7(d.examSetId, hItem.attemptId, { isAttemptSwitch: true });
                   });
                   tabsHost.appendChild(tBtn);
-                })(histList[hi]);
+                })(validHistList[hi]);
               }
             } else {
               switchBar.classList.add('hidden');
@@ -40901,8 +41006,12 @@ var qrcode = (function() {
             var canRetakeNow = Boolean(matchedCatExam && matchedCatExam.canStartNewAttempt);
             retakeResBtn.classList.toggle('hidden', !canRetakeNow);
             retakeResBtn.onclick = canRetakeNow ? function () {
+              var isAdmUser = isCurrentSessionAdminUser();
+              if (typeof PBPwaExamGate === 'object' && PBPwaExamGate && PBPwaExamGate.shouldBlockAndOpen(isAdmUser)) {
+                return;
+              }
               closeModalDialog('modal-student-exam-result');
-              openStudentExamInstructionsModalPhase3(d.examSetId, isCurrentSessionAdminUser());
+              openStudentExamInstructionsModalPhase3(d.examSetId, isAdmUser);
             } : null;
           }
 
@@ -40992,6 +41101,13 @@ var qrcode = (function() {
           }
         })
         .catch(function (err) {
+          if (switchLoad) switchLoad.classList.add('hidden');
+          if (skelPanel) skelPanel.classList.add('hidden');
+          if (loadedWrap) loadedWrap.classList.remove('hidden');
+          if (tabsHostPre) {
+            var errTabs = tabsHostPre.querySelectorAll('.pb-result-attempt-tab');
+            for (var et = 0; et < errTabs.length; et++) errTabs[et].disabled = false;
+          }
           setText('exam-result-title', 'Unable to Load Result');
           setText('exam-result-policy-text', (err && err.message) || 'Error loading result.');
         });
