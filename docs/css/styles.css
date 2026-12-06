@@ -25033,8 +25033,11 @@
   }
   @media (max-width: 1023px) {
     .pb-lb-actions .btn-sm {
-      min-height: 40px;
-      padding: 6px 12px;
+      min-height: 40px !important;
+      padding: 6px 10px !important;
+    }
+    .pb-lb-table th:last-child {
+      min-width: 170px !important;
     }
   }
   .btn-danger-outline {
