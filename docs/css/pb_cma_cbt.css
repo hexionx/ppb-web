@@ -362,6 +362,10 @@
   margin: 0 3px;
   flex-shrink: 0;
 }
+.cma-toolbar-left > *,
+.cma-toolbar-right > * {
+  flex-shrink: 0;
+}
 .cma-tool-btn {
   position: relative;
   display: inline-flex;
@@ -377,6 +381,8 @@
   color: #1e293b;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
 }
