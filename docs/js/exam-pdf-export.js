@@ -617,21 +617,75 @@
     };
   }
 
+  function resolveActiveAdminToken() {
+    if (global.PBSupabaseBackend && typeof global.PBSupabaseBackend.getActiveSessionToken === 'function') {
+      var bTok = String(global.PBSupabaseBackend.getActiveSessionToken() || '').trim();
+      if (bTok) return bTok;
+    }
+    if (global.__PB_SESSION_TOKEN__) {
+      return String(global.__PB_SESSION_TOKEN__).trim();
+    }
+    try {
+      var sTok = (window.sessionStorage && (window.sessionStorage.getItem('pb_portal_session_token_v1') || window.sessionStorage.getItem('pb_session_token_v1'))) || '';
+      if (sTok) return String(sTok).trim();
+    } catch (_eS) {}
+    try {
+      var lTok = (window.localStorage && (window.localStorage.getItem('pb_portal_session_token_v1') || window.localStorage.getItem('pb_session_token_v1'))) || '';
+      if (lTok) return String(lTok).trim();
+    } catch (_eL) {}
+    return '';
+  }
+
   async function uploadAssetToSupabase(fileObj, kind) {
-    var sb = getSb();
-    if (!sb || !sb.storage) throw new Error('Supabase Storage client is not initialized.');
+    if (!fileObj) throw new Error('Image file is required.');
     var extMatch = String(fileObj.name || '').match(/\.([a-z0-9]{2,5})$/i);
     var ext = extMatch ? extMatch[1].toLowerCase() : 'png';
     if (!/^(png|jpe?g|webp|svg)$/.test(ext)) ext = 'png';
     var examId = (state.exam && state.exam.examSetId) ? state.exam.examSetId.replace(/[^a-zA-Z0-9_-]/g, '') : 'shared';
-    var path = 'exams/' + examId + '/' + kind + '_' + Date.now() + '.' + ext;
-    var up = await sb.storage.from(ASSET_BUCKET).upload(path, fileObj, {
-      cacheControl: '3600',
-      upsert: true,
-      contentType: fileObj.type || ('image/' + (ext === 'jpg' ? 'jpeg' : ext))
-    });
-    if (up.error) throw new Error(up.error.message || 'Upload failed.');
-    return 'storage://' + ASSET_BUCKET + '/' + path;
+    var courseId = (state.exam && state.exam.courseId) ? String(state.exam.courseId).trim() : '';
+    var safeKind = String(kind || 'asset').replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'asset';
+    var mimeType = fileObj.type || ('image/' + (ext === 'jpg' ? 'jpeg' : (ext === 'svg' ? 'svg+xml' : ext)));
+    var uploadPayload = {
+      _directFileBlob: fileObj,
+      originalFilename: safeKind + '_' + Date.now() + '.' + ext,
+      mimeType: mimeType,
+      purpose: 'EXAM_PDF_ASSET',
+      category: 'Exam_PDF_Assets',
+      subFolder: examId,
+      courseId: courseId
+    };
+
+    var res = null;
+    if (typeof global.__pbRpcCallEnvelope === 'function') {
+      res = await global.__pbRpcCallEnvelope('admin.uploadFile', uploadPayload);
+    } else if (global.PB_API && typeof global.PB_API.dispatchDirect === 'function') {
+      var token = resolveActiveAdminToken();
+      if (!token) throw new Error('Administrator sign-in is required to upload exam PDF assets.');
+      res = await global.PB_API.dispatchDirect({
+        action: 'admin.uploadFile',
+        payload: uploadPayload,
+        sessionToken: token
+      });
+      if (res && res.ok === false) {
+        throw new Error((res.error && res.error.message) || 'Exam asset upload failed.');
+      }
+    } else {
+      throw new Error('Authenticated admin upload service is unavailable.');
+    }
+
+    var data = (res && res.data) || res || {};
+    var fileDto = data.file && typeof data.file === 'object' ? data.file : null;
+    var portalFileId = String((fileDto && fileDto.fileId) || data.receiptFileId || '').trim();
+    if (/^fil_[a-z0-9_-]{4,64}$/i.test(portalFileId)) {
+      if (fileDto && fileDto.directImageUrl) {
+        driveImageUrlCache[portalFileId] = fileDto.directImageUrl;
+      }
+      return portalFileId;
+    }
+    if (fileDto && fileDto.directImageUrl) {
+      return fileDto.directImageUrl;
+    }
+    throw new Error('Exam asset upload succeeded but returned no portal file ID.');
   }
 
   // ==================== VECTOR BARCODE (CODE 39) & QR CODE SVG ====================
@@ -2784,7 +2838,7 @@
           var uri = (global.PBNotify && typeof global.PBNotify.promise === 'function')
             ? await global.PBNotify.promise(upPromise, {
                 loading: 'Uploading exam logo...',
-                success: 'Logo uploaded to Supabase Storage',
+                success: 'Exam logo uploaded',
                 error: 'Logo upload failed'
               })
             : await upPromise;
@@ -2808,7 +2862,7 @@
           var uri = (global.PBNotify && typeof global.PBNotify.promise === 'function')
             ? await global.PBNotify.promise(wmPromise, {
                 loading: 'Uploading watermark image...',
-                success: 'Watermark uploaded to Supabase Storage',
+                success: 'Watermark uploaded',
                 error: 'Watermark upload failed'
               })
             : await wmPromise;

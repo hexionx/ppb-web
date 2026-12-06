@@ -78,7 +78,11 @@ function doPost(e) {
       opts.from = fromEmail;
     }
     GmailApp.sendEmail(toEmail, subject, String(body.textBody || subject), opts);
-    return pbJsonResponse_({ ok: true, sentTo: toEmail });
+    return pbJsonResponse_({
+      ok: true,
+      sentTo: toEmail,
+      sentFrom: opts.from || DEFAULT_FROM_GMAIL_
+    });
   } catch (mailErr) {
     return pbJsonResponse_({ ok: false, code: 'ERR_MAIL_FAILED', error: String(mailErr && mailErr.message ? mailErr.message : mailErr) });
   }

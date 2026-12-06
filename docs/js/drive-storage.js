@@ -305,18 +305,7 @@
     inFlightTokenPromise = null;
   }
 
-  /**
-   * Fetches a short-lived Google OAuth access token via the session-verified
-   * Supabase Edge Function (`mint-drive-token`) so no GAS secret is exposed in frontend code.
-   */
-  async function fetchDriveOAuthToken(opt_forceRefresh) {
-    if (!opt_forceRefresh && cachedOAuthToken && Date.now() < cachedTokenExpiresAtMs) {
-      return cachedOAuthToken;
-    }
-    if (!opt_forceRefresh && inFlightTokenPromise) {
-      return inFlightTokenPromise;
-    }
-
+  function resolveDriveProxyEndpoint() {
     var cfg = getCfg();
     var sbBase = String(cfg.SUPABASE_URL || '')
       .trim()
@@ -327,13 +316,34 @@
     if (!isConfiguredValue(sbBase) || !isConfiguredValue(anonKey)) {
       throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY must be configured in docs/js/config.js.');
     }
-
     var sessionToken = resolveActiveSessionToken();
     if (!sessionToken) {
       throw new Error('An active portal session is required to access Google Drive storage.');
     }
+    return {
+      endpointUrl: sbBase + '/functions/v1/' + encodeURIComponent(fnSlug),
+      anonKey: anonKey,
+      sessionToken: sessionToken
+    };
+  }
 
-    var endpointUrl = sbBase + '/functions/v1/' + encodeURIComponent(fnSlug);
+  /**
+   * Fetches a short-lived Google OAuth access token via the session-verified
+   * Supabase Edge Function (`mint-drive-token`, strictly ADMIN-only) so no GAS
+   * secret is exposed in frontend code and students never receive an OAuth token.
+   */
+  async function fetchDriveOAuthToken(opt_forceRefresh) {
+    if (!opt_forceRefresh && cachedOAuthToken && Date.now() < cachedTokenExpiresAtMs) {
+      return cachedOAuthToken;
+    }
+    if (!opt_forceRefresh && inFlightTokenPromise) {
+      return inFlightTokenPromise;
+    }
+
+    var ep = resolveDriveProxyEndpoint();
+    var endpointUrl = ep.endpointUrl;
+    var anonKey = ep.anonKey;
+    var sessionToken = ep.sessionToken;
 
     inFlightTokenPromise = fetchWithTimeout(
       endpointUrl,
@@ -348,6 +358,7 @@
           'x-pb-session': sessionToken
         },
         body: JSON.stringify({
+          action: 'mint',
           sessionToken: sessionToken,
           forceRefresh: Boolean(opt_forceRefresh)
         })
@@ -617,39 +628,117 @@
   }
 
   /**
-   * Fetches binary file bytes from Google Drive REST API v3 (`?alt=media`)
-   * using the Apps Script OAuth token (used for PDFs and private/legacy Drive files).
+   * Uploads a student/admin payment slip via the server-side Supabase Edge Function
+   * proxy (`mint-drive-token` action: `uploadPaymentSlip`) so no Google OAuth token
+   * is ever minted or exposed to a STUDENT browser session.
+   */
+  async function uploadPaymentSlipProxied(fileOrBlob, opt_meta) {
+    var ep = resolveDriveProxyEndpoint();
+    var meta = opt_meta && typeof opt_meta === 'object' ? opt_meta : {};
+    var prepared = fileOrBlob instanceof Blob && meta.skipCompression
+      ? {
+          blob: fileOrBlob,
+          mimeType: meta.mimeType || fileOrBlob.type || 'application/octet-stream',
+          originalFilename: meta.originalFilename || fileOrBlob.name || 'payment_slip.jpg',
+          sizeBytes: fileOrBlob.size || 0,
+          sha256Hex: meta.sha256Hex || (await computeSha256HexFromBlob(fileOrBlob))
+        }
+      : await compressImageWithCanvas(fileOrBlob, {
+          maxWidth: meta.maxWidth,
+          quality: meta.quality
+        });
+
+    var finalName = meta.storageFilename || meta.originalFilename || prepared.originalFilename || 'payment_slip.jpg';
+    var finalMime = meta.mimeType || prepared.mimeType || 'image/jpeg';
+    var form = new FormData();
+    form.append('action', 'uploadPaymentSlip');
+    form.append('sessionToken', ep.sessionToken);
+    form.append('storageFilename', finalName);
+    form.append('mimeType', finalMime);
+    if (meta.subFolder) {
+      form.append('subFolder', String(meta.subFolder));
+    }
+    form.append('file', prepared.blob, finalName);
+
+    var res = await fetchWithTimeout(
+      ep.endpointUrl,
+      {
+        method: 'POST',
+        mode: 'cors',
+        credentials: 'omit',
+        cache: 'no-store',
+        headers: {
+          apikey: ep.anonKey,
+          'x-pb-session': ep.sessionToken
+        },
+        body: form
+      },
+      120000
+    );
+
+    var json = await res.json().catch(function () { return null; });
+    if (!res.ok || !json || json.ok === false) {
+      var errMsg = (json && json.error && json.error.message) || ('Payment slip upload proxy failed (HTTP ' + res.status + ').');
+      throw new Error(errMsg);
+    }
+    var data = json.data || json;
+    if (!data || !data.driveFileId) {
+      throw new Error('Payment slip upload succeeded but returned no Google Drive file ID.');
+    }
+
+    var fileViewUrl = data.fileUrl || data.webViewLink || ('https://drive.google.com/file/d/' + encodeURIComponent(data.driveFileId) + '/view');
+    return {
+      driveFileId: data.driveFileId,
+      fileId: data.driveFileId,
+      fileUrl: fileViewUrl,
+      folderName: data.folderName || '',
+      name: data.name || finalName,
+      originalFilename: prepared.originalFilename,
+      mimeType: data.mimeType || finalMime,
+      sizeBytes: Number(data.sizeBytes || prepared.sizeBytes || 0),
+      sha256Hex: prepared.sha256Hex,
+      webViewLink: fileViewUrl,
+      webContentLink: data.webContentLink || '',
+      directImageUrl: data.directImageUrl || getGoogleDriveImageUrl(data.driveFileId),
+      blob: prepared.blob
+    };
+  }
+
+  /**
+   * Fetches binary file bytes via the session-verified server-side Drive proxy
+   * (`mint-drive-token` action: `downloadFile`) so PDFs and private files stream
+   * directly without ever exposing a Google OAuth token to student browsers.
    */
   async function downloadDriveFileBlobAuthorized(driveFileId) {
     var cleanId = extractGoogleDriveFileId(driveFileId);
     if (!cleanId) {
       throw new Error('Missing Google Drive file ID.');
     }
-    var mediaUrl = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(cleanId) + '?alt=media&supportsAllDrives=true';
-    var token = await fetchDriveOAuthToken(false);
+    var ep = resolveDriveProxyEndpoint();
     var res = await fetchWithTimeout(
-      mediaUrl,
+      ep.endpointUrl,
       {
-        method: 'GET',
+        method: 'POST',
         mode: 'cors',
-        headers: { Authorization: 'Bearer ' + token }
+        credentials: 'omit',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: ep.anonKey,
+          'x-pb-session': ep.sessionToken
+        },
+        body: JSON.stringify({
+          action: 'downloadFile',
+          sessionToken: ep.sessionToken,
+          driveFileId: cleanId
+        })
       },
       60000
     );
-    if (res.status === 401) {
-      token = await fetchDriveOAuthToken(true);
-      res = await fetchWithTimeout(
-        mediaUrl,
-        {
-          method: 'GET',
-          mode: 'cors',
-          headers: { Authorization: 'Bearer ' + token }
-        },
-        60000
-      );
-    }
     if (!res.ok) {
-      throw new Error('Failed to fetch file from Google Drive (HTTP ' + res.status + ').');
+      var errJson = await res.json().catch(function () { return null; });
+      var msg = (errJson && errJson.error && errJson.error.message) || ('Failed to fetch file from Google Drive (HTTP ' + res.status + ').');
+      throw new Error(msg);
     }
     var blob = await res.blob();
     return {
@@ -673,6 +762,7 @@
     fetchDriveOAuthToken: fetchDriveOAuthToken,
     clearTokenCache: clearTokenCache,
     uploadFileDirectToDrive: uploadFileDirectToDrive,
+    uploadPaymentSlipProxied: uploadPaymentSlipProxied,
     downloadDriveFileBlobAuthorized: downloadDriveFileBlobAuthorized,
     isConfigured: function () {
       var c = getCfg();

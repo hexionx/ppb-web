@@ -917,14 +917,25 @@
       storageFilename = 'INV-' + invNoStr + '-' + String(invYearNum) + '_' + studentSlug + '.' + resolvedExt;
     }
 
-    var driveRes = await global.PB_DRIVE.uploadFileDirectToDrive(sourceBlob, {
-      originalFilename: safeName,
-      storageFilename: storageFilename,
-      category: driveCategory,
-      subFolder: driveSubFolder,
-      mimeType: req.mimeType || sourceBlob.type,
-      skipCompression: Boolean((req._directFileBlob && req._alreadyCompressed) || usedDirectBlobToken)
-    });
+    var useServerProxiedSlipUpload =
+      purpose === 'PAYMENT_RECEIPT' || !isAdminOnly || String(ses.role || '').toUpperCase() !== 'ADMIN';
+    var driveRes = useServerProxiedSlipUpload && typeof global.PB_DRIVE.uploadPaymentSlipProxied === 'function'
+      ? await global.PB_DRIVE.uploadPaymentSlipProxied(sourceBlob, {
+          originalFilename: safeName,
+          storageFilename: storageFilename,
+          category: driveCategory || 'Payment_Slips',
+          subFolder: driveSubFolder,
+          mimeType: req.mimeType || sourceBlob.type,
+          skipCompression: Boolean((req._directFileBlob && req._alreadyCompressed) || usedDirectBlobToken)
+        })
+      : await global.PB_DRIVE.uploadFileDirectToDrive(sourceBlob, {
+          originalFilename: safeName,
+          storageFilename: storageFilename,
+          category: driveCategory,
+          subFolder: driveSubFolder,
+          mimeType: req.mimeType || sourceBlob.type,
+          skipCompression: Boolean((req._directFileBlob && req._alreadyCompressed) || usedDirectBlobToken)
+        });
 
     var nowIso = nowUtcIso();
     var insertObj = {
