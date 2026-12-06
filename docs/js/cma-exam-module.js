@@ -490,15 +490,15 @@
           '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-pop is-active" id="cma-btn-tool-arrow" aria-label="Arrow" title="Arrow" data-tip="Arrow">' + iconSvg('tool-arrow') + '</button>' +
           '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-eraser" id="cma-btn-tool-eraser" aria-label="Eraser" title="Eraser" data-tip="Eraser">' + iconSvg('tool-eraser') + '</button>' +
           '<span class="cma-tb-sep" aria-hidden="true"></span>' +
-          '<button type="button" class="cma-tool-btn pb-anim-write" id="cma-btn-tool-pen" title="Pen Tool">' + iconSvg('edit') + '<span id="cma-lbl-pen">' + esc(tr('penLabel')) + '</span></button>' +
+          '<button type="button" class="cma-tool-btn pb-anim-write" id="cma-btn-tool-pen" aria-label="Pen Tool" title="Pen Tool">' + iconSvg('edit') + '<span id="cma-lbl-pen">' + esc(tr('penLabel')) + '</span></button>' +
           '<select class="cma-pen-size-select" id="cma-select-pen-size" data-no-enhance="1" aria-label="' + esc(tr('penSizeAria')) + '">' + penOptsHtml + '</select>' +
           '<div class="cma-swatch-group" role="group" aria-label="Pen colors">' + penSwatchesHtml + '</div>' +
           '<span class="cma-tb-sep" aria-hidden="true"></span>' +
-          '<button type="button" class="cma-tool-btn pb-anim-write" id="cma-btn-tool-hl" title="Highlighter Tool">' + iconSvg('tool-highlight') + '<span id="cma-lbl-hl">' + esc(tr('hlLabel')) + '</span></button>' +
+          '<button type="button" class="cma-tool-btn pb-anim-write" id="cma-btn-tool-hl" aria-label="Highlighter Tool" title="Highlighter Tool">' + iconSvg('tool-highlight') + '<span id="cma-lbl-hl">' + esc(tr('hlLabel')) + '</span></button>' +
           '<div class="cma-swatch-group" role="group" aria-label="Highlighter colors">' + hlSwatchesHtml + '</div>' +
           '<span class="cma-tb-sep" aria-hidden="true"></span>' +
-          '<button type="button" class="cma-tool-btn pb-anim-pop" id="cma-btn-rule" title="Rule">' + iconSvg('tool-ruler') + '<span id="cma-lbl-rule">' + esc(tr('ruleLabel')) + '</span></button>' +
-          '<button type="button" class="cma-tool-btn pb-anim-blink" id="cma-btn-hide" title="Hide">' + iconSvg('preview') + '<span id="cma-lbl-hide">' + esc(tr('hideLabel')) + '</span></button>' +
+          '<button type="button" class="cma-tool-btn pb-anim-pop" id="cma-btn-rule" aria-label="Rule" title="Rule">' + iconSvg('tool-ruler') + '<span id="cma-lbl-rule">' + esc(tr('ruleLabel')) + '</span></button>' +
+          '<button type="button" class="cma-tool-btn pb-anim-blink" id="cma-btn-hide" aria-label="Hide" title="Hide">' + iconSvg('preview') + '<span id="cma-lbl-hide">' + esc(tr('hideLabel')) + '</span></button>' +
         '</div>' +
         '<div class="cma-toolbar-right">' +
           '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-shake" id="cma-btn-clear-notes" aria-label="Clear Notes" title="Clear Notes" data-tip="Clear Notes">' + iconSvg('delete') + '</button>' +
@@ -1955,6 +1955,13 @@
         if (mainSub) mainSub.click();
       });
     }
+
+    // Automatically close mobile OMR drawer state when resizing back to Desktop split-screen (>= 1024px)
+    window.addEventListener('resize', function () {
+      if (window.innerWidth >= 1024 && omrAside && omrAside.classList.contains('is-drawer-open')) {
+        setMobileOmrDrawerOpen(false);
+      }
+    });
 
     // Desktop Split-Screen Resizer Handle (drag to widen/narrow OMR pane between 240px and 440px)
     var splitResizer = document.getElementById('cma-split-resizer');

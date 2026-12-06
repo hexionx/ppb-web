@@ -1349,6 +1349,20 @@
     top: calc(58px + env(safe-area-inset-top, 0px)) !important;
     bottom: auto !important;
   }
+  #cma-btn-tool-pen > span,
+  #cma-btn-tool-hl > span,
+  #cma-btn-rule > span,
+  #cma-btn-hide > span {
+    display: none;
+  }
+  #cma-btn-tool-pen,
+  #cma-btn-tool-hl,
+  #cma-btn-rule,
+  #cma-btn-hide {
+    padding: 0;
+    width: 32px;
+    min-width: 32px;
+  }
 }
 @media (max-width: 520px) {
   .cma-right-omr {

@@ -31765,10 +31765,14 @@ var qrcode = (function() {
           if (srvResp) {
             var cRev = Number(srvResp.clientRevisionNo) || 0;
             if (cRev > maxRev) maxRev = cRev;
+            var hydratedPayload =
+              srvResp.responsePayload && typeof srvResp.responsePayload === 'object'
+                ? srvResp.responsePayload
+                : (srvResp.payload && typeof srvResp.payload === 'object' ? srvResp.payload : {});
             state.localResponsesByItemId[it.attemptItemId] = {
               attemptItemId: it.attemptItemId,
-              responsePayload: srvResp.responsePayload || {},
-              isAnsweredLocal: Boolean(srvResp.isAnswered),
+              responsePayload: hydratedPayload,
+              isAnsweredLocal: Boolean(srvResp.isAnswered) || computeIsResponseNonEmpty(hydratedPayload),
               isSavedOnServer: true,
               clientRevisionNo: cRev,
               serverRevisionNo: Number(srvResp.serverRevisionNo) || 0,

@@ -3053,6 +3053,7 @@
     var secById = {}; secs.forEach(function (s) { secById[s.exam_section_id] = s; });
     var respByItemId = {};
     resps.forEach(function (r) {
+      var parsedPayload = asJsonObj(r.response_payload_json, {});
       respByItemId[r.attempt_item_id] = {
         responseId: r.response_id,
         isAnswered: Boolean(r.is_answered),
@@ -3060,7 +3061,8 @@
         serverRevisionNo: Number(r.server_revision_no) || 0,
         savedAtUtc: r.saved_at_utc,
         savedAtBangkok: fmtBkk(r.saved_at_utc),
-        payload: asJsonObj(r.response_payload_json, {})
+        responsePayload: parsedPayload,
+        payload: parsedPayload
       };
     });
 
@@ -3420,7 +3422,9 @@
       var cliRev = Number(itIn.clientRevisionNo) || Number(req.clientRevisionNo) || nextRev;
 
       if (curResp) {
-        if (cliRev >= (Number(curResp.client_revision_no) || 0)) {
+        var curRev = Number(curResp.client_revision_no) || 0;
+        var allowOverwrite = cliRev > curRev || (cliRev === curRev && (isAns || !curResp.is_answered));
+        if (allowOverwrite) {
           okPg(await sb().from('attempt_responses').update({
             response_payload_json: rPay,
             is_answered: isAns,
