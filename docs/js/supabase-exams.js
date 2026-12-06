@@ -441,7 +441,7 @@
     var spec = { questionType: qType };
 
     if (qType === 'SINGLE_CHOICE' || qType === 'COMPLEX_MULTIPLE_CHOICE' || qType === 'MULTIPLE_SELECT' || qType === 'TRUE_FALSE') {
-      var minOpts = qType === 'TRUE_FALSE' ? 2 : (qType === 'COMPLEX_MULTIPLE_CHOICE' || qType === 'MULTIPLE_SELECT' ? 3 : 2);
+      var minOpts = qType === 'COMPLEX_MULTIPLE_CHOICE' ? 3 : 2;
       var maxOpts = qType === 'TRUE_FALSE' ? 2 : (qType === 'COMPLEX_MULTIPLE_CHOICE' ? 5 : 10);
       if (qType === 'TRUE_FALSE' && rawOptions.length === 0) {
         var tfCorr = String(req.trueFalseCorrect || 'TRUE').trim().toUpperCase();
@@ -539,6 +539,7 @@
       if (!selectionInstruction) selectionInstruction = 'Enter a numeric value' + (unitLabel ? ' in ' + unitLabel : '') + '.';
     } else if (qType === 'SHORT_ANSWER') {
       var saMode = String(req.gradingMode || 'MANUAL').trim().toUpperCase();
+      if (saMode === 'NORMALIZED_AUTO') saMode = 'AUTO';
       if (saMode === 'NORMALIZED_AUTO_MATCH') saMode = 'AUTO_WITH_MANUAL_REVIEW';
       if (saMode !== 'MANUAL' && saMode !== 'AUTO' && saMode !== 'AUTO_WITH_MANUAL_REVIEW') saMode = 'MANUAL';
       gradingMode = saMode;

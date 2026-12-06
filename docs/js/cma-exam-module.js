@@ -1651,6 +1651,69 @@
         );
       }
 
+      // True / False item (clean True / False OMR pills)
+      if (qType === 'TRUE_FALSE' && opts.length >= 2) {
+        var tfSelId = resp.selectedOptionId || '';
+        var tfAns = Boolean(loc.isAnsweredLocal || tfSelId);
+        if (tfAns) answeredCount += 1;
+        var tfHtml = opts.slice(0, 2).map(function (tfOpt, tfIdx) {
+          var isSelTf = tfSelId && tfOpt.optionId === tfSelId;
+          var tfLbl = tfIdx === 0 ? 'True' : 'False';
+          return (
+            '<button type="button" class="cma-omr-bubble is-tf' + (isSelTf ? ' is-selected' : '') + '"' + (blocked ? ' disabled' : '') + ' data-omr-item-id="' + esc(it.attemptItemId) + '" data-omr-opt-id="' + esc(tfOpt.optionId) + '" aria-pressed="' + (isSelTf ? 'true' : 'false') + '">' + tfLbl + '</button>'
+          );
+        }).join('');
+        return (
+          '<div class="cma-omr-tf-row">' +
+            '<button type="button" class="cma-omr-qbtn' + (tfAns ? ' is-answered' : '') + '"' + (blocked ? ' disabled' : '') + ' data-omr-jump-q="' + qNum + '" title="' + esc(tr('omrJumpTipFmt', { n: qNum })) + '">' + esc(tr('omrRowFmt', { n: qNum })) + '</button>' +
+            '<div class="cma-omr-tf-pills">' + tfHtml + '</div>' +
+          '</div>'
+        );
+      }
+
+      // Numeric Response / Short Answer / Written Response (inline OMR input for PDF Booklet Mode)
+      if (qType === 'NUMERIC_RESPONSE' || qType === 'SHORT_ANSWER' || qType === 'WRITTEN_RESPONSE') {
+        var curTextVal = qType === 'NUMERIC_RESPONSE'
+          ? String(resp.numericText !== undefined && resp.numericText !== null ? resp.numericText : '')
+          : String(resp.textResponse !== undefined && resp.textResponse !== null ? resp.textResponse : '');
+        var hasTextAns = Boolean(curTextVal.trim() || loc.isAnsweredLocal);
+        if (hasTextAns) answeredCount += 1;
+        var dataAttr = qType === 'NUMERIC_RESPONSE' ? 'data-omr-numeric-item-id' : 'data-omr-text-item-id';
+        var placeholderTxt = qType === 'NUMERIC_RESPONSE' ? 'Numeric value...' : 'Short answer...';
+        return (
+          '<div class="cma-omr-input-row">' +
+            '<button type="button" class="cma-omr-qbtn' + (hasTextAns ? ' is-answered' : '') + '"' + (blocked ? ' disabled' : '') + ' data-omr-jump-q="' + qNum + '" title="' + esc(tr('omrJumpTipFmt', { n: qNum })) + '">' + esc(tr('omrRowFmt', { n: qNum })) + '</button>' +
+            '<input type="text"' + (qType === 'NUMERIC_RESPONSE' ? ' inputmode="decimal"' : '') + ' class="cma-omr-text-input" ' + dataAttr + '="' + esc(it.attemptItemId) + '" value="' + esc(curTextVal) + '" placeholder="' + esc(placeholderTxt) + '"' + (blocked ? ' disabled' : '') + ' aria-label="Answer for item ' + qNum + '" />' +
+          '</div>'
+        );
+      }
+
+      // Multiple-Select item (multi-toggle bubbles 1..N)
+      if (qType === 'MULTIPLE_SELECT' && opts.length > 0) {
+        var multiIds = Array.isArray(resp.selectedOptionIds) ? resp.selectedOptionIds.map(String) : [];
+        var multiAns = Boolean(loc.isAnsweredLocal || multiIds.length > 0);
+        if (multiAns) answeredCount += 1;
+        var multiBubbles = '';
+        for (var mb = 0; mb < maxCols; mb++) {
+          var mOpt = opts[mb];
+          if (mOpt) {
+            var isMSel = multiIds.indexOf(String(mOpt.optionId)) !== -1;
+            multiBubbles +=
+              '<div class="cma-omr-bubble-cell">' +
+                '<button type="button" class="cma-omr-bubble' + (isMSel ? ' is-selected' : '') + '"' + (blocked ? ' disabled' : '') + ' data-omr-multi-item-id="' + esc(it.attemptItemId) + '" data-omr-opt-id="' + esc(mOpt.optionId) + '" aria-label="' + esc(tr('omrBubbleAriaFmt', { q: qNum, c: mb + 1 })) + ' (Multi)" aria-pressed="' + (isMSel ? 'true' : 'false') + '">' + (mb + 1) + '</button>' +
+              '</div>';
+          } else {
+            multiBubbles += '<div class="cma-omr-bubble-cell"><span style="color:#cbd5e1;font-size:10px;">-</span></div>';
+          }
+        }
+        return (
+          '<div class="cma-omr-row">' +
+            '<button type="button" class="cma-omr-qbtn' + (multiAns ? ' is-answered' : '') + '"' + (blocked ? ' disabled' : '') + ' data-omr-jump-q="' + qNum + '" title="' + esc(tr('omrJumpTipFmt', { n: qNum })) + '">' + esc(tr('omrRowFmt', { n: qNum })) + '<span class="cma-omr-multi-tag">M</span></button>' +
+            multiBubbles +
+          '</div>'
+        );
+      }
+
       var selectedOptId = resp.selectedOptionId || (Array.isArray(resp.selectedOptionIds) ? resp.selectedOptionIds[0] : '') || '';
       var isAns = Boolean(loc.isAnsweredLocal || selectedOptId);
       if (isAns) answeredCount += 1;
@@ -2037,6 +2100,26 @@
         return;
       }
 
+      // Handle Multiple-Select toggle bubbles
+      var multiItemId = bubble.getAttribute('data-omr-multi-item-id');
+      if (multiItemId) {
+        var mOptId = bubble.getAttribute('data-omr-opt-id');
+        if (!mOptId) return;
+        var snapMulti = st.autosaveEngine.getSnapshot();
+        var mLoc = (snapMulti && snapMulti.localResponsesByItemId && snapMulti.localResponsesByItemId[multiItemId]) || {};
+        var prevIds = Array.isArray(mLoc.responsePayload && mLoc.responsePayload.selectedOptionIds)
+          ? mLoc.responsePayload.selectedOptionIds.map(String)
+          : [];
+        var existsAt = prevIds.indexOf(String(mOptId));
+        var nextIds = prevIds.slice();
+        if (existsAt !== -1) nextIds.splice(existsAt, 1);
+        else nextIds.push(String(mOptId));
+        st.autosaveEngine.queueResponseChange(multiItemId, { selectedOptionIds: nextIds }, false);
+        renderOmrSheet();
+        syncHeaderAndClocks();
+        return;
+      }
+
       var attemptItemId = bubble.getAttribute('data-omr-item-id');
       var optId = bubble.getAttribute('data-omr-opt-id');
       if (!attemptItemId || !optId) return;
@@ -2052,6 +2135,24 @@
         }
       } catch (_eLs) {}
       renderOmrSheet();
+      syncHeaderAndClocks();
+    });
+
+    // Inline OMR Numeric & Short Answer text input (preserve focus without re-rendering rows)
+    rowsEl.addEventListener('input', function (e) {
+      if (isIntegrityBlockedNow() || !st.autosaveEngine) return;
+      var inp = e.target && e.target.closest ? e.target.closest('.cma-omr-text-input') : null;
+      if (!inp) return;
+      var numItemId = inp.getAttribute('data-omr-numeric-item-id');
+      var txtItemId = inp.getAttribute('data-omr-text-item-id');
+      var targetId = numItemId || txtItemId;
+      if (!targetId) return;
+      var val = String(inp.value || '');
+      var payload = numItemId ? { numericText: val } : { textResponse: val };
+      st.autosaveEngine.queueResponseChange(targetId, payload, false);
+      var rowEl = inp.closest('.cma-omr-input-row');
+      var qBtn = rowEl ? rowEl.querySelector('.cma-omr-qbtn') : null;
+      if (qBtn) qBtn.classList.toggle('is-answered', Boolean(val.trim()));
       syncHeaderAndClocks();
     });
 

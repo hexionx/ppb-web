@@ -34202,8 +34202,176 @@ var qrcode = (function() {
       }
       if (isPdfMode) {
         syncFormsPdfBookletAttachedBanner();
+        if (!Array.isArray(formsPdfStructureBlocks) || formsPdfStructureBlocks.length === 0) {
+          formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
+        }
+        renderPdfStructureBlocksEditor();
         renderFormsPdfQuickKeyGrid();
       }
+    }
+
+    var formsPdfStructureBlocks = [
+      { questionType: 'SINGLE_CHOICE', count: 40, optionCount: 5, points: '1' }
+    ];
+
+    var PB_PDFKEY_TYPE_META = {
+      SINGLE_CHOICE: { label: 'Single-Choice (MCQ)', shortLabel: 'MCQ', hasOpts: true, minOpts: 2, maxOpts: 5, defOpts: 5, defPts: '1', optUnit: 'Choices' },
+      MULTIPLE_SELECT: { label: 'Multiple-Select', shortLabel: 'Multi-Select', hasOpts: true, minOpts: 2, maxOpts: 5, defOpts: 4, defPts: '2', optUnit: 'Choices' },
+      COMPLEX_MULTIPLE_CHOICE: { label: 'Complex MCQ (Yes/No)', shortLabel: 'Complex Y/N', hasOpts: true, minOpts: 3, maxOpts: 5, defOpts: 3, defPts: '3.2', optUnit: 'Statements' },
+      TRUE_FALSE: { label: 'True / False', shortLabel: 'True / False', hasOpts: false, minOpts: 2, maxOpts: 2, defOpts: 2, defPts: '1', optUnit: '' },
+      NUMERIC_RESPONSE: { label: 'Numeric Response', shortLabel: 'Numeric', hasOpts: false, minOpts: 0, maxOpts: 0, defOpts: 0, defPts: '2', optUnit: '' },
+      SHORT_ANSWER: { label: 'Short Answer', shortLabel: 'Short Ans', hasOpts: false, minOpts: 0, maxOpts: 0, defOpts: 0, defPts: '2', optUnit: '' }
+    };
+    var PB_PDFKEY_TYPE_ORDER = [
+      'SINGLE_CHOICE',
+      'MULTIPLE_SELECT',
+      'COMPLEX_MULTIPLE_CHOICE',
+      'TRUE_FALSE',
+      'NUMERIC_RESPONSE',
+      'SHORT_ANSWER'
+    ];
+
+    function getPdfPresetBlocks(presetKey) {
+      if (presetKey === 'alevel_bio_40') {
+        return [
+          { questionType: 'SINGLE_CHOICE', count: 35, optionCount: 5, points: '2.4' },
+          { questionType: 'COMPLEX_MULTIPLE_CHOICE', count: 5, optionCount: 3, points: '3.2' }
+        ];
+      }
+      if (presetKey === 'mixed_practice') {
+        return [
+          { questionType: 'SINGLE_CHOICE', count: 10, optionCount: 5, points: '1' },
+          { questionType: 'MULTIPLE_SELECT', count: 5, optionCount: 4, points: '2' },
+          { questionType: 'NUMERIC_RESPONSE', count: 5, optionCount: 0, points: '2' }
+        ];
+      }
+      return [
+        { questionType: 'SINGLE_CHOICE', count: 40, optionCount: 5, points: '1' }
+      ];
+    }
+
+    function derivePdfStructureBlocksFromCards(cards) {
+      var list = Array.isArray(cards) ? cards : [];
+      if (list.length === 0) return getPdfPresetBlocks('cma_mcq');
+      var blocks = [];
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if (!c) continue;
+        var qt = PB_PDFKEY_TYPE_META[c.questionType] ? c.questionType : 'SINGLE_CHOICE';
+        var meta = PB_PDFKEY_TYPE_META[qt];
+        var optCnt = meta.hasOpts
+          ? Math.max(meta.minOpts, Math.min(meta.maxOpts, (Array.isArray(c.options) ? c.options.length : meta.defOpts) || meta.defOpts))
+          : meta.defOpts;
+        var ptsStr = String(c.isFreeQuestion ? '0' : (c.points !== undefined && c.points !== '' ? c.points : meta.defPts));
+        var last = blocks.length > 0 ? blocks[blocks.length - 1] : null;
+        if (last && last.questionType === qt && last.optionCount === optCnt && String(last.points) === ptsStr) {
+          last.count += 1;
+        } else {
+          blocks.push({ questionType: qt, count: 1, optionCount: optCnt, points: ptsStr });
+        }
+      }
+      return blocks.length > 0 ? blocks : getPdfPresetBlocks('cma_mcq');
+    }
+
+    function updatePdfStructureBlocksSummary() {
+      var sumEl = document.getElementById('forms-pdfkey-blocks-summary');
+      var list = Array.isArray(formsPdfStructureBlocks) ? formsPdfStructureBlocks : [];
+      var totalQ = 0;
+      var totalPts = 0;
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i];
+        var cnt = Math.max(1, Math.min(200, Number(b.count) || 1));
+        var pts = Math.max(0, Number(b.points) || 0);
+        totalQ += cnt;
+        totalPts += cnt * pts;
+      }
+      if (sumEl) {
+        sumEl.textContent = totalQ + (totalQ === 1 ? ' Question' : ' Questions') + ' \u2022 ' + totalPts.toFixed(2).replace(/\.00$/, '') + ' pts';
+      }
+    }
+
+    function renderPdfStructureBlocksEditor() {
+      var host = document.getElementById('forms-pdfkey-blocks-list');
+      if (!host) return;
+      var list = Array.isArray(formsPdfStructureBlocks) && formsPdfStructureBlocks.length > 0
+        ? formsPdfStructureBlocks
+        : (formsPdfStructureBlocks = getPdfPresetBlocks('cma_mcq'));
+      var trashSvg = (typeof window !== 'undefined' && window.PB_ICONS && window.PB_ICONS.trash)
+        ? window.PB_ICONS.trash
+        : '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
+
+      var cursorStart = 1;
+      var html = [];
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i];
+        var qt = PB_PDFKEY_TYPE_META[b.questionType] ? b.questionType : 'SINGLE_CHOICE';
+        var meta = PB_PDFKEY_TYPE_META[qt];
+        var cnt = Math.max(1, Math.min(200, Number(b.count) || 1));
+        var rangeEnd = cursorStart + cnt - 1;
+        var rangeLbl = cnt === 1 ? ('Q' + cursorStart) : ('Q' + cursorStart + '–' + rangeEnd);
+        cursorStart = rangeEnd + 1;
+
+        var typeOptsHtml = PB_PDFKEY_TYPE_ORDER.map(function (tk) {
+          return '<option value="' + tk + '"' + (tk === qt ? ' selected' : '') + '>' + escapeHtmlClient(PB_PDFKEY_TYPE_META[tk].label) + '</option>';
+        }).join('');
+
+        var optCnt = meta.hasOpts
+          ? Math.max(meta.minOpts, Math.min(meta.maxOpts, Number(b.optionCount) || meta.defOpts))
+          : meta.defOpts;
+        var optSelectHtml = '';
+        if (meta.hasOpts) {
+          var oArr = [];
+          for (var n = meta.minOpts; n <= meta.maxOpts; n++) {
+            oArr.push('<option value="' + n + '"' + (n === optCnt ? ' selected' : '') + '>' + n + ' ' + meta.optUnit + '</option>');
+          }
+          optSelectHtml =
+            '<div class="pb-pdfkey-block-field">' +
+              '<label>' + escapeHtmlClient(meta.optUnit) + '</label>' +
+              '<select class="form-input" data-pdfblock-field="optionCount" data-bidx="' + i + '">' + oArr.join('') + '</select>' +
+            '</div>';
+        } else {
+          optSelectHtml =
+            '<div class="pb-pdfkey-block-field is-hidden-field" aria-hidden="true">' +
+              '<label>Options</label>' +
+              '<input type="text" class="form-input" disabled tabindex="-1" value="—" />' +
+            '</div>';
+        }
+
+        html.push(
+          '<div class="pb-pdfkey-block-row" data-bidx="' + i + '">' +
+            '<span class="pb-pdfkey-block-idx" title="Item range ' + escapeHtmlClient(rangeLbl) + '">' + escapeHtmlClient(rangeLbl) + '</span>' +
+            '<div class="pb-pdfkey-block-field">' +
+              '<label>Question Type</label>' +
+              '<select class="form-input" data-pdfblock-field="questionType" data-bidx="' + i + '">' + typeOptsHtml + '</select>' +
+            '</div>' +
+            '<div class="pb-pdfkey-block-field">' +
+              '<label># of Items</label>' +
+              '<input type="number" class="form-input" min="1" max="200" step="1" value="' + cnt + '" data-pdfblock-field="count" data-bidx="' + i + '" />' +
+            '</div>' +
+            optSelectHtml +
+            '<div class="pb-pdfkey-block-field">' +
+              '<label>Points / Item</label>' +
+              '<input type="number" class="form-input" min="0" max="100" step="0.1" value="' + escapeHtmlClient(String(b.points !== undefined ? b.points : meta.defPts)) + '" data-pdfblock-field="points" data-bidx="' + i + '" />' +
+            '</div>' +
+            '<button type="button" class="pb-pdfkey-block-del" data-pdfblock-remove="' + i + '" title="Remove group" aria-label="Remove question type group"' + (list.length <= 1 ? ' disabled' : '') + '>' +
+              trashSvg +
+            '</button>' +
+          '</div>'
+        );
+      }
+      host.innerHTML = html.join('');
+      updatePdfStructureBlocksSummary();
+    }
+
+    function attachExistingCardIdentity(card, existingCard) {
+      if (existingCard && existingCard.questionId) {
+        card.questionId = existingCard.questionId;
+        card.questionVersionId = existingCard.questionVersionId || '';
+        card.expectedVersion = existingCard.expectedVersion || 1;
+        card.questionCode = existingCard.questionCode || '';
+        card.title = existingCard.title || '';
+      }
+      return card;
     }
 
     function buildFormsPdfMcqCard(itemNum, numChoices, pointsStr, selectedIdxZero, existingCard, blueprintSec) {
@@ -34226,31 +34394,23 @@ var qrcode = (function() {
         stem: stemTxt,
         stemDoc: plainTextToRichTextDocSafe(stemTxt),
         isFreeQuestion: existingCard ? Boolean(existingCard.isFreeQuestion) : false,
-        points: existingCard && existingCard.isFreeQuestion ? '0' : String(pointsStr || '1'),
+        points: existingCard && existingCard.isFreeQuestion ? '0' : String(pointsStr !== undefined ? pointsStr : '1'),
         options: opts,
         isDirty: true
       });
-      if (existingCard && existingCard.questionId) {
-        card.questionId = existingCard.questionId;
-        card.questionVersionId = existingCard.questionVersionId || '';
-        card.expectedVersion = existingCard.expectedVersion || 1;
-        card.questionCode = existingCard.questionCode || '';
-        card.title = existingCard.title || '';
-      }
-      return card;
+      return attachExistingCardIdentity(card, existingCard);
     }
 
-    function buildFormsPdfComplexCard(itemNum, pointsStr, subBools, existingCard, blueprintSec) {
-      var bools = Array.isArray(subBools) && subBools.length >= 3
-        ? subBools.slice(0, 3).map(Boolean)
-        : [true, false, true];
+    function buildFormsPdfComplexCard(itemNum, pointsStr, subBools, existingCard, blueprintSec, optSubCount) {
+      var subCount = Math.max(3, Math.min(5, Number(optSubCount) || (Array.isArray(subBools) ? subBools.length : 3) || 3));
       var opts = [];
-      for (var si = 0; si < 3; si++) {
+      for (var si = 0; si < subCount; si++) {
         var stTxt = 'Item ' + itemNum + '.' + (si + 1) + ' (1 = Yes / ใช่, 2 = No / ไม่ใช่ — See Exam Booklet PDF)';
+        var isCorr = Array.isArray(subBools) && si < subBools.length ? Boolean(subBools[si]) : (si % 2 === 0);
         opts.push({
           text: stTxt,
           doc: plainTextToRichTextDocSafe(stTxt),
-          isCorrect: Boolean(bools[si]),
+          isCorrect: isCorr,
           pinPosition: 'FIXED'
         });
       }
@@ -34261,117 +34421,293 @@ var qrcode = (function() {
         stem: stemTxt,
         stemDoc: plainTextToRichTextDocSafe(stemTxt),
         isFreeQuestion: existingCard ? Boolean(existingCard.isFreeQuestion) : false,
-        points: existingCard && existingCard.isFreeQuestion ? '0' : String(pointsStr || '3.2'),
+        points: existingCard && existingCard.isFreeQuestion ? '0' : String(pointsStr !== undefined ? pointsStr : '3.2'),
         options: opts,
         isDirty: true
       });
-      if (existingCard && existingCard.questionId) {
-        card.questionId = existingCard.questionId;
-        card.questionVersionId = existingCard.questionVersionId || '';
-        card.expectedVersion = existingCard.expectedVersion || 1;
-        card.questionCode = existingCard.questionCode || '';
-        card.title = existingCard.title || '';
+      return attachExistingCardIdentity(card, existingCard);
+    }
+
+    function buildFormsPdfCardByType(itemNum, qType, optionCount, pointsStr, existingCard, blueprintSec) {
+      var qt = PB_PDFKEY_TYPE_META[qType] ? qType : 'SINGLE_CHOICE';
+      var meta = PB_PDFKEY_TYPE_META[qt];
+      var pts = String(pointsStr !== undefined && pointsStr !== '' ? pointsStr : meta.defPts);
+      var sameType = Boolean(existingCard && existingCard.questionType === qt);
+
+      if (qt === 'SINGLE_CHOICE') {
+        var nCh = Math.max(2, Math.min(5, Number(optionCount) || 5));
+        var selIdx = 0;
+        if (sameType && Array.isArray(existingCard.options)) {
+          for (var pi = 0; pi < existingCard.options.length; pi++) {
+            if (existingCard.options[pi] && existingCard.options[pi].isCorrect) { selIdx = Math.min(pi, nCh - 1); break; }
+          }
+        }
+        return buildFormsPdfMcqCard(itemNum, nCh, pts, selIdx, existingCard, blueprintSec || 'PART_1');
       }
-      return card;
+
+      if (qt === 'MULTIPLE_SELECT') {
+        var mCh = Math.max(2, Math.min(5, Number(optionCount) || 4));
+        var mOpts = [];
+        var anySel = false;
+        for (var mi = 0; mi < mCh; mi++) {
+          var mTxt = 'Choice ' + (mi + 1) + ' (See Exam Booklet PDF)';
+          var mCorr = sameType && Array.isArray(existingCard.options) && existingCard.options[mi]
+            ? Boolean(existingCard.options[mi].isCorrect)
+            : (mi === 0);
+          if (mCorr) anySel = true;
+          mOpts.push({ text: mTxt, doc: plainTextToRichTextDocSafe(mTxt), isCorrect: mCorr, pinPosition: 'FIXED' });
+        }
+        if (!anySel && mOpts.length > 0) mOpts[0].isCorrect = true;
+        var mStem = 'Question ' + itemNum + ' (Multiple-Select) — Refer to Item ' + itemNum + ' in the Exam Booklet PDF.';
+        return attachExistingCardIdentity(createBlankFormsQuestionCardState({
+          questionType: 'MULTIPLE_SELECT',
+          blueprintSection: blueprintSec || (existingCard && existingCard.blueprintSection) || 'PART_1',
+          stem: mStem,
+          stemDoc: plainTextToRichTextDocSafe(mStem),
+          isFreeQuestion: existingCard ? Boolean(existingCard.isFreeQuestion) : false,
+          points: existingCard && existingCard.isFreeQuestion ? '0' : pts,
+          options: mOpts,
+          multiSelectRule: (existingCard && existingCard.multiSelectRule) || 'EXACT_MATCH',
+          isDirty: true
+        }), existingCard);
+      }
+
+      if (qt === 'COMPLEX_MULTIPLE_CHOICE') {
+        var subCnt = Math.max(3, Math.min(5, Number(optionCount) || 3));
+        var prevBools = [];
+        if (sameType && Array.isArray(existingCard.options)) {
+          for (var ci = 0; ci < subCnt; ci++) {
+            prevBools.push(existingCard.options[ci] ? Boolean(existingCard.options[ci].isCorrect) : (ci % 2 === 0));
+          }
+        }
+        return buildFormsPdfComplexCard(itemNum, pts, prevBools.length >= 3 ? prevBools : null, existingCard, blueprintSec || 'PART_5', subCnt);
+      }
+
+      if (qt === 'TRUE_FALSE') {
+        var tfIsTrue = true;
+        if (sameType && Array.isArray(existingCard.options) && existingCard.options.length >= 2) {
+          tfIsTrue = Boolean(existingCard.options[0] && existingCard.options[0].isCorrect);
+        }
+        var tfStem = 'Question ' + itemNum + ' (True / False) — Refer to Item ' + itemNum + ' in the Exam Booklet PDF.';
+        return attachExistingCardIdentity(createBlankFormsQuestionCardState({
+          questionType: 'TRUE_FALSE',
+          blueprintSection: blueprintSec || (existingCard && existingCard.blueprintSection) || 'PART_1',
+          stem: tfStem,
+          stemDoc: plainTextToRichTextDocSafe(tfStem),
+          isFreeQuestion: existingCard ? Boolean(existingCard.isFreeQuestion) : false,
+          points: existingCard && existingCard.isFreeQuestion ? '0' : pts,
+          options: [
+            { text: 'True', doc: plainTextToRichTextDocSafe('True'), isCorrect: tfIsTrue, pinPosition: 'FIXED' },
+            { text: 'False', doc: plainTextToRichTextDocSafe('False'), isCorrect: !tfIsTrue, pinPosition: 'FIXED' }
+          ],
+          isDirty: true
+        }), existingCard);
+      }
+
+      if (qt === 'NUMERIC_RESPONSE') {
+        var numStem = 'Question ' + itemNum + ' (Numeric Response) — Refer to Item ' + itemNum + ' in the Exam Booklet PDF.';
+        return attachExistingCardIdentity(createBlankFormsQuestionCardState({
+          questionType: 'NUMERIC_RESPONSE',
+          blueprintSection: blueprintSec || (existingCard && existingCard.blueprintSection) || 'PART_1',
+          stem: numStem,
+          stemDoc: plainTextToRichTextDocSafe(numStem),
+          isFreeQuestion: existingCard ? Boolean(existingCard.isFreeQuestion) : false,
+          points: existingCard && existingCard.isFreeQuestion ? '0' : pts,
+          numericTarget: sameType && existingCard.numericTarget !== undefined ? String(existingCard.numericTarget) : '0',
+          numericTolerance: sameType && existingCard.numericTolerance !== undefined ? String(existingCard.numericTolerance) : '0',
+          numericUnit: sameType && existingCard.numericUnit ? String(existingCard.numericUnit) : '',
+          isDirty: true
+        }), existingCard);
+      }
+
+      var saStem = 'Question ' + itemNum + ' (Short Answer) — Refer to Item ' + itemNum + ' in the Exam Booklet PDF.';
+      return attachExistingCardIdentity(createBlankFormsQuestionCardState({
+        questionType: 'SHORT_ANSWER',
+        blueprintSection: blueprintSec || (existingCard && existingCard.blueprintSection) || 'PART_1',
+        stem: saStem,
+        stemDoc: plainTextToRichTextDocSafe(saStem),
+        isFreeQuestion: existingCard ? Boolean(existingCard.isFreeQuestion) : false,
+        points: existingCard && existingCard.isFreeQuestion ? '0' : pts,
+        shortAnswerMode: 'AUTO',
+        acceptedAnswers: sameType && existingCard.acceptedAnswers ? String(existingCard.acceptedAnswers) : '',
+        isDirty: true
+      }), existingCard);
+    }
+
+    function applyPdfStructureBlocksToGrid(opt_blocks) {
+      var blocks = Array.isArray(opt_blocks) && opt_blocks.length > 0
+        ? opt_blocks
+        : (Array.isArray(formsPdfStructureBlocks) && formsPdfStructureBlocks.length > 0 ? formsPdfStructureBlocks : getPdfPresetBlocks('cma_mcq'));
+      formsPdfStructureBlocks = blocks;
+      var prevCards = Array.isArray(formsBuilderQuestionCards) ? formsBuilderQuestionCards : [];
+      var nextCards = [];
+      var qNum = 1;
+      for (var bi = 0; bi < blocks.length; bi++) {
+        var b = blocks[bi];
+        var qt = PB_PDFKEY_TYPE_META[b.questionType] ? b.questionType : 'SINGLE_CHOICE';
+        var cnt = Math.max(1, Math.min(200, Number(b.count) || 1));
+        var optCnt = Number(b.optionCount) || PB_PDFKEY_TYPE_META[qt].defOpts;
+        var ptsStr = String(b.points !== undefined && b.points !== '' ? b.points : PB_PDFKEY_TYPE_META[qt].defPts);
+        for (var k = 0; k < cnt && nextCards.length < 300; k++) {
+          var prev = prevCards[qNum - 1] || null;
+          nextCards.push(buildFormsPdfCardByType(qNum, qt, optCnt, ptsStr, prev));
+          qNum += 1;
+        }
+      }
+      formsBuilderQuestionCards = nextCards;
+      var countInp = document.getElementById('input-forms-pdfkey-count');
+      if (countInp) countInp.value = String(nextCards.length);
+      markFormsBuilderDirty();
+      renderFormsBuilderQuestionCards({ restoreScroll: true, skipScrollIntoView: true });
+      renderPdfStructureBlocksEditor();
+      renderFormsPdfQuickKeyGrid();
     }
 
     function generateFormsPdfAnswerKeyCards(opts) {
       var o = opts && typeof opts === 'object' ? opts : {};
       var preset = o.preset || ((document.getElementById('select-forms-pdfkey-preset') || {}).value) || 'cma_mcq';
-      var countInp = document.getElementById('input-forms-pdfkey-count');
-      var choicesSel = document.getElementById('select-forms-pdfkey-choices');
-      var ptsInp = document.getElementById('input-forms-pdfkey-points');
-      var totalCount = Math.max(1, Math.min(300, Number(o.count || (countInp && countInp.value) || 40)));
-      var nChoices = Math.max(4, Math.min(5, Number(o.numChoices || (choicesSel && choicesSel.value) || 5)));
-      var defPts = String(o.points !== undefined ? o.points : ((ptsInp && ptsInp.value) || '1')).trim() || '1';
-
-      if (preset === 'alevel_bio_40') {
-        totalCount = 40;
-        nChoices = 5;
-        defPts = '2.4';
-        if (countInp) countInp.value = '40';
-        if (choicesSel) choicesSel.value = '5';
-        if (ptsInp) ptsInp.value = '2.4';
+      if (o.count && preset === 'cma_mcq') {
+        var cNum = Math.max(1, Math.min(300, Number(o.count) || 40));
+        var chNum = Math.max(2, Math.min(5, Number(o.numChoices || 5)));
+        var ptsVal = String(o.points !== undefined ? o.points : '1');
+        applyPdfStructureBlocksToGrid([{ questionType: 'SINGLE_CHOICE', count: cNum, optionCount: chNum, points: ptsVal }]);
+        return;
       }
-
-      var prevCards = Array.isArray(formsBuilderQuestionCards) ? formsBuilderQuestionCards : [];
-      var nextCards = [];
-      for (var i = 0; i < totalCount; i++) {
-        var qNum = i + 1;
-        var prev = prevCards[i] || null;
-        if (preset === 'alevel_bio_40' && qNum >= 36) {
-          var prevSub = (prev && prev.questionType === 'COMPLEX_MULTIPLE_CHOICE' && Array.isArray(prev.options) && prev.options.length >= 3)
-            ? [Boolean(prev.options[0].isCorrect), Boolean(prev.options[1].isCorrect), Boolean(prev.options[2].isCorrect)]
-            : [true, false, true];
-          nextCards.push(buildFormsPdfComplexCard(qNum, '3.2', prevSub, prev, 'PART_5'));
-        } else {
-          var prevSel = 0;
-          if (prev && prev.questionType === 'SINGLE_CHOICE' && Array.isArray(prev.options)) {
-            for (var pi = 0; pi < prev.options.length; pi++) {
-              if (prev.options[pi] && prev.options[pi].isCorrect) { prevSel = pi; break; }
-            }
-          }
-          nextCards.push(buildFormsPdfMcqCard(qNum, nChoices, defPts, prevSel, prev, 'PART_1'));
-        }
+      if (preset === 'custom') {
+        applyPdfStructureBlocksToGrid();
+        return;
       }
-      formsBuilderQuestionCards = nextCards;
-      markFormsBuilderDirty();
-      renderFormsBuilderQuestionCards({ restoreScroll: true, skipScrollIntoView: true });
-      renderFormsPdfQuickKeyGrid();
+      applyPdfStructureBlocksToGrid(getPdfPresetBlocks(preset));
+    }
+
+    function updateFormsPdfQuickKeySummaryOnly() {
+      var cards = Array.isArray(formsBuilderQuestionCards) ? formsBuilderQuestionCards : [];
+      var totalPts = 0;
+      for (var i = 0; i < cards.length; i++) {
+        var c = cards[i];
+        if (!c) continue;
+        var isFree = Boolean(c.isFreeQuestion) || Number(c.points) === 0;
+        totalPts += isFree ? 0 : (Number(c.points) || 0);
+      }
+      var sumBadge = document.getElementById('forms-pdfkey-summary-badge');
+      if (sumBadge) {
+        sumBadge.textContent = cards.length + (cards.length === 1 ? ' Item' : ' Items') + ' \u2022 ' + totalPts.toFixed(2).replace(/\.00$/, '') + ' pts';
+      }
+      if (typeof updateFormsBuilderSummaryBadge === 'function') {
+        updateFormsBuilderSummaryBadge();
+      }
     }
 
     function renderFormsPdfQuickKeyGrid() {
       var host = document.getElementById('forms-pdfkey-grid-host');
       if (!host) return;
       var cards = Array.isArray(formsBuilderQuestionCards) ? formsBuilderQuestionCards : [];
-      var totalPts = 0;
+      var trashSvg = (typeof window !== 'undefined' && window.PB_ICONS && window.PB_ICONS.trash)
+        ? window.PB_ICONS.trash
+        : '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+      var plusSvg = '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
       var html = [];
 
       for (var idx = 0; idx < cards.length; idx++) {
         var c = cards[idx];
         if (!c) continue;
         var qNum = idx + 1;
+        var qt = PB_PDFKEY_TYPE_META[c.questionType] ? c.questionType : 'SINGLE_CHOICE';
+        var meta = PB_PDFKEY_TYPE_META[qt];
         var isFree = Boolean(c.isFreeQuestion) || Number(c.points) === 0;
-        var ptsNum = isFree ? 0 : (Number(c.points) || 0);
-        totalPts += ptsNum;
-        var isComplex = c.questionType === 'COMPLEX_MULTIPLE_CHOICE';
+        var ptsVal = isFree ? '0' : String(c.points !== undefined && c.points !== '' ? c.points : meta.defPts);
+
+        var cardToneClass =
+          qt === 'COMPLEX_MULTIPLE_CHOICE' ? ' is-complex'
+          : qt === 'MULTIPLE_SELECT' ? ' is-multi'
+          : qt === 'TRUE_FALSE' ? ' is-tf'
+          : qt === 'NUMERIC_RESPONSE' ? ' is-numeric'
+          : qt === 'SHORT_ANSWER' ? ' is-short'
+          : '';
+
+        var typeSelectOpts = PB_PDFKEY_TYPE_ORDER.map(function (tk) {
+          return '<option value="' + tk + '"' + (tk === qt ? ' selected' : '') + '>' + escapeHtmlClient(PB_PDFKEY_TYPE_META[tk].shortLabel) + '</option>';
+        }).join('');
 
         var topHtml =
           '<div class="pb-pdfkey-item-top">' +
-            '<span class="pb-pdfkey-num">Q' + qNum + ' <span style="font-weight:600;font-size:0.7rem;color:#64748b;">(' + (isFree ? 'Free' : (ptsNum + 'p')) + ')</span></span>' +
-            '<div style="display:flex;gap:3px;align-items:center;">' +
-              '<button type="button" class="pb-pdfkey-type-btn' + (isComplex ? ' is-active' : '') + '" data-pdfkey-action="toggle-type" data-idx="' + idx + '" title="Switch between 5-Choice MCQ and Complex 1=Yes / 2=No">' +
-                (isComplex ? '1=Yes/2=No' : 'MCQ') +
-              '</button>' +
-              '<button type="button" class="pb-pdfkey-type-btn' + (isFree ? ' is-active' : '') + '" data-pdfkey-action="toggle-free" data-idx="' + idx + '" title="Toggle Free Question (0 pts)">' +
-                'Free' +
-              '</button>' +
-            '</div>' +
+            '<span class="pb-pdfkey-num">Q' + qNum + '</span>' +
+            '<select class="pb-pdfkey-type-select" data-pdfkey-change="type" data-idx="' + idx + '" aria-label="Question ' + qNum + ' type">' +
+              typeSelectOpts +
+            '</select>' +
+            '<span class="pb-pdfkey-pts-wrap" title="Points for Q' + qNum + '">' +
+              '<input type="number" class="pb-pdfkey-pts-input" data-pdfkey-input="points" data-idx="' + idx + '" min="0" max="100" step="0.1" value="' + escapeHtmlClient(ptsVal) + '"' + (isFree ? ' disabled' : '') + ' aria-label="Points for Q' + qNum + '" />' +
+              '<span class="pb-pdfkey-pts-unit">p</span>' +
+            '</span>' +
+            '<button type="button" class="pb-pdfkey-remove-btn" data-pdfkey-action="remove-item" data-idx="' + idx + '" title="Remove Q' + qNum + '" aria-label="Remove Q' + qNum + '">' +
+              trashSvg +
+            '</button>' +
+          '</div>';
+
+        var stepperHtml = '';
+        if (meta.hasOpts) {
+          var curOptLen = Math.max(meta.minOpts, Math.min(meta.maxOpts, (Array.isArray(c.options) ? c.options.length : meta.defOpts) || meta.defOpts));
+          var stepUnit = qt === 'COMPLEX_MULTIPLE_CHOICE' ? 'sub' : 'ch';
+          stepperHtml =
+            '<span class="pb-pdfkey-stepper" title="' + escapeHtmlClient(meta.optUnit) + ' count">' +
+              '<button type="button" class="pb-pdfkey-step-btn" data-pdfkey-action="step-opts" data-delta="-1" data-idx="' + idx + '"' + (curOptLen <= meta.minOpts ? ' disabled' : '') + ' aria-label="Decrease ' + escapeHtmlClient(meta.optUnit) + '">\u2212</button>' +
+              '<span class="pb-pdfkey-step-val">' + curOptLen + ' ' + stepUnit + '</span>' +
+              '<button type="button" class="pb-pdfkey-step-btn" data-pdfkey-action="step-opts" data-delta="1" data-idx="' + idx + '"' + (curOptLen >= meta.maxOpts ? ' disabled' : '') + ' aria-label="Increase ' + escapeHtmlClient(meta.optUnit) + '">+</button>' +
+            '</span>';
+        }
+
+        var controlsRowHtml =
+          '<div class="pb-pdfkey-item-controls">' +
+            (stepperHtml || '<span style="font-size:0.69rem;color:#64748b;font-weight:600;">' + escapeHtmlClient(meta.label) + '</span>') +
+            '<button type="button" class="pb-pdfkey-type-btn' + (isFree ? ' is-free' : '') + '" data-pdfkey-action="toggle-free" data-idx="' + idx + '" title="Toggle Free Question (give full points / 0 pts)">' +
+              (isFree ? 'Free (0p)' : 'Free') +
+            '</button>' +
           '</div>';
 
         var bodyHtml = '';
-        if (isComplex) {
+        if (qt === 'COMPLEX_MULTIPLE_CHOICE') {
           var stmts = Array.isArray(c.options) ? c.options : [];
+          var subTotal = Math.max(3, Math.min(5, stmts.length || 3));
           var sRows = [];
-          for (var si = 0; si < Math.max(3, stmts.length); si++) {
-            var isYes = stmts[si] ? Boolean(stmts[si].isCorrect) : true;
+          for (var si = 0; si < subTotal; si++) {
+            var isYes = stmts[si] ? Boolean(stmts[si].isCorrect) : (si % 2 === 0);
             sRows.push(
               '<div class="pb-pdfkey-subrow">' +
                 '<span class="pb-pdfkey-sublbl">' + qNum + '.' + (si + 1) + '</span>' +
-                '<button type="button" class="pb-pdfkey-bubble is-yn' + (isYes ? ' is-selected' : '') + '" data-pdfkey-action="pick-complex" data-idx="' + idx + '" data-sub="' + si + '" data-val="1" title="Bubble 1 = Yes (ใช่)">1 (Yes)</button>' +
-                '<button type="button" class="pb-pdfkey-bubble is-yn' + (!isYes ? ' is-selected' : '') + '" data-pdfkey-action="pick-complex" data-idx="' + idx + '" data-sub="' + si + '" data-val="2" title="Bubble 2 = No (ไม่ใช่)">2 (No)</button>' +
+                '<button type="button" class="pb-pdfkey-bubble is-yn' + (isYes ? ' is-selected' : '') + '" data-pdfkey-action="pick-complex" data-idx="' + idx + '" data-sub="' + si + '" data-val="1" title="Bubble 1 = Yes">1 (Yes)</button>' +
+                '<button type="button" class="pb-pdfkey-bubble is-yn' + (!isYes ? ' is-selected' : '') + '" data-pdfkey-action="pick-complex" data-idx="' + idx + '" data-sub="' + si + '" data-val="2" title="Bubble 2 = No">2 (No)</button>' +
               '</div>'
             );
           }
           bodyHtml = '<div class="pb-pdfkey-complex-subs">' + sRows.join('') + '</div>';
+        } else if (qt === 'TRUE_FALSE') {
+          var tfOpts = Array.isArray(c.options) ? c.options : [];
+          var isTrueSel = tfOpts[0] ? Boolean(tfOpts[0].isCorrect) : true;
+          bodyHtml =
+            '<div class="pb-pdfkey-bubbles">' +
+              '<button type="button" class="pb-pdfkey-bubble is-yn' + (isTrueSel ? ' is-selected' : '') + '" data-pdfkey-action="pick-mcq" data-idx="' + idx + '" data-opt="0" title="Correct answer: True">True</button>' +
+              '<button type="button" class="pb-pdfkey-bubble is-yn' + (!isTrueSel ? ' is-selected' : '') + '" data-pdfkey-action="pick-mcq" data-idx="' + idx + '" data-opt="1" title="Correct answer: False">False</button>' +
+            '</div>';
+        } else if (qt === 'NUMERIC_RESPONSE') {
+          bodyHtml =
+            '<div class="pb-pdfkey-text-row">' +
+              '<input type="text" inputmode="decimal" class="pb-pdfkey-text-input" data-pdfkey-input="numeric-target" data-idx="' + idx + '" value="' + escapeHtmlClient(String(c.numericTarget !== undefined ? c.numericTarget : '0')) + '" placeholder="Answer (e.g. 42.5)" aria-label="Q' + qNum + ' numeric answer" />' +
+              '<input type="text" inputmode="decimal" class="pb-pdfkey-text-input" style="width:62px;flex-shrink:0;" data-pdfkey-input="numeric-tol" data-idx="' + idx + '" value="' + escapeHtmlClient(String(c.numericTolerance !== undefined ? c.numericTolerance : '0')) + '" placeholder="\u00b10" title="Absolute tolerance (\u00b1)" aria-label="Q' + qNum + ' tolerance" />' +
+            '</div>';
+        } else if (qt === 'SHORT_ANSWER') {
+          bodyHtml =
+            '<div class="pb-pdfkey-text-row">' +
+              '<input type="text" class="pb-pdfkey-text-input" data-pdfkey-input="short-answer" data-idx="' + idx + '" value="' + escapeHtmlClient(String(c.acceptedAnswers || '')) + '" placeholder="Accepted answer(s), separate with |" aria-label="Q' + qNum + ' short answer key" />' +
+            '</div>';
         } else {
           var opts = Array.isArray(c.options) ? c.options : [];
           var bCount = Math.max(2, Math.min(5, opts.length || 5));
+          var isMulti = qt === 'MULTIPLE_SELECT';
           var bBtns = [];
           for (var bi = 0; bi < bCount; bi++) {
             var sel = Boolean(opts[bi] && opts[bi].isCorrect);
             bBtns.push(
-              '<button type="button" class="pb-pdfkey-bubble' + (sel ? ' is-selected' : '') + '" data-pdfkey-action="pick-mcq" data-idx="' + idx + '" data-opt="' + bi + '" title="Correct choice ' + (bi + 1) + '">' +
+              '<button type="button" class="pb-pdfkey-bubble' + (sel ? ' is-selected' : '') + '" data-pdfkey-action="' + (isMulti ? 'toggle-multi' : 'pick-mcq') + '" data-idx="' + idx + '" data-opt="' + bi + '" title="' + (isMulti ? 'Toggle choice ' : 'Correct choice ') + (bi + 1) + '">' +
                 (bi + 1) +
               '</button>'
             );
@@ -34379,42 +34715,48 @@ var qrcode = (function() {
           bodyHtml = '<div class="pb-pdfkey-bubbles">' + bBtns.join('') + '</div>';
         }
 
-        html.push('<div class="pb-pdfkey-item' + (isComplex ? ' is-complex' : '') + '">' + topHtml + bodyHtml + '</div>');
+        html.push('<div class="pb-pdfkey-item' + cardToneClass + '">' + topHtml + controlsRowHtml + bodyHtml + '</div>');
       }
 
+      html.push(
+        '<button type="button" class="pb-pdfkey-add-card" data-pdfkey-action="add-item" title="Append a new item to the answer-key grid">' +
+          plusSvg +
+          '<span>+ Add Item (Q' + (cards.length + 1) + ')</span>' +
+        '</button>'
+      );
+
       host.innerHTML = html.join('');
-      var sumBadge = document.getElementById('forms-pdfkey-summary-badge');
-      if (sumBadge) {
-        sumBadge.textContent = cards.length + (cards.length === 1 ? ' Item' : ' Items') + ' • ' + totalPts.toFixed(2).replace(/\.00$/, '') + ' pts';
-      }
-      if (typeof updateFormsBuilderSummaryBadge === 'function') {
-        updateFormsBuilderSummaryBadge();
-      }
+      updateFormsPdfQuickKeySummaryOnly();
     }
 
     function applyBulkPastedAnswerKey(rawStr) {
       var str = pbConvertThaiToArabicNumerals(String(rawStr || '')).trim();
       if (!str) {
-        PBNotify.toast('info', 'Paste Answer Key', 'Enter answers separated by spaces or commas (e.g. "1 3 5 2 4" or "A C E B D").');
+        PBNotify.toast('info', 'Paste Answer Key', 'Enter answers separated by spaces or commas (e.g. "1 3 5", "1+3", "121/YNY", "T/F", "42.5").');
         return;
       }
       var tokens = str
-        .replace(/[,;|]+/g, ' ')
+        .replace(/[,;]+/g, ' ')
         .trim()
         .split(/\s+/)
         .filter(Boolean);
       if (tokens.length === 0) return;
 
-      // Strip optional "1:C" or "1.3" or "Q1=2" prefixes
+      // Strip optional "1:C" or "Q1=2" prefixes
       var parsedTokens = tokens.map(function (tok) {
-        var m = tok.match(/^(?:q?\d+\s*[:=.)\-]\s*)(.+)$/i);
+        var m = tok.match(/^(?:q?\d+\s*[:=)\-]\s*)(.+)$/i);
         return m ? m[1].trim() : tok.trim();
       });
 
       if (!Array.isArray(formsBuilderQuestionCards) || formsBuilderQuestionCards.length < parsedTokens.length) {
-        var cntInp = document.getElementById('input-forms-pdfkey-count');
-        if (cntInp) cntInp.value = String(parsedTokens.length);
-        generateFormsPdfAnswerKeyCards({ count: parsedTokens.length });
+        var needed = parsedTokens.length - (Array.isArray(formsBuilderQuestionCards) ? formsBuilderQuestionCards.length : 0);
+        if (!Array.isArray(formsBuilderQuestionCards)) formsBuilderQuestionCards = [];
+        for (var addIdx = 0; addIdx < needed; addIdx++) {
+          var nextN = formsBuilderQuestionCards.length + 1;
+          formsBuilderQuestionCards.push(buildFormsPdfCardByType(nextN, 'SINGLE_CHOICE', 5, '1', null));
+        }
+        formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
+        renderPdfStructureBlocksEditor();
       }
 
       var applied = 0;
@@ -34433,15 +34775,57 @@ var qrcode = (function() {
         var tok = parsedTokens[i];
         if (!card) continue;
         if (card.questionType === 'COMPLEX_MULTIPLE_CHOICE') {
-          var cleanChars = tok.replace(/[^12YNTFใช่ไม่]/gi, '');
-          if (cleanChars.length >= 3 && Array.isArray(card.options)) {
-            for (var si = 0; si < 3 && si < card.options.length; si++) {
+          var cleanChars = tok.replace(/[^12YNTF]/gi, '');
+          if (cleanChars.length >= 1 && Array.isArray(card.options)) {
+            for (var si = 0; si < cleanChars.length && si < card.options.length; si++) {
               var cCh = cleanChars.charAt(si).toUpperCase();
               card.options[si].isCorrect = (cCh === '1' || cCh === 'Y' || cCh === 'T');
             }
             markFormsCardDirty(card);
             applied++;
           }
+        } else if (card.questionType === 'MULTIPLE_SELECT' && Array.isArray(card.options)) {
+          var mChars = tok.replace(/[^1-5A-Eก-จ]/gi, '');
+          var hitMap = {};
+          var hitCnt = 0;
+          for (var mi = 0; mi < mChars.length; mi++) {
+            var mIdx = mapCharToZeroIdx(mChars.charAt(mi));
+            if (mIdx >= 0 && mIdx < card.options.length) {
+              hitMap[mIdx] = true;
+              hitCnt++;
+            }
+          }
+          if (hitCnt > 0) {
+            for (var oiM = 0; oiM < card.options.length; oiM++) {
+              card.options[oiM].isCorrect = Boolean(hitMap[oiM]);
+            }
+            markFormsCardDirty(card);
+            applied++;
+          }
+        } else if (card.questionType === 'TRUE_FALSE' && Array.isArray(card.options) && card.options.length >= 2) {
+          var tfU = tok.toUpperCase();
+          if (tfU === 'T' || tfU === 'TRUE' || tfU === '1' || tfU === 'Y' || tfU === 'YES') {
+            card.options[0].isCorrect = true;
+            card.options[1].isCorrect = false;
+            markFormsCardDirty(card);
+            applied++;
+          } else if (tfU === 'F' || tfU === 'FALSE' || tfU === '2' || tfU === '0' || tfU === 'N' || tfU === 'NO') {
+            card.options[0].isCorrect = false;
+            card.options[1].isCorrect = true;
+            markFormsCardDirty(card);
+            applied++;
+          }
+        } else if (card.questionType === 'NUMERIC_RESPONSE') {
+          if (/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(tok)) {
+            card.numericTarget = tok;
+            markFormsCardDirty(card);
+            applied++;
+          }
+        } else if (card.questionType === 'SHORT_ANSWER') {
+          card.acceptedAnswers = tok;
+          card.shortAnswerMode = 'AUTO';
+          markFormsCardDirty(card);
+          applied++;
         } else if (Array.isArray(card.options) && card.options.length > 0) {
           var targetIdx = mapCharToZeroIdx(tok);
           if (targetIdx >= 0 && targetIdx < card.options.length) {
@@ -34831,8 +35215,11 @@ var qrcode = (function() {
 
       formsBuilderQuestionCards =
         loadedCards.length > 0 ? loadedCards : [createBlankFormsQuestionCardState()];
+      formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
       var cntInpEdit = document.getElementById('input-forms-pdfkey-count');
       if (cntInpEdit) cntInpEdit.value = String(formsBuilderQuestionCards.length);
+      var presetSelEdit = document.getElementById('select-forms-pdfkey-preset');
+      if (presetSelEdit) presetSelEdit.value = 'custom';
       renderFormsBuilderQuestionCards();
       syncFormsContentSourceModeUi();
 
@@ -35157,7 +35544,7 @@ var qrcode = (function() {
               ? 'MANUAL'
               : card.questionType === 'SHORT_ANSWER'
               ? card.acceptedAnswers && card.acceptedAnswers.trim()
-                ? 'NORMALIZED_AUTO'
+                ? 'AUTO'
                 : 'MANUAL'
               : 'AUTO',
           maxLengthChars: 1500,
@@ -36615,17 +37002,11 @@ var qrcode = (function() {
       if (pdfPresetSel && !pdfPresetSel.dataset.boundPdfPreset) {
         pdfPresetSel.dataset.boundPdfPreset = '1';
         pdfPresetSel.addEventListener('change', function () {
-          var cInp = document.getElementById('input-forms-pdfkey-count');
-          var chSel = document.getElementById('select-forms-pdfkey-choices');
-          var pInp = document.getElementById('input-forms-pdfkey-points');
-          if (pdfPresetSel.value === 'alevel_bio_40') {
-            if (cInp) cInp.value = '40';
-            if (chSel) chSel.value = '5';
-            if (pInp) pInp.value = '2.4';
-          } else {
-            if (pInp && pInp.value === '2.4') pInp.value = '1';
+          if (pdfPresetSel.value !== 'custom') {
+            formsPdfStructureBlocks = getPdfPresetBlocks(pdfPresetSel.value);
+            renderPdfStructureBlocksEditor();
+            applyPdfStructureBlocksToGrid(formsPdfStructureBlocks);
           }
-          generateFormsPdfAnswerKeyCards();
         });
       }
 
@@ -36633,8 +37014,88 @@ var qrcode = (function() {
       if (genPdfGridBtn && !genPdfGridBtn.dataset.boundGenGrid) {
         genPdfGridBtn.dataset.boundGenGrid = '1';
         genPdfGridBtn.addEventListener('click', function () {
-          generateFormsPdfAnswerKeyCards();
-          PBNotify.toast('success', 'Answer-Key Grid Updated', 'Ready to bubble answers for ' + formsBuilderQuestionCards.length + ' items.');
+          var pVal = (pdfPresetSel && pdfPresetSel.value) || 'cma_mcq';
+          if (pVal !== 'custom') {
+            formsPdfStructureBlocks = getPdfPresetBlocks(pVal);
+          }
+          applyPdfStructureBlocksToGrid(formsPdfStructureBlocks);
+          PBNotify.toast('success', 'Template Loaded', 'Answer-key grid updated for ' + formsBuilderQuestionCards.length + ' items.');
+        });
+      }
+
+      var addBlockBtn = document.getElementById('btn-forms-pdfkey-add-block');
+      if (addBlockBtn && !addBlockBtn.dataset.boundAddBlock) {
+        addBlockBtn.dataset.boundAddBlock = '1';
+        addBlockBtn.addEventListener('click', function () {
+          if (!Array.isArray(formsPdfStructureBlocks)) formsPdfStructureBlocks = [];
+          formsPdfStructureBlocks.push({ questionType: 'SINGLE_CHOICE', count: 5, optionCount: 5, points: '1' });
+          if (pdfPresetSel) pdfPresetSel.value = 'custom';
+          renderPdfStructureBlocksEditor();
+        });
+      }
+
+      var applyBlocksBtn = document.getElementById('btn-forms-apply-pdfkey-blocks');
+      if (applyBlocksBtn && !applyBlocksBtn.dataset.boundApplyBlocks) {
+        applyBlocksBtn.dataset.boundApplyBlocks = '1';
+        applyBlocksBtn.addEventListener('click', function () {
+          applyPdfStructureBlocksToGrid(formsPdfStructureBlocks);
+          PBNotify.toast('success', 'Structure Applied', 'Grid rebuilt for ' + formsBuilderQuestionCards.length + ' items (matching answers preserved).');
+        });
+      }
+
+      var blocksListHost = document.getElementById('forms-pdfkey-blocks-list');
+      if (blocksListHost && !blocksListHost.dataset.boundBlocksHost) {
+        blocksListHost.dataset.boundBlocksHost = '1';
+        blocksListHost.addEventListener('change', function (ev) {
+          var fldEl = ev.target && ev.target.closest ? ev.target.closest('[data-pdfblock-field]') : null;
+          if (!fldEl) return;
+          var bIdx = Number(fldEl.getAttribute('data-bidx'));
+          var field = fldEl.getAttribute('data-pdfblock-field');
+          if (!Array.isArray(formsPdfStructureBlocks) || isNaN(bIdx) || !formsPdfStructureBlocks[bIdx]) return;
+          var blk = formsPdfStructureBlocks[bIdx];
+          if (field === 'questionType') {
+            var nextQt = fldEl.value;
+            var meta = PB_PDFKEY_TYPE_META[nextQt] || PB_PDFKEY_TYPE_META.SINGLE_CHOICE;
+            blk.questionType = nextQt;
+            blk.optionCount = meta.defOpts;
+            blk.points = meta.defPts;
+            if (pdfPresetSel) pdfPresetSel.value = 'custom';
+            renderPdfStructureBlocksEditor();
+          } else if (field === 'optionCount') {
+            blk.optionCount = Number(fldEl.value) || 5;
+            if (pdfPresetSel) pdfPresetSel.value = 'custom';
+          } else if (field === 'count') {
+            blk.count = Math.max(1, Math.min(200, Number(fldEl.value) || 1));
+            if (pdfPresetSel) pdfPresetSel.value = 'custom';
+            renderPdfStructureBlocksEditor();
+          } else if (field === 'points') {
+            blk.points = String(Math.max(0, Math.min(100, Number(fldEl.value) || 0)));
+            if (pdfPresetSel) pdfPresetSel.value = 'custom';
+            updatePdfStructureBlocksSummary();
+          }
+        });
+        blocksListHost.addEventListener('input', function (ev) {
+          var fldEl = ev.target && ev.target.closest ? ev.target.closest('[data-pdfblock-field]') : null;
+          if (!fldEl) return;
+          var bIdx = Number(fldEl.getAttribute('data-bidx'));
+          var field = fldEl.getAttribute('data-pdfblock-field');
+          if (!Array.isArray(formsPdfStructureBlocks) || isNaN(bIdx) || !formsPdfStructureBlocks[bIdx]) return;
+          if (field === 'count') {
+            formsPdfStructureBlocks[bIdx].count = Math.max(1, Math.min(200, Number(fldEl.value) || 1));
+            updatePdfStructureBlocksSummary();
+          } else if (field === 'points') {
+            formsPdfStructureBlocks[bIdx].points = String(fldEl.value);
+            updatePdfStructureBlocksSummary();
+          }
+        });
+        blocksListHost.addEventListener('click', function (ev) {
+          var delBtn = ev.target && ev.target.closest ? ev.target.closest('[data-pdfblock-remove]') : null;
+          if (!delBtn || delBtn.disabled) return;
+          var bIdx = Number(delBtn.getAttribute('data-pdfblock-remove'));
+          if (!Array.isArray(formsPdfStructureBlocks) || formsPdfStructureBlocks.length <= 1 || isNaN(bIdx)) return;
+          formsPdfStructureBlocks.splice(bIdx, 1);
+          if (pdfPresetSel) pdfPresetSel.value = 'custom';
+          renderPdfStructureBlocksEditor();
         });
       }
 
@@ -36663,16 +37124,63 @@ var qrcode = (function() {
           var actBtn = ev.target && ev.target.closest ? ev.target.closest('[data-pdfkey-action]') : null;
           if (!actBtn) return;
           var action = actBtn.getAttribute('data-pdfkey-action');
+
+          if (action === 'add-item') {
+            if (!Array.isArray(formsBuilderQuestionCards)) formsBuilderQuestionCards = [];
+            var lastCard = formsBuilderQuestionCards.length > 0 ? formsBuilderQuestionCards[formsBuilderQuestionCards.length - 1] : null;
+            var nextQt = (lastCard && PB_PDFKEY_TYPE_META[lastCard.questionType]) ? lastCard.questionType : 'SINGLE_CHOICE';
+            var nextMeta = PB_PDFKEY_TYPE_META[nextQt];
+            var nextOptCnt = nextMeta.hasOpts && lastCard && Array.isArray(lastCard.options) ? lastCard.options.length : nextMeta.defOpts;
+            var nextPts = lastCard && !lastCard.isFreeQuestion && lastCard.points ? String(lastCard.points) : nextMeta.defPts;
+            formsBuilderQuestionCards.push(buildFormsPdfCardByType(formsBuilderQuestionCards.length + 1, nextQt, nextOptCnt, nextPts, null));
+            formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
+            markFormsBuilderDirty();
+            renderPdfStructureBlocksEditor();
+            renderFormsBuilderQuestionCards({ restoreScroll: true, skipScrollIntoView: true });
+            renderFormsPdfQuickKeyGrid();
+            return;
+          }
+
           var idx = Number(actBtn.getAttribute('data-idx'));
           if (!Array.isArray(formsBuilderQuestionCards) || isNaN(idx) || !formsBuilderQuestionCards[idx]) return;
           var card = formsBuilderQuestionCards[idx];
 
+          if (action === 'remove-item') {
+            if (formsBuilderQuestionCards.length <= 1) {
+              PBNotify.toast('info', 'Minimum 1 Item', 'An exam must keep at least 1 question item.');
+              return;
+            }
+            formsBuilderQuestionCards.splice(idx, 1);
+            formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
+            markFormsBuilderDirty();
+            renderPdfStructureBlocksEditor();
+            renderFormsBuilderQuestionCards({ restoreScroll: true, skipScrollIntoView: true });
+            renderFormsPdfQuickKeyGrid();
+            return;
+          }
           if (action === 'pick-mcq') {
             var optIdx = Number(actBtn.getAttribute('data-opt')) || 0;
             if (Array.isArray(card.options)) {
               for (var oi = 0; oi < card.options.length; oi++) {
                 card.options[oi].isCorrect = (oi === optIdx);
               }
+            }
+            markFormsCardDirty(card);
+            renderFormsPdfQuickKeyGrid();
+            return;
+          }
+          if (action === 'toggle-multi') {
+            var mOptIdx = Number(actBtn.getAttribute('data-opt')) || 0;
+            if (Array.isArray(card.options) && card.options[mOptIdx]) {
+              var curSelCount = 0;
+              for (var mc = 0; mc < card.options.length; mc++) {
+                if (card.options[mc].isCorrect) curSelCount++;
+              }
+              if (card.options[mOptIdx].isCorrect && curSelCount <= 1) {
+                PBNotify.toast('info', 'Multiple-Select Key', 'At least 1 correct choice must remain selected.');
+                return;
+              }
+              card.options[mOptIdx].isCorrect = !card.options[mOptIdx].isCorrect;
             }
             markFormsCardDirty(card);
             renderFormsPdfQuickKeyGrid();
@@ -36688,24 +37196,26 @@ var qrcode = (function() {
             renderFormsPdfQuickKeyGrid();
             return;
           }
-          if (action === 'toggle-type') {
-            var qNum = idx + 1;
-            if (card.questionType === 'COMPLEX_MULTIPLE_CHOICE') {
-              var nCh = Number((document.getElementById('select-forms-pdfkey-choices') || {}).value) || 5;
-              var mPts = ((document.getElementById('input-forms-pdfkey-points') || {}).value) || '1';
-              formsBuilderQuestionCards[idx] = buildFormsPdfMcqCard(qNum, nCh, mPts, 0, card, 'PART_1');
-            } else {
-              formsBuilderQuestionCards[idx] = buildFormsPdfComplexCard(qNum, '3.2', [true, false, true], card, 'PART_5');
-            }
+          if (action === 'step-opts') {
+            var delta = Number(actBtn.getAttribute('data-delta')) || 0;
+            var sMeta = PB_PDFKEY_TYPE_META[card.questionType];
+            if (!sMeta || !sMeta.hasOpts) return;
+            var curLen = Array.isArray(card.options) ? card.options.length : sMeta.defOpts;
+            var targetLen = Math.max(sMeta.minOpts, Math.min(sMeta.maxOpts, curLen + delta));
+            if (targetLen === curLen) return;
+            formsBuilderQuestionCards[idx] = buildFormsPdfCardByType(idx + 1, card.questionType, targetLen, card.isFreeQuestion ? '0' : card.points, card);
+            formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
             markFormsBuilderDirty();
+            renderPdfStructureBlocksEditor();
             renderFormsBuilderQuestionCards({ restoreScroll: true, skipScrollIntoView: true });
             renderFormsPdfQuickKeyGrid();
             return;
           }
           if (action === 'toggle-free') {
+            var fMeta = PB_PDFKEY_TYPE_META[card.questionType] || PB_PDFKEY_TYPE_META.SINGLE_CHOICE;
             if (card.isFreeQuestion) {
               card.isFreeQuestion = false;
-              card.points = card._lastNonZeroPoints || (card.questionType === 'COMPLEX_MULTIPLE_CHOICE' ? '3.2' : (((document.getElementById('input-forms-pdfkey-points') || {}).value) || '1'));
+              card.points = card._lastNonZeroPoints || fMeta.defPts;
             } else {
               if (Number(card.points) > 0) card._lastNonZeroPoints = String(card.points);
               card.isFreeQuestion = true;
@@ -36714,6 +37224,56 @@ var qrcode = (function() {
             }
             markFormsCardDirty(card);
             renderFormsPdfQuickKeyGrid();
+          }
+        });
+
+        pdfGridHost.addEventListener('change', function (ev) {
+          var selEl = ev.target && ev.target.closest ? ev.target.closest('[data-pdfkey-change]') : null;
+          if (!selEl) return;
+          var chKind = selEl.getAttribute('data-pdfkey-change');
+          var idx = Number(selEl.getAttribute('data-idx'));
+          if (!Array.isArray(formsBuilderQuestionCards) || isNaN(idx) || !formsBuilderQuestionCards[idx]) return;
+          var card = formsBuilderQuestionCards[idx];
+          if (chKind === 'type') {
+            var nextQt = selEl.value;
+            var tMeta = PB_PDFKEY_TYPE_META[nextQt] || PB_PDFKEY_TYPE_META.SINGLE_CHOICE;
+            var keepPts = card.isFreeQuestion ? '0' : (card.points || tMeta.defPts);
+            formsBuilderQuestionCards[idx] = buildFormsPdfCardByType(idx + 1, nextQt, tMeta.defOpts, keepPts, card);
+            formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
+            if (pdfPresetSel) pdfPresetSel.value = 'custom';
+            markFormsBuilderDirty();
+            renderPdfStructureBlocksEditor();
+            renderFormsBuilderQuestionCards({ restoreScroll: true, skipScrollIntoView: true });
+            renderFormsPdfQuickKeyGrid();
+          }
+        });
+
+        pdfGridHost.addEventListener('input', function (ev) {
+          var inpEl = ev.target && ev.target.closest ? ev.target.closest('[data-pdfkey-input]') : null;
+          if (!inpEl) return;
+          var inKind = inpEl.getAttribute('data-pdfkey-input');
+          var idx = Number(inpEl.getAttribute('data-idx'));
+          if (!Array.isArray(formsBuilderQuestionCards) || isNaN(idx) || !formsBuilderQuestionCards[idx]) return;
+          var card = formsBuilderQuestionCards[idx];
+          if (inKind === 'points') {
+            var rawP = String(inpEl.value || '').trim();
+            card.points = rawP === '' ? '0' : rawP;
+            if (Number(card.points) > 0) {
+              card._lastNonZeroPoints = card.points;
+              card.isFreeQuestion = false;
+            }
+            markFormsCardDirty(card);
+            updateFormsPdfQuickKeySummaryOnly();
+          } else if (inKind === 'numeric-target') {
+            card.numericTarget = pbConvertThaiToArabicNumerals(String(inpEl.value || '')).trim();
+            markFormsCardDirty(card);
+          } else if (inKind === 'numeric-tol') {
+            card.numericTolerance = pbConvertThaiToArabicNumerals(String(inpEl.value || '')).trim() || '0';
+            markFormsCardDirty(card);
+          } else if (inKind === 'short-answer') {
+            card.acceptedAnswers = String(inpEl.value || '');
+            card.shortAnswerMode = card.acceptedAnswers.trim() ? 'AUTO' : 'MANUAL';
+            markFormsCardDirty(card);
           }
         });
       }

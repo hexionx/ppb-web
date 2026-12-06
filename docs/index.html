@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="c7f8a8ce" />
+    <meta name="pb-build-version" content="18719bc5" />
     <base target="_self" />
     <title>Pattanabhumi Biology — Learning Portal</title>
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
@@ -19,10 +19,10 @@
       href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=054cadfd" />
+    <link rel="stylesheet" href="css/styles.css?v=c4986e38" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.css?v=fa37e0d6" />
     <link rel="stylesheet" href="css/pb_notifications.css?v=9f0500c4" />
-    <link rel="stylesheet" href="css/pb_cma_cbt.css?v=3564bb2f" />
+    <link rel="stylesheet" href="css/pb_cma_cbt.css?v=2bacf5be" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -8402,28 +8402,53 @@
 
       <!-- Clean Per-Exam Summary KPI Strip (Active, Non-Excluded Student Attempts Only) -->
       <div class="pb-lb-kpi-strip" id="admin-exam-leaderboard-kpi-strip" aria-label="Examination class summary metrics">
-        <div class="pb-lb-kpi-card">
-          <div class="pb-lb-kpi-label">Participants</div>
+        <div class="pb-lb-kpi-card is-accent-participants">
+          <div class="pb-lb-kpi-head">
+            <div class="pb-lb-kpi-label">Participants</div>
+            <span class="pb-lb-kpi-icon is-slate" aria-hidden="true">
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+          </div>
           <div class="pb-lb-kpi-value" id="lb-kpi-participants">0</div>
           <div class="pb-lb-kpi-sub" id="lb-kpi-participants-sub">Active ranked students</div>
         </div>
         <div class="pb-lb-kpi-card is-accent-max">
-          <div class="pb-lb-kpi-label">Max Score</div>
+          <div class="pb-lb-kpi-head">
+            <div class="pb-lb-kpi-label">Max Score</div>
+            <span class="pb-lb-kpi-icon is-emerald" aria-hidden="true">
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15v2"/><path d="M12 11v6"/><path d="M17 7v10"/></svg>
+            </span>
+          </div>
           <div class="pb-lb-kpi-value" id="lb-kpi-max-score">-</div>
           <div class="pb-lb-kpi-sub" id="lb-kpi-max-pct">-</div>
         </div>
         <div class="pb-lb-kpi-card is-accent-min">
-          <div class="pb-lb-kpi-label">Min Score</div>
+          <div class="pb-lb-kpi-head">
+            <div class="pb-lb-kpi-label">Min Score</div>
+            <span class="pb-lb-kpi-icon is-amber" aria-hidden="true">
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 9 5 5 3-3 5 5"/><path d="M16 16h4v-4"/></svg>
+            </span>
+          </div>
           <div class="pb-lb-kpi-value" id="lb-kpi-min-score">-</div>
           <div class="pb-lb-kpi-sub" id="lb-kpi-min-pct">-</div>
         </div>
         <div class="pb-lb-kpi-card is-accent-avg">
-          <div class="pb-lb-kpi-label">Average Score</div>
+          <div class="pb-lb-kpi-head">
+            <div class="pb-lb-kpi-label">Average Score</div>
+            <span class="pb-lb-kpi-icon is-teal" aria-hidden="true">
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+            </span>
+          </div>
           <div class="pb-lb-kpi-value" id="lb-kpi-avg-score">-</div>
           <div class="pb-lb-kpi-sub" id="lb-kpi-avg-pct">-</div>
         </div>
-        <div class="pb-lb-kpi-card">
-          <div class="pb-lb-kpi-label">Avg Time Spent</div>
+        <div class="pb-lb-kpi-card is-accent-time">
+          <div class="pb-lb-kpi-head">
+            <div class="pb-lb-kpi-label">Avg Time Spent</div>
+            <span class="pb-lb-kpi-icon is-sky" aria-hidden="true">
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/></svg>
+            </span>
+          </div>
           <div class="pb-lb-kpi-value" id="lb-kpi-avg-time">-</div>
           <div class="pb-lb-kpi-sub" id="lb-kpi-pass-rate">Pass rate: -</div>
         </div>
@@ -9011,33 +9036,51 @@
           No Exam Booklet PDF attached yet — click "Upload / Replace Exam Booklet PDF" above (or use Slot "1. Exam Paper (PDF)").
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; align-items: end; padding: 11px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #cbd5e1; margin-bottom: 10px;">
-          <div class="form-group" style="margin: 0; grid-column: span 2;">
-            <label for="select-forms-pdfkey-preset" class="form-label" style="font-size: 0.76rem;">Answer Sheet Structure Preset</label>
+        <!-- Starting Template Presets -->
+        <div class="pb-pdfkey-preset-bar">
+          <div class="form-group" style="margin: 0; flex: 1 1 280px;">
+            <label for="select-forms-pdfkey-preset" class="form-label" style="font-size: 0.75rem;">Quick Starting Template</label>
             <select id="select-forms-pdfkey-preset" class="form-input">
-              <option value="cma_mcq" selected>Standard MCQ Booklet (All Single-Choice 1–5)</option>
-              <option value="alevel_bio_40">A-Level Format (Q1–35 5-Choice × 2.4 pts + Q36–40 Complex 1=Yes / 2=No × 3.2 pts)</option>
+              <option value="cma_mcq" selected>Standard MCQ Booklet (40 Single-Choice 1–5 × 1 pt)</option>
+              <option value="alevel_bio_40">A-Level Bio 40 (35 × 5-Choice × 2.4 pts + 5 Complex Yes/No × 3.2 pts)</option>
+              <option value="mixed_practice">Mixed Practice (10 MCQ + 5 Multi-Select + 5 Numeric)</option>
+              <option value="custom">Custom Multi-Type Structure (Edit Groups Below)</option>
             </select>
           </div>
-          <div class="form-group" style="margin: 0;">
-            <label for="input-forms-pdfkey-count" class="form-label" style="font-size: 0.76rem;">Total Questions</label>
-            <input type="number" id="input-forms-pdfkey-count" class="form-input" min="1" max="300" value="40" />
-          </div>
-          <div class="form-group" style="margin: 0;">
-            <label for="select-forms-pdfkey-choices" class="form-label" style="font-size: 0.76rem;">MCQ Choices</label>
-            <select id="select-forms-pdfkey-choices" class="form-input">
-              <option value="5" selected>5 Choices (1–5)</option>
-              <option value="4">4 Choices (1–4)</option>
-            </select>
-          </div>
-          <div class="form-group" style="margin: 0;">
-            <label for="input-forms-pdfkey-points" class="form-label" style="font-size: 0.76rem;">Points / MCQ</label>
-            <input type="number" id="input-forms-pdfkey-points" class="form-input" min="0" max="100" step="0.1" value="1" />
-          </div>
-          <div class="form-group" style="margin: 0;">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-forms-generate-pdfkey-grid" style="width: 100%; min-height: 38px;">
-              Generate / Resize Grid
+          <div style="display: flex; align-items: flex-end; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-generate-pdfkey-grid" style="min-height: 38px;">
+              Load Template
             </button>
+          </div>
+          <!-- Legacy hidden inputs kept synchronized for backward compatibility -->
+          <input type="hidden" id="input-forms-pdfkey-count" value="40" />
+          <input type="hidden" id="select-forms-pdfkey-choices" value="5" />
+          <input type="hidden" id="input-forms-pdfkey-points" value="1" />
+        </div>
+
+        <!-- Custom Multi-Type Structure Builder -->
+        <div class="pb-pdfkey-blocks-editor" id="forms-pdfkey-blocks-editor" aria-label="Custom Multi-Type Question Structure Builder">
+          <div class="pb-pdfkey-blocks-head">
+            <div>
+              <div class="pb-pdfkey-blocks-title">Custom Structure Builder</div>
+              <div class="pb-pdfkey-blocks-sub">Combine any ordered question-type groups, item counts, choices/sub-statements, and points. Existing answers are preserved where item # &amp; type match.</div>
+            </div>
+            <span class="badge badge-ok" id="forms-pdfkey-blocks-summary">40 Questions • 40 pts</span>
+          </div>
+
+          <div class="pb-pdfkey-blocks-list" id="forms-pdfkey-blocks-list"></div>
+
+          <div class="pb-pdfkey-blocks-footer">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-pdfkey-add-block">
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <span>Add Question Type Group</span>
+            </button>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-forms-apply-pdfkey-blocks">
+                <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Apply Structure to Grid</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -9046,7 +9089,7 @@
             type="text"
             id="input-forms-pdfkey-bulk-paste"
             class="form-input"
-            placeholder="Quick paste answer key (optional): e.g. 1 3 5 2 4 ... or A C E B D ... (for Complex Q36–40 use e.g. 121 or YNY)"
+            placeholder="Quick paste answer key: e.g. 1 3 5 (MCQ), 1+3 (Multi), 121/YNY (Complex), T/F (True/False), 42.5 (Numeric)"
             style="flex: 1 1 320px; font-size: 0.82rem;"
           />
           <button type="button" class="btn btn-outline btn-sm" id="btn-forms-apply-pdfkey-paste">
@@ -13644,11 +13687,11 @@
     <script src="js/config.js?v=c6ccc00f"></script>
     <script src="js/drive-storage.js?v=29fc3596"></script>
     <script src="js/supabase-backend.js?v=20123838"></script>
-    <script src="js/supabase-exams.js?v=7116b375"></script>
+    <script src="js/supabase-exams.js?v=d1d27f81"></script>
     <script src="js/tuition-invoice.js?v=1e38732a"></script>
     <script src="js/exam-pdf-export.js?v=5692dce7"></script>
-    <script src="js/cma-exam-module.js?v=59562da0"></script>
+    <script src="js/cma-exam-module.js?v=58eb4f52"></script>
     <script src="js/api.js?v=9cd97d85"></script>
-    <script src="js/app.js?v=693bbc69"></script>
+    <script src="js/app.js?v=c66ddb67"></script>
   </body>
 </html>
