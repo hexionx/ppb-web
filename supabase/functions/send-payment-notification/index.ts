@@ -117,7 +117,15 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ ok: false, error: { code: "ERR_VALIDATION_FAILED", message: "sessionToken and paymentId required." } }, 400);
     }
 
-    const allowedRoles = eventType === "PAYMENT_APPROVED" ? ["ADMIN"] : ["STUDENT", "ADMIN"];
+    const isServiceRoleCall = req.headers.get("authorization") === `Bearer ${serviceRoleKey}`;
+    const allowedRoles =
+      eventType === "PAYMENT_APPROVED" && !isServiceRoleCall
+        ? ["ADMIN"]
+        : ["STUDENT", "ADMIN"];
+    if (eventType === "SLIP_OVERPAID" && !isServiceRoleCall && allowedRoles.includes("STUDENT")) {
+      // Only internal server calls or admins may trigger overpayment admin emails
+      allowedRoles.splice(0, allowedRoles.length, "ADMIN");
+    }
     const authResp = await fetch(`${supabaseUrl}/rest/v1/rpc/pb_validate_session`, {
       method: "POST",
       headers: {
@@ -203,7 +211,36 @@ Deno.serve(async (req: Request) => {
     let htmlBody = "";
     let textBody = "";
 
-    if (eventType === "SLIP_SUBMITTED") {
+    if (eventType === "SLIP_OVERPAID" || eventType === "OVERPAID_ALERT") {
+      const expThb = Number(body.expectedAmountThb || ((Number(pay.total_amount_satang) || 0) / 100));
+      const paidThb = Number(body.paidAmountThb || pay.paid_amount_thb || expThb);
+      const overThb = Number(body.overpaidThb || pay.overpaid_amount_thb || Math.max(0, paidThb - expThb));
+      const overTransRef = String(body.transRef || "").trim();
+      const fmtThb = (n: number) =>
+        n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " THB";
+      toEmail = (setMap.ADMIN_NOTIFICATION_EMAIL || gasFromEmail).trim();
+      subject = `[Pattanabhumi Biology — Overpayment Refund Alert] ${studentLabel} (+${fmtThb(overThb)})`;
+      textBody = `Overpayment Alert (RDCW Verified)\nStudent: ${studentLabel}\nInvoice: ${invSummary}\nExpected Amount: ${fmtThb(expThb)}\nTotal Paid: ${fmtThb(paidThb)}\nOverpaid Difference: +${fmtThb(overThb)}\nVerified TransRef: ${overTransRef || "-"}\nPayment Ref: ${paymentId}\n\nPlease review and arrange a refund or balance adjustment for the student.`;
+      htmlBody = buildBillingEmailHtml({
+        badgeLabel: `Overpayment Alert (+${fmtThb(overThb)})`,
+        badgeBg: "#FEF3C7",
+        badgeFg: "#92400E",
+        title: "Student Payment Overpaid — Refund / Adjustment Needed",
+        greetingName: "Administrator",
+        rows: [
+          { label: "Student", value: studentLabel },
+          { label: "Invoice", value: invSummary },
+          { label: "Expected Amount", value: fmtThb(expThb) },
+          { label: "Verified Paid Total", value: fmtThb(paidThb) },
+          { label: "Overpaid Difference", value: `+${fmtThb(overThb)}` },
+          { label: "Verified TransRef", value: overTransRef || "-" },
+          { label: "Payment Ref", value: paymentId },
+        ],
+        ctaUrl: "https://hexionx.github.io/ppb-web/",
+        ctaLabel: "Open Admin Billing Queue",
+        noteText: "Cumulative verified slip(s) exceeded the invoice total. The invoice has been marked PAID automatically; please arrange a refund or credit adjustment for the overpaid difference.",
+      });
+    } else if (eventType === "SLIP_SUBMITTED") {
       toEmail = (setMap.ADMIN_NOTIFICATION_EMAIL || gasFromEmail).trim();
       subject = `[พ.ภ.ช. แจ้งเตือนสลิปค่าเรียน] ${studentLabel} — ${totalThb}`;
       textBody = `แจ้งเตือนการส่งสลิปค่าเรียน\nนักเรียน: ${studentLabel}\nใบแจ้งเก็บค่าเรียน: ${invSummary}\nยอดโอน: ${totalThb}\nPayment ID: ${paymentId}${slipUrl ? `\nลิงก์สลิป Drive: ${slipUrl}` : ""}`;

@@ -9441,6 +9441,27 @@
           setInputValue('input-admin-bank-name', priv.bankName || '');
           setInputValue('input-admin-bank-account-number', priv.bankAccountNumber || '');
           setInputValue('input-admin-logo-override', priv.logoFileIdOverride || '');
+          var chkSetVer = document.getElementById('chk-settings-rdcw-auto-verify');
+          var chkSetApp = document.getElementById('chk-settings-rdcw-auto-approve');
+          var rdcwVerOn = priv.rdcwAutoVerifyEnabled !== false;
+          var rdcwAppOn = rdcwVerOn && priv.rdcwAutoApproveMatched !== false;
+          if (chkSetVer) {
+            chkSetVer.checked = rdcwVerOn;
+            if (!chkSetVer.dataset.boundSettingsRdcw) {
+              chkSetVer.dataset.boundSettingsRdcw = '1';
+              chkSetVer.addEventListener('change', function () {
+                var aEl = document.getElementById('chk-settings-rdcw-auto-approve');
+                if (aEl) {
+                  if (!chkSetVer.checked) aEl.checked = false;
+                  aEl.disabled = !chkSetVer.checked;
+                }
+              });
+            }
+          }
+          if (chkSetApp) {
+            chkSetApp.checked = rdcwAppOn;
+            chkSetApp.disabled = !rdcwVerOn;
+          }
 
           setText(
             'admin-settings-public-versions-badge',
@@ -10263,6 +10284,8 @@
       var verInp = document.getElementById('input-admin-privacy-version');
       var docInp = document.getElementById('input-admin-privacy-document');
       var logoOverrideInp = document.getElementById('input-admin-logo-override');
+      var chkSetRdcwVer = document.getElementById('chk-settings-rdcw-auto-verify');
+      var chkSetRdcwApp = document.getElementById('chk-settings-rdcw-auto-approve');
       var submitBtn = document.getElementById('btn-save-admin-settings');
 
       var expectedVersionsToSend = {};
@@ -10291,6 +10314,12 @@
       };
       if (logoOverrideInp) {
         payload.logoFileIdOverride = logoOverrideInp.value.trim();
+      }
+      if (chkSetRdcwVer) {
+        payload.rdcwAutoVerifyEnabled = Boolean(chkSetRdcwVer.checked);
+      }
+      if (chkSetRdcwApp) {
+        payload.rdcwAutoApproveMatched = Boolean(chkSetRdcwVer ? chkSetRdcwVer.checked && chkSetRdcwApp.checked : chkSetRdcwApp.checked);
       }
 
       if (submitBtn) {
@@ -21607,6 +21636,9 @@ var qrcode = (function() {
       if (typeof PBFloatingToc === 'object' && PBFloatingToc && currentActiveViewName === 'payments') {
         PBFloatingToc.syncForActiveView('payments');
       }
+      if ((target === 'transfer' || target === 'upload') && typeof window._pbLoadJsQrLazy === 'function') {
+        window._pbLoadJsQrLazy();
+      }
     }
 
     function recalculateSelectedInstallmentsTotalStep11() {
@@ -21894,10 +21926,22 @@ var qrcode = (function() {
         resumeBanner.classList.remove('hidden');
       }
 
-      /* Populate Step 2 (Transfer) Header & Amount */
+      /* Populate Step 2 (Transfer) Header & Amount (with Partial Payment Remaining-Balance Support) */
       var method = paymentDto.method || 'PROMPTPAY_QR';
+      var expectedThbVal = Number(paymentDto.expectedAmountThb || ((Number(paymentDto.totalAmountSatang) || 0) / 100));
+      var paidThbVal = Math.round((Number(paymentDto.paidAmountThb || 0)) * 100) / 100;
+      var remThbVal = Math.round(Math.max(0, expectedThbVal - paidThbVal) * 100) / 100;
+      var isPartialMode = paidThbVal > 0 && remThbVal > 0.01;
+      var activeTransferSatang = isPartialMode ? Math.round(remThbVal * 100) : Number(paymentDto.totalAmountSatang || 0);
+      var activeTransferFormatted = isPartialMode
+        ? formatIntegerSatangToThbDisplayClient(activeTransferSatang)
+        : (paymentDto.totalAmountThbFormatted || formatIntegerSatangToThbDisplayClient(paymentDto.totalAmountSatang));
+      var fmtBahtShort = function (n) {
+        return '\u0E3F' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      };
+
       setText('payment-transfer-method-badge', method);
-      setText('payment-transfer-status-badge', paymentDto.status || 'PENDING_TRANSFER');
+      setText('payment-transfer-status-badge', typeof formatFriendlyEnumStatus === 'function' ? formatFriendlyEnumStatus(paymentDto.status || 'PENDING_TRANSFER') : (paymentDto.status || 'PENDING_TRANSFER'));
       setText('payment-transfer-session-id', paymentDto.paymentId || '');
       setText(
         'payment-transfer-server-now-bkk',
@@ -21908,10 +21952,10 @@ var qrcode = (function() {
         paymentDto.expiresAtBangkok || paymentDto.expiresAt || '-'
       );
       setText(
-        'payment-transfer-amount-thb',
-        paymentDto.totalAmountThbFormatted ||
-          formatIntegerSatangToThbDisplayClient(paymentDto.totalAmountSatang)
+        'payment-transfer-amount-heading',
+        isPartialMode ? 'Remaining Balance to Transfer' : 'Exact Amount to Transfer'
       );
+      setText('payment-transfer-amount-thb', activeTransferFormatted);
       setText(
         'payment-transfer-amount-satang',
         'Exact transfer amount required'
@@ -21933,6 +21977,52 @@ var qrcode = (function() {
           ? 'Included Installments (' + invLabels.length + '): ' + invLabels.join(' + ')
           : 'Invoice IDs: ' + (paymentDto.invoiceIds || []).join(', ')
       );
+
+      /* Populate Partial Payment Progress Cards (Step 2 & Step 3) */
+      var pBanner2 = document.getElementById('student-payment-partial-banner-step2');
+      var pBanner3 = document.getElementById('student-payment-partial-banner-step3');
+      var verifiedSlipsArr = Array.isArray(paymentDto.verifiedSlips) ? paymentDto.verifiedSlips : [];
+      var buildSlipChipsInto = function (hostId) {
+        var host = document.getElementById(hostId);
+        if (!host) return;
+        clearChildren(host);
+        for (var si = 0; si < verifiedSlipsArr.length; si++) {
+          var sl = verifiedSlipsArr[si] || {};
+          var chip = document.createElement('span');
+          chip.className = 'pb-verified-slip-chip';
+          var amtSpan = document.createElement('span');
+          amtSpan.textContent = fmtBahtShort(sl.amountThb || 0);
+          var refCode = document.createElement('code');
+          refCode.textContent = sl.transRef || ('Slip #' + String(si + 1));
+          chip.appendChild(amtSpan);
+          chip.appendChild(refCode);
+          if (sl.transTime) {
+            var tmSpan = document.createElement('span');
+            tmSpan.style.color = '#475569';
+            tmSpan.style.fontWeight = '600';
+            tmSpan.textContent = String(sl.transTime);
+            chip.appendChild(tmSpan);
+          }
+          host.appendChild(chip);
+        }
+      };
+      if (isPartialMode) {
+        var pctDone = expectedThbVal > 0 ? Math.min(100, Math.round((paidThbVal / expectedThbVal) * 100)) : 0;
+        var figTxt = 'Paid: ' + fmtBahtShort(paidThbVal) + ' / ' + fmtBahtShort(expectedThbVal) + ' \u2022 Remaining Balance: ' + fmtBahtShort(remThbVal);
+        setText('student-partial-figures-step2', figTxt);
+        setText('student-partial-figures-step3', figTxt);
+        var pBar2 = document.getElementById('student-partial-progress-step2');
+        var pBar3 = document.getElementById('student-partial-progress-step3');
+        if (pBar2) pBar2.style.width = String(pctDone) + '%';
+        if (pBar3) pBar3.style.width = String(pctDone) + '%';
+        buildSlipChipsInto('student-partial-slips-step2');
+        buildSlipChipsInto('student-payment-verified-slips-list');
+        if (pBanner2) pBanner2.classList.remove('hidden');
+        if (pBanner3) pBanner3.classList.remove('hidden');
+      } else {
+        if (pBanner2) pBanner2.classList.add('hidden');
+        if (pBanner3) pBanner3.classList.add('hidden');
+      }
 
       var pill = document.getElementById('payment-transfer-countdown-pill');
       if (pill) {
@@ -21961,12 +22051,26 @@ var qrcode = (function() {
               status: paymentDto.status
             }];
         window.PBTuitionInvoice.renderThaiInvoiceInto(step2DocHost, step2Invs, snap, {
-          forcePaid: paymentDto.status === 'PAID' || paymentDto.status === 'APPROVED'
+          forcePaid: paymentDto.status === 'PAID' || paymentDto.status === 'APPROVED',
+          qrAmountThbOverride: isPartialMode ? remThbVal : 0
         });
       }
       var ppView = document.getElementById('payment-method-view-promptpay');
       var bankView = document.getElementById('payment-method-view-bank');
       var qrContainer = document.getElementById('payment-promptpay-qr-container');
+
+      /* Always regenerate dynamic PromptPay QR for activeTransferSatang (remaining balance when partially paid) */
+      var builtDynamicQr = PBPromptPayQrEngine.buildPayload(
+        snap.promptPayTarget || '081-234-5678',
+        activeTransferSatang
+      );
+      if (isPartialMode) {
+        var step3QrBox = document.getElementById('student-payment-partial-qr-box');
+        if (step3QrBox && builtDynamicQr && builtDynamicQr.payload) {
+          PBPromptPayQrEngine.renderSvgDomInto(step3QrBox, builtDynamicQr.payload);
+        }
+        setText('student-payment-partial-qr-amount', fmtBahtShort(remThbVal));
+      }
 
       if (method === 'PROMPTPAY_QR') {
         if (ppView) ppView.classList.remove('hidden');
@@ -21974,16 +22078,11 @@ var qrcode = (function() {
         if (qrContainer) qrContainer.classList.remove('hidden');
 
         /* Verify or build EMVCo payload from server-authorized paymentDto */
-        var serverPayload = paymentDto.promptPayQrPayload || '';
-        var built = PBPromptPayQrEngine.buildPayload(
-          snap.promptPayTarget || '081-234-5678',
-          paymentDto.totalAmountSatang
-        );
+        var serverPayload = !isPartialMode ? (paymentDto.promptPayQrPayload || '') : '';
         var finalEmvPayload =
           serverPayload && PBPromptPayQrEngine.verifyPayloadChecksum(serverPayload)
             ? serverPayload
-            : built.payload;
-        var finalCrc = finalEmvPayload.slice(-4);
+            : builtDynamicQr.payload;
 
         setText(
           'payment-promptpay-school-display',
@@ -21993,14 +22092,10 @@ var qrcode = (function() {
           'payment-promptpay-target-display',
           snap.promptPayTarget || '081-234-5678'
         );
-        setText(
-          'payment-promptpay-amount-display',
-          paymentDto.totalAmountThbFormatted ||
-            formatIntegerSatangToThbDisplayClient(paymentDto.totalAmountSatang)
-        );
+        setText('payment-promptpay-amount-display', activeTransferFormatted);
         setText(
           'payment-promptpay-crc-badge',
-          'Verified PromptPay QR'
+          isPartialMode ? 'Updated Remaining Balance QR' : 'Verified PromptPay QR'
         );
         setText('payment-promptpay-emvco-string', finalEmvPayload);
 
@@ -22025,11 +22120,7 @@ var qrcode = (function() {
           'payment-bank-account-number-display',
           snap.bankAccountNumber || '123-4-56789-0'
         );
-        setText(
-          'payment-bank-amount-display',
-          paymentDto.totalAmountThbFormatted ||
-            formatIntegerSatangToThbDisplayClient(paymentDto.totalAmountSatang)
-        );
+        setText('payment-bank-amount-display', activeTransferFormatted);
 
         setInputValue(
           'input-bank-manual-copy-account',
@@ -22037,8 +22128,9 @@ var qrcode = (function() {
         );
         setInputValue(
           'input-bank-manual-copy-amount',
-          paymentDto.totalAmountThb ||
-            formatIntegerSatangToNumericThbClient(paymentDto.totalAmountSatang)
+          isPartialMode
+            ? remThbVal.toFixed(2)
+            : (paymentDto.totalAmountThb || formatIntegerSatangToNumericThbClient(paymentDto.totalAmountSatang))
         );
       }
 
@@ -22047,8 +22139,9 @@ var qrcode = (function() {
       setText('payment-upload-method', method);
       setText(
         'payment-upload-amount',
-        paymentDto.totalAmountThbFormatted ||
-          formatIntegerSatangToThbDisplayClient(paymentDto.totalAmountSatang)
+        isPartialMode
+          ? ('Remaining ' + fmtBahtShort(remThbVal) + ' (Total ' + fmtBahtShort(expectedThbVal) + ')')
+          : (paymentDto.totalAmountThbFormatted || formatIntegerSatangToThbDisplayClient(paymentDto.totalAmountSatang))
       );
 
       var receiptFileId = String(paymentDto.receiptFileId || '').trim();
@@ -22311,6 +22404,39 @@ var qrcode = (function() {
               (ps.reviewNote ? ' | Admin Note: ' + ps.reviewNote : '');
             pCard.appendChild(pTitle);
             pCard.appendChild(pSub);
+            if (Array.isArray(ps.verifiedSlips) && ps.verifiedSlips.length > 0) {
+              var pSlipRow = document.createElement('div');
+              pSlipRow.className = 'pb-verified-slip-list';
+              pSlipRow.style.marginTop = '8px';
+              for (var vsi = 0; vsi < ps.verifiedSlips.length; vsi++) {
+                var vsl = ps.verifiedSlips[vsi] || {};
+                var vChip = document.createElement('span');
+                vChip.className = 'pb-verified-slip-chip';
+                vChip.textContent = '\u0E3F' + (Number(vsl.amountThb) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' \u2022 ' + (vsl.transRef || ('Slip #' + String(vsi + 1)));
+                pSlipRow.appendChild(vChip);
+              }
+              pCard.appendChild(pSlipRow);
+            }
+            if (Number(ps.overpaidAmountThb || 0) > 0.01) {
+              var ovBox = document.createElement('div');
+              ovBox.className = 'pb-overpaid-notice';
+              ovBox.style.marginTop = '10px';
+              ovBox.style.marginBottom = '4px';
+              var ovFmt = function (n) {
+                return '\u0E3F' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              };
+              var ovPaid = Number(ps.paidAmountThb || ((Number(ps.totalAmountSatang) || 0) / 100) + Number(ps.overpaidAmountThb || 0));
+              var ovDue = Number(ps.expectedAmountThb || ((Number(ps.totalAmountSatang) || 0) / 100));
+              ovBox.innerHTML =
+                '<div class="pb-overpaid-notice-text"><strong>Payment Approved \u2014 Overpaid by ' +
+                escapeHtmlClient(ovFmt(ps.overpaidAmountThb)) +
+                '</strong> (Paid ' +
+                escapeHtmlClient(ovFmt(ovPaid)) +
+                ' / Due ' +
+                escapeHtmlClient(ovFmt(ovDue)) +
+                '). The administrator has been notified to arrange a refund or balance adjustment.</div>';
+              pCard.appendChild(ovBox);
+            }
             if (Array.isArray(ps.invoices) && ps.invoices.length > 0) {
               (function (paidSession) {
                 var pActRow = document.createElement('div');
@@ -23248,9 +23374,9 @@ var qrcode = (function() {
           var tdSt = document.createElement('td');
           var b = document.createElement('span');
           b.className =
-            p.status === 'PAID'
+            p.status === 'PAID' || p.status === 'APPROVED'
               ? 'badge badge-ok'
-              : p.status === 'AWAITING_VERIFICATION' || p.status === 'APPROVING'
+              : p.status === 'AWAITING_VERIFICATION' || p.status === 'APPROVING' || p.status === 'PARTIAL_VERIFIED'
               ? 'badge badge-incomplete'
               : 'badge badge-danger';
           b.textContent = typeof formatFriendlyEnumStatus === 'function' ? formatFriendlyEnumStatus(p.status) : p.status;
@@ -23266,66 +23392,113 @@ var qrcode = (function() {
             tdSt.appendChild(revTsDom);
           }
 
-          /* RDCW Automatic Slip Verification Badge & Verified Details */
-          if (p.rdcwVerification && typeof p.rdcwVerification === 'object') {
-            var rv = p.rdcwVerification;
-            var rvStatus = String(rv.status || '').toUpperCase();
-            var rvReason = String(rv.reason || '').toUpperCase();
+          /* RDCW Automatic Slip Verification Badge, Multi-Slip Breakdown & Overpaid Alert */
+          var rv = (p.rdcwVerification && typeof p.rdcwVerification === 'object') ? p.rdcwVerification : null;
+          var pVerifiedSlips = Array.isArray(p.verifiedSlips) && p.verifiedSlips.length > 0
+            ? p.verifiedSlips
+            : (rv && Array.isArray(rv.verifiedSlips) ? rv.verifiedSlips : []);
+          var pPaidThb = Number(p.paidAmountThb || (rv && rv.paidAmountThb) || 0);
+          var pExpThb = Number(p.expectedAmountThb || ((Number(p.totalAmountSatang) || 0) / 100));
+          var pOverpaidThb = Number(p.overpaidAmountThb || (rv && rv.overpaidThb) || 0);
+          var fmtAdminBaht = function (n) {
+            return '\u0E3F' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          };
+
+          if (rv || p.status === 'PARTIAL_VERIFIED' || pVerifiedSlips.length > 0 || pOverpaidThb > 0.01) {
+            var rvMode = String((rv && (rv.mode || rv.status)) || p.rdcwLastStatus || (p.status === 'PARTIAL_VERIFIED' ? 'PARTIAL_VERIFIED' : '')).toUpperCase();
+            var rvStatus = String((rv && rv.status) || p.rdcwLastStatus || '').toUpperCase();
+            var rvReason = String((rv && rv.reason) || p.rdcwLastReason || '').toUpperCase();
+            var isPartialRv = p.status === 'PARTIAL_VERIFIED' || rvMode === 'PARTIAL_VERIFIED' || rvStatus === 'PARTIAL_VERIFIED';
+            var isVerifiedRv = !isPartialRv && (rvMode === 'AUTO_APPROVED' || rvStatus === 'RDCW_VERIFIED' || rvStatus === 'RDCW_AUTO_APPROVED' || rvStatus === 'RDCW_AUTO_APPROVED_OVERPAID' || p.status === 'APPROVED');
+            var isMismatchRv = rvStatus === 'MISMATCH_WARNING' || rvMode === 'MISMATCH_WARNING';
+            var rvTone = isPartialRv ? 'is-partial' : (isVerifiedRv ? 'is-verified' : (isMismatchRv ? 'is-mismatch' : 'is-fallback'));
+
             var rvBox = document.createElement('div');
-            var rvTone = rvStatus === 'RDCW_VERIFIED' ? 'is-verified' : (rvStatus === 'MISMATCH_WARNING' ? 'is-mismatch' : 'is-fallback');
             rvBox.className = 'pb-rdcw-box ' + rvTone;
 
             var rvBadge = document.createElement('div');
             rvBadge.className = 'pb-rdcw-badge ' + rvTone;
             var rvIconSvg =
-              rvStatus === 'RDCW_VERIFIED'
+              isVerifiedRv
                 ? '<svg class="pb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
-                : rvStatus === 'MISMATCH_WARNING'
+                : isPartialRv
+                ? '<svg class="pb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'
+                : isMismatchRv
                 ? '<svg class="pb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
                 : '<svg class="pb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+
             var rvLabel =
-              rvStatus === 'RDCW_VERIFIED'
-                ? (rv.autoApproved ? 'RDCW Verified (Auto-Paid)' : 'RDCW Verified')
-                : rvStatus === 'MISMATCH_WARNING'
-                ? 'Mismatch Warning'
+              isPartialRv
+                ? ('Partial Verified (' + fmtAdminBaht(pPaidThb) + ' / ' + fmtAdminBaht(pExpThb) + ')')
+                : isVerifiedRv
+                ? ((rv && rv.autoApproved) || p.status === 'APPROVED' ? 'RDCW Verified (Auto-Approved)' : 'RDCW Verified')
+                : isMismatchRv
+                ? (rvReason.indexOf('DUPLICATE') !== -1 ? 'Duplicate Slip Warning' : 'Mismatch / Duplicate Warning')
                 : (rvReason === 'QUOTA_EXCEEDED' || rvReason === 'SUBSCRIPTION_EXPIRED'
-                  ? 'Manual Review \u2014 Quota/Expired Fallback'
+                  ? 'Manual Review (RDCW Quota/Expired Fallback)'
                   : rvReason === 'DISABLED_BY_ADMIN'
                   ? 'Manual Review (Auto-Verify Off)'
+                  : rvReason === 'NO_QR_FOUND'
+                  ? 'Manual Review (No QR Detected)'
                   : 'Manual Review Fallback');
             rvBadge.innerHTML = rvIconSvg + '<span>' + escapeHtmlClient(rvLabel) + '</span>';
             rvBox.appendChild(rvBadge);
 
-            if (rv.transRef) {
-              var refMeta = document.createElement('div');
-              refMeta.className = 'pb-rdcw-meta';
-              refMeta.textContent = 'Ref: ' + rv.transRef;
-              rvBox.appendChild(refMeta);
+            if (pOverpaidThb > 0.01) {
+              var overPill = document.createElement('div');
+              overPill.className = 'pb-rdcw-overpaid-pill';
+              overPill.textContent = 'Overpaid (+' + fmtAdminBaht(pOverpaidThb) + ')';
+              overPill.title = 'Verified paid ' + fmtAdminBaht(pPaidThb) + ' vs due ' + fmtAdminBaht(pExpThb) + ' — refund or credit adjustment needed';
+              rvBox.appendChild(overPill);
             }
-            if (rv.senderName) {
-              var sndMeta = document.createElement('div');
-              sndMeta.className = 'pb-rdcw-meta';
-              sndMeta.textContent = 'Sender: ' + rv.senderName;
-              rvBox.appendChild(sndMeta);
+
+            if (pVerifiedSlips.length > 0) {
+              for (var vsIdx = 0; vsIdx < pVerifiedSlips.length; vsIdx++) {
+                var vsItem = pVerifiedSlips[vsIdx] || {};
+                var vsMeta = document.createElement('div');
+                vsMeta.className = 'pb-rdcw-meta';
+                vsMeta.textContent =
+                  'Slip #' +
+                  String(vsIdx + 1) +
+                  ': ' +
+                  fmtAdminBaht(vsItem.amountThb || 0) +
+                  (vsItem.transRef ? ' | Ref: ' + vsItem.transRef : '') +
+                  (vsItem.senderName ? ' | ' + vsItem.senderName : '');
+                rvBox.appendChild(vsMeta);
+              }
+            } else if (rv) {
+              if (rv.transRef) {
+                var refMeta = document.createElement('div');
+                refMeta.className = 'pb-rdcw-meta';
+                refMeta.textContent = 'Ref: ' + rv.transRef;
+                rvBox.appendChild(refMeta);
+              }
+              if (rv.senderName) {
+                var sndMeta = document.createElement('div');
+                sndMeta.className = 'pb-rdcw-meta';
+                sndMeta.textContent = 'Sender: ' + rv.senderName;
+                rvBox.appendChild(sndMeta);
+              }
+              if (rv.transDate || rv.transTime) {
+                var dtRaw = String(rv.transDate || '').trim();
+                var dtFmt = /^\d{8}$/.test(dtRaw)
+                  ? (dtRaw.slice(0, 4) + '-' + dtRaw.slice(4, 6) + '-' + dtRaw.slice(6, 8))
+                  : dtRaw;
+                var tmMeta = document.createElement('div');
+                tmMeta.className = 'pb-rdcw-meta';
+                tmMeta.textContent = 'Slip Time: ' + [dtFmt, rv.transTime || ''].filter(Boolean).join(' ');
+                rvBox.appendChild(tmMeta);
+              }
             }
-            if (rv.transDate || rv.transTime) {
-              var dtRaw = String(rv.transDate || '').trim();
-              var dtFmt = /^\d{8}$/.test(dtRaw)
-                ? (dtRaw.slice(0, 4) + '-' + dtRaw.slice(4, 6) + '-' + dtRaw.slice(6, 8))
-                : dtRaw;
-              var tmMeta = document.createElement('div');
-              tmMeta.className = 'pb-rdcw-meta';
-              tmMeta.textContent = 'Slip Time: ' + [dtFmt, rv.transTime || ''].filter(Boolean).join(' ');
-              rvBox.appendChild(tmMeta);
-            }
-            if (Array.isArray(rv.mismatchDetails) && rv.mismatchDetails.length > 0) {
+
+            if (rv && Array.isArray(rv.mismatchDetails) && rv.mismatchDetails.length > 0) {
               var mmMeta = document.createElement('div');
               mmMeta.className = 'pb-rdcw-meta';
               mmMeta.style.color = '#991B1B';
               mmMeta.style.fontWeight = '700';
               mmMeta.textContent = rv.mismatchDetails.join(' ');
               rvBox.appendChild(mmMeta);
-            } else if (rvStatus === 'MANUAL_REVIEW' && rv.rdcwMessage && (rvReason === 'QUOTA_EXCEEDED' || rvReason === 'SUBSCRIPTION_EXPIRED')) {
+            } else if (rv && rvStatus === 'MANUAL_REVIEW' && rv.rdcwMessage && (rvReason === 'QUOTA_EXCEEDED' || rvReason === 'SUBSCRIPTION_EXPIRED')) {
               var fbMeta = document.createElement('div');
               fbMeta.className = 'pb-rdcw-meta';
               fbMeta.textContent = rv.rdcwMessage;
@@ -27551,7 +27724,10 @@ var qrcode = (function() {
         UNANSWERED: 'Unanswered',
         CHECKED: 'Checked',
         AWAITING_VERIFICATION: 'Awaiting Verification',
+        PARTIAL_VERIFIED: 'Partial Verified',
+        PARTIAL_PAID: 'Partially Paid',
         APPROVING: 'Verifying',
+        APPROVED: 'Verified Paid',
         PAID: 'Paid',
         REJECTED: 'Rejected',
         EASY: 'Easy',
@@ -45877,25 +46053,168 @@ var qrcode = (function() {
         });
       }
 
-      function tryExtractQrPayloadFromFile(fileObj) {
-        if (!fileObj || typeof window === 'undefined' || typeof window.BarcodeDetector !== 'function' || typeof window.createImageBitmap !== 'function') {
+      var jsQrLazyPromise = null;
+      function loadJsQrLazy() {
+        if (typeof window === 'undefined') return Promise.resolve(null);
+        if (typeof window.jsQR === 'function') return Promise.resolve(window.jsQR);
+        if (jsQrLazyPromise) return jsQrLazyPromise;
+        jsQrLazyPromise = new Promise(function (resolve) {
+          var settled = false;
+          var done = function (fn) {
+            if (settled) return;
+            settled = true;
+            resolve(typeof fn === 'function' ? fn : null);
+          };
+          var timer = setTimeout(function () { done(window.jsQR); }, 8000);
+          var existing = document.querySelector('script[data-pb-jsqr="1"]');
+          if (existing) {
+            existing.addEventListener('load', function () { clearTimeout(timer); done(window.jsQR); });
+            existing.addEventListener('error', function () { clearTimeout(timer); done(null); });
+            return;
+          }
+          var s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+          s.async = true;
+          s.setAttribute('data-pb-jsqr', '1');
+          s.onload = function () { clearTimeout(timer); done(window.jsQR); };
+          s.onerror = function () { clearTimeout(timer); done(null); };
+          document.head.appendChild(s);
+        });
+        return jsQrLazyPromise;
+      }
+      if (typeof window !== 'undefined') {
+        window._pbLoadJsQrLazy = loadJsQrLazy;
+      }
+
+      function computeFileSha256Hex(fileObj) {
+        if (!fileObj || typeof fileObj.arrayBuffer !== 'function' || !window.crypto || !window.crypto.subtle) {
           return Promise.resolve('');
         }
-        if (!/^image\//i.test(String(fileObj.type || ''))) {
-          return Promise.resolve('');
-        }
-        return window.createImageBitmap(fileObj)
-          .then(function (bmp) {
-            var detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-            return detector.detect(bmp).then(function (codes) {
-              try { if (bmp && typeof bmp.close === 'function') bmp.close(); } catch (_e) {}
-              if (Array.isArray(codes) && codes.length > 0 && codes[0] && codes[0].rawValue) {
-                return String(codes[0].rawValue).trim();
-              }
-              return '';
-            });
+        return fileObj.arrayBuffer()
+          .then(function (buf) { return window.crypto.subtle.digest('SHA-256', buf); })
+          .then(function (hashBuf) {
+            var arr = new Uint8Array(hashBuf);
+            var hex = '';
+            for (var hi = 0; hi < arr.length; hi++) {
+              hex += arr[hi].toString(16).padStart(2, '0');
+            }
+            return hex;
           })
           .catch(function () { return ''; });
+      }
+
+      function decodeQrViaJsQrCanvas(fileObj) {
+        return loadJsQrLazy().then(function (jsQR) {
+          if (typeof jsQR !== 'function') return '';
+          return new Promise(function (resolve) {
+            var url = URL.createObjectURL(fileObj);
+            var img = new Image();
+            img.onload = function () {
+              try {
+                var maxDim = 1400;
+                var scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+                var w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+                var h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+                var canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                var ctx = canvas.getContext('2d', { willReadFrequently: true });
+                if (!ctx) { URL.revokeObjectURL(url); resolve(''); return; }
+                ctx.drawImage(img, 0, 0, w, h);
+
+                var tryRegion = function (rx, ry, rw, rh) {
+                  if (rw < 32 || rh < 32) return '';
+                  var data = ctx.getImageData(rx, ry, rw, rh);
+                  var res = jsQR(data.data, rw, rh, { inversionAttempts: 'attemptBoth' });
+                  return res && res.data ? String(res.data).trim() : '';
+                };
+
+                // 1. Full image scan
+                var qr = tryRegion(0, 0, w, h);
+                // 2. Bottom-half scan (common for Thai bank e-slips)
+                if (!qr) qr = tryRegion(0, Math.floor(h * 0.42), w, h - Math.floor(h * 0.42));
+                // 3. Bottom-right quadrant scan (compact QR badge on SCB/KBank/KTB slips)
+                if (!qr) qr = tryRegion(Math.floor(w * 0.42), Math.floor(h * 0.48), w - Math.floor(w * 0.42), h - Math.floor(h * 0.48));
+                URL.revokeObjectURL(url);
+                resolve(qr || '');
+              } catch (_err) {
+                try { URL.revokeObjectURL(url); } catch (_e) {}
+                resolve('');
+              }
+            };
+            img.onerror = function () {
+              try { URL.revokeObjectURL(url); } catch (_e) {}
+              resolve('');
+            };
+            img.src = url;
+          });
+        });
+      }
+
+      function scanSlipQrAndSha256(fileObj) {
+        var isRaster = Boolean(fileObj && /^image\/(png|jpeg|jpg|webp|gif|bmp)/i.test(String(fileObj.type || '')));
+        var shaPromise = computeFileSha256Hex(fileObj);
+        if (!isRaster) {
+          return shaPromise.then(function (sha) {
+            return { qrPayload: '', fileSha256: sha, isRasterImage: false };
+          });
+        }
+        var nativePromise = (typeof window.BarcodeDetector === 'function' && typeof window.createImageBitmap === 'function')
+          ? window.createImageBitmap(fileObj)
+              .then(function (bmp) {
+                var detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+                return detector.detect(bmp).then(function (codes) {
+                  try { if (bmp && typeof bmp.close === 'function') bmp.close(); } catch (_e) {}
+                  return (Array.isArray(codes) && codes[0] && codes[0].rawValue) ? String(codes[0].rawValue).trim() : '';
+                });
+              })
+              .catch(function () { return ''; })
+          : Promise.resolve('');
+
+        var qrPromise = nativePromise.then(function (nativeQr) {
+          if (nativeQr) return nativeQr;
+          return decodeQrViaJsQrCanvas(fileObj);
+        });
+        return Promise.all([qrPromise, shaPromise]).then(function (res) {
+          return { qrPayload: res[0] || '', fileSha256: res[1] || '', isRasterImage: true };
+        });
+      }
+
+      function setStudentRdcwNoticeStep3(variant, title, text) {
+        var box = document.getElementById('student-payment-rdcw-notice');
+        if (!box) return;
+        if (!variant || variant === 'hidden') {
+          box.classList.add('hidden');
+          return;
+        }
+        box.className = 'banner ' + (variant === 'danger' ? 'banner-danger' : (variant === 'success' ? 'banner-success' : 'banner-warning'));
+        setText('student-payment-rdcw-notice-title', title || 'Slip Verification Notice');
+        setText('student-payment-rdcw-notice-text', text || '');
+        box.classList.remove('hidden');
+      }
+
+      function setStudentOverpaidNoticeStep5(overpaidThb, paidThb, expectedThb) {
+        var box = document.getElementById('student-payment-overpaid-notice');
+        if (!box) return;
+        if (!(Number(overpaidThb) > 0.01)) {
+          box.classList.add('hidden');
+          return;
+        }
+        var fmtB = function (n) {
+          return '\u0E3F' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        };
+        setText('student-payment-overpaid-notice-title', 'Payment Approved \u2014 Overpaid by ' + fmtB(overpaidThb));
+        setText(
+          'student-payment-overpaid-notice-text',
+          'Payment Approved \u2014 Overpaid by ' +
+            fmtB(overpaidThb) +
+            ' (Paid ' +
+            fmtB(paidThb) +
+            ' / Due ' +
+            fmtB(expectedThb) +
+            '). The administrator has been notified to arrange a refund or balance adjustment.'
+        );
+        box.classList.remove('hidden');
       }
 
       function bindAdminRdcwSettingsControls() {
@@ -45918,6 +46237,10 @@ var qrcode = (function() {
           }, { suppressErrorBanner: true })
             .then(function (env) {
               var s = (env && env.data && env.data.rdcwSettings) || { autoVerifyEnabled: enVer, autoApproveMatched: enApp };
+              var setVer = document.getElementById('chk-settings-rdcw-auto-verify');
+              var setApp = document.getElementById('chk-settings-rdcw-auto-approve');
+              if (setVer) setVer.checked = Boolean(s.autoVerifyEnabled);
+              if (setApp) { setApp.checked = Boolean(s.autoApproveMatched); setApp.disabled = !s.autoVerifyEnabled; }
               if (stEl) {
                 stEl.className = s.autoVerifyEnabled ? 'badge badge-ok' : 'badge';
                 stEl.textContent = s.autoVerifyEnabled
@@ -45946,22 +46269,23 @@ var qrcode = (function() {
         var fileInp = document.getElementById('input-payment-receipt-file');
         var fileObj = fileInp && fileInp.files && fileInp.files[0];
         var capturedFileData = null;
-        var capturedQrPayload = '';
+        var capturedScan = { qrPayload: '', fileSha256: '', isRasterImage: false };
+        setStudentRdcwNoticeStep3('hidden');
         setText(
           'payment-receipt-upload-status',
-          'Stage 1/3: Reading receipt file locally (<= 200 MB)...'
+          'Stage 1/3: Scanning slip QR locally & reading file...'
         );
         return Promise.all([
           readBrowserFileAsBase64Step8(fileObj, 'input-payment-receipt-file'),
-          tryExtractQrPayloadFromFile(fileObj)
+          scanSlipQrAndSha256(fileObj)
         ])
           .then(function (pair) {
             var fileData = pair[0];
             capturedFileData = fileData;
-            capturedQrPayload = pair[1] || '';
+            capturedScan = pair[1] || capturedScan;
             setText(
               'payment-receipt-upload-status',
-              'Stage 2/3: Uploading receipt to secure storage and recording...'
+              'Stage 2/3: Saving transfer slip securely to Google Drive...'
             );
             var bkkNowUpload = new Date(Date.now() + 7 * 3600 * 1000);
             var uploadSubFolder = String(bkkNowUpload.getUTCFullYear() + 543) + '-' + String(bkkNowUpload.getUTCMonth() + 1).padStart(2, '0');
@@ -45981,11 +46305,9 @@ var qrcode = (function() {
             var uploaded = d.file || d.receiptFile || {};
             var fid = d.receiptFileId || uploaded.fileId || '';
             activePaymentSessionDto.receiptFileId = fid;
-            activePaymentSessionDto.status = 'RECEIPT_UPLOADED';
-            setText(
-              'payment-receipt-upload-status',
-              'Stage 3/3: Slip saved — running automatic slip check...'
-            );
+            if (activePaymentSessionDto.status !== 'PARTIAL_VERIFIED') {
+              activePaymentSessionDto.status = 'RECEIPT_UPLOADED';
+            }
             var badge = document.getElementById('payment-uploaded-receipt-id-badge');
             if (badge) {
               badge.className = 'badge badge-ok';
@@ -46003,33 +46325,131 @@ var qrcode = (function() {
               uploaded.originalFilename || 'Transfer Receipt (' + fid + ')'
             );
 
-            // Invoke server-side RDCW Slip Verify with automatic fallback to Manual Review
+            // Quota-saving client-side QR pre-check: if no QR found on raster image, skip RDCW call!
+            if (capturedScan.isRasterImage && !capturedScan.qrPayload) {
+              setText(
+                'payment-receipt-upload-status',
+                'Slip saved (' + (d.storageFilename || uploaded.originalFilename || fid) + '). No bank QR detected — ready for manual administrator review.'
+              );
+              setText(
+                'payment-confirm-submission-status',
+                'Slip attached. Click "Submit for Verification" to send to the administrator.'
+              );
+              setStudentRdcwNoticeStep3(
+                'warning',
+                'Manual Review Queue (No QR Detected)',
+                'We saved your transfer slip safely, but could not detect a Thai bank QR code on this image (e.g., cropped or blurred). Click "Submit for Verification" below for manual administrator review.'
+              );
+              return;
+            }
+
+            setText(
+              'payment-receipt-upload-status',
+              'Stage 3/3: Slip saved — verifying Thai bank QR automatically...'
+            );
+
+            // Send lightweight JSON qrPayload + fileSha256 (no heavy image bytes sent to RDCW!)
             return rpcCallEnvelope('payment.verifySlip', {
               paymentId: activePaymentSessionDto.paymentId,
-              qrPayload: capturedQrPayload,
-              imageBase64: capturedFileData ? capturedFileData.dataBase64 : '',
+              fileId: fid,
+              fileSha256: capturedScan.fileSha256 || '',
+              qrPayload: capturedScan.qrPayload || '',
               mimeType: capturedFileData ? capturedFileData.mimeType : 'image/jpeg',
               filename: capturedFileData ? capturedFileData.originalFilename : 'slip.jpg'
             }, { suppressErrorBanner: true })
               .then(function (vEnv) {
                 var vr = (vEnv && vEnv.data) || {};
-                var rvRec = (vr && vr.data) || vr || {};
+                var rvRec = (vr && vr.data && typeof vr.data === 'object') ? vr.data : vr;
+                var mode = String(vr.mode || rvRec.mode || '').toUpperCase();
                 var st = String(vr.status || rvRec.status || 'MANUAL_REVIEW').toUpperCase();
-                if (vr.autoApproved || rvRec.autoApproved) {
-                  setText('payment-receipt-upload-status', 'Slip verified and payment approved automatically (PAID).');
+                var fmtB = function (n) {
+                  return '\u0E3F' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                };
+
+                if (mode === 'AUTO_APPROVED' || vr.autoApproved || rvRec.autoApproved) {
+                  var overThb = Number(vr.overpaidThb || rvRec.overpaidThb || 0);
+                  var paidTot = Number(vr.paidAmountThb || rvRec.paidAmountThb || 0);
+                  var expTot = Number(vr.expectedAmountThb || rvRec.expectedAmountThb || 0);
+                  setText('payment-receipt-upload-status', 'Payment Verified & Approved automatically (PAID).');
                   if (badge) {
                     badge.className = 'badge badge-ok';
-                    badge.textContent = 'Verified & Paid Automatically';
+                    badge.textContent = 'Payment Verified & Approved';
+                  }
+                  setStudentOverpaidNoticeStep5(overThb, paidTot, expTot);
+                  if (window.PBNotify && typeof window.PBNotify.toast === 'function') {
+                    window.PBNotify.toast(
+                      'success',
+                      'Payment Verified & Approved',
+                      overThb > 0.01
+                        ? ('Invoice marked PAID. Overpaid by ' + fmtB(overThb) + ' — administrator notified.')
+                        : 'Your tuition invoice is now stamped PAID automatically.'
+                    );
                   }
                   stopPaymentCountdownTimerStep11();
                   activePaymentSessionDto = null;
                   switchStudentPaymentStepper('paid');
                   return loadStudentPaymentSummaryStep11({ autoSwitchStepper: false });
                 }
+
+                if (mode === 'PARTIAL_VERIFIED' || st === 'PARTIAL_VERIFIED') {
+                  var pPaid = Number(vr.paidAmountThb || rvRec.paidAmountThb || 0);
+                  var pExp = Number(vr.expectedAmountThb || rvRec.expectedAmountThb || 0);
+                  var pRem = Number(vr.remainingAmountThb || rvRec.remainingAmountThb || Math.max(0, pExp - pPaid));
+                  var vSlips = Array.isArray(vr.verifiedSlips) ? vr.verifiedSlips : (Array.isArray(rvRec.verifiedSlips) ? rvRec.verifiedSlips : []);
+                  activePaymentSessionDto.status = 'PARTIAL_VERIFIED';
+                  activePaymentSessionDto.paidAmountThb = pPaid;
+                  activePaymentSessionDto.expectedAmountThb = pExp;
+                  activePaymentSessionDto.remainingAmountThb = pRem;
+                  activePaymentSessionDto.remainingAmountSatang = Math.round(pRem * 100);
+                  activePaymentSessionDto.verifiedSlips = vSlips;
+                  renderActiveSessionTransferAndUploadStep11(activePaymentSessionDto);
+                  if (fileInp) fileInp.value = '';
+                  if (badge) {
+                    badge.className = 'badge badge-ok';
+                    badge.textContent = 'Partial Paid (' + fmtB(pPaid) + ' / ' + fmtB(pExp) + ')';
+                  }
+                  setText(
+                    'payment-receipt-upload-status',
+                    'Partial slip verified (' + fmtB(rvRec.amountThb || pPaid) + '). Remaining balance: ' + fmtB(pRem) + ' — scan the updated QR above and upload your next slip.'
+                  );
+                  setText(
+                    'payment-confirm-submission-status',
+                    'Remaining balance: ' + fmtB(pRem) + '. Upload your next slip above to auto-approve, or submit for manual review.'
+                  );
+                  if (window.PBNotify && typeof window.PBNotify.toast === 'function') {
+                    window.PBNotify.toast(
+                      'success',
+                      'Partial Payment Credited',
+                      'Paid ' + fmtB(pPaid) + ' of ' + fmtB(pExp) + '. PromptPay QR updated for remaining ' + fmtB(pRem) + '.'
+                    );
+                  }
+                  return;
+                }
+
+                if (mode === 'MISMATCH_WARNING' || st === 'MISMATCH_WARNING') {
+                  var mmText = Array.isArray(rvRec.mismatchDetails) && rvRec.mismatchDetails.length > 0
+                    ? rvRec.mismatchDetails.join(' ')
+                    : 'Slip recipient or duplicate reference check flagged this image. Please verify you uploaded the correct slip.';
+                  setStudentRdcwNoticeStep3(
+                    'danger',
+                    rvRec.duplicateDetected ? 'Duplicate Slip Detected' : 'Slip Verification Warning',
+                    mmText
+                  );
+                  setText(
+                    'payment-receipt-upload-status',
+                    'Slip saved with warning — please check the notice above or upload a different slip.'
+                  );
+                  setText(
+                    'payment-confirm-submission-status',
+                    'You may upload a corrected slip above, or click "Submit for Verification" for administrator review.'
+                  );
+                  return;
+                }
+
                 if (st === 'RDCW_VERIFIED') {
                   setText(
                     'payment-receipt-upload-status',
-                    'Slip saved & pre-verified automatically (' + (rvRec.transRef || fid) + '). Click "Confirm Payment Submission" below.'
+                    'Slip saved & pre-verified automatically (' + (rvRec.transRef || fid) + '). Click "Submit for Verification" below.'
                   );
                   if (badge) {
                     badge.className = 'badge badge-ok';
@@ -46037,27 +46457,27 @@ var qrcode = (function() {
                   }
                   setText(
                     'payment-confirm-submission-status',
-                    'Slip pre-verified. Click "Confirm Payment Submission" to finalize.'
+                    'Slip pre-verified. Click "Submit for Verification" to finalize.'
                   );
                 } else {
                   setText(
                     'payment-receipt-upload-status',
-                    'Slip saved (' + (d.storageFilename || uploaded.originalFilename || fid) + '). Click "Confirm Payment Submission" for administrator review.'
+                    'Slip saved (' + (d.storageFilename || uploaded.originalFilename || fid) + '). Click "Submit for Verification" for administrator review.'
                   );
                   setText(
                     'payment-confirm-submission-status',
-                    'Receipt attached. Click "Confirm Payment Submission" to submit for administrator review.'
+                    'Receipt attached. Click "Submit for Verification" to submit for administrator review.'
                   );
                 }
               })
               .catch(function () {
                 setText(
                   'payment-receipt-upload-status',
-                  'Slip saved (' + (d.storageFilename || uploaded.originalFilename || fid) + '). Click "Confirm Payment Submission" for administrator review.'
+                  'Slip saved (' + (d.storageFilename || uploaded.originalFilename || fid) + '). Click "Submit for Verification" for administrator review.'
                 );
                 setText(
                   'payment-confirm-submission-status',
-                  'Receipt attached. Click "Confirm Payment Submission" to submit for administrator review.'
+                  'Receipt attached. Click "Submit for Verification" to submit for administrator review.'
                 );
               });
           })

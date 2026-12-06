@@ -707,7 +707,9 @@
         bankAccountName: byKey.BANK_ACCOUNT_NAME || '',
         bankName: byKey.BANK_NAME || '',
         bankAccountNumber: byKey.BANK_ACCOUNT_NUMBER || '',
-        logoFileIdOverride: byKey.LOGO_FILE_ID || ''
+        logoFileIdOverride: byKey.LOGO_FILE_ID || '',
+        rdcwAutoVerifyEnabled: String(byKey.RDCW_AUTO_VERIFY_ENABLED || 'true').toLowerCase() !== 'false',
+        rdcwAutoApproveMatched: String(byKey.RDCW_AUTO_APPROVE_MATCHED || 'true').toLowerCase() !== 'false'
       },
       versions: versions,
       logoUploadFeature: {
@@ -757,6 +759,8 @@
     if (req.privacyNoticeVersion !== undefined) updates.CURRENT_PRIVACY_NOTICE_VERSION = cleanSingleLine(req.privacyNoticeVersion, 64);
     if (req.privacyNoticeDocumentText !== undefined) updates.PRIVACY_NOTICE_DOCUMENT_TEXT = String(req.privacyNoticeDocumentText || '');
     if (req.logoFileIdOverride !== undefined) updates.LOGO_FILE_ID = cleanSingleLine(req.logoFileIdOverride, 120);
+    if (req.rdcwAutoVerifyEnabled !== undefined) updates.RDCW_AUTO_VERIFY_ENABLED = req.rdcwAutoVerifyEnabled ? 'true' : 'false';
+    if (req.rdcwAutoApproveMatched !== undefined) updates.RDCW_AUTO_APPROVE_MATCHED = req.rdcwAutoApproveMatched ? 'true' : 'false';
 
     await upsertSettingKeys(ses.userId, updates);
     await writeAuditEvent(ses.userId, 'ADMIN', 'ADMIN_SETTINGS_UPDATED', 'Setting', 'SCHOOL_SETTINGS', { keys: Object.keys(updates) });
@@ -2062,12 +2066,21 @@
   function mapPaymentRowDto(p, invoicesById, recipientSnap, opt_coursesById, opt_itemsByInvoiceId) {
     var invIds = Array.isArray(p.invoice_ids_json) ? p.invoice_ids_json : parseJsonSafe(p.invoice_ids_json, []);
     var tot = Number(p.total_amount_satang || 0);
+    var expectedThb = Math.round((tot / 100) * 100) / 100;
+    var verifiedSlips = Array.isArray(p.verified_slips_json) ? p.verified_slips_json : parseJsonSafe(p.verified_slips_json, []);
+    if (!Array.isArray(verifiedSlips)) verifiedSlips = [];
+    var paidThb = Math.round((Number(p.paid_amount_thb || 0)) * 100) / 100;
+    var overpaidThb = Math.round((Number(p.overpaid_amount_thb || 0)) * 100) / 100;
+    var remThb = Math.round(Math.max(0, expectedThb - paidThb) * 100) / 100;
+    var remSatang = Math.round(remThb * 100);
+    var isResumableStatus = p.status === 'PENDING_TRANSFER' || p.status === 'RECEIPT_UPLOADED' || p.status === 'PARTIAL_VERIFIED';
     var expMs = p.expires_at_utc ? Date.parse(p.expires_at_utc) : NaN;
-    var remSec = !isNaN(expMs) && expMs > Date.now() && (p.status === 'PENDING_TRANSFER' || p.status === 'RECEIPT_UPLOADED')
+    var remSec = !isNaN(expMs) && expMs > Date.now() && isResumableStatus
       ? Math.max(0, Math.ceil((expMs - Date.now()) / 1000))
       : 0;
+    var qrSatang = paidThb > 0 && remSatang > 0 ? remSatang : tot;
     var pp = recipientSnap && recipientSnap.promptPayTarget
-      ? buildPromptPayPayload(recipientSnap.promptPayTarget, tot)
+      ? buildPromptPayPayload(recipientSnap.promptPayTarget, qrSatang)
       : null;
     var mappedInvs = invIds
       .map(function (id) {
@@ -2084,13 +2097,22 @@
       totalAmountSatang: tot,
       totalAmountThb: formatSatangToThb(tot),
       totalAmountThbFormatted: formatSatangDisplay(tot),
+      expectedAmountThb: expectedThb,
+      paidAmountThb: paidThb,
+      overpaidAmountThb: overpaidThb,
+      isOverpaid: overpaidThb > 0.01,
+      remainingAmountThb: remThb,
+      remainingAmountSatang: remSatang,
+      verifiedSlips: verifiedSlips,
+      rdcwLastStatus: p.rdcw_last_status || '',
+      rdcwLastReason: p.rdcw_last_reason || '',
       method: p.method,
       status: p.status,
       expiresAt: p.expires_at_utc || '',
       expiresAtUtc: p.expires_at_utc || '',
       expiresAtBangkok: p.expires_at_utc ? formatBangkokTimestamp(p.expires_at_utc) : '',
       remainingSeconds: remSec,
-      canResume: p.status === 'PENDING_TRANSFER' || p.status === 'RECEIPT_UPLOADED',
+      canResume: isResumableStatus,
       receiptFileId: p.receipt_file_id || '',
       hasReceipt: Boolean(p.receipt_file_id),
       recipientSnapshot: recipientSnap || {},
@@ -2154,9 +2176,9 @@
       return d;
     });
     var eligible = allInvoices.filter(function (d) { return d.isEligibleUnpaid; });
-    var awaitingInv = allInvoices.filter(function (d) { return d.status === 'AWAITING_VERIFICATION' || d.status === 'APPROVING'; });
+    var awaitingInv = allInvoices.filter(function (d) { return d.status === 'AWAITING_VERIFICATION' || d.status === 'APPROVING' || d.status === 'PARTIAL_PAID'; });
     var paidInv = allInvoices.filter(function (d) { return d.status === 'PAID'; });
-    var activeResRow = payRows.find(function (p) { return p.status === 'PENDING_TRANSFER' || p.status === 'RECEIPT_UPLOADED'; }) || null;
+    var activeResRow = payRows.find(function (p) { return p.status === 'PENDING_TRANSFER' || p.status === 'RECEIPT_UPLOADED' || p.status === 'PARTIAL_VERIFIED'; }) || null;
     var eligibleSatang = eligible.reduce(function (s, d) { return s + d.amountSatang; }, 0);
     var awaitingSatang = awaitingInv.reduce(function (s, d) { return s + d.amountSatang; }, 0);
     var paidSatang = paidInv.reduce(function (s, d) { return s + d.amountSatang; }, 0);
@@ -2230,6 +2252,9 @@
     var sb = getSupabase();
     var pRow = throwIfPgErr(await sb.from('payments').select('*').eq('payment_id', payId).eq('user_id', ses.userId).maybeSingle());
     if (!pRow) throw pbError('ERR_NOT_FOUND', 'Payment reservation not found.');
+    if (Number(pRow.paid_amount_thb || 0) > 0) {
+      throw pbError('ERR_VALIDATION_FAILED', 'Cannot cancel a payment session that already has verified partial slip(s). Please transfer the remaining balance or contact the administrator.');
+    }
     var invIds = Array.isArray(pRow.invoice_ids_json) ? pRow.invoice_ids_json : parseJsonSafe(pRow.invoice_ids_json, []);
     var nowIso = nowUtcIso();
     await sb.from('payments').update({ status: 'CANCELLED', updated_at_utc: nowIso }).eq('payment_id', payId);
@@ -2500,20 +2525,23 @@
     var req = payload || {};
     var paymentId = cleanSingleLine(req.paymentId, 64);
     if (!paymentId) {
-      return { fallbackToManual: true, status: 'MANUAL_REVIEW', reason: 'MISSING_PAYMENT_ID' };
+      return { mode: 'MANUAL_FALLBACK', fallbackToManual: true, status: 'MANUAL_REVIEW', reason: 'MISSING_PAYMENT_ID' };
     }
     try {
       var res = await invokePortalEdgeFunction('verify-payment-slip', {
         sessionToken: sessionToken,
         paymentId: paymentId,
+        fileId: req.fileId ? String(req.fileId) : (req.receiptFileId ? String(req.receiptFileId) : ''),
+        fileSha256: req.fileSha256 ? String(req.fileSha256) : '',
         qrPayload: req.qrPayload ? String(req.qrPayload) : '',
         imageBase64: req.imageBase64 ? String(req.imageBase64) : '',
         mimeType: req.mimeType ? String(req.mimeType) : 'image/jpeg',
         filename: req.filename ? String(req.filename) : 'slip.jpg'
       }, 'ERR_SLIP_VERIFY');
-      return res || { fallbackToManual: true, status: 'MANUAL_REVIEW', reason: 'EMPTY_RESPONSE' };
+      return res || { mode: 'MANUAL_FALLBACK', fallbackToManual: true, status: 'MANUAL_REVIEW', reason: 'EMPTY_RESPONSE' };
     } catch (err) {
       return {
+        mode: 'MANUAL_FALLBACK',
         fallbackToManual: true,
         status: 'MANUAL_REVIEW',
         reason: 'EDGE_CALL_FAILED',
@@ -2555,7 +2583,7 @@
     return {
       rdcwSettings: {
         autoVerifyEnabled: String(sMap.RDCW_AUTO_VERIFY_ENABLED || 'true').toLowerCase() !== 'false',
-        autoApproveMatched: String(sMap.RDCW_AUTO_APPROVE_MATCHED || 'false').toLowerCase() === 'true'
+        autoApproveMatched: String(sMap.RDCW_AUTO_APPROVE_MATCHED || 'true').toLowerCase() !== 'false'
       }
     };
   }
@@ -2600,7 +2628,11 @@
 
     var reqStatus = String((payload && (payload.status || payload.statusFilter)) || 'ALL').toUpperCase();
     var items = payRows
-      .filter(function (p) { return reqStatus === 'ALL' || p.status === reqStatus; })
+      .filter(function (p) {
+        if (reqStatus === 'ALL') return true;
+        if (reqStatus === 'PAID') return p.status === 'PAID' || p.status === 'APPROVED';
+        return p.status === reqStatus;
+      })
       .map(function (p) {
         var d = mapPaymentRowDto(p, invMap, recip, null, itemsByInvId);
         var u = usrMap[p.user_id];
@@ -2609,6 +2641,7 @@
         return d;
       });
     var awaitingCnt = payRows.filter(function (p) { return p.status === 'AWAITING_VERIFICATION'; }).length;
+    var partialCnt = payRows.filter(function (p) { return p.status === 'PARTIAL_VERIFIED'; }).length;
     var approvingCnt = payRows.filter(function (p) { return p.status === 'APPROVING'; }).length;
     var paidCnt = payRows.filter(function (p) { return p.status === 'PAID' || p.status === 'APPROVED'; }).length;
     var rejectedCnt = payRows.filter(function (p) { return p.status === 'REJECTED'; }).length;
@@ -2618,12 +2651,14 @@
       totalReturned: items.length,
       rdcwSettings: {
         autoVerifyEnabled: String(rdcwSetMap.RDCW_AUTO_VERIFY_ENABLED || 'true').toLowerCase() !== 'false',
-        autoApproveMatched: String(rdcwSetMap.RDCW_AUTO_APPROVE_MATCHED || 'false').toLowerCase() === 'true'
+        autoApproveMatched: String(rdcwSetMap.RDCW_AUTO_APPROVE_MATCHED || 'true').toLowerCase() !== 'false'
       },
       queueCounts: {
         totalPayments: payRows.length,
         awaitingVerification: awaitingCnt,
         awaitingVerificationCount: awaitingCnt,
+        partialVerified: partialCnt,
+        partialVerifiedCount: partialCnt,
         approving: approvingCnt,
         approvingCount: approvingCnt,
         paid: paidCnt,

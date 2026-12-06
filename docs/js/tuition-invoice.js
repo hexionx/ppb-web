@@ -353,6 +353,9 @@
       ? (acctDigits.slice(0, 3) + '-' + acctDigits.slice(3, 4) + '-' + acctDigits.slice(4, 9) + '-' + acctDigits.slice(9, 10))
       : rawAcct;
     var promptPayId = String(bill.promptPayTarget || bill.promptPayId || bill.promptpay_id || '').trim();
+    var qrAmtOverride = opt_overridePaidInfo && Number(opt_overridePaidInfo.qrAmountThbOverride) > 0
+      ? Number(opt_overridePaidInfo.qrAmountThbOverride)
+      : totalAmountThb;
 
     return {
       invoiceNoDisplay: invoiceNos.length > 0 ? invoiceNos.join(', ') : '1',
@@ -369,7 +372,7 @@
       accountNoFormatted: formattedAcct,
       accountNoDigits: acctDigits || rawAcct,
       promptPayId: promptPayId,
-      emvPayload: promptPayId ? buildDynamicPromptPayEmvPayload(promptPayId, totalAmountThb) : '',
+      emvPayload: promptPayId ? buildDynamicPromptPayEmvPayload(promptPayId, qrAmtOverride) : '',
       isPaid: allPaid,
       paidDateThai: latestPaidAt ? formatThaiDateBE(latestPaidAt, true) : formatThaiDateBE(new Date().toISOString(), true)
     };

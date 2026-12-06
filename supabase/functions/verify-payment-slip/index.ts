@@ -1,18 +1,20 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 /**
- * verify-payment-slip
- *
- * Server-side Slip Verify integration using RDCW (`https://suba.rdcw.co.th/v2/inquiry`)
- * with strict 3-point validation (amount, receiver, anti-duplicate transRef) and
- * automatic graceful fallback to Manual Admin Review whenever the 40-slip monthly
- * quota is exceeded (code 1007), subscription expires (code 1008), secrets are
- * unconfigured, Admin disables auto-verify, or RDCW experiences a 5xx/timeout.
+ * verify-payment-slip (v2 — Full-Automated Multi-Slip Accumulation, Overpayment Alert & Auto-Fallback)
  *
  * Security:
  *   - Reads `RDCW_CLIENT_ID` and `RDCW_CLIENT_SECRET` strictly from `Deno.env.get(...)`.
- *   - Never exposes RDCW credentials or endpoint URLs to the browser.
- *   - Validates caller session via `pb_validate_session` and enforces student payment ownership.
+ *   - Enforces session auth via `pb_validate_session` and payment ownership for students.
+ *   - Enforces unique `trans_ref` via `public.verified_payment_slips` UNIQUE index (race-safe)
+ *     and pre-checks `file_sha256` before calling RDCW to avoid wasting quota.
+ *
+ * Automatic Outcomes:
+ *   - `AUTO_APPROVED` (full payment verified & auto-approved; includes `isOverpaid` / `overpaidThb` + Admin email alert)
+ *   - `PARTIAL_VERIFIED` (partial payment verified; returns `paidAmountThb`, `remainingAmountThb`, `verifiedSlips`)
+ *   - `RDCW_VERIFIED` (full payment verified when Admin turned off Auto-Approve)
+ *   - `MISMATCH_WARNING` (receiver mismatch or duplicate `transRef` / `fileSha256`)
+ *   - `MANUAL_FALLBACK` (quota 1007, expired 1008, auth 1001-1003, 5xx/timeout, disabled, or no QR)
  */
 
 const RDCW_INQUIRY_URL = "https://suba.rdcw.co.th/v2/inquiry";
@@ -36,6 +38,10 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
   });
 }
 
+function round2(n: number): number {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
 function digitsOnly(val: unknown): string {
   return String(val || "").replace(/\D+/g, "");
 }
@@ -48,11 +54,6 @@ function normalizeName(val: unknown): string {
     .trim();
 }
 
-/**
- * Checks whether a masked Thai bank account or PromptPay ID from a slip
- * (e.g. "xxx-x-x8212-x", "XXX-XXX-0987", "5210828212") matches a configured
- * school receiving account / PromptPay number.
- */
 function matchesMaskedAccount(slipVal: string, configuredRaw: string): boolean {
   const cfgDigits = digitsOnly(configuredRaw);
   if (!cfgDigits || cfgDigits.length < 4) return false;
@@ -61,7 +62,6 @@ function matchesMaskedAccount(slipVal: string, configuredRaw: string): boolean {
   const slipDigits = digitsOnly(slipClean);
   if (slipDigits.length < 4) return false;
 
-  // Build candidate full digit strings (handle Thai mobile 0XXXXXXXXX <-> 66XXXXXXXXX)
   const candidates = new Set<string>([cfgDigits]);
   if (cfgDigits.length === 10 && cfgDigits.startsWith("0")) {
     candidates.add("66" + cfgDigits.slice(1));
@@ -70,10 +70,8 @@ function matchesMaskedAccount(slipVal: string, configuredRaw: string): boolean {
   }
 
   for (const cand of candidates) {
-    // 1. Exact full-digit match
     if (slipDigits === cand) return true;
 
-    // 2. Exact positional wildcard match when lengths equal (e.g. "xxxxx8212x" vs "5210828212")
     if (slipClean.length === cand.length) {
       let allPosMatch = true;
       let visibleMatched = 0;
@@ -90,7 +88,6 @@ function matchesMaskedAccount(slipVal: string, configuredRaw: string): boolean {
       if (allPosMatch && visibleMatched >= 4) return true;
     }
 
-    // 3. Contiguous visible digit runs (e.g. "xxx-x-xx8212-x" -> "8212", "xxx-xxx-0987" -> "0987")
     const runs = slipClean
       .split(/[xX*]+/)
       .filter((r) => r.length >= 4);
@@ -98,7 +95,6 @@ function matchesMaskedAccount(slipVal: string, configuredRaw: string): boolean {
       return true;
     }
 
-    // 4. Tail suffix match (banks often expose last 4 digits with variable leading x's)
     if (slipDigits.length >= 4 && slipDigits.length < cand.length) {
       if (cand.endsWith(slipDigits) || cand.slice(0, -1).endsWith(slipDigits)) {
         return true;
@@ -106,6 +102,41 @@ function matchesMaskedAccount(slipVal: string, configuredRaw: string): boolean {
     }
   }
   return false;
+}
+
+/**
+ * Normalizes RDCW v2 slip amount safely to THB (handles paidLocalAmount float,
+ * nested amount.amount object, THB float/decimal, or integer satang format).
+ */
+function extractSlipAmountThb(slipData: Record<string, unknown>, expectedAmountThb: number): number {
+  if (slipData.paidLocalAmount !== undefined && slipData.paidLocalAmount !== null && slipData.paidLocalAmount !== "") {
+    const pLoc = Number(slipData.paidLocalAmount);
+    if (isFinite(pLoc) && pLoc > 0) return round2(pLoc);
+  }
+  const rawAmt = slipData.amount;
+  if (rawAmt && typeof rawAmt === "object" && (rawAmt as Record<string, unknown>).amount !== undefined) {
+    const nested = Number((rawAmt as Record<string, unknown>).amount);
+    if (isFinite(nested) && nested > 0) return round2(nested);
+  }
+  if (rawAmt === undefined || rawAmt === null || rawAmt === "") return NaN;
+  const rawStr = String(rawAmt).trim();
+  const num = Number(rawStr);
+  if (!isFinite(num) || num <= 0) return NaN;
+
+  // Decimal string or non-integer is unambiguously THB
+  if (rawStr.includes(".") || !Number.isInteger(num)) {
+    return round2(num);
+  }
+  // Exact match heuristics for integer values (THB vs satang)
+  if (expectedAmountThb > 0) {
+    if (Math.abs(num - expectedAmountThb) <= 0.01) return round2(num);
+    if (Math.abs(num / 100 - expectedAmountThb) <= 0.01) return round2(num / 100);
+    // If integer is ~100x expected or clearly satang-scaled (> 20x expected and >= 10000)
+    if (num >= 10000 && num > expectedAmountThb * 20) {
+      return round2(num / 100);
+    }
+  }
+  return round2(num);
 }
 
 function decodeBase64ToBytes(rawB64: string): Uint8Array {
@@ -127,6 +158,7 @@ async function persistAuditVerification(
   actorRole: string,
   paymentId: string,
   record: Record<string, unknown>,
+  eventType = "RDCW_SLIP_VERIFY",
 ): Promise<void> {
   const auditId = `aud_rdcw_${crypto.randomUUID().replace(/-/g, "").slice(0, 18)}`;
   await fetch(`${supabaseUrl}/rest/v1/audit_events`, {
@@ -141,7 +173,7 @@ async function persistAuditVerification(
       audit_id: auditId,
       actor_user_id: actorUserId,
       actor_role: actorRole === "ADMIN" ? "ADMIN" : "STUDENT",
-      event_type: "RDCW_SLIP_VERIFY",
+      event_type: eventType,
       target_entity_type: "PAYMENT",
       target_entity_id: paymentId,
       summary_json: record,
@@ -177,6 +209,8 @@ Deno.serve(async (req: Request) => {
     ).trim();
     const paymentId = String(body.paymentId || "").trim();
     const qrPayload = String(body.qrPayload || "").trim();
+    const fileId = String(body.fileId || body.receiptFileId || "").trim();
+    const fileSha256 = String(body.fileSha256 || "").trim().toLowerCase();
     const imageBase64 = String(body.imageBase64 || "").trim();
     const mimeType = String(body.mimeType || "image/jpeg").trim().toLowerCase();
     const filename = String(body.filename || "slip.jpg").trim();
@@ -211,7 +245,7 @@ Deno.serve(async (req: Request) => {
     const actorUserId = String(authJson.data.userId);
     const actorRole = String(authJson.data.role || authJson.data?.user?.role || "STUDENT").toUpperCase();
 
-    // 2. Load payment record + school settings + billing settings in parallel
+    // 2. Load payment + settings + billing_settings
     const [payResp, setResp, billResp] = await Promise.all([
       fetch(`${supabaseUrl}/rest/v1/payments?payment_id=eq.${encodeURIComponent(paymentId)}&select=*`, {
         headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` },
@@ -248,29 +282,93 @@ Deno.serve(async (req: Request) => {
     const billRows = billResp.ok ? await billResp.json().catch(() => []) : [];
     const billingRow = Array.isArray(billRows) ? billRows[0] : null;
 
-    const expectedAmountThb = Math.round((Number(payment.total_amount_satang) || 0)) / 100;
+    const expectedAmountThb = round2((Number(payment.total_amount_satang) || 0) / 100);
+    const existingPaidThb = round2(Number(payment.paid_amount_thb) || 0);
+    const existingOverpaidThb = round2(Number(payment.overpaid_amount_thb) || 0);
+    const existingSlips = Array.isArray(payment.verified_slips_json) ? payment.verified_slips_json : [];
     const nowIso = new Date().toISOString();
+
+    if (String(payment.status || "").toUpperCase() === "APPROVED") {
+      return jsonResponse({
+        ok: true,
+        mode: "AUTO_APPROVED",
+        status: "RDCW_VERIFIED",
+        reason: existingOverpaidThb > 0.01 ? "OVERPAID" : "ALREADY_APPROVED",
+        fallbackToManual: false,
+        autoApproved: true,
+        paidAmountThb: existingPaidThb || expectedAmountThb,
+        expectedAmountThb,
+        remainingAmountThb: 0,
+        isOverpaid: existingOverpaidThb > 0.01,
+        overpaidThb: existingOverpaidThb,
+        verifiedSlips: existingSlips,
+        data: {
+          provider: "RDCW",
+          mode: "AUTO_APPROVED",
+          status: "RDCW_VERIFIED",
+          reason: existingOverpaidThb > 0.01 ? "OVERPAID" : "ALREADY_APPROVED",
+          autoApproved: true,
+          expectedAmountThb,
+          paidAmountThb: existingPaidThb || expectedAmountThb,
+          remainingAmountThb: 0,
+          isOverpaid: existingOverpaidThb > 0.01,
+          overpaidThb: existingOverpaidThb,
+          verifiedSlips: existingSlips,
+        },
+      });
+    }
 
     const makeFallback = async (reason: string, extra?: Record<string, unknown>) => {
       const rec: Record<string, unknown> = {
         provider: "RDCW",
+        mode: "MANUAL_FALLBACK",
         status: "MANUAL_REVIEW",
         reason,
         fallbackToManual: true,
         autoApproved: false,
         expectedAmountThb,
+        paidAmountThb: existingPaidThb,
+        remainingAmountThb: round2(Math.max(0, expectedAmountThb - existingPaidThb)),
+        verifiedSlips: existingSlips,
         verifiedAtUtc: nowIso,
         ...(extra || {}),
       };
-      await persistAuditVerification(supabaseUrl, serviceRoleKey, actorUserId, actorRole, paymentId, rec);
-      return jsonResponse({ ok: true, fallbackToManual: true, status: "MANUAL_REVIEW", reason, data: rec });
+      await Promise.all([
+        fetch(`${supabaseUrl}/rest/v1/payments?payment_id=eq.${encodeURIComponent(paymentId)}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": serviceRoleKey,
+            "Authorization": `Bearer ${serviceRoleKey}`,
+            "Prefer": "return=minimal",
+          },
+          body: JSON.stringify({
+            rdcw_last_status: "MANUAL_FALLBACK",
+            rdcw_last_reason: reason,
+            updated_at_utc: nowIso,
+          }),
+        }).catch(() => {}),
+        persistAuditVerification(supabaseUrl, serviceRoleKey, actorUserId, actorRole, paymentId, rec),
+      ]);
+      return jsonResponse({
+        ok: true,
+        mode: "MANUAL_FALLBACK",
+        status: "MANUAL_REVIEW",
+        fallbackToManual: true,
+        reason,
+        paidAmountThb: existingPaidThb,
+        expectedAmountThb,
+        remainingAmountThb: round2(Math.max(0, expectedAmountThb - existingPaidThb)),
+        verifiedSlips: existingSlips,
+        data: rec,
+      });
     };
 
     // 3. Check Admin toggle & Server Secrets (strictly Deno.env)
     const toggleRaw = String(settingsMap.RDCW_AUTO_VERIFY_ENABLED ?? "true").trim().toLowerCase();
     const autoVerifyEnabled = toggleRaw !== "false" && toggleRaw !== "0" && toggleRaw !== "off";
-    const autoApproveMatched =
-      String(settingsMap.RDCW_AUTO_APPROVE_MATCHED ?? "false").trim().toLowerCase() === "true";
+    const autoApproveRaw = String(settingsMap.RDCW_AUTO_APPROVE_MATCHED ?? "true").trim().toLowerCase();
+    const autoApproveMatched = autoApproveRaw !== "false" && autoApproveRaw !== "0" && autoApproveRaw !== "off";
 
     if (!autoVerifyEnabled) {
       return await makeFallback("DISABLED_BY_ADMIN", {
@@ -286,17 +384,81 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // 4. Validate input payload (QR string or raster image)
+    // 4. FREE Anti-Duplicate fileSha256 pre-check (before calling RDCW to save quota!)
+    if (fileSha256 && /^[a-f0-9]{64}$/.test(fileSha256)) {
+      const shaResp = await fetch(
+        `${supabaseUrl}/rest/v1/verified_payment_slips?file_sha256=eq.${encodeURIComponent(fileSha256)}&select=slip_id,payment_id,trans_ref,amount_thb&limit=1`,
+        { headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` } },
+      );
+      if (shaResp.ok) {
+        const shaRows = await shaResp.json().catch(() => []);
+        if (Array.isArray(shaRows) && shaRows.length > 0) {
+          const dupRow = shaRows[0];
+          const dupRec: Record<string, unknown> = {
+            provider: "RDCW",
+            mode: "MISMATCH_WARNING",
+            status: "MISMATCH_WARNING",
+            code: "ERR_DUPLICATE_SLIP",
+            reason: "DUPLICATE_FILE_HASH",
+            fallbackToManual: true,
+            autoApproved: false,
+            duplicateDetected: true,
+            duplicatePaymentId: String(dupRow.payment_id || ""),
+            transRef: String(dupRow.trans_ref || ""),
+            expectedAmountThb,
+            paidAmountThb: existingPaidThb,
+            remainingAmountThb: round2(Math.max(0, expectedAmountThb - existingPaidThb)),
+            verifiedSlips: existingSlips,
+            mismatchDetails: [
+              `This exact slip image was already verified on payment ${dupRow.payment_id} (Ref: ${dupRow.trans_ref}).`,
+            ],
+            verifiedAtUtc: nowIso,
+          };
+          await Promise.all([
+            fetch(`${supabaseUrl}/rest/v1/payments?payment_id=eq.${encodeURIComponent(paymentId)}`, {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+                "apikey": serviceRoleKey,
+                "Authorization": `Bearer ${serviceRoleKey}`,
+                "Prefer": "return=minimal",
+              },
+              body: JSON.stringify({
+                rdcw_last_status: "MISMATCH_WARNING",
+                rdcw_last_reason: "DUPLICATE_FILE_HASH",
+                updated_at_utc: nowIso,
+              }),
+            }).catch(() => {}),
+            persistAuditVerification(supabaseUrl, serviceRoleKey, actorUserId, actorRole, paymentId, dupRec),
+          ]);
+          return jsonResponse({
+            ok: true,
+            mode: "MISMATCH_WARNING",
+            status: "MISMATCH_WARNING",
+            code: "ERR_DUPLICATE_SLIP",
+            reason: "DUPLICATE_FILE_HASH",
+            fallbackToManual: true,
+            paidAmountThb: existingPaidThb,
+            expectedAmountThb,
+            remainingAmountThb: round2(Math.max(0, expectedAmountThb - existingPaidThb)),
+            verifiedSlips: existingSlips,
+            data: dupRec,
+          });
+        }
+      }
+    }
+
+    // 5. Validate input (prefer lightweight QR payload; fallback to raster image only if provided)
     const isPdf = mimeType === "application/pdf" || /\.pdf$/i.test(filename);
     if (!qrPayload && (!imageBase64 || isPdf)) {
-      return await makeFallback(isPdf ? "PDF_MANUAL_REVIEW" : "NO_SLIP_INPUT", {
+      return await makeFallback(isPdf ? "PDF_MANUAL_REVIEW" : "NO_QR_FOUND", {
         rdcwMessage: isPdf
           ? "PDF slips are routed directly to manual administrator review."
-          : "No slip image or QR payload was provided.",
+          : "No Thai bank QR code detected in this image; routed to manual administrator review.",
       });
     }
 
-    // 5. Call RDCW Slip Verify v2 API with Basic Auth & 12s timeout
+    // 6. Call RDCW Slip Verify v2 API (Basic Auth + 12s timeout)
     const basicAuth = "Basic " + btoa(`${clientId}:${clientSecret}`);
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), RDCW_TIMEOUT_MS);
@@ -336,7 +498,7 @@ Deno.serve(async (req: Request) => {
     } catch (netErr) {
       clearTimeout(timeoutId);
       const isAbort = netErr instanceof Error && netErr.name === "AbortError";
-      return await makeFallback(isAbort ? "UPSTREAM_TIMEOUT" : "UPSTREAM_ERROR", {
+      return await makeFallback("PROVIDER_UNAVAILABLE", {
         rdcwMessage: isAbort ? "RDCW inquiry timed out." : String(netErr instanceof Error ? netErr.message : netErr),
       });
     }
@@ -346,12 +508,12 @@ Deno.serve(async (req: Request) => {
     const rdcwCode = Number(rdcwJson?.code || 0);
     const rdcwMsg = String(rdcwJson?.message || "").trim();
 
-    // 6. Graceful Quota / Subscription / Upstream Fallback
+    // 7. Quota / Subscription / Auth / Outage Automatic Fallback
     if (!rdcwResp.ok) {
       if (rdcwCode === 1007 || /usage\s+exceeded|quota/i.test(rdcwMsg)) {
         return await makeFallback("QUOTA_EXCEEDED", {
           rdcwCode: rdcwCode || 1007,
-          rdcwMessage: rdcwMsg || "Monthly RDCW slip verification quota exceeded.",
+          rdcwMessage: rdcwMsg || "Monthly RDCW slip verification quota exceeded (40/40).",
         });
       }
       if (rdcwCode === 1008 || /subscription\s+expired|expired/i.test(rdcwMsg)) {
@@ -360,10 +522,16 @@ Deno.serve(async (req: Request) => {
           rdcwMessage: rdcwMsg || "RDCW subscription expired.",
         });
       }
-      if (rdcwResp.status >= 500 || rdcwResp.status === 429 || rdcwResp.status === 401 || rdcwResp.status === 403) {
-        return await makeFallback("UPSTREAM_ERROR", {
+      if (
+        (rdcwCode >= 1001 && rdcwCode <= 1003) ||
+        rdcwResp.status >= 500 ||
+        rdcwResp.status === 429 ||
+        rdcwResp.status === 401 ||
+        rdcwResp.status === 403
+      ) {
+        return await makeFallback("PROVIDER_UNAVAILABLE", {
           rdcwCode: rdcwCode || rdcwResp.status,
-          rdcwMessage: rdcwMsg || `RDCW API returned HTTP ${rdcwResp.status}.`,
+          rdcwMessage: rdcwMsg || `RDCW API unavailable (HTTP ${rdcwResp.status}).`,
         });
       }
       return await makeFallback("SLIP_UNREADABLE", {
@@ -372,34 +540,36 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const slipData = (rdcwJson && typeof rdcwJson.data === "object" && rdcwJson.data) || rdcwJson || {};
+    const rawDataObj =
+      rdcwJson?.data?.transRef
+        ? rdcwJson.data
+        : rdcwJson?.data?.data?.transRef
+        ? rdcwJson.data.data
+        : rdcwJson?.data || rdcwJson || {};
+    const slipData = rawDataObj as Record<string, unknown>;
     const transRef = String(slipData.transRef || "").trim();
-    const slipAmountRaw = Number(slipData.amount);
-    const slipAmountThb = isFinite(slipAmountRaw) ? Math.round(slipAmountRaw * 100) / 100 : NaN;
+    const slipAmountThb = extractSlipAmountThb(slipData, expectedAmountThb);
 
-    if (!transRef || !isFinite(slipAmountThb)) {
+    if (!transRef || !isFinite(slipAmountThb) || slipAmountThb <= 0) {
       return await makeFallback("SLIP_UNREADABLE", {
         rdcwCode: rdcwCode || 0,
         rdcwMessage: rdcwMsg || "RDCW returned incomplete slip details; routed to manual review.",
       });
     }
 
-    // 7. Strict 3-Point Server-Side Validation
-    const mismatchDetails: string[] = [];
-
-    // Check 1: Amount match (±0.01 THB tolerance)
-    const amountMatched = Math.abs(slipAmountThb - expectedAmountThb) <= 0.01;
-    if (!amountMatched) {
-      mismatchDetails.push(
-        `Amount mismatch: slip shows ${slipAmountThb.toFixed(2)} THB vs expected ${expectedAmountThb.toFixed(2)} THB.`,
-      );
-    }
-
-    // Check 2: Receiver account / PromptPay match
-    const recvObj = slipData.receiver && typeof slipData.receiver === "object" ? slipData.receiver : {};
-    const recvAccVal = String(recvObj?.account?.value || "").trim();
-    const recvProxyVal = String(recvObj?.proxy?.value || "").trim();
-    const recvName = String(recvObj?.displayName || recvObj?.name || "").trim();
+    // 8. Receiver Match Validation
+    const recvObj = (slipData.receiver && typeof slipData.receiver === "object"
+      ? slipData.receiver
+      : {}) as Record<string, unknown>;
+    const recvAccObj = (recvObj.account && typeof recvObj.account === "object"
+      ? recvObj.account
+      : {}) as Record<string, unknown>;
+    const recvProxyObj = (recvObj.proxy && typeof recvObj.proxy === "object"
+      ? recvObj.proxy
+      : {}) as Record<string, unknown>;
+    const recvAccVal = String(recvAccObj.value || "").trim();
+    const recvProxyVal = String(recvProxyObj.value || "").trim();
+    const recvName = String(recvObj.displayName || recvObj.name || "").trim();
 
     const configuredAccounts = [
       settingsMap.BANK_ACCOUNT_NUMBER || "",
@@ -420,7 +590,6 @@ Deno.serve(async (req: Request) => {
         break;
       }
     }
-    // Fallback name match ONLY when neither account nor proxy exposes >= 4 digits
     if (!receiverMatched && digitsOnly(recvAccVal).length < 4 && digitsOnly(recvProxyVal).length < 4 && recvName) {
       const normRecv = normalizeName(recvName);
       for (const cfgName of configuredNames) {
@@ -431,79 +600,250 @@ Deno.serve(async (req: Request) => {
         }
       }
     }
-    if (!receiverMatched) {
-      mismatchDetails.push(
-        `Receiver mismatch: slip recipient (${recvName || recvAccVal || recvProxyVal || "Unknown"}) does not match school account.`,
-      );
-    }
 
-    // Check 3: Anti-duplicate transRef across all non-rejected/non-cancelled payments
-    let duplicateDetected = false;
-    let duplicatePaymentId = "";
-    const dupResp = await fetch(
-      `${supabaseUrl}/rest/v1/audit_events?event_type=eq.RDCW_SLIP_VERIFY&target_entity_type=eq.PAYMENT&summary_json->>transRef=eq.${encodeURIComponent(transRef)}&select=target_entity_id,summary_json&limit=20`,
-      { headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` } },
-    );
-    if (dupResp.ok) {
-      const dupEvents = await dupResp.json().catch(() => []);
-      const otherPayIds = Array.from(
-        new Set(
-          (Array.isArray(dupEvents) ? dupEvents : [])
-            .map((e: Record<string, unknown>) => String(e.target_entity_id || ""))
-            .filter((pid: string) => pid && pid !== paymentId),
-        ),
-      );
-      if (otherPayIds.length > 0) {
-        const inList = otherPayIds.map((id) => `"${id.replace(/"/g, "")}"`).join(",");
-        const otherPayResp = await fetch(
-          `${supabaseUrl}/rest/v1/payments?payment_id=in.(${encodeURIComponent(inList)})&select=payment_id,status`,
-          { headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` } },
-        );
-        if (otherPayResp.ok) {
-          const otherPays = await otherPayResp.json().catch(() => []);
-          for (const op of Array.isArray(otherPays) ? otherPays : []) {
-            const st = String(op.status || "").toUpperCase();
-            if (st && st !== "REJECTED" && st !== "CANCELLED" && st !== "EXPIRED") {
-              duplicateDetected = true;
-              duplicatePaymentId = String(op.payment_id || "");
-              break;
-            }
-          }
-        }
-      }
-    }
-    if (duplicateDetected) {
-      mismatchDetails.push(`Duplicate slip transRef (${transRef}) already used by payment ${duplicatePaymentId}.`);
-    }
-
-    const senderObj = slipData.sender && typeof slipData.sender === "object" ? slipData.sender : {};
-    const senderName = String(senderObj?.displayName || senderObj?.name || "").trim();
+    const senderObj = (slipData.sender && typeof slipData.sender === "object"
+      ? slipData.sender
+      : {}) as Record<string, unknown>;
+    const senderAccObj = (senderObj.account && typeof senderObj.account === "object"
+      ? senderObj.account
+      : {}) as Record<string, unknown>;
+    const senderName = String(senderObj.displayName || senderObj.name || "").trim();
     const transDate = String(slipData.transDate || "").trim();
     const transTime = String(slipData.transTime || "").trim();
-    const sendingBank = String(slipData.sendingBank || senderObj?.account?.bank || "").trim();
-    const receivingBank = String(slipData.receivingBank || recvObj?.account?.bank || "").trim();
+    const sendingBank = String(slipData.sendingBank || senderAccObj.bank || "").trim();
+    const receivingBank = String(slipData.receivingBank || recvAccObj.bank || "").trim();
 
-    const allThreePassed = amountMatched && receiverMatched && !duplicateDetected;
-    let finalStatus = allThreePassed ? "RDCW_VERIFIED" : "MISMATCH_WARNING";
-    let finalReason = allThreePassed
-      ? "MATCHED"
-      : duplicateDetected
-      ? "DUPLICATE_TRANS_REF"
-      : !amountMatched
-      ? "AMOUNT_MISMATCH"
-      : "RECEIVER_MISMATCH";
+    if (!receiverMatched) {
+      const mmRec: Record<string, unknown> = {
+        provider: "RDCW",
+        mode: "MISMATCH_WARNING",
+        status: "MISMATCH_WARNING",
+        reason: "RECEIVER_MISMATCH",
+        fallbackToManual: true,
+        autoApproved: false,
+        transRef,
+        amountThb: slipAmountThb,
+        expectedAmountThb,
+        paidAmountThb: existingPaidThb,
+        remainingAmountThb: round2(Math.max(0, expectedAmountThb - existingPaidThb)),
+        receiverMatched: false,
+        duplicateDetected: false,
+        senderName,
+        receiverName: recvName,
+        sendingBank,
+        receivingBank,
+        transDate,
+        transTime,
+        verifiedSlips: existingSlips,
+        mismatchDetails: [
+          `Receiver mismatch: slip recipient (${recvName || recvAccVal || recvProxyVal || "Unknown"}) does not match the school account.`,
+        ],
+        verifiedAtUtc: nowIso,
+      };
+      await Promise.all([
+        fetch(`${supabaseUrl}/rest/v1/payments?payment_id=eq.${encodeURIComponent(paymentId)}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": serviceRoleKey,
+            "Authorization": `Bearer ${serviceRoleKey}`,
+            "Prefer": "return=minimal",
+          },
+          body: JSON.stringify({
+            rdcw_last_status: "MISMATCH_WARNING",
+            rdcw_last_reason: "RECEIVER_MISMATCH",
+            updated_at_utc: nowIso,
+          }),
+        }).catch(() => {}),
+        persistAuditVerification(supabaseUrl, serviceRoleKey, actorUserId, actorRole, paymentId, mmRec),
+      ]);
+      return jsonResponse({
+        ok: true,
+        mode: "MISMATCH_WARNING",
+        status: "MISMATCH_WARNING",
+        reason: "RECEIVER_MISMATCH",
+        fallbackToManual: true,
+        paidAmountThb: existingPaidThb,
+        expectedAmountThb,
+        remainingAmountThb: round2(Math.max(0, expectedAmountThb - existingPaidThb)),
+        verifiedSlips: existingSlips,
+        data: mmRec,
+      });
+    }
 
+    // 9. Atomic Anti-Duplicate transRef Insert into `public.verified_payment_slips`
+    const slipId = `vsl_${crypto.randomUUID().replace(/-/g, "").slice(0, 18)}`;
+    const insSlipResp = await fetch(`${supabaseUrl}/rest/v1/verified_payment_slips`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": serviceRoleKey,
+        "Authorization": `Bearer ${serviceRoleKey}`,
+        "Prefer": "return=representation",
+      },
+      body: JSON.stringify({
+        slip_id: slipId,
+        payment_id: paymentId,
+        user_id: String(payment.user_id || actorUserId),
+        trans_ref: transRef,
+        file_id: fileId || String(payment.receipt_file_id || ""),
+        file_sha256: fileSha256 || null,
+        amount_thb: slipAmountThb,
+        sender_name: senderName,
+        receiver_name: recvName,
+        sending_bank: sendingBank,
+        receiving_bank: receivingBank,
+        trans_date: transDate,
+        trans_time: transTime,
+        raw_provider: "RDCW",
+        verified_at_utc: nowIso,
+      }),
+    });
+
+    if (!insSlipResp.ok) {
+      const insErrTxt = await insSlipResp.text().catch(() => "");
+      const isUniqueDup = insSlipResp.status === 409 || /23505|duplicate key|unique constraint/i.test(insErrTxt);
+      if (isUniqueDup) {
+        let dupPayId = "";
+        const lookupDup = await fetch(
+          `${supabaseUrl}/rest/v1/verified_payment_slips?trans_ref=eq.${encodeURIComponent(transRef)}&select=payment_id&limit=1`,
+          { headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` } },
+        );
+        if (lookupDup.ok) {
+          const lRows = await lookupDup.json().catch(() => []);
+          if (Array.isArray(lRows) && lRows[0]) dupPayId = String(lRows[0].payment_id || "");
+        }
+        const dupRefRec: Record<string, unknown> = {
+          provider: "RDCW",
+          mode: "MISMATCH_WARNING",
+          status: "MISMATCH_WARNING",
+          code: "ERR_DUPLICATE_SLIP",
+          reason: "DUPLICATE_TRANS_REF",
+          fallbackToManual: true,
+          autoApproved: false,
+          duplicateDetected: true,
+          duplicatePaymentId: dupPayId,
+          transRef,
+          amountThb: slipAmountThb,
+          expectedAmountThb,
+          paidAmountThb: existingPaidThb,
+          remainingAmountThb: round2(Math.max(0, expectedAmountThb - existingPaidThb)),
+          senderName,
+          receiverName: recvName,
+          transDate,
+          transTime,
+          verifiedSlips: existingSlips,
+          mismatchDetails: [
+            `Duplicate slip transRef (${transRef}) already recorded on payment ${dupPayId || "another payment"}.`,
+          ],
+          verifiedAtUtc: nowIso,
+        };
+        await Promise.all([
+          fetch(`${supabaseUrl}/rest/v1/payments?payment_id=eq.${encodeURIComponent(paymentId)}`, {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              "apikey": serviceRoleKey,
+              "Authorization": `Bearer ${serviceRoleKey}`,
+              "Prefer": "return=minimal",
+            },
+            body: JSON.stringify({
+              rdcw_last_status: "MISMATCH_WARNING",
+              rdcw_last_reason: "DUPLICATE_TRANS_REF",
+              updated_at_utc: nowIso,
+            }),
+          }).catch(() => {}),
+          persistAuditVerification(supabaseUrl, serviceRoleKey, actorUserId, actorRole, paymentId, dupRefRec),
+        ]);
+        return jsonResponse({
+          ok: true,
+          mode: "MISMATCH_WARNING",
+          status: "MISMATCH_WARNING",
+          code: "ERR_DUPLICATE_SLIP",
+          reason: "DUPLICATE_TRANS_REF",
+          fallbackToManual: true,
+          paidAmountThb: existingPaidThb,
+          expectedAmountThb,
+          remainingAmountThb: round2(Math.max(0, expectedAmountThb - existingPaidThb)),
+          verifiedSlips: existingSlips,
+          data: dupRefRec,
+        });
+      }
+      return await makeFallback("PROVIDER_UNAVAILABLE", {
+        rdcwMessage: "Could not record verified slip ledger; routed to manual review.",
+      });
+    }
+
+    // 10. Multi-Slip Accumulation from `public.verified_payment_slips`
+    const allSlipsResp = await fetch(
+      `${supabaseUrl}/rest/v1/verified_payment_slips?payment_id=eq.${encodeURIComponent(paymentId)}&order=verified_at_utc.asc&select=*`,
+      { headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` } },
+    );
+    const allSlipRows = allSlipsResp.ok ? await allSlipsResp.json().catch(() => []) : [];
+    const verifiedSlips = (Array.isArray(allSlipRows) ? allSlipRows : []).map((sr: Record<string, unknown>) => ({
+      slipId: String(sr.slip_id || ""),
+      transRef: String(sr.trans_ref || ""),
+      amountThb: round2(Number(sr.amount_thb) || 0),
+      fileId: String(sr.file_id || ""),
+      fileSha256: String(sr.file_sha256 || ""),
+      senderName: String(sr.sender_name || ""),
+      receiverName: String(sr.receiver_name || ""),
+      sendingBank: String(sr.sending_bank || ""),
+      receivingBank: String(sr.receiving_bank || ""),
+      transDate: String(sr.trans_date || ""),
+      transTime: String(sr.trans_time || ""),
+      verifiedAtUtc: String(sr.verified_at_utc || nowIso),
+    }));
+
+    const paidAmountThb = round2(verifiedSlips.reduce((acc, s) => acc + (Number(s.amountThb) || 0), 0));
+    const remainingAmountThb = round2(Math.max(0, expectedAmountThb - paidAmountThb));
+    const isPaidInFull = paidAmountThb >= expectedAmountThb - 0.01;
+    const isOverpaid = paidAmountThb > expectedAmountThb + 0.01;
+    const overpaidThb = isOverpaid ? round2(paidAmountThb - expectedAmountThb) : 0;
+
+    const invIds: string[] = Array.isArray(payment.invoice_ids_json) ? payment.invoice_ids_json : [];
+    const invInList = invIds.map((id) => `"${String(id).replace(/"/g, "")}"`).join(",");
+
+    // 11. Automatic Outcomes
+    let finalMode = "PARTIAL_VERIFIED";
+    let finalStatus = "PARTIAL_VERIFIED";
+    let finalReason = "PARTIAL_PAYMENT";
     let autoApproved = false;
-    if (allThreePassed && autoApproveMatched) {
-      const curPayStatus = String(payment.status || "").toUpperCase();
-      if (
-        curPayStatus === "RECEIPT_UPLOADED" ||
-        curPayStatus === "AWAITING_VERIFICATION" ||
-        curPayStatus === "APPROVING"
-      ) {
-        const updPayResp = await fetch(
-          `${supabaseUrl}/rest/v1/payments?payment_id=eq.${encodeURIComponent(paymentId)}`,
-          {
+    let auditEventType = "RDCW_SLIP_VERIFY";
+
+    if (isPaidInFull) {
+      if (autoApproveMatched) {
+        finalMode = "AUTO_APPROVED";
+        finalStatus = "RDCW_VERIFIED";
+        finalReason = isOverpaid ? "OVERPAID" : "MATCHED";
+        autoApproved = true;
+        auditEventType = isOverpaid ? "RDCW_AUTO_APPROVED_OVERPAID" : "RDCW_AUTO_APPROVED";
+
+        await fetch(`${supabaseUrl}/rest/v1/payments?payment_id=eq.${encodeURIComponent(paymentId)}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": serviceRoleKey,
+            "Authorization": `Bearer ${serviceRoleKey}`,
+            "Prefer": "return=minimal",
+          },
+          body: JSON.stringify({
+            status: "APPROVED",
+            paid_amount_thb: paidAmountThb,
+            overpaid_amount_thb: overpaidThb,
+            verified_slips_json: verifiedSlips,
+            rdcw_last_status: isOverpaid ? "RDCW_AUTO_APPROVED_OVERPAID" : "RDCW_AUTO_APPROVED",
+            rdcw_last_reason: finalReason,
+            reviewed_by_user_id: "SYSTEM_RDCW",
+            reviewed_at_utc: nowIso,
+            submitted_at_utc: payment.submitted_at_utc || nowIso,
+            rejection_reason: "",
+            updated_at_utc: nowIso,
+          }),
+        });
+
+        if (invIds.length > 0) {
+          await fetch(`${supabaseUrl}/rest/v1/invoices?invoice_id=in.(${encodeURIComponent(invInList)})`, {
             method: "PATCH",
             headers: {
               "Content-Type": "application/json",
@@ -513,84 +853,181 @@ Deno.serve(async (req: Request) => {
             },
             body: JSON.stringify({
               status: "PAID",
-              reviewed_by_user_id: "SYSTEM_RDCW",
-              reviewed_at_utc: nowIso,
-              rejection_reason: "",
+              paid_at_utc: nowIso,
+              last_rejection_reason: "",
               updated_at_utc: nowIso,
             }),
-          },
-        );
-        if (updPayResp.ok) {
-          const invIds: string[] = Array.isArray(payment.invoice_ids_json) ? payment.invoice_ids_json : [];
-          if (invIds.length > 0) {
-            const inList = invIds.map((id) => `"${String(id).replace(/"/g, "")}"`).join(",");
-            await fetch(`${supabaseUrl}/rest/v1/invoices?invoice_id=in.(${encodeURIComponent(inList)})`, {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-                "apikey": serviceRoleKey,
-                "Authorization": `Bearer ${serviceRoleKey}`,
-                "Prefer": "return=minimal",
-              },
-              body: JSON.stringify({
-                status: "PAID",
-                paid_at_utc: nowIso,
-                last_rejection_reason: "",
-                updated_at_utc: nowIso,
-              }),
-            }).catch(() => {});
-          }
-          autoApproved = true;
+          }).catch(() => {});
         }
+      } else {
+        finalMode = "RDCW_VERIFIED";
+        finalStatus = "RDCW_VERIFIED";
+        finalReason = isOverpaid ? "OVERPAID" : "MATCHED";
+        await fetch(`${supabaseUrl}/rest/v1/payments?payment_id=eq.${encodeURIComponent(paymentId)}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": serviceRoleKey,
+            "Authorization": `Bearer ${serviceRoleKey}`,
+            "Prefer": "return=minimal",
+          },
+          body: JSON.stringify({
+            paid_amount_thb: paidAmountThb,
+            overpaid_amount_thb: overpaidThb,
+            verified_slips_json: verifiedSlips,
+            rdcw_last_status: isOverpaid ? "RDCW_VERIFIED_OVERPAID" : "RDCW_VERIFIED",
+            rdcw_last_reason: finalReason,
+            updated_at_utc: nowIso,
+          }),
+        });
+      }
+    } else {
+      // Partial / Underpaid: accumulate balance, extend reservation 30 mins, let student pay remaining
+      const extendedExpiryIso = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+      await fetch(`${supabaseUrl}/rest/v1/payments?payment_id=eq.${encodeURIComponent(paymentId)}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": serviceRoleKey,
+          "Authorization": `Bearer ${serviceRoleKey}`,
+          "Prefer": "return=minimal",
+        },
+        body: JSON.stringify({
+          status: "PARTIAL_VERIFIED",
+          paid_amount_thb: paidAmountThb,
+          overpaid_amount_thb: 0,
+          verified_slips_json: verifiedSlips,
+          rdcw_last_status: "PARTIAL_VERIFIED",
+          rdcw_last_reason: "PARTIAL_PAYMENT",
+          expires_at_utc: extendedExpiryIso,
+          updated_at_utc: nowIso,
+        }),
+      });
+      if (invIds.length > 0) {
+        await fetch(`${supabaseUrl}/rest/v1/invoices?invoice_id=in.(${encodeURIComponent(invInList)})`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": serviceRoleKey,
+            "Authorization": `Bearer ${serviceRoleKey}`,
+            "Prefer": "return=minimal",
+          },
+          body: JSON.stringify({
+            status: "PARTIAL_PAID",
+            updated_at_utc: nowIso,
+          }),
+        }).catch(() => {});
       }
     }
 
     const record: Record<string, unknown> = {
       provider: "RDCW",
+      mode: finalMode,
       status: finalStatus,
       reason: finalReason,
-      fallbackToManual: !allThreePassed,
+      auditTag: auditEventType,
+      fallbackToManual: false,
       autoApproved,
       rdcwCode: rdcwCode || 0,
       rdcwMessage: rdcwMsg || "Success",
       transRef,
       amountThb: slipAmountThb,
       expectedAmountThb,
-      amountMatched,
-      receiverMatched,
-      duplicateDetected,
-      duplicatePaymentId,
+      paidAmountThb,
+      remainingAmountThb,
+      isOverpaid,
+      overpaidThb,
+      amountMatched: isPaidInFull && !isOverpaid,
+      receiverMatched: true,
+      duplicateDetected: false,
       senderName,
       receiverName: recvName,
       sendingBank,
       receivingBank,
       transDate,
       transTime,
+      verifiedSlips,
       verifiedAtUtc: nowIso,
-      mismatchDetails,
     };
 
-    await persistAuditVerification(supabaseUrl, serviceRoleKey, actorUserId, actorRole, paymentId, record);
+    // Always write primary RDCW_SLIP_VERIFY audit record (+ dedicated overpayment audit if overpaid)
+    await persistAuditVerification(supabaseUrl, serviceRoleKey, actorUserId, actorRole, paymentId, record, "RDCW_SLIP_VERIFY");
+    if (isOverpaid) {
+      await persistAuditVerification(
+        supabaseUrl,
+        serviceRoleKey,
+        actorUserId,
+        actorRole,
+        paymentId,
+        record,
+        "RDCW_AUTO_APPROVED_OVERPAID",
+      );
+      // Mandatory non-blocking Admin Overpayment Email Alert
+      fetch(`${supabaseUrl}/functions/v1/send-payment-notification`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": serviceRoleKey,
+          "Authorization": `Bearer ${serviceRoleKey}`,
+        },
+        body: JSON.stringify({
+          sessionToken,
+          eventType: "SLIP_OVERPAID",
+          paymentId,
+          expectedAmountThb,
+          paidAmountThb,
+          overpaidThb,
+          transRef,
+          senderName,
+        }),
+      }).catch(() => {});
+    }
+    if (autoApproved) {
+      // Non-blocking PAID confirmation email to student
+      fetch(`${supabaseUrl}/functions/v1/send-payment-notification`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": serviceRoleKey,
+          "Authorization": `Bearer ${serviceRoleKey}`,
+        },
+        body: JSON.stringify({
+          sessionToken,
+          eventType: "PAYMENT_APPROVED",
+          paymentId,
+          internalAutoApproved: true,
+        }),
+      }).catch(() => {});
+    }
 
     return jsonResponse({
       ok: true,
-      fallbackToManual: !allThreePassed,
+      mode: finalMode,
       status: finalStatus,
       reason: finalReason,
+      fallbackToManual: false,
       autoApproved,
+      paidAmountThb,
+      expectedAmountThb,
+      remainingAmountThb,
+      isOverpaid,
+      overpaidThb,
+      verifiedSlips,
       data: record,
     });
   } catch (err) {
     return jsonResponse(
       {
         ok: true,
-        fallbackToManual: true,
+        mode: "MANUAL_FALLBACK",
         status: "MANUAL_REVIEW",
-        reason: "INTERNAL_FALLBACK",
+        fallbackToManual: true,
+        reason: "PROVIDER_UNAVAILABLE",
         data: {
           provider: "RDCW",
+          mode: "MANUAL_FALLBACK",
           status: "MANUAL_REVIEW",
-          reason: "INTERNAL_FALLBACK",
+          reason: "PROVIDER_UNAVAILABLE",
           fallbackToManual: true,
           autoApproved: false,
           rdcwMessage: err instanceof Error ? err.message : "Unexpected verification error.",
