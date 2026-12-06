@@ -40,6 +40,29 @@
     return '';
   }
 
+  function isTransientNetworkError(errOrMsg) {
+    if (!errOrMsg) return false;
+    if (typeof errOrMsg === 'object' && errOrMsg.name === 'AbortError') return false;
+    var msg = typeof errOrMsg === 'string'
+      ? errOrMsg
+      : String((errOrMsg && (errOrMsg.message || errOrMsg.details)) || errOrMsg || '');
+    if (typeof errOrMsg === 'object' && errOrMsg instanceof TypeError && /fetch|network|load failed/i.test(msg)) {
+      return true;
+    }
+    return /Failed to fetch|NetworkError|Load failed|fetch failed|ERR_NETWORK|ERR_INTERNET_DISCONNECTED|network request failed/i.test(msg);
+  }
+
+  function isNonIdempotentFinancialUrl(input, opts) {
+    var method = String((opts && opts.method) || (typeof Request !== 'undefined' && input instanceof Request ? input.method : 'GET') || 'GET').toUpperCase();
+    if (method === 'GET' || method === 'HEAD') return false;
+    var urlStr = typeof input === 'string' ? input : (input && input.url ? String(input.url) : '');
+    return /\/rest\/v1\/(?:payment_receipts|tuition_invoices|installments|rpc\/pb_payment_)/i.test(urlStr);
+  }
+
+  function sleepMs(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
   function pbAuthenticatedFetch(input, init) {
     var tok = getActiveSessionToken();
     var opts = Object.assign({}, init || {});
@@ -48,7 +71,22 @@
       hdrs.set('x-pb-session', tok);
       opts.headers = hdrs;
     }
-    return fetch(input, opts);
+    var retryDelays = isNonIdempotentFinancialUrl(input, opts) ? [] : [500, 1200];
+    var attempt = 0;
+
+    function execFetch() {
+      return fetch(input, opts).catch(function (err) {
+        var aborted = Boolean(opts.signal && opts.signal.aborted);
+        if (!aborted && attempt < retryDelays.length && isTransientNetworkError(err)) {
+          var delay = retryDelays[attempt];
+          attempt += 1;
+          return sleepMs(delay).then(execFetch);
+        }
+        throw err;
+      });
+    }
+
+    return execFetch();
   }
 
   function getCfg() {
@@ -104,7 +142,11 @@
 
   function unwrapRpcResult(res) {
     if (res && res.error) {
-      throw pbError('ERR_INTERNAL', res.error.message || 'Supabase RPC execution failed.');
+      var errMsg = res.error.message || 'Supabase RPC execution failed.';
+      if (isTransientNetworkError(errMsg)) {
+        throw pbError('ERR_NETWORK', errMsg);
+      }
+      throw pbError('ERR_INTERNAL', errMsg);
     }
     var payload = res ? res.data : null;
     if (payload && typeof payload === 'object' && payload.ok === false) {
@@ -118,10 +160,14 @@
 
   function throwIfPgErr(res, opt_contextLabel) {
     if (res && res.error) {
+      var rawMsg = res.error.message || 'Database error.';
+      if (isTransientNetworkError(rawMsg)) {
+        throw pbError('ERR_NETWORK', rawMsg);
+      }
       var code = res.error.code === '23505' ? 'ERR_VALIDATION_FAILED' : 'ERR_INTERNAL';
       throw pbError(
         code,
-        (opt_contextLabel ? opt_contextLabel + ': ' : '') + (res.error.message || 'Database error.')
+        (opt_contextLabel ? opt_contextLabel + ': ' : '') + rawMsg
       );
     }
     return res ? res.data : null;
@@ -3246,6 +3292,9 @@
         data: data
       };
     } catch (err) {
+      var rawCode = (err && (err.pbCode || err.code)) || 'ERR_INTERNAL';
+      var rawMessage = (err && err.message) || String(err || 'Unexpected error.');
+      var isNetErr = rawCode === 'ERR_NETWORK' || isTransientNetworkError(err) || isTransientNetworkError(rawMessage);
       return {
         ok: false,
         action: action,
@@ -3253,8 +3302,10 @@
         serverTimeUtc: nowUtcIso(),
         serverTimeBangkok: formatBangkokTimestamp(),
         error: {
-          code: (err && (err.pbCode || err.code)) || 'ERR_INTERNAL',
-          message: (err && err.message) || String(err || 'Unexpected error.'),
+          code: isNetErr ? 'ERR_NETWORK' : rawCode,
+          message: isNetErr
+            ? 'Connection interrupted while running "' + (action || 'request') + '". Please check your internet connection and try again.'
+            : rawMessage,
           fieldErrors: (err && err.fieldErrors) || {}
         }
       };

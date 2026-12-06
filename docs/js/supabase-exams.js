@@ -2520,7 +2520,13 @@
       publishedScoreSummary: pubSummary,
       sectionsOverview: verStruct.sections,
       questionTypeBreakdown: verStruct.questionTypeBreakdown,
-      pdfConfig: asJsonObj(ex.pdf_config, {})
+      pdfConfig: (function () {
+        var cfg = Object.assign({}, asJsonObj(ex.pdf_config, {}));
+        if (!isAdminPreview) {
+          delete cfg.expectedSetCode;
+        }
+        return cfg;
+      })()
     };
   }
 
@@ -3145,7 +3151,11 @@
         graceSeconds: Number(exRow.grace_seconds) || 15,
         allowPerQuestionPracticeFeedback: Boolean(exRow.exam_mode === 'PRACTICE' && exRow.allow_per_question_practice_feedback),
         instructionsRichText: asRichDoc(exRow.instructions_richtext_json || ''),
-        pdfConfig: asJsonObj(exRow.pdf_config, {})
+        pdfConfig: (function () {
+          var cfg = Object.assign({}, asJsonObj(exRow.pdf_config, {}));
+          delete cfg.expectedSetCode;
+          return cfg;
+        })()
       },
       sections: secs.map(function (s, idx) { return { examSectionId: s.exam_section_id, title: s.title || ('Section ' + (idx + 1)), sortOrder: Number(s.sort_order) || (idx + 1) * 10 }; }),
       items: itemDtos,

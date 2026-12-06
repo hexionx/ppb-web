@@ -3425,14 +3425,24 @@
         return;
       }
       var code = err && err.code ? String(err.code) : 'ERR_UNKNOWN';
-      var message =
+      var rawMessage =
         err && err.message
           ? String(err.message)
           : 'An unexpected error occurred while communicating with the server.';
       var reqId = err && err.requestId ? String(err.requestId) : 'N/A';
       var action = err && err.action ? String(err.action) : 'unknown';
+      var isNetworkIssue =
+        code === 'ERR_NETWORK' ||
+        code === 'ERR_TRANSPORT_FAILURE' ||
+        /Failed to fetch|NetworkError|Load failed|fetch failed/i.test(rawMessage);
+      var displayTitle = isNetworkIssue
+        ? 'Connection Interrupted'
+        : 'Request Failed (' + code + ')';
+      var message = isNetworkIssue
+        ? 'Unable to reach the server while running "' + action + '". Please check your internet connection and try again.'
+        : rawMessage;
 
-      setText('rpc-error-banner-title', 'Request Failed (' + code + ')');
+      setText('rpc-error-banner-title', displayTitle);
       setText('rpc-error-banner-message', message);
 
       var fieldErrorKeys =
@@ -3447,7 +3457,7 @@
 
       banner.classList.remove('hidden');
       if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-        PBNotify.toast('danger', 'Request Failed (' + code + ')', message);
+        PBNotify.toast(isNetworkIssue ? 'warning' : 'danger', displayTitle, message);
       }
     }
 
@@ -5782,7 +5792,7 @@
           var nowMs = Date.now();
           if (nowMs - lastCheckMs < 4000) return;
           lastCheckMs = nowMs;
-          rpcCallEnvelope('auth.getSessionStatus', {}, { silent: true }).catch(function () {});
+          rpcCallEnvelope('auth.getSessionStatus', {}, { silent: true, suppressErrorBanner: true }).catch(function () {});
         }
 
         function ensureListeners() {
@@ -6247,7 +6257,7 @@
             openPrivacyNoticeGateForUser(currentSessionMeta.user);
           }
 
-          if (!options.suppressErrorBanner) {
+          if (!options.suppressErrorBanner && !options.silent) {
             showUiErrorBanner(errorObj);
           }
           reject(errorObj);
@@ -6330,7 +6340,9 @@
           payload: payloadToSend
         };
 
-        function dispatchViaGasBridge(isRetryAttempt) {
+        var TRANSPORT_RETRY_DELAYS_MS = [500, 1200];
+
+        function dispatchViaGasBridge(retryCount) {
           enqueueGasTransportCall(function () {
             google.script.run
               .withSuccessHandler(function (response) {
@@ -6387,10 +6399,11 @@
                     safeAction
                   ) && FINANCIAL_MUTATION_ACTIONS[safeAction] === true;
 
-                if (!isFinancial && !isRetryAttempt && safeAction !== 'system.ping') {
+                if (!isFinancial && retryCount < TRANSPORT_RETRY_DELAYS_MS.length && safeAction !== 'system.ping') {
+                  var nextDelay = TRANSPORT_RETRY_DELAYS_MS[retryCount];
                   setTimeout(function () {
-                    dispatchViaGasBridge(true);
-                  }, 320);
+                    dispatchViaGasBridge(retryCount + 1);
+                  }, nextDelay);
                   return;
                 }
 
@@ -6400,23 +6413,23 @@
                 var rawMsg =
                   nativeError && nativeError.message
                     ? String(nativeError.message)
-                    : String(nativeError || 'Unknown Apps Script transport failure.');
+                    : String(nativeError || 'Unknown network transport failure.');
 
                 failWith({
-                  code: 'ERR_TRANSPORT_FAILURE',
+                  code: 'ERR_NETWORK',
                   message: isFinancial
-                    ? 'Network/transport error during financial operation ("' +
+                    ? 'Network error during financial operation ("' +
                       safeAction +
                       '"). To prevent duplicate charges, the request was not automatically retried. Please refresh status before trying again. Details: ' +
                       rawMsg
-                    : 'Communication with Google Apps Script failed: ' + rawMsg,
+                    : 'Connection interrupted while running "' + safeAction + '". Please check your internet connection and try again.',
                   fieldErrors: {}
                 });
               })
               .rpcDispatch(envelope);
           });
         }
-        dispatchViaGasBridge(false);
+        dispatchViaGasBridge(0);
       });
       if (isReadOnlyAction && inFlightLocks[dedupeKey]) {
         inFlightPromises[dedupeKey] = reqPromise;
@@ -31920,7 +31933,9 @@ var qrcode = (function() {
           responses: batchEntries
         };
 
-        state.inFlightSavePromise = rpcCallEnvelope('exams.saveResponses', rpcPayload)
+        state.inFlightSavePromise = rpcCallEnvelope('exams.saveResponses', rpcPayload, {
+          suppressErrorBanner: true
+        })
           .then(function (env) {
             state.inFlightSavePromise = null;
             var res = env.data || {};
@@ -32000,7 +32015,7 @@ var qrcode = (function() {
           attemptId: state.attempt.attemptId,
           leaseToken: state.attempt.leaseToken,
           flags: [{ attemptItemId: attemptItemId, isFlagged: nextFlag }]
-        }).then(function (env) {
+        }, { suppressErrorBanner: true }).then(function (env) {
           var res = env.data || {};
           if (state.attempt && res.flaggedCount !== undefined) {
             state.attempt.flaggedCount = Number(res.flaggedCount) || 0;
