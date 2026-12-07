@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="783073ef" />
+    <meta name="pb-build-version" content="321fa5fb" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -52,7 +52,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=78bfe99a" />
+    <link rel="stylesheet" href="css/styles.min.css?v=4430eddd" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=9cdde790" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=3a4071cd" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=3a4071cd" media="print" onload="this.media='all'" />
@@ -8926,277 +8926,518 @@
          GOOGLE FORMS / MS FORMS STYLE ALL-IN-ONE EXAM & QUIZ BUILDER WORKSPACE
          ====================================================================== -->
     <div id="pb-forms-builder-workspace" class="pb-forms-builder-workspace hidden" aria-label="All-in-One Exam and Quiz Builder">
-      <!-- Top Sticky Toolbar (2-Tier Pinned Command + Formatting/Math Bar) -->
-      <div class="pb-forms-sticky-toolbar">
+      <!-- Slim Single-Line Sticky Command Bar + Centered 2-Tab Navigation -->
+      <div class="pb-forms-sticky-toolbar" id="pb-forms-sticky-toolbar">
         <div class="pb-forms-sticky-main-row">
           <div class="pb-forms-toolbar-left">
-            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-builder-back" title="Back to Exam Sets">
+            <button type="button" class="btn btn-outline btn-sm pb-fb-cmd-back" id="btn-forms-builder-back" title="Back to Exam Sets">
               <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
               <span>Back</span>
             </button>
-            <span class="badge badge-ok" id="pb-forms-status-badge">A-LEVEL 66 BIO FORMAT</span>
-            <span class="pb-forms-live-summary" id="pb-forms-live-summary">1 Question &bull; 2.40 pts</span>
-            <span class="badge pb-vbtn" id="pb-forms-autosave-status" style="background: #F1F5F9; color: #475569; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;"><svg class="pb-icon pb-icon-sm pb-a-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6.5 19h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.6 9.5 3.8 3.8 0 0 0 6.5 19Z"/><path class="pb-chk" d="m9.5 14 1.8 1.8 3.5-3.6"/></svg><span>Auto-save: Every 1 min</span></span>
+            <span class="pb-sr-only" id="pb-forms-status-badge">A-LEVEL BIO FORMAT</span>
+            <span class="pb-forms-live-summary" id="pb-forms-live-summary">1 Q &bull; 2.40 pts</span>
+            <span class="pb-fb-autosave-pill is-idle" id="pb-forms-autosave-status" title="Auto-saves every 1 min">
+              <span class="pb-fb-autosave-dot" aria-hidden="true"></span>
+              <span class="pb-fb-autosave-text">Auto-save: 1m</span>
+            </span>
           </div>
+
           <div class="pb-forms-toolbar-right">
-            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-add-question-top" title="Add Question">
-              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-              <span>Question</span>
+            <!-- + Add Question Type Popover Picker -->
+            <div class="pb-fb-popover-wrap">
+              <button type="button" class="btn btn-outline btn-sm pb-fb-cmd-add" id="btn-forms-add-picker-toggle" aria-haspopup="menu" aria-expanded="false" title="Add a new question">
+                <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                <span>Add</span>
+                <svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              <div class="pb-fb-popover-menu hidden" id="pb-forms-add-picker-menu" role="menu" aria-label="Choose question type to add">
+                <div class="pb-fb-popover-head">Add Question Type</div>
+                <button type="button" class="pb-fb-popover-item" role="menuitem" id="btn-forms-add-question-top" data-fb-add-type="SINGLE_CHOICE">
+                  <span class="pb-fb-type-dot is-mcq" aria-hidden="true"></span>
+                  <span>Single-Choice (MCQ)</span>
+                </button>
+                <button type="button" class="pb-fb-popover-item" role="menuitem" id="btn-forms-add-complex-mc" data-fb-add-type="COMPLEX_MULTIPLE_CHOICE">
+                  <span class="pb-fb-type-dot is-complex" aria-hidden="true"></span>
+                  <span>Complex MCQ (Yes / No)</span>
+                </button>
+                <button type="button" class="pb-fb-popover-item" role="menuitem" data-fb-add-type="MULTIPLE_SELECT">
+                  <span class="pb-fb-type-dot is-multi" aria-hidden="true"></span>
+                  <span>Multiple-Select</span>
+                </button>
+                <button type="button" class="pb-fb-popover-item" role="menuitem" data-fb-add-type="TRUE_FALSE">
+                  <span class="pb-fb-type-dot is-tf" aria-hidden="true"></span>
+                  <span>True / False</span>
+                </button>
+                <button type="button" class="pb-fb-popover-item" role="menuitem" data-fb-add-type="NUMERIC_RESPONSE">
+                  <span class="pb-fb-type-dot is-numeric" aria-hidden="true"></span>
+                  <span>Numeric Response</span>
+                </button>
+                <button type="button" class="pb-fb-popover-item" role="menuitem" data-fb-add-type="SHORT_ANSWER">
+                  <span class="pb-fb-type-dot is-short" aria-hidden="true"></span>
+                  <span>Short Answer</span>
+                </button>
+                <button type="button" class="pb-fb-popover-item" role="menuitem" data-fb-add-type="WRITTEN_RESPONSE">
+                  <span class="pb-fb-type-dot is-written" aria-hidden="true"></span>
+                  <span>Written / Essay Response</span>
+                </button>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-outline btn-sm pb-fb-cmd-outline" id="btn-forms-outline-toggle" aria-expanded="false" aria-controls="pb-forms-outline-drawer" title="Open Question Outline &amp; MyTCAS Bio Blueprint">
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+              <span>Outline</span>
             </button>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-import-bank-top" title="Import from Question Bank">
-              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              <span>Import Bank</span>
-            </button>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-duplicate-exam" title="Make a Copy / Duplicate Exam (Entire Exam, Header Only, or Specific Sections)">
-              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-              <span>Make a Copy</span>
-            </button>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-preview-exam" title="Preview Exam">
+
+            <button type="button" class="btn btn-outline btn-sm pb-fb-collapse-sm" id="btn-forms-preview-exam" title="Preview Exam">
               <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
               <span>Preview</span>
             </button>
-            <button type="button" class="btn btn-outline btn-sm pb-btn-export-pdf-row" id="btn-forms-export-pdf" title="Export Exam as Printable A4 PDF (A-Level / POSN Templates)">
-              <svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
-              <span>Export PDF</span>
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-forms-save-draft" title="Save Draft">
+
+            <button type="button" class="btn btn-secondary btn-sm pb-fb-collapse-sm" id="btn-forms-save-draft" title="Save Draft">
               <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
               <span>Save Draft</span>
             </button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-forms-publish-exam" title="Publish Exam">
+
+            <button type="button" class="btn btn-primary btn-sm pb-fb-cmd-publish" id="btn-forms-publish-exam" title="Publish Exam">
               <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
               <span>Publish</span>
             </button>
+
+            <!-- Overflow Menu Popover -->
+            <div class="pb-fb-popover-wrap">
+              <button type="button" class="btn btn-outline btn-sm pb-fb-cmd-more" id="btn-forms-overflow-toggle" aria-haspopup="menu" aria-expanded="false" aria-label="More exam actions" title="More actions">
+                <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
+              </button>
+              <div class="pb-fb-popover-menu is-align-right hidden" id="pb-forms-overflow-menu" role="menu" aria-label="More exam actions">
+                <button type="button" class="pb-fb-popover-item pb-fb-overflow-only-sm" role="menuitem" data-fb-proxy="btn-forms-preview-exam">
+                  <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  <span>Preview Exam</span>
+                </button>
+                <button type="button" class="pb-fb-popover-item pb-fb-overflow-only-sm" role="menuitem" data-fb-proxy="btn-forms-save-draft">
+                  <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                  <span>Save Draft</span>
+                </button>
+                <div class="pb-fb-popover-divider pb-fb-overflow-only-sm" role="separator"></div>
+                <button type="button" class="pb-fb-popover-item" role="menuitem" id="btn-forms-import-bank-top" title="Import from Question Bank">
+                  <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  <span>Import Bank</span>
+                </button>
+                <button type="button" class="pb-fb-popover-item" role="menuitem" id="btn-forms-duplicate-exam" title="Make a Copy / Duplicate Exam">
+                  <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                  <span>Make a Copy</span>
+                </button>
+                <button type="button" class="pb-fb-popover-item pb-btn-export-pdf-row" role="menuitem" id="btn-forms-export-pdf" title="Export Exam as Printable A4 PDF">
+                  <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M12 18v-6"></path><path d="m9 15 3 3 3-3"></path></svg>
+                  <span>Export PDF</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-        <!-- Pinned Word & Mathematical Equation Formatting Bar -->
-        <div id="pb-forms-word-toolbar-dock" class="pb-word-toolbar-dock is-pinned-top-bar" aria-label="Word-Style Question & Answer Formatting Toolbar"></div>
+
+        <!-- Centered 2-Tab Navigation Bar -->
+        <div class="pb-fb-tabbar" id="pb-forms-tabbar" role="tablist" aria-label="Exam builder sections">
+          <button type="button" class="pb-fb-tab is-active" id="btn-forms-tab-questions" role="tab" aria-selected="true" aria-controls="pb-forms-tab-panel-questions" data-fb-tab="questions">
+            <span>Questions</span>
+            <span class="pb-fb-tab-count" id="pb-forms-tab-q-count">1</span>
+          </button>
+          <button type="button" class="pb-fb-tab" id="btn-forms-tab-settings" role="tab" aria-selected="false" aria-controls="pb-forms-tab-panel-settings" data-fb-tab="settings">
+            <span>Settings</span>
+          </button>
+          <span class="pb-fb-tab-indicator" id="pb-forms-tab-indicator" aria-hidden="true"></span>
+        </div>
       </div>
 
-      <!-- Status / Progress Banner -->
-      <div id="pb-forms-progress-banner" class="banner banner-info hidden" style="margin-bottom: 14px;">
-        <strong id="pb-forms-progress-title">Saving Exam...</strong>
-        <div id="pb-forms-progress-body" style="font-size: 0.86rem; margin-top: 2px;"></div>
-      </div>
+      <!-- Centered Calm Single-Column Authoring Studio (max-width: 860px) -->
+      <div class="pb-fb-studio-container">
+        <!-- Status / Progress Banner -->
+        <div id="pb-forms-progress-banner" class="banner banner-info hidden" style="margin-bottom: 14px;">
+          <strong id="pb-forms-progress-title">Saving Exam...</strong>
+          <div id="pb-forms-progress-body" style="font-size: 0.86rem; margin-top: 2px;"></div>
+        </div>
 
-      <!-- Top Exam Header Card (Google Forms Title Card with Top Accent Bar) -->
-      <div class="card pb-forms-header-card">
+        <!-- Hidden Canonical Form State Inputs -->
         <input type="hidden" id="input-forms-exam-id" value="" />
         <input type="hidden" id="input-forms-exam-version" value="" />
-
-        <div class="pb-forms-header-top-row">
-          <div style="flex: 1 1 320px;">
-            <label for="input-forms-exam-title" class="pb-sr-only">Exam or Quiz Title</label>
-            <input
-              type="text"
-              id="input-forms-exam-title"
-              class="pb-forms-title-input"
-              placeholder="Untitled Biology Exam or Quiz"
-              value=""
-              required
-            />
-            <label for="textarea-forms-exam-description" class="pb-sr-only">Exam Description &amp; Instructions</label>
-            <textarea
-              id="textarea-forms-exam-description"
-              class="pb-forms-desc-input"
-              rows="2"
-              placeholder="Form description or pre-exam instructions for students (optional)..."
-            ></textarea>
-          </div>
+        <div class="hidden" style="display: none !important;" aria-hidden="true">
+          <select id="select-forms-content-source" class="hidden" data-pb-native-select="true" tabindex="-1" aria-hidden="true">
+            <option value="questions" selected>Typed Question Cards (Standard)</option>
+            <option value="pdf">Uploaded PDF Booklet + OMR Key (No Re-Typing)</option>
+          </select>
         </div>
 
-        <!-- Essential Exam Settings Row -->
-        <div class="pb-forms-QuickSettings-grid">
-          <div class="form-group pb-forms-qs-course" style="margin: 0;">
-            <label for="select-forms-exam-course" class="form-label" style="font-size: 0.78rem;">Assigned Course *</label>
-            <select id="select-forms-exam-course" class="form-input">
-              <option value="">-- Select Course --</option>
-            </select>
-          </div>
-          <div class="form-group pb-forms-qs-mode" style="margin: 0;">
-            <label for="select-forms-exam-mode" class="form-label" style="font-size: 0.78rem;">Exam / Quiz Mode</label>
-            <select id="select-forms-exam-mode" class="form-input">
-              <option value="PRACTICE">Practice Quiz (Retakes &amp; Instant Key)</option>
-              <option value="MOCK_EXAM" selected>Timed Mock Exam (Strict Timer)</option>
-              <option value="ASSIGNED_ASSESSMENT">Assigned Course Assessment</option>
-            </select>
-          </div>
-          <div class="form-group pb-forms-qs-dur" style="margin: 0;">
-            <label for="input-forms-exam-duration" class="form-label" style="font-size: 0.78rem;">Time Limit (Minutes, A-Level = 90)</label>
-            <input type="number" id="input-forms-exam-duration" class="form-input" min="0" max="600" value="90" />
-          </div>
-          <div class="form-group pb-forms-qs-pass" style="margin: 0;">
-            <label for="input-forms-exam-pass-pct" class="form-label" style="font-size: 0.78rem;">Pass Threshold (%)</label>
-            <input type="number" id="input-forms-exam-pass-pct" class="form-input" min="0" max="100" value="60" />
-          </div>
-          <div class="form-group pb-forms-qs-attempts" style="margin: 0;">
-            <label for="select-forms-exam-attempt-policy" class="form-label" style="font-size: 0.78rem;">Attempts (Single vs. Multiple)</label>
-            <div class="pb-attempt-policy-pair" id="wrap-forms-exam-attempt-pair">
-              <select id="select-forms-exam-attempt-policy" class="form-select">
-                <option value="SINGLE">Single Attempt (1 only)</option>
-                <option value="MULTIPLE_LIMITED">Multiple Attempts (Set limit)</option>
-                <option value="MULTIPLE_UNLIMITED">Multiple Attempts (Unlimited)</option>
-              </select>
-              <input type="number" id="input-forms-exam-attempts" class="form-input" min="0" max="100" value="1" aria-label="Allowed attempts count" />
+        <!-- ============================================================ -->
+        <!-- TAB 1: QUESTIONS (Immediate Authoring Flow)                   -->
+        <!-- ============================================================ -->
+        <div id="pb-forms-tab-panel-questions" class="pb-fb-tab-panel is-active" role="tabpanel" aria-labelledby="btn-forms-tab-questions">
+          <!-- Exam Title Card + Glanceable Summary Strip -->
+          <div class="card pb-forms-header-card pb-fb-title-card">
+            <div class="pb-forms-header-top-row">
+              <div style="flex: 1 1 100%; min-width: 0;">
+                <label for="input-forms-exam-title" class="pb-sr-only">Exam or Quiz Title</label>
+                <input
+                  type="text"
+                  id="input-forms-exam-title"
+                  class="pb-forms-title-input"
+                  placeholder="Untitled Biology Exam or Quiz"
+                  value=""
+                  required
+                />
+                <label for="textarea-forms-exam-description" class="pb-sr-only">Exam Description &amp; Instructions</label>
+                <textarea
+                  id="textarea-forms-exam-description"
+                  class="pb-forms-desc-input"
+                  rows="2"
+                  placeholder="Pre-exam instructions or description for students (optional)..."
+                ></textarea>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <!-- Per-Exam Student Interface Mode, Allowed Student Mode Policy, Content Source & CMA System Language -->
-        <div class="pb-forms-cma-config-bar" style="margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #cbd5e1; display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; align-items: end;">
-          <div class="form-group" style="margin: 0;">
-            <label for="select-forms-content-source" class="form-label" style="font-size: 0.78rem;">Exam Content Source</label>
-            <select id="select-forms-content-source" class="form-input">
-              <option value="questions" selected>Typed Question Cards (Standard)</option>
-              <option value="pdf">Uploaded PDF Booklet + OMR Key (No Re-Typing)</option>
-            </select>
-          </div>
-          <div class="form-group" style="margin: 0;">
-            <label for="select-forms-student-mode-policy" class="form-label" style="font-size: 0.78rem;">Allowed Student Mode (Lock)</label>
-            <select id="select-forms-student-mode-policy" class="form-input">
-              <option value="standard_only" selected>Locked: Standard Mode Only</option>
-              <option value="cma_only">Locked: CMA CBT Only (ศรว.)</option>
-              <option value="student_choice">Allow Student to Choose (Standard / CMA)</option>
-            </select>
-          </div>
-          <div class="form-group" style="margin: 0;">
-            <label for="select-forms-ui-mode" class="form-label" style="font-size: 0.78rem;">Default Interface Mode</label>
-            <select id="select-forms-ui-mode" class="form-input">
-              <option value="standard" selected>Standard Portal Mode</option>
-              <option value="cma">CMA CBT Split-Screen (ศรว.)</option>
-            </select>
-          </div>
-          <div class="form-group" style="margin: 0;">
-            <label for="select-forms-cma-lang" class="form-label" style="font-size: 0.78rem;">CMA System Language (EN / TH)</label>
-            <select id="select-forms-cma-lang" class="form-input">
-              <option value="en" selected>English (Entire System in English)</option>
-              <option value="th">ภาษาไทย (แสดงผลระบบภาษาไทยทั้งหมด)</option>
-            </select>
-          </div>
-          <div class="form-group" style="margin: 0;">
-            <label for="select-forms-paper-template" class="form-label" style="font-size: 0.78rem;">Paper Layout &amp; PDF Template</label>
-            <select id="select-forms-paper-template" class="form-input">
-              <option value="alevel" selected>A-Level (Angsana New)</option>
-              <option value="posn">POSN / สอวน. (THSarabunPSK)</option>
-              <option value="cma">CMA / ศรว. (Item: 001 + OMR)</option>
-            </select>
-          </div>
-          <div class="form-group" style="margin: 0;">
-            <label for="input-forms-touch-offscreen-limit" class="form-label" style="font-size: 0.78rem;">iPad / Mobile Off-Screen Limit</label>
-            <input type="number" id="input-forms-touch-offscreen-limit" class="form-input" min="1" max="20" value="5" title="Number of genuine app/tab switches allowed on iPad/mobile before auto-submit (default: 5)" />
-          </div>
-          <div class="form-group" style="margin: 0;">
-            <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 0.8rem; font-weight: 700; color: #0f172a; cursor: pointer;">
-              <input type="checkbox" id="chk-forms-enable-q0" style="width: 16px; height: 16px; accent-color: #059669;" />
-              <span>Enable Q0 Set Code (1 / 2)</span>
-            </label>
-          </div>
-          <div class="form-group" style="margin: 0;">
-            <label for="select-forms-expected-set-code" class="form-label" style="font-size: 0.78rem;">Q0 Expected Set Code</label>
-            <select id="select-forms-expected-set-code" class="form-input">
-              <option value="" selected>Any (Record Only)</option>
-              <option value="1">Set 1</option>
-              <option value="2">Set 2</option>
-            </select>
-          </div>
-          <div class="form-group" style="margin: 0;">
-            <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 0.8rem; font-weight: 700; color: #0f172a; cursor: pointer;">
-              <input type="checkbox" id="chk-forms-cma-include-lab" checked style="width: 16px; height: 16px; accent-color: #059669;" />
-              <span>Include Normal Lab Table</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- MyTCAS A-Level 66 Biology Blueprint Overview & Quick Builders -->
-        <div id="pb-alevel-blueprint-bar" class="pb-alevel-blueprint-bar" aria-label="MyTCAS A-Level 66 Biology Blueprint">
-          <div class="pb-alevel-blueprint-top">
-            <div class="pb-alevel-blueprint-title-group">
-              <span class="badge badge-ok" style="font-size: 0.72rem;">MyTCAS A-Level 66 Bio Blueprint</span>
-              <span class="pb-alevel-spec-text">90 min &bull; 40 Questions &bull; 100 pts (35 &times; 5-Option MC &times; 2.4 + 5 &times; Complex MC &times; 3.2)</span>
-            </div>
-            <div class="pb-alevel-blueprint-actions">
-              <button type="button" class="btn btn-outline btn-sm" id="btn-forms-apply-alevel66" title="Reset settings to official MyTCAS A-Level 66 Biology defaults">
-                Load A-Level 66 Defaults (90m)
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-forms-add-complex-mc" title="Add Complex Multiple Choice question (3 statements Yes/No, 3.2 pts)">
-                + Complex MC (3.2 pts)
+            <div class="pb-fb-summary-strip" id="pb-forms-summary-strip">
+              <div class="pb-fb-summary-chips">
+                <span class="pb-fb-sum-chip" id="pb-fb-sum-course">No course selected</span>
+                <span class="pb-fb-sum-sep" aria-hidden="true">&bull;</span>
+                <span class="pb-fb-sum-chip" id="pb-fb-sum-mode-dur">Mock Exam &bull; 90 min</span>
+                <span class="pb-fb-sum-sep" aria-hidden="true">&bull;</span>
+                <span class="pb-fb-sum-chip is-accent" id="pb-fb-sum-source">Typed Cards</span>
+              </div>
+              <button type="button" class="pb-fb-ghost-link" id="btn-forms-jump-settings">
+                <svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                <span>Edit Settings</span>
               </button>
             </div>
           </div>
-          <div class="pb-alevel-blueprint-metrics">
-            <span class="pb-alevel-metric-pill" id="pb-alevel-count-5opt">5-Option MC: 1 / 35</span>
-            <span class="pb-alevel-metric-pill" id="pb-alevel-count-complex">Complex MC (Yes/No): 0 / 5</span>
-            <span class="pb-alevel-metric-pill" id="pb-alevel-score-total">Total Score: 2.40 / 100.00</span>
-          </div>
-          <div id="pb-alevel-blueprint-sections" class="pb-alevel-sections-strip" aria-label="A-Level Biology Topic Blueprint Sections"></div>
-        </div>
 
-        <!-- Mock Test Exam Paper & Answer Sheet PDF Attachments Panel -->
-        <div class="pb-exam-pdf-attach-card" id="pb-forms-pdf-attachments-card">
-          <div class="pb-exam-pdf-attach-header">
-            <div>
-              <span class="badge badge-ok">MOCK TEST PDF ATTACHMENTS</span>
-              <h4 style="margin: 4px 0 0 0; font-size: 0.96rem; color: var(--color-brand-deep);">
-                Exam Paper &amp; Answer Sheet (PDF)
-              </h4>
+          <!-- Single-Source-of-Truth Authoring Mode Switcher + Quick Import Bank -->
+          <div class="pb-fb-mode-bar">
+            <div class="pb-fb-mode-switcher" id="pb-forms-mode-switcher" role="tablist" aria-label="Exam authoring mode">
+              <span class="pb-fb-seg-thumb" id="pb-forms-mode-thumb" aria-hidden="true"></span>
+              <button type="button" class="pb-fb-seg-btn is-active" id="btn-forms-mode-questions" role="tab" aria-selected="true" data-fb-source="questions">
+                <svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                <span>Typed Question Cards</span>
+              </button>
+              <button type="button" class="pb-fb-seg-btn" id="btn-forms-mode-pdf" role="tab" aria-selected="false" data-fb-source="pdf">
+                <svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="9" cy="9" r="1.5"></circle><circle cx="15" cy="9" r="1.5"></circle><circle cx="9" cy="15" r="1.5"></circle><circle cx="15" cy="15" r="1.5"></circle></svg>
+                <span>PDF Booklet + Quick OMR</span>
+              </button>
             </div>
-            <span class="pb-field-hint">Optional printable PDFs attached to this exam or mock test.</span>
+            <button type="button" class="btn btn-outline btn-sm pb-fb-import-inline" id="btn-forms-import-bank-inline" title="Import existing questions from Question Bank">
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              <span>Import Bank</span>
+            </button>
           </div>
 
-          <div class="form-grid-2col" style="margin-top: 10px; gap: 12px;">
-            <div class="pb-exam-pdf-slot">
-              <div class="pb-exam-pdf-slot-title">1. Exam Paper (PDF)</div>
-              <input type="hidden" id="input-forms-exam-paper-file-id" value="" />
-              <input type="hidden" id="input-forms-exam-paper-filename" value="" />
-              <div class="pb-exam-pdf-file-row">
-                <input type="file" id="input-forms-exam-paper-file" class="form-input pb-exam-pdf-file-input" accept="application/pdf,.pdf" />
-                <button type="button" class="btn btn-secondary btn-sm pb-vbtn" id="btn-forms-upload-exam-paper-pdf" data-pb-icon="drag-drop-upload">Upload PDF</button>
+          <!-- Active Blueprint Topic Filter Banner (Shown when filtering by topic in Outline drawer) -->
+          <div id="pb-forms-topic-filter-bar" class="pb-fb-topic-filter-bar hidden" role="status" aria-live="polite">
+            <span id="pb-forms-topic-filter-label">Showing topic filter</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-clear-topic-filter">Show All</button>
+          </div>
+
+          <!-- Inline Import from Question Bank Drawer -->
+          <div id="pb-forms-import-bank-drawer" class="card hidden" style="margin-bottom: 16px; border: 1.5px solid var(--color-brand-primary);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+              <div>
+                <span class="badge badge-ok">IMPORT EXISTING QUESTIONS</span>
+                <h3 style="margin: 4px 0 0 0; font-size: 1.02rem; color: var(--color-brand-deep);">
+                  Click any question from your Question Bank to add it to this exam
+                </h3>
               </div>
-              <div id="forms-exam-paper-pdf-status" class="pb-exam-pdf-status-text">No Exam Paper PDF attached.</div>
-              <div class="pb-exam-pdf-slot-actions">
-                <button type="button" class="btn btn-outline btn-sm hidden" id="btn-forms-open-exam-paper-pdf">Open PDF</button>
-                <button type="button" class="btn btn-outline btn-sm hidden" id="btn-forms-remove-exam-paper-pdf">Remove</button>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <input type="search" id="input-forms-import-search" class="form-input" placeholder="Filter by keyword or code..." style="min-width: 210px;" />
+                <button type="button" class="pb-icon-only-btn" id="btn-forms-close-import-drawer" aria-label="Close import drawer" title="Close" data-tip="Close"><svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+              </div>
+            </div>
+            <div id="pb-forms-import-bank-list" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
+          </div>
+
+          <!-- Compact 1-Row Sticky Word & Math Formatting Dock (Typed Question Cards mode) -->
+          <div id="pb-forms-word-toolbar-dock" class="pb-word-toolbar-dock is-fb-compact-dock" aria-label="Word-Style Question &amp; Answer Formatting Toolbar"></div>
+
+          <!-- PDF Booklet Mode: Quick OMR Answer-Key Studio -->
+          <div id="pb-forms-pdf-booklet-key-card" class="card hidden pb-fb-pdfkey-card">
+            <div class="pb-fb-pdfkey-dropzone" id="pb-forms-pdfkey-dropzone">
+              <div class="pb-fb-pdfkey-drop-left">
+                <div class="pb-fb-pdfkey-drop-icon" aria-hidden="true">
+                  <svg class="pb-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                </div>
+                <div style="min-width: 0;">
+                  <div class="pb-fb-pdfkey-drop-title">Exam Booklet PDF (Drag &amp; Drop or Browse &bull; up to 50 MB)</div>
+                  <div id="forms-pdfkey-attached-banner" class="pb-fb-pdfkey-drop-status">
+                    No Exam Booklet PDF attached yet — drop a PDF here or click Upload.
+                  </div>
+                </div>
+              </div>
+              <div class="pb-fb-pdfkey-drop-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-forms-pdfkey-pick-pdf">
+                  Upload / Replace Exam Booklet PDF
+                </button>
+                <button type="button" class="btn btn-outline btn-sm hidden" id="btn-forms-pdfkey-toggle-preview">
+                  Show PDF Preview
+                </button>
               </div>
             </div>
 
-            <div class="pb-exam-pdf-slot">
-              <div class="pb-exam-pdf-slot-title">2. Answer Sheet (PDF)</div>
-              <input type="hidden" id="input-forms-answer-sheet-file-id" value="" />
-              <input type="hidden" id="input-forms-answer-sheet-filename" value="" />
-              <div class="pb-exam-pdf-file-row">
-                <input type="file" id="input-forms-answer-sheet-file" class="form-input pb-exam-pdf-file-input" accept="application/pdf,.pdf" />
-                <button type="button" class="btn btn-secondary btn-sm pb-vbtn" id="btn-forms-upload-answer-sheet-pdf" data-pb-icon="drag-drop-upload">Upload PDF</button>
+            <!-- Toggleable Inline Booklet PDF Preview -->
+            <div id="forms-pdfkey-inline-preview-wrap" class="pb-fb-pdf-preview-frame hidden">
+              <div class="pb-fb-pdf-preview-bar">
+                <span id="forms-pdfkey-inline-preview-label">Booklet PDF Preview</span>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-forms-pdfkey-hide-preview">Hide Preview</button>
               </div>
-              <div style="margin-top: 6px;">
-                <label for="select-forms-answer-sheet-policy" class="form-label" style="font-size: 0.76rem; margin-bottom: 3px;">Student Answer Sheet Release Rule</label>
-                <select id="select-forms-answer-sheet-policy" class="form-input" style="font-size: 0.82rem; padding: 6px 8px;">
-                  <option value="AFTER_SUBMIT" selected>Unlock immediately after attempt submission</option>
-                  <option value="WITH_KEY">Unlock only when answer key / results are released</option>
-                  <option value="ALWAYS">Available immediately in Mock Test instructions</option>
+              <iframe id="forms-pdfkey-inline-preview-iframe" title="Exam Booklet PDF Preview" class="pb-fb-pdf-preview-iframe"></iframe>
+            </div>
+
+            <!-- Starting Template Presets + Collapsible Custom Structure Builder Toggle -->
+            <div class="pb-pdfkey-preset-bar">
+              <div class="form-group" style="margin: 0; flex: 1 1 260px;">
+                <label for="select-forms-pdfkey-preset" class="form-label" style="font-size: 0.75rem;">Quick Starting Template</label>
+                <select id="select-forms-pdfkey-preset" class="form-input">
+                  <option value="cma_mcq" selected>Standard MCQ Booklet (40 Single-Choice 1–5 × 1 pt)</option>
+                  <option value="alevel_bio_40">A-Level Bio 40 (35 × 5-Choice × 2.4 pts + 5 Complex Yes/No × 3.2 pts)</option>
+                  <option value="mixed_practice">Mixed Practice (10 MCQ + 5 Multi-Select + 5 Numeric)</option>
+                  <option value="custom">Custom Multi-Type Structure (Edit Groups Below)</option>
                 </select>
               </div>
-              <div id="forms-answer-sheet-pdf-status" class="pb-exam-pdf-status-text">No Answer Sheet PDF attached.</div>
-              <div class="pb-exam-pdf-slot-actions">
-                <button type="button" class="btn btn-outline btn-sm hidden" id="btn-forms-open-answer-sheet-pdf">Open PDF</button>
-                <button type="button" class="btn btn-outline btn-sm hidden" id="btn-forms-remove-answer-sheet-pdf">Remove</button>
+              <div style="display: flex; align-items: flex-end; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-forms-generate-pdfkey-grid" style="min-height: 38px;">
+                  Load Template
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-forms-toggle-structure-builder" aria-expanded="true" style="min-height: 38px;">
+                  Hide Structure Builder
+                </button>
+              </div>
+              <!-- Legacy hidden inputs kept synchronized for backward compatibility -->
+              <input type="hidden" id="input-forms-pdfkey-count" value="40" />
+              <input type="hidden" id="select-forms-pdfkey-choices" value="5" />
+              <input type="hidden" id="input-forms-pdfkey-points" value="1" />
+            </div>
+
+            <!-- Collapsible Custom Multi-Type Structure Builder (GPU Grid 0fr -> 1fr) -->
+            <div class="pb-fb-collapsible is-open" id="pb-forms-pdfkey-blocks-collapse">
+              <div class="pb-fb-collapsible-inner">
+                <div class="pb-pdfkey-blocks-editor" id="forms-pdfkey-blocks-editor" aria-label="Custom Multi-Type Question Structure Builder">
+                  <div class="pb-pdfkey-blocks-head">
+                    <div>
+                      <div class="pb-pdfkey-blocks-title">Custom Structure Builder</div>
+                      <div class="pb-pdfkey-blocks-sub">Combine any ordered question-type groups, item counts, choices/sub-statements, and points. Existing answers are preserved where item # &amp; type match.</div>
+                    </div>
+                    <span class="badge badge-ok" id="forms-pdfkey-blocks-summary">40 Questions &bull; 40 pts</span>
+                  </div>
+
+                  <div class="pb-pdfkey-blocks-list" id="forms-pdfkey-blocks-list"></div>
+
+                  <div class="pb-pdfkey-blocks-footer">
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-forms-pdfkey-add-block">
+                      <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                      <span>Add Question Type Group</span>
+                    </button>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                      <button type="button" class="btn btn-primary btn-sm" id="btn-forms-apply-pdfkey-blocks">
+                        <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                        <span>Apply Structure to Grid</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bulk Paste Answer Key + Keyed Progress Header -->
+            <div class="pb-fb-pdfkey-grid-bar">
+              <div class="pb-fb-pdfkey-paste-row">
+                <input
+                  type="text"
+                  id="input-forms-pdfkey-bulk-paste"
+                  class="form-input"
+                  placeholder="Quick paste answer key: e.g. 1 3 5 (MCQ), 1+3 (Multi), 121/YNY (Complex), T/F, 42.5 (Numeric)"
+                  style="flex: 1 1 280px; font-size: 0.82rem;"
+                />
+                <button type="button" class="btn btn-outline btn-sm" id="btn-forms-apply-pdfkey-paste">
+                  Apply Pasted Key
+                </button>
+              </div>
+              <div class="pb-fb-pdfkey-meta-row">
+                <span class="badge badge-ok" id="forms-pdfkey-summary-badge">40 / 40 Keyed &bull; 40 pts</span>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-forms-toggle-raw-cards">
+                  Show Individual Question Cards
+                </button>
+              </div>
+            </div>
+
+            <div id="forms-pdfkey-grid-host" class="pb-pdfkey-grid" aria-label="Quick OMR Answer Key Grid"></div>
+          </div>
+
+          <!-- Dynamic Question Cards List -->
+          <div id="pb-forms-questions-container" class="pb-forms-questions-container"></div>
+
+          <!-- Clean Bottom Quick-Add Bar -->
+          <div class="card pb-forms-bottom-action-card">
+            <div class="pb-fb-bottom-bar-row">
+              <div class="pb-fb-bottom-primary-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-forms-add-question-bottom" title="Add Question Card">
+                  <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  <span>Add Question</span>
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-forms-import-bank-bottom" title="Import from Question Bank">
+                  <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  <span>Import Bank</span>
+                </button>
+              </div>
+              <div class="pb-fb-bottom-secondary-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-forms-preview-exam-bottom" title="Preview Exam">
+                  <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  <span>Preview</span>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-forms-save-draft-bottom" title="Save Exam Draft">
+                  <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                  <span>Save Draft</span>
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-forms-publish-exam-bottom" title="Validate and Publish Exam">
+                  <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                  <span>Publish Exam</span>
+                </button>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Collapsible Advanced Exam Policies Drawer -->
-        <details class="pb-forms-advanced-drawer" id="pb-forms-exam-policies-drawer">
-          <summary class="pb-forms-advanced-summary" style="display: inline-flex; align-items: center; gap: 8px;">
-            <svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            <span>Advanced Exam Policies, Schedule &amp; Section Pool Settings (Optional)</span>
-          </summary>
-          <div class="pb-forms-advanced-body">
-            <div class="form-grid-2col">
-              <div class="form-group">
-                <label for="input-forms-exam-code" class="form-label">Exam Code (Auto-generated if left blank)</label>
-                <input type="text" id="input-forms-exam-code" class="form-input" placeholder="Auto-generated e.g. ALEVEL66-BIO-01" />
+        <!-- ============================================================ -->
+        <!-- TAB 2: SETTINGS (4 Clean Grouped Cards, 100% Field Parity)    -->
+        <!-- ============================================================ -->
+        <div id="pb-forms-tab-panel-settings" class="pb-fb-tab-panel hidden" role="tabpanel" aria-labelledby="btn-forms-tab-settings">
+          <!-- Card 1 — Essential Exam Settings -->
+          <section class="card pb-fb-settings-card" aria-labelledby="pb-fb-set-h1">
+            <div class="pb-fb-settings-head">
+              <div>
+                <h3 id="pb-fb-set-h1" class="pb-fb-settings-title">Essential Exam Settings</h3>
+                <p class="pb-fb-settings-sub">Course assignment, assessment mode, timer, passing threshold, and attempts.</p>
               </div>
-              <div class="form-group">
+              <button type="button" class="btn btn-outline btn-sm" id="btn-forms-apply-alevel66" title="Apply 90-minute MyTCAS A-Level Biology defaults">
+                Apply 90m A-Level Preset
+              </button>
+            </div>
+            <div class="pb-fb-settings-grid">
+              <div class="form-group pb-fb-span-2" style="margin: 0;">
+                <label for="select-forms-exam-course" class="form-label">Assigned Course *</label>
+                <select id="select-forms-exam-course" class="form-input">
+                  <option value="">-- Select Course --</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label for="select-forms-exam-mode" class="form-label">Exam / Quiz Mode</label>
+                <select id="select-forms-exam-mode" class="form-input">
+                  <option value="PRACTICE">Practice Quiz (Retakes &amp; Instant Key)</option>
+                  <option value="MOCK_EXAM" selected>Timed Mock Exam (Strict Timer)</option>
+                  <option value="ASSIGNED_ASSESSMENT">Assigned Course Assessment</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label for="input-forms-exam-duration" class="form-label">Time Limit (Minutes, 0 = Untimed)</label>
+                <input type="number" id="input-forms-exam-duration" class="form-input" min="0" max="600" value="90" />
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label for="input-forms-exam-pass-pct" class="form-label">Pass Threshold (%)</label>
+                <input type="number" id="input-forms-exam-pass-pct" class="form-input" min="0" max="100" value="60" />
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label for="select-forms-exam-attempt-policy" class="form-label">Attempt Policy &amp; Max Attempts</label>
+                <div class="pb-attempt-policy-pair" id="wrap-forms-exam-attempt-pair">
+                  <select id="select-forms-exam-attempt-policy" class="form-select">
+                    <option value="SINGLE">Single Attempt (1 only)</option>
+                    <option value="MULTIPLE_LIMITED">Multiple Attempts (Set limit)</option>
+                    <option value="MULTIPLE_UNLIMITED">Multiple Attempts (Unlimited)</option>
+                  </select>
+                  <input type="number" id="input-forms-exam-attempts" class="form-input" min="0" max="100" value="1" aria-label="Allowed attempts count" />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Card 2 — Student Interface, CMA CBT & Proctoring -->
+          <section class="card pb-fb-settings-card" aria-labelledby="pb-fb-set-h2">
+            <div class="pb-fb-settings-head">
+              <div>
+                <h3 id="pb-fb-set-h2" class="pb-fb-settings-title">Student Interface, CMA CBT &amp; Proctoring</h3>
+                <p class="pb-fb-settings-sub">Interface mode lock, CMA language, printable template, and device off-screen limits.</p>
+              </div>
+            </div>
+            <div class="pb-fb-settings-grid">
+              <div class="form-group" style="margin: 0;">
+                <label for="select-forms-student-mode-policy" class="form-label">Allowed Student Mode (Lock)</label>
+                <select id="select-forms-student-mode-policy" class="form-input">
+                  <option value="standard_only" selected>Locked: Standard Mode Only</option>
+                  <option value="cma_only">Locked: CMA CBT Only (ศรว.)</option>
+                  <option value="student_choice">Allow Student to Choose (Standard / CMA)</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label for="select-forms-ui-mode" class="form-label">Default Interface Mode</label>
+                <select id="select-forms-ui-mode" class="form-input">
+                  <option value="standard" selected>Standard Portal Mode</option>
+                  <option value="cma">CMA CBT Split-Screen (ศรว.)</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label for="select-forms-cma-lang" class="form-label">CMA System Language (EN / TH)</label>
+                <select id="select-forms-cma-lang" class="form-input">
+                  <option value="en" selected>English (Entire System in English)</option>
+                  <option value="th">ภาษาไทย (แสดงผลระบบภาษาไทยทั้งหมด)</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label for="select-forms-paper-template" class="form-label">Paper Layout &amp; PDF Template</label>
+                <select id="select-forms-paper-template" class="form-input">
+                  <option value="alevel" selected>A-Level (Angsana New)</option>
+                  <option value="posn">POSN / สอวน. (THSarabunPSK)</option>
+                  <option value="cma">CMA / ศรว. (Item: 001 + OMR)</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label for="input-forms-touch-offscreen-limit" class="form-label">iPad / Mobile Off-Screen Limit</label>
+                <input type="number" id="input-forms-touch-offscreen-limit" class="form-input" min="1" max="20" value="5" title="Number of genuine app/tab switches allowed on iPad/mobile before auto-submit (default: 5)" />
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label for="input-forms-desktop-offscreen-limit" class="form-label">PC / Desktop Off-Screen Limit</label>
+                <input type="number" id="input-forms-desktop-offscreen-limit" class="form-input" min="1" max="20" value="3" title="Number of genuine tab/window switches allowed on PC/Desktop before auto-submit (default: 3)" />
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label for="select-forms-expected-set-code" class="form-label">Q0 Expected Set Code</label>
+                <select id="select-forms-expected-set-code" class="form-input">
+                  <option value="" selected>Any (Record Only)</option>
+                  <option value="1">Set 1</option>
+                  <option value="2">Set 2</option>
+                </select>
+              </div>
+              <div class="pb-fb-check-stack">
+                <label class="pb-fb-check-row">
+                  <input type="checkbox" id="chk-forms-enable-q0" />
+                  <span>Enable Q0 Set Code (1 / 2)</span>
+                </label>
+                <label class="pb-fb-check-row">
+                  <input type="checkbox" id="chk-forms-cma-include-lab" checked />
+                  <span>Include Normal Lab Table</span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <!-- Card 3 — Schedule, Release Policies & Integrity Guard -->
+          <section class="card pb-fb-settings-card" id="pb-forms-exam-policies-drawer" aria-labelledby="pb-fb-set-h3">
+            <div class="pb-fb-settings-head">
+              <div>
+                <h3 id="pb-fb-set-h3" class="pb-fb-settings-title">Schedule, Release Policies &amp; Integrity Guard</h3>
+                <p class="pb-fb-settings-sub">Exam code, score &amp; explanation release rules, random pools, schedule window, and integrity controls.</p>
+              </div>
+            </div>
+            <div class="pb-fb-settings-grid">
+              <div class="form-group" style="margin: 0;">
+                <label for="input-forms-exam-code" class="form-label">Exam Code (Auto-generated if left blank)</label>
+                <input type="text" id="input-forms-exam-code" class="form-input" placeholder="Auto-generated e.g. ALEVEL-BIO-01" />
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label for="input-forms-sec-title" class="form-label">Section Header Title</label>
+                <input type="text" id="input-forms-sec-title" class="form-input" value="Part 1: Biodiversity &amp; Environment" />
+              </div>
+              <div class="form-group" style="margin: 0;">
                 <label for="select-forms-score-policy" class="form-label">Score Release Policy</label>
                 <select id="select-forms-score-policy" class="form-input">
                   <option value="IMMEDIATE_AUTO" selected>Release immediately after submission (if auto-graded)</option>
@@ -9204,7 +9445,7 @@
                   <option value="AFTER_CLOSE">Release automatically after closing deadline</option>
                 </select>
               </div>
-              <div class="form-group">
+              <div class="form-group" style="margin: 0;">
                 <label for="select-forms-explanation-policy" class="form-label">Answer Key &amp; Explanation Release</label>
                 <select id="select-forms-explanation-policy" class="form-input">
                   <option value="WITH_SCORE" selected>Release together with score</option>
@@ -9213,192 +9454,128 @@
                   <option value="NEVER">Never show explanations</option>
                 </select>
               </div>
-              <div class="form-group">
-                <label for="input-forms-open-at" class="form-label">Opening Date/Time (Optional YYYY-MM-DDTHH:mm)</label>
-                <input type="text" id="input-forms-open-at" class="form-input" placeholder="e.g. 2026-11-01T08:00" />
-              </div>
-              <div class="form-group">
-                <label for="input-forms-close-at" class="form-label">Closing Deadline (Optional YYYY-MM-DDTHH:mm)</label>
-                <input type="text" id="input-forms-close-at" class="form-input" placeholder="e.g. 2026-12-31T23:59" />
-              </div>
-              <div class="form-group">
-                <label for="input-forms-sec-title" class="form-label">Section Header Title</label>
-                <input type="text" id="input-forms-sec-title" class="form-input" value="A-Level 66 Biology (90 min • 40 Questions)" />
-              </div>
-              <div class="form-group">
+              <div class="form-group" style="margin: 0;">
                 <label for="select-forms-sec-mode" class="form-label">Question Delivery Mode</label>
                 <div style="display: flex; gap: 8px; align-items: center;">
                   <select id="select-forms-sec-mode" class="form-input" style="flex: 1;">
                     <option value="FIXED_ITEMS" selected>Deliver all questions in order</option>
                     <option value="QUESTION_POOL">Random Pool (Draw N questions)</option>
                   </select>
-                  <input type="number" id="input-forms-sec-pool-draw" class="form-input hidden" min="1" max="100" value="5" style="width: 90px;" title="Number of random questions to draw" placeholder="Draw N" />
+                  <input type="number" id="input-forms-sec-pool-draw" class="form-input hidden" min="1" max="100" value="5" style="width: 88px;" title="Number of random questions to draw" placeholder="Draw N" />
+                </div>
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label for="input-forms-open-at" class="form-label">Opening Date/Time (Optional YYYY-MM-DDTHH:mm)</label>
+                <input type="text" id="input-forms-open-at" class="form-input" placeholder="e.g. 2026-11-01T08:00" />
+              </div>
+              <div class="form-group pb-fb-span-2" style="margin: 0;">
+                <label for="input-forms-close-at" class="form-label">Closing Deadline (Optional YYYY-MM-DDTHH:mm)</label>
+                <input type="text" id="input-forms-close-at" class="form-input" placeholder="e.g. 2026-12-31T23:59" />
+              </div>
+            </div>
+            <div class="pb-fb-policies-checks">
+              <label class="pb-fb-check-row">
+                <input type="checkbox" id="chk-forms-rand-questions" />
+                <span>Shuffle question order</span>
+              </label>
+              <label class="pb-fb-check-row">
+                <input type="checkbox" id="chk-forms-rand-options" checked />
+                <span>Shuffle answer choices (A–E)</span>
+              </label>
+              <label class="pb-fb-check-row">
+                <input type="checkbox" id="chk-forms-practice-feedback" />
+                <span>Allow instant check per question (Practice mode only)</span>
+              </label>
+              <label class="pb-fb-check-row">
+                <input type="checkbox" id="chk-forms-copy-policy" checked />
+                <span>Enable Copy-Protection &amp; Integrity Guard</span>
+              </label>
+            </div>
+          </section>
+
+          <!-- Card 4 — Mock Test PDF Attachments -->
+          <section class="card pb-fb-settings-card pb-exam-pdf-attach-card" id="pb-forms-pdf-attachments-card" aria-labelledby="pb-fb-set-h4">
+            <div class="pb-fb-settings-head">
+              <div>
+                <h3 id="pb-fb-set-h4" class="pb-fb-settings-title">Mock Test PDF Attachments</h3>
+                <p class="pb-fb-settings-sub">Drag &amp; drop or upload printable Exam Paper and Answer Sheet PDFs (up to 50 MB each).</p>
+              </div>
+            </div>
+
+            <div class="pb-fb-settings-grid">
+              <div class="pb-exam-pdf-slot pb-fb-pdf-dropzone" data-fb-pdf-drop="paper">
+                <div class="pb-exam-pdf-slot-title">1. Exam Paper (PDF)</div>
+                <input type="hidden" id="input-forms-exam-paper-file-id" value="" />
+                <input type="hidden" id="input-forms-exam-paper-filename" value="" />
+                <div class="pb-exam-pdf-file-row">
+                  <input type="file" id="input-forms-exam-paper-file" class="form-input pb-exam-pdf-file-input" accept="application/pdf,.pdf" />
+                  <button type="button" class="btn btn-secondary btn-sm pb-vbtn" id="btn-forms-upload-exam-paper-pdf" data-pb-icon="drag-drop-upload">Upload PDF</button>
+                </div>
+                <div id="forms-exam-paper-pdf-status" class="pb-exam-pdf-status-text">No Exam Paper PDF attached.</div>
+                <div class="pb-exam-pdf-slot-actions">
+                  <button type="button" class="btn btn-outline btn-sm hidden" id="btn-forms-open-exam-paper-pdf">Open PDF</button>
+                  <button type="button" class="btn btn-outline btn-sm hidden" id="btn-forms-remove-exam-paper-pdf">Remove</button>
+                </div>
+              </div>
+
+              <div class="pb-exam-pdf-slot pb-fb-pdf-dropzone" data-fb-pdf-drop="answer">
+                <div class="pb-exam-pdf-slot-title">2. Answer Sheet (PDF)</div>
+                <input type="hidden" id="input-forms-answer-sheet-file-id" value="" />
+                <input type="hidden" id="input-forms-answer-sheet-filename" value="" />
+                <div class="pb-exam-pdf-file-row">
+                  <input type="file" id="input-forms-answer-sheet-file" class="form-input pb-exam-pdf-file-input" accept="application/pdf,.pdf" />
+                  <button type="button" class="btn btn-secondary btn-sm pb-vbtn" id="btn-forms-upload-answer-sheet-pdf" data-pb-icon="drag-drop-upload">Upload PDF</button>
+                </div>
+                <div style="margin-top: 6px;">
+                  <label for="select-forms-answer-sheet-policy" class="form-label" style="font-size: 0.76rem; margin-bottom: 3px;">Student Answer Sheet Release Rule</label>
+                  <select id="select-forms-answer-sheet-policy" class="form-input" style="font-size: 0.82rem; padding: 6px 8px;">
+                    <option value="AFTER_SUBMIT" selected>Unlock immediately after attempt submission</option>
+                    <option value="WITH_KEY">Unlock only when answer key / results are released</option>
+                    <option value="ALWAYS">Available immediately in Mock Test instructions</option>
+                  </select>
+                </div>
+                <div id="forms-answer-sheet-pdf-status" class="pb-exam-pdf-status-text">No Answer Sheet PDF attached.</div>
+                <div class="pb-exam-pdf-slot-actions">
+                  <button type="button" class="btn btn-outline btn-sm hidden" id="btn-forms-open-answer-sheet-pdf">Open PDF</button>
+                  <button type="button" class="btn btn-outline btn-sm hidden" id="btn-forms-remove-answer-sheet-pdf">Remove</button>
                 </div>
               </div>
             </div>
-            <div style="display: flex; gap: 18px; flex-wrap: wrap; margin-top: 8px;">
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem;">
-                <input type="checkbox" id="chk-forms-rand-questions" />
-                Shuffle question order
-              </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem;">
-                <input type="checkbox" id="chk-forms-rand-options" checked />
-                Shuffle answer choices (A–E)
-              </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem;">
-                <input type="checkbox" id="chk-forms-practice-feedback" />
-                Allow instant check per question (Practice mode only)
-              </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem;">
-                <input type="checkbox" id="chk-forms-copy-policy" checked />
-                Enable Copy-Protection &amp; Integrity Guard
-              </label>
-            </div>
-          </div>
-        </details>
+          </section>
+        </div>
       </div>
 
-      <!-- Inline Import from Question Bank Drawer (Toggled via "+ Import from Bank") -->
-      <div id="pb-forms-import-bank-drawer" class="card hidden" style="margin-bottom: 16px; border: 1.5px solid var(--color-brand-primary);">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
-          <div>
-            <span class="badge badge-ok">IMPORT EXISTING QUESTIONS</span>
-            <h3 style="margin: 4px 0 0 0; font-size: 1.05rem; color: var(--color-brand-deep);">
-              Click any question from your Question Bank to add it to this exam
-            </h3>
-          </div>
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <input type="search" id="input-forms-import-search" class="form-input" placeholder="Filter by keyword or code..." style="min-width: 220px;" />
-            <button type="button" class="pb-icon-only-btn" id="btn-forms-close-import-drawer" aria-label="Close import drawer" title="Close" data-tip="Close"><svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-          </div>
-        </div>
-        <div id="pb-forms-import-bank-list" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
-      </div>
-
-      <!-- PDF Booklet Mode: Quick OMR Answer-Key Grid (Zero Question Re-Typing) -->
-      <div id="pb-forms-pdf-booklet-key-card" class="card hidden" style="margin-bottom: 16px; border: 1.5px solid #059669; background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 42%);">
-        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
-          <div>
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <span class="badge badge-ok">PDF BOOKLET + QUICK OMR ANSWER KEY</span>
-              <span class="badge" id="forms-pdfkey-summary-badge">40 Items Ready</span>
-            </div>
-            <h3 style="margin: 6px 0 3px 0; font-size: 1.04rem; color: #064e3b;">
-              Upload Your Existing Exam PDF &amp; Bubble the Answer Key (No Question Re-Typing Needed)
-            </h3>
-            <p style="margin: 0; font-size: 0.82rem; color: #475569;">
-              Students view your uploaded PDF booklet on the left pane (with Pen, Highlighter, Zoom &amp; Anti-Fraud Proctoring) and bubble the OMR sheet on the right pane.
-            </p>
-          </div>
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-forms-pdfkey-pick-pdf">
-              Upload / Replace Exam Booklet PDF
-            </button>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-toggle-raw-cards">
-              Show Individual Question Cards
-            </button>
-          </div>
-        </div>
-
-        <div id="forms-pdfkey-attached-banner" style="padding: 9px 12px; border-radius: 9px; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; font-size: 0.82rem; font-weight: 700; margin-bottom: 12px;">
-          No Exam Booklet PDF attached yet — click "Upload / Replace Exam Booklet PDF" above (or use Slot "1. Exam Paper (PDF)").
-        </div>
-
-        <!-- Starting Template Presets -->
-        <div class="pb-pdfkey-preset-bar">
-          <div class="form-group" style="margin: 0; flex: 1 1 280px;">
-            <label for="select-forms-pdfkey-preset" class="form-label" style="font-size: 0.75rem;">Quick Starting Template</label>
-            <select id="select-forms-pdfkey-preset" class="form-input">
-              <option value="cma_mcq" selected>Standard MCQ Booklet (40 Single-Choice 1–5 × 1 pt)</option>
-              <option value="alevel_bio_40">A-Level Bio 40 (35 × 5-Choice × 2.4 pts + 5 Complex Yes/No × 3.2 pts)</option>
-              <option value="mixed_practice">Mixed Practice (10 MCQ + 5 Multi-Select + 5 Numeric)</option>
-              <option value="custom">Custom Multi-Type Structure (Edit Groups Below)</option>
-            </select>
-          </div>
-          <div style="display: flex; align-items: flex-end; gap: 6px; flex-wrap: wrap;">
-            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-generate-pdfkey-grid" style="min-height: 38px;">
-              Load Template
-            </button>
-          </div>
-          <!-- Legacy hidden inputs kept synchronized for backward compatibility -->
-          <input type="hidden" id="input-forms-pdfkey-count" value="40" />
-          <input type="hidden" id="select-forms-pdfkey-choices" value="5" />
-          <input type="hidden" id="input-forms-pdfkey-points" value="1" />
-        </div>
-
-        <!-- Custom Multi-Type Structure Builder -->
-        <div class="pb-pdfkey-blocks-editor" id="forms-pdfkey-blocks-editor" aria-label="Custom Multi-Type Question Structure Builder">
-          <div class="pb-pdfkey-blocks-head">
+      <!-- On-Demand Slide-Over Drawer: Outline & MyTCAS A-Level Bio Blueprint -->
+      <div id="pb-forms-outline-drawer-backdrop" class="pb-fb-drawer-backdrop hidden" aria-hidden="true">
+        <aside id="pb-forms-outline-drawer" class="pb-fb-drawer" role="dialog" aria-modal="true" aria-labelledby="pb-fb-drawer-title">
+          <div class="pb-fb-drawer-header">
             <div>
-              <div class="pb-pdfkey-blocks-title">Custom Structure Builder</div>
-              <div class="pb-pdfkey-blocks-sub">Combine any ordered question-type groups, item counts, choices/sub-statements, and points. Existing answers are preserved where item # &amp; type match.</div>
+              <h3 id="pb-fb-drawer-title" class="pb-fb-drawer-title">Outline &amp; Bio Blueprint</h3>
+              <p class="pb-fb-drawer-sub" id="pb-fb-drawer-summary">Jump to questions or filter by topic</p>
             </div>
-            <span class="badge badge-ok" id="forms-pdfkey-blocks-summary">40 Questions • 40 pts</span>
-          </div>
-
-          <div class="pb-pdfkey-blocks-list" id="forms-pdfkey-blocks-list"></div>
-
-          <div class="pb-pdfkey-blocks-footer">
-            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-pdfkey-add-block">
-              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-              <span>Add Question Type Group</span>
+            <button type="button" class="pb-icon-only-btn" id="btn-forms-outline-close" aria-label="Close outline drawer" title="Close">
+              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-forms-apply-pdfkey-blocks">
-                <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                <span>Apply Structure to Grid</span>
-              </button>
+          </div>
+          <div class="pb-fb-drawer-body">
+            <div class="pb-fb-drawer-section">
+              <div class="pb-fb-drawer-section-head">
+                <span>Question Jump Grid</span>
+                <span class="pb-fb-drawer-hint" id="pb-fb-drawer-jump-count">1 Question</span>
+              </div>
+              <div id="pb-forms-outline-jump-grid" class="pb-fb-jump-grid" aria-label="Question number jump grid"></div>
+            </div>
+
+            <div class="pb-fb-drawer-section">
+              <div class="pb-fb-drawer-section-head">
+                <span>MyTCAS A-Level Bio Blueprint</span>
+                <button type="button" class="pb-fb-ghost-link hidden" id="btn-forms-outline-reset-filter">Show All</button>
+              </div>
+              <p class="pb-fb-drawer-note">Click a topic to filter visible questions, or click <strong>+</strong> to add a new question into that topic.</p>
+              <div id="pb-forms-outline-blueprint-list" class="pb-fb-blueprint-list" aria-label="MyTCAS A-Level Biology Topics"></div>
             </div>
           </div>
-        </div>
-
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
-          <input
-            type="text"
-            id="input-forms-pdfkey-bulk-paste"
-            class="form-input"
-            placeholder="Quick paste answer key: e.g. 1 3 5 (MCQ), 1+3 (Multi), 121/YNY (Complex), T/F (True/False), 42.5 (Numeric)"
-            style="flex: 1 1 320px; font-size: 0.82rem;"
-          />
-          <button type="button" class="btn btn-outline btn-sm" id="btn-forms-apply-pdfkey-paste">
-            Apply Pasted Key
-          </button>
-        </div>
-
-        <div id="forms-pdfkey-grid-host" class="pb-pdfkey-grid" aria-label="Quick OMR Answer Key Grid"></div>
-      </div>
-
-      <!-- Dynamic Question Cards List (Google Forms Style) -->
-      <div id="pb-forms-questions-container" class="pb-forms-questions-container"></div>
-
-      <!-- Bottom Add Question & Save Bar -->
-      <div class="card pb-forms-bottom-action-card">
-        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-forms-add-question-bottom" title="Add Question Card">
-              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-              <span>Add Question</span>
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-forms-import-bank-bottom" title="Import from Question Bank">
-              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              <span>Import Bank</span>
-            </button>
-          </div>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button type="button" class="btn btn-outline btn-sm" id="btn-forms-preview-exam-bottom" title="Preview Exam">
-              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-              <span>Preview</span>
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-forms-save-draft-bottom" title="Save Exam Draft">
-              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-              <span>Save Draft</span>
-            </button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-forms-publish-exam-bottom" title="Validate and Publish Exam">
-              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-              <span>Publish Exam</span>
-            </button>
-          </div>
-        </div>
+        </aside>
       </div>
     </div>
 
@@ -14142,6 +14319,6 @@
     <script defer src="js/supabase-backend.min.js?v=e00480c5"></script>
     <script defer src="js/supabase-exams.min.js?v=464b65fb"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=cbb86035"></script>
+    <script defer src="js/app.min.js?v=6d301649"></script>
   </body>
 </html>

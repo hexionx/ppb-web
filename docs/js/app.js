@@ -13444,6 +13444,18 @@
             });
             ctrls.appendChild(dlPermBtn);
 
+            var hidePrevBtn = document.createElement('button');
+            hidePrevBtn.type = 'button';
+            hidePrevBtn.className = 'btn btn-outline btn-sm pb-q-media-ctrl-btn';
+            setElementVectorIconLabel(hidePrevBtn, 'eye', 'Hide Preview', 'pb-icon-xs');
+            hidePrevBtn.addEventListener('click', function () {
+              if (!previewBox) return;
+              var willHide = !previewBox.classList.contains('hidden');
+              previewBox.classList.toggle('hidden', willHide);
+              setElementVectorIconLabel(hidePrevBtn, 'eye', willHide ? 'Show Preview' : 'Hide Preview', 'pb-icon-xs');
+            });
+            ctrls.appendChild(hidePrevBtn);
+
             var zPdfBtn = document.createElement('button');
             zPdfBtn.type = 'button';
             zPdfBtn.className = 'btn btn-outline btn-sm pb-q-media-ctrl-btn';
@@ -15579,6 +15591,18 @@
         });
         row1.appendChild(mathBtn);
 
+        var isCompactFormsDock = Boolean(dockEl && dockEl.id === 'pb-forms-word-toolbar-dock');
+        var symToggleBtn = null;
+        if (isCompactFormsDock) {
+          symToggleBtn = document.createElement('button');
+          symToggleBtn.type = 'button';
+          symToggleBtn.className = 'pb-word-symbols-toggle';
+          symToggleBtn.setAttribute('aria-expanded', 'false');
+          symToggleBtn.title = 'Toggle Greek & Biology symbols drawer';
+          symToggleBtn.textContent = '\u03B1 \u03B2 \u21CC Symbols';
+          row1.appendChild(symToggleBtn);
+        }
+
         var targetPill = document.createElement('span');
         targetPill.className = 'pb-word-active-target-pill';
         targetPill.setAttribute('data-word-target-badge', '1');
@@ -15618,7 +15642,24 @@
         }
 
         dockEl.appendChild(row1);
-        dockEl.appendChild(row2);
+        if (isCompactFormsDock && symToggleBtn) {
+          var symDrawer = document.createElement('div');
+          symDrawer.className = 'pb-word-symbols-drawer';
+          var symInner = document.createElement('div');
+          symInner.className = 'pb-word-symbols-drawer-inner';
+          symInner.appendChild(row2);
+          symDrawer.appendChild(symInner);
+          dockEl.appendChild(symDrawer);
+
+          symToggleBtn.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            var isOpen = symDrawer.classList.toggle('is-open');
+            symToggleBtn.classList.toggle('is-open', isOpen);
+            symToggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          });
+        } else {
+          dockEl.appendChild(row2);
+        }
 
         var entry = { dockEl: dockEl, buttons: tbButtons, firstGreekBtn: firstGreekBtn, scopeEl: opt_scopeContainerEl || null };
         registeredToolbars.push(entry);
@@ -31830,6 +31871,8 @@ var qrcode = (function() {
       var includeLabTable = pcfg.cmaIncludeLab !== undefined ? Boolean(pcfg.cmaIncludeLab) : true;
       var rawTouchLim = Number(pcfg.touchOffScreenLimit || 0);
       var touchOffScreenLimit = rawTouchLim >= 1 && rawTouchLim <= 20 ? Math.round(rawTouchLim) : 5;
+      var rawDeskLim = Number(pcfg.desktopOffScreenLimit || 0);
+      var desktopOffScreenLimit = rawDeskLim >= 1 && rawDeskLim <= 20 ? Math.round(rawDeskLim) : 3;
       var enableSetCodeQ0 = Boolean(pcfg.enableSetCodeQ0);
       var setCodeChoices = Array.isArray(pcfg.setCodeChoices) && pcfg.setCodeChoices.length >= 2
         ? pcfg.setCodeChoices.map(String)
@@ -31844,6 +31887,7 @@ var qrcode = (function() {
         paperSourceMode: paperSourceMode,
         paperPdfFileId: paperPdfFileId,
         touchOffScreenLimit: touchOffScreenLimit,
+        desktopOffScreenLimit: desktopOffScreenLimit,
         enableSetCodeQ0: enableSetCodeQ0,
         setCodeChoices: setCodeChoices,
         expectedSetCode: expectedSetCode
@@ -33458,16 +33502,372 @@ var qrcode = (function() {
     }
 
     var activeFormsBlueprintSectionId = 'PART_1';
+    var activeFormsBuilderTab = 'questions';
+    var activeFormsTopicFilterId = '';
     var formsWordToolbarMounted = false;
     var formsStickyResizeBound = false;
+    var formsStickyResizeObserver = null;
+    var formsOutlineDrawerCloseTimer = null;
+
+    function syncFormsTabIndicator() {
+      var bar = document.getElementById('pb-forms-tabbar');
+      var ind = document.getElementById('pb-forms-tab-indicator');
+      if (!bar || !ind) return;
+      var activeBtn = bar.querySelector('.pb-fb-tab.is-active');
+      if (!activeBtn) return;
+      var run = function () {
+        var barRect = bar.getBoundingClientRect();
+        var btnRect = activeBtn.getBoundingClientRect();
+        if (!btnRect.width) return;
+        var leftPx = Math.max(0, btnRect.left - barRect.left);
+        ind.style.width = Math.round(btnRect.width) + 'px';
+        ind.style.transform = 'translateX(' + Math.round(leftPx) + 'px)';
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+      else run();
+    }
+
+    function syncFormsModeThumb() {
+      var sw = document.getElementById('pb-forms-mode-switcher');
+      var thumb = document.getElementById('pb-forms-mode-thumb');
+      if (!sw || !thumb) return;
+      var activeBtn = sw.querySelector('.pb-fb-seg-btn.is-active');
+      if (!activeBtn) return;
+      var run = function () {
+        var swRect = sw.getBoundingClientRect();
+        var btnRect = activeBtn.getBoundingClientRect();
+        if (!btnRect.width) return;
+        var leftPx = Math.max(0, btnRect.left - swRect.left - 3);
+        thumb.style.width = Math.round(btnRect.width) + 'px';
+        thumb.style.transform = 'translateX(' + Math.round(leftPx) + 'px)';
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+      else run();
+    }
 
     function syncFormsStickyToolbarOffset() {
       var hdr = document.querySelector('.site-header');
       var ws = document.getElementById('pb-forms-builder-workspace');
-      if (hdr && ws && ws.style) {
-        var h = Math.max(58, Math.ceil(hdr.getBoundingClientRect().height || 64));
-        ws.style.setProperty('--pb-sticky-toolbar-top', h + 'px');
+      var stickyBar = document.getElementById('pb-forms-sticky-toolbar');
+      if (ws && ws.style) {
+        var headerH = hdr ? Math.max(56, Math.ceil(hdr.getBoundingClientRect().height || 64)) : 64;
+        ws.style.setProperty('--pb-sticky-toolbar-top', headerH + 'px');
+        var barH = stickyBar ? Math.ceil(stickyBar.getBoundingClientRect().height || 0) : 0;
+        var dockTop = barH > 0 ? (headerH + barH + 6) : (headerH + 98);
+        ws.style.setProperty('--pb-word-dock-top', dockTop + 'px');
       }
+      syncFormsTabIndicator();
+      syncFormsModeThumb();
+    }
+
+    function closeAllFormsBuilderPopovers() {
+      var addMenu = document.getElementById('pb-forms-add-picker-menu');
+      var addBtn = document.getElementById('btn-forms-add-picker-toggle');
+      var moreMenu = document.getElementById('pb-forms-overflow-menu');
+      var moreBtn = document.getElementById('btn-forms-overflow-toggle');
+      if (addMenu) {
+        addMenu.classList.add('hidden');
+        addMenu.classList.remove('is-entering');
+      }
+      if (addBtn) addBtn.setAttribute('aria-expanded', 'false');
+      if (moreMenu) {
+        moreMenu.classList.add('hidden');
+        moreMenu.classList.remove('is-entering');
+      }
+      if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+    }
+
+    function switchFormsBuilderTab(tabName) {
+      var nextTab = tabName === 'settings' ? 'settings' : 'questions';
+      activeFormsBuilderTab = nextTab;
+      var qBtn = document.getElementById('btn-forms-tab-questions');
+      var sBtn = document.getElementById('btn-forms-tab-settings');
+      var qPanel = document.getElementById('pb-forms-tab-panel-questions');
+      var sPanel = document.getElementById('pb-forms-tab-panel-settings');
+      if (qBtn) {
+        qBtn.classList.toggle('is-active', nextTab === 'questions');
+        qBtn.setAttribute('aria-selected', nextTab === 'questions' ? 'true' : 'false');
+      }
+      if (sBtn) {
+        sBtn.classList.toggle('is-active', nextTab === 'settings');
+        sBtn.setAttribute('aria-selected', nextTab === 'settings' ? 'true' : 'false');
+      }
+      if (qPanel) {
+        qPanel.classList.toggle('hidden', nextTab !== 'questions');
+        qPanel.classList.toggle('is-active', nextTab === 'questions');
+      }
+      if (sPanel) {
+        sPanel.classList.toggle('hidden', nextTab !== 'settings');
+        sPanel.classList.toggle('is-active', nextTab === 'settings');
+      }
+      if (typeof window !== 'undefined' && (window.scrollY || window.pageYOffset || 0) > 200) {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+      syncFormsStickyToolbarOffset();
+    }
+
+    function updateFormsGlanceableSummaryStrip() {
+      var crsSel = document.getElementById('select-forms-exam-course');
+      var modeSel = document.getElementById('select-forms-exam-mode');
+      var durInp = document.getElementById('input-forms-exam-duration');
+      var srcSel = document.getElementById('select-forms-content-source');
+
+      var courseText = 'No course selected';
+      if (crsSel && crsSel.selectedIndex >= 0 && crsSel.options[crsSel.selectedIndex]) {
+        var cOpt = crsSel.options[crsSel.selectedIndex];
+        if (crsSel.value) courseText = String(cOpt.textContent || cOpt.label || crsSel.value).trim();
+      }
+      var modeMap = {
+        MOCK_EXAM: 'Mock Exam',
+        PRACTICE: 'Practice Quiz',
+        ASSIGNED_TEST: 'Assigned Test',
+        CHAPTER_QUIZ: 'Chapter Quiz'
+      };
+      var mVal = modeSel ? String(modeSel.value || 'MOCK_EXAM') : 'MOCK_EXAM';
+      var mLabel = modeMap[mVal] || mVal.replace(/_/g, ' ');
+      var durVal = Number(durInp ? durInp.value : 0);
+      var durLabel = durVal > 0 ? (durVal + ' min') : 'Untimed';
+      var isPdf = Boolean(srcSel && srcSel.value === 'pdf');
+
+      setText('pb-fb-sum-course', courseText);
+      setText('pb-fb-sum-mode-dur', mLabel + ' \u2022 ' + durLabel);
+      setText('pb-fb-sum-source', isPdf ? 'PDF + OMR' : 'Typed Cards');
+    }
+
+    function isFormsQuestionCardIncomplete(card) {
+      if (!card) return true;
+      var stemPlain = '';
+      try {
+        stemPlain = String(extractPlainTextFromRichTextDoc(card.stemDoc || card.stem) || '').trim();
+      } catch (_e) {
+        stemPlain = String(card.stem || '').trim();
+      }
+      if (!stemPlain) return true;
+      var qt = card.questionType || 'SINGLE_CHOICE';
+      if (qt === 'SINGLE_CHOICE' || qt === 'MULTIPLE_SELECT' || qt === 'TRUE_FALSE') {
+        var opts = Array.isArray(card.options) ? card.options : [];
+        return !opts.some(function (o) { return o && o.isCorrect; });
+      }
+      if (qt === 'NUMERIC_RESPONSE') {
+        return String(card.numericTarget === undefined || card.numericTarget === null ? '' : card.numericTarget).trim() === '';
+      }
+      if (qt === 'SHORT_ANSWER' && card.shortAnswerMode === 'AUTO') {
+        return !String(card.acceptedAnswers || '').trim();
+      }
+      return false;
+    }
+
+    function applyFormsTopicFilterUi() {
+      var bar = document.getElementById('pb-forms-topic-filter-bar');
+      var lbl = document.getElementById('pb-forms-topic-filter-label');
+      var resetBtn = document.getElementById('btn-forms-outline-reset-filter');
+      var container = document.getElementById('pb-forms-questions-container');
+      var activeId = activeFormsTopicFilterId || '';
+      if (bar) bar.classList.toggle('hidden', !activeId);
+      if (resetBtn) resetBtn.classList.toggle('hidden', !activeId);
+      if (activeId && lbl) {
+        var sec = getBlueprintSectionById(activeId);
+        var matchCount = 0;
+        for (var i = 0; i < formsBuilderQuestionCards.length; i++) {
+          if ((formsBuilderQuestionCards[i].blueprintSection || 'PART_1') === activeId) matchCount++;
+        }
+        lbl.textContent = 'Filtered: ' + sec.title + ' (' + matchCount + ' of ' + formsBuilderQuestionCards.length + ')';
+      }
+      if (container) {
+        var domCards = container.querySelectorAll('.pb-forms-q-card');
+        for (var d = 0; d < domCards.length; d++) {
+          var cid = domCards[d].getAttribute('data-forms-card-id') || '';
+          var matchedCard = null;
+          for (var ci = 0; ci < formsBuilderQuestionCards.length; ci++) {
+            if (formsBuilderQuestionCards[ci] && formsBuilderQuestionCards[ci].localId === cid) {
+              matchedCard = formsBuilderQuestionCards[ci];
+              break;
+            }
+          }
+          var hideCard = Boolean(activeId && matchedCard && (matchedCard.blueprintSection || 'PART_1') !== activeId);
+          domCards[d].classList.toggle('is-topic-hidden', hideCard);
+        }
+      }
+    }
+
+    function addNewFormsQuestionByType(qType, opt_blueprintSectionId) {
+      var qt = qType || 'SINGLE_CHOICE';
+      var secId = opt_blueprintSectionId || activeFormsBlueprintSectionId || 'PART_1';
+      activeFormsBlueprintSectionId = secId;
+      var defPts =
+        qt === 'COMPLEX_MULTIPLE_CHOICE'
+          ? String(PB_ALEVEL_66_BIO_BLUEPRINT.complexMcDefaultPoints)
+          : String(PB_ALEVEL_66_BIO_BLUEPRINT.singleChoiceDefaultPoints);
+      var newCard = createBlankFormsQuestionCardState({
+        questionType: qt,
+        points: defPts,
+        blueprintSection: secId
+      });
+      formsBuilderQuestionCards.push(newCard);
+      if (activeFormsTopicFilterId && activeFormsTopicFilterId !== secId) {
+        activeFormsTopicFilterId = '';
+      }
+      var srcSel = document.getElementById('select-forms-content-source');
+      if (srcSel && srcSel.value === 'pdf') {
+        formsPdfShowRawCards = true;
+        syncFormsContentSourceModeUi();
+      }
+      switchFormsBuilderTab('questions');
+      markFormsBuilderDirty();
+      renderFormsBuilderQuestionCards({
+        focusCardId: newCard.localId,
+        focusStem: true,
+        animateEnterCardId: newCard.localId
+      });
+      closeAllFormsBuilderPopovers();
+      return newCard;
+    }
+
+    function setFormsOutlineDrawerOpen(isOpen) {
+      var backdrop = document.getElementById('pb-forms-outline-drawer-backdrop');
+      var toggleBtn = document.getElementById('btn-forms-outline-toggle');
+      if (!backdrop) return;
+      if (formsOutlineDrawerCloseTimer) {
+        clearTimeout(formsOutlineDrawerCloseTimer);
+        formsOutlineDrawerCloseTimer = null;
+      }
+      if (isOpen) {
+        closeAllFormsBuilderPopovers();
+        renderFormsOutlineDrawerContent();
+        backdrop.classList.remove('hidden');
+        backdrop.setAttribute('aria-hidden', 'false');
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+        var activate = function () {
+          backdrop.classList.add('is-open');
+        };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(activate);
+        else activate();
+      } else {
+        backdrop.classList.remove('is-open');
+        backdrop.setAttribute('aria-hidden', 'true');
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+        formsOutlineDrawerCloseTimer = setTimeout(function () {
+          backdrop.classList.add('hidden');
+          formsOutlineDrawerCloseTimer = null;
+        }, 240);
+      }
+    }
+
+    function renderFormsOutlineDrawerContent() {
+      var jumpHost = document.getElementById('pb-forms-outline-jump-grid');
+      var bpHost = document.getElementById('pb-forms-outline-blueprint-list');
+      var cards = Array.isArray(formsBuilderQuestionCards) ? formsBuilderQuestionCards : [];
+      var count = cards.length;
+      setText('pb-fb-drawer-jump-count', count + (count === 1 ? ' Question' : ' Questions'));
+
+      var secCounts = {};
+      var secPoints = {};
+      for (var i = 0; i < count; i++) {
+        var c = cards[i];
+        var sKey = (c && c.blueprintSection) || 'PART_1';
+        secCounts[sKey] = (secCounts[sKey] || 0) + 1;
+        var pNum = c && !c.isFreeQuestion ? (parseFloat(c.points) || 0) : 0;
+        secPoints[sKey] = (secPoints[sKey] || 0) + (isFinite(pNum) && pNum > 0 ? pNum : 0);
+      }
+
+      if (jumpHost) {
+        while (jumpHost.firstChild) jumpHost.removeChild(jumpHost.firstChild);
+        var typeClassMap = {
+          COMPLEX_MULTIPLE_CHOICE: 'is-type-complex',
+          MULTIPLE_SELECT: 'is-type-multi',
+          TRUE_FALSE: 'is-type-tf',
+          NUMERIC_RESPONSE: 'is-type-numeric',
+          SHORT_ANSWER: 'is-type-short',
+          WRITTEN_RESPONSE: 'is-type-written'
+        };
+        for (var j = 0; j < count; j++) {
+          (function (cardObj, idxNum) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            var tCls = typeClassMap[cardObj.questionType] || '';
+            var incCls = isFormsQuestionCardIncomplete(cardObj) ? ' is-incomplete' : '';
+            btn.className = 'pb-fb-jump-pill' + (tCls ? ' ' + tCls : '') + incCls;
+            btn.textContent = String(idxNum + 1);
+            btn.title = 'Jump to Question ' + (idxNum + 1) + (incCls ? ' (needs stem or answer)' : '');
+            btn.addEventListener('click', function () {
+              switchFormsBuilderTab('questions');
+              var srcSel = document.getElementById('select-forms-content-source');
+              if (srcSel && srcSel.value === 'pdf') {
+                var keyCard = document.querySelector('#forms-pdfkey-grid-host .pb-pdfkey-item[data-idx="' + idxNum + '"]');
+                if (keyCard && typeof keyCard.scrollIntoView === 'function') {
+                  keyCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+              } else {
+                if (activeFormsTopicFilterId && (cardObj.blueprintSection || 'PART_1') !== activeFormsTopicFilterId) {
+                  activeFormsTopicFilterId = '';
+                  applyFormsTopicFilterUi();
+                }
+                var cardEl = document.querySelector('#pb-forms-questions-container .pb-forms-q-card[data-forms-card-id="' + cardObj.localId + '"]');
+                if (cardEl) {
+                  moveFormsWordToolbarAboveCard(cardEl);
+                  try { cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_e) {}
+                }
+              }
+              if (typeof window !== 'undefined' && window.innerWidth < 960) {
+                setFormsOutlineDrawerOpen(false);
+              }
+            });
+            jumpHost.appendChild(btn);
+          })(cards[j], j);
+        }
+      }
+
+      if (bpHost) {
+        while (bpHost.firstChild) bpHost.removeChild(bpHost.firstChild);
+        for (var s = 0; s < PB_ALEVEL_66_BIO_BLUEPRINT.sections.length; s++) {
+          (function (sec) {
+            var row = document.createElement('div');
+            var isAct = activeFormsTopicFilterId === sec.id;
+            row.className = 'pb-fb-bp-row' + (isAct ? ' is-active' : '');
+
+            var filterBtn = document.createElement('button');
+            filterBtn.type = 'button';
+            filterBtn.className = 'pb-fb-bp-filter-btn';
+            var titleDiv = document.createElement('div');
+            titleDiv.className = 'pb-fb-bp-title';
+            titleDiv.textContent = sec.title;
+            var metaDiv = document.createElement('div');
+            metaDiv.className = 'pb-fb-bp-meta';
+            var cNum = secCounts[sec.id] || 0;
+            var pSum = secPoints[sec.id] || 0;
+            metaDiv.textContent = cNum + (cNum === 1 ? ' Q' : ' Qs') + ' \u2022 ' + pSum.toFixed(2).replace(/\.00$/, '') + ' pts';
+            filterBtn.appendChild(titleDiv);
+            filterBtn.appendChild(metaDiv);
+            filterBtn.title = isAct ? 'Click to show all questions' : 'Click to filter questions in ' + sec.title;
+            filterBtn.addEventListener('click', function () {
+              activeFormsBlueprintSectionId = sec.id;
+              activeFormsTopicFilterId = activeFormsTopicFilterId === sec.id ? '' : sec.id;
+              switchFormsBuilderTab('questions');
+              applyFormsTopicFilterUi();
+              renderFormsOutlineDrawerContent();
+            });
+
+            var addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.className = 'pb-fb-bp-add-btn';
+            addBtn.textContent = '+';
+            addBtn.setAttribute('aria-label', 'Add question to ' + sec.title);
+            addBtn.title = 'Add a new question directly into ' + sec.title;
+            addBtn.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              addNewFormsQuestionByType('SINGLE_CHOICE', sec.id);
+              if (typeof window !== 'undefined' && window.innerWidth < 960) {
+                setFormsOutlineDrawerOpen(false);
+              }
+            });
+
+            row.appendChild(filterBtn);
+            row.appendChild(addBtn);
+            bpHost.appendChild(row);
+          })(PB_ALEVEL_66_BIO_BLUEPRINT.sections[s]);
+        }
+      }
+      applyFormsTopicFilterUi();
     }
 
     function resolveBlueprintSectionIdFromLabel(rawLabel) {
@@ -33498,13 +33898,19 @@ var qrcode = (function() {
       if (!formsStickyResizeBound && typeof window !== 'undefined') {
         formsStickyResizeBound = true;
         window.addEventListener('resize', syncFormsStickyToolbarOffset);
-        window.addEventListener('scroll', syncFormsStickyToolbarOffset, { passive: true });
+      }
+      if (!formsStickyResizeObserver && typeof ResizeObserver === 'function') {
+        try {
+          formsStickyResizeObserver = new ResizeObserver(function () {
+            syncFormsStickyToolbarOffset();
+          });
+          var hdrObs = document.querySelector('.site-header');
+          var barObs = document.getElementById('pb-forms-sticky-toolbar');
+          if (hdrObs) formsStickyResizeObserver.observe(hdrObs);
+          if (barObs) formsStickyResizeObserver.observe(barObs);
+        } catch (_roErr) {}
       }
       var dockEl = document.getElementById('pb-forms-word-toolbar-dock');
-      var stickyBar = document.querySelector('#pb-forms-builder-workspace > .pb-forms-sticky-toolbar');
-      if (dockEl && stickyBar && dockEl.parentNode !== stickyBar) {
-        stickyBar.appendChild(dockEl);
-      }
       var canvasEl = document.getElementById('pb-forms-questions-container');
       if (dockEl && !formsWordToolbarMounted) {
         PBWordRichEditor.renderToolbarInto(dockEl, canvasEl || document.getElementById('pb-forms-builder-workspace'));
@@ -33514,10 +33920,6 @@ var qrcode = (function() {
 
     function rescueFormsWordToolbarToHome() {
       var dockEl = document.getElementById('pb-forms-word-toolbar-dock');
-      var stickyBar = document.querySelector('#pb-forms-builder-workspace > .pb-forms-sticky-toolbar');
-      if (dockEl && stickyBar && dockEl.parentNode !== stickyBar) {
-        stickyBar.appendChild(dockEl);
-      }
       if (dockEl) {
         dockEl.classList.remove('is-floating-card-bar');
         dockEl.classList.add('is-pinned-top-bar');
@@ -33721,12 +34123,14 @@ var qrcode = (function() {
       setText(
         'pb-forms-live-summary',
         count +
-          (count === 1 ? ' Question' : ' Questions') +
-          ' \u2022 ' +
+          ' Q \u2022 ' +
           totalPts.toFixed(2) +
           ' pts' +
           (countFree > 0 ? ' (' + countFree + ' Free)' : '')
       );
+      setText('pb-forms-tab-q-count', String(count));
+      updateFormsGlanceableSummaryStrip();
+      renderFormsOutlineDrawerContent();
 
       var p5El = document.getElementById('pb-alevel-count-5opt');
       if (p5El) {
@@ -33783,7 +34187,10 @@ var qrcode = (function() {
       for (var idx = 0; idx < formsBuilderQuestionCards.length; idx++) {
         (function (card, cardIndex) {
           var cardEl = document.createElement('div');
-          cardEl.className = 'pb-forms-q-card';
+          var isTopicFilteredOut = Boolean(activeFormsTopicFilterId && (card.blueprintSection || 'PART_1') !== activeFormsTopicFilterId);
+          cardEl.className = 'pb-forms-q-card' +
+            (isTopicFilteredOut ? ' is-topic-hidden' : '') +
+            (renderOpts.animateEnterCardId && renderOpts.animateEnterCardId === card.localId ? ' is-entering' : '');
           cardEl.setAttribute('data-forms-card-id', card.localId);
           cardEl.addEventListener('focusin', function () {
             moveFormsWordToolbarAboveCard(cardEl);
@@ -33858,23 +34265,74 @@ var qrcode = (function() {
           freeLbl.appendChild(freeSpan);
           rightHdr.appendChild(freeLbl);
 
-          var ptsLabel = document.createElement('label');
-          ptsLabel.style.fontSize = '0.78rem';
-          ptsLabel.style.fontWeight = '700';
-          ptsLabel.style.color = 'var(--color-text-secondary)';
-          ptsLabel.textContent = 'Points:';
-          rightHdr.appendChild(ptsLabel);
+          var ptsStepper = document.createElement('div');
+          ptsStepper.className = 'pb-fb-pts-stepper';
+          ptsStepper.title = 'Question points (use minus / plus or type directly)';
+
+          var ptsMinusBtn = document.createElement('button');
+          ptsMinusBtn.type = 'button';
+          ptsMinusBtn.className = 'pb-fb-pts-step-btn';
+          ptsMinusBtn.textContent = '\u2212';
+          ptsMinusBtn.setAttribute('aria-label', 'Decrease points');
+          ptsMinusBtn.disabled = Boolean(card.isFreeQuestion);
 
           var ptsInp = document.createElement('input');
           ptsInp.type = 'number';
-          ptsInp.className = 'form-input';
+          ptsInp.className = 'pb-fb-pts-step-input';
           ptsInp.min = '0';
           ptsInp.max = '100';
           ptsInp.step = '0.1';
-          ptsInp.style.width = '76px';
-          ptsInp.style.padding = '4px 8px';
+          ptsInp.setAttribute('aria-label', 'Question points');
           ptsInp.value = card.isFreeQuestion ? '0' : String(card.points !== undefined && card.points !== '' ? card.points : '2.4');
           ptsInp.disabled = Boolean(card.isFreeQuestion);
+
+          var ptsPlusBtn = document.createElement('button');
+          ptsPlusBtn.type = 'button';
+          ptsPlusBtn.className = 'pb-fb-pts-step-btn';
+          ptsPlusBtn.textContent = '+';
+          ptsPlusBtn.setAttribute('aria-label', 'Increase points');
+          ptsPlusBtn.disabled = Boolean(card.isFreeQuestion);
+
+          var ptsUnit = document.createElement('span');
+          ptsUnit.className = 'pb-fb-pts-step-unit';
+          ptsUnit.textContent = 'pts';
+
+          var syncPointsStepperValue = function (nextNum) {
+            var clamped = Math.max(0, Math.min(100, Math.round(nextNum * 100) / 100));
+            var formatted = String(clamped);
+            ptsInp.value = formatted;
+            if (clamped === 0) {
+              card.isFreeQuestion = true;
+              card.points = '0';
+              freeChk.checked = true;
+              ptsInp.disabled = true;
+              ptsMinusBtn.disabled = true;
+              ptsPlusBtn.disabled = true;
+            } else {
+              card.isFreeQuestion = false;
+              freeChk.checked = false;
+              card.points = formatted;
+              card._lastNonZeroPoints = formatted;
+              ptsInp.disabled = false;
+              ptsMinusBtn.disabled = false;
+              ptsPlusBtn.disabled = false;
+            }
+            markFormsCardDirty(card);
+            updateFormsBuilderSummaryBadge();
+          };
+
+          ptsMinusBtn.addEventListener('click', function () {
+            var cur = parseFloat(ptsInp.value);
+            if (!isFinite(cur)) cur = 1;
+            var step = Math.abs(cur % 0.5) > 0.01 ? 0.1 : 0.5;
+            syncPointsStepperValue(Math.max(0, cur - step));
+          });
+          ptsPlusBtn.addEventListener('click', function () {
+            var cur = parseFloat(ptsInp.value);
+            if (!isFinite(cur)) cur = 0;
+            var step = Math.abs(cur % 0.5) > 0.01 ? 0.1 : 0.5;
+            syncPointsStepperValue(Math.min(100, cur + step));
+          });
 
           freeChk.addEventListener('change', function () {
             if (freeChk.checked) {
@@ -33884,11 +34342,15 @@ var qrcode = (function() {
               card.negativePoints = '0';
               ptsInp.value = '0';
               ptsInp.disabled = true;
+              ptsMinusBtn.disabled = true;
+              ptsPlusBtn.disabled = true;
             } else {
               card.isFreeQuestion = false;
               card.points = card._lastNonZeroPoints || '2.4';
               ptsInp.value = card.points;
               ptsInp.disabled = false;
+              ptsMinusBtn.disabled = false;
+              ptsPlusBtn.disabled = false;
             }
             markFormsCardDirty(card);
             updateFormsBuilderSummaryBadge();
@@ -33910,7 +34372,12 @@ var qrcode = (function() {
             markFormsCardDirty(card);
             updateFormsBuilderSummaryBadge();
           });
-          rightHdr.appendChild(ptsInp);
+
+          ptsStepper.appendChild(ptsMinusBtn);
+          ptsStepper.appendChild(ptsInp);
+          ptsStepper.appendChild(ptsPlusBtn);
+          ptsStepper.appendChild(ptsUnit);
+          rightHdr.appendChild(ptsStepper);
 
           var upBtn = document.createElement('button');
           upBtn.type = 'button';
@@ -33984,23 +34451,35 @@ var qrcode = (function() {
             });
             formsBuilderQuestionCards.splice(cardIndex + 1, 0, cloned);
             markFormsBuilderDirty();
-            renderFormsBuilderQuestionCards({ focusCardId: cloned.localId, focusStem: true });
+            renderFormsBuilderQuestionCards({ focusCardId: cloned.localId, focusStem: true, animateEnterCardId: cloned.localId });
           });
           rightHdr.appendChild(dupBtn);
 
           var delBtn = document.createElement('button');
           delBtn.type = 'button';
-          delBtn.className = 'btn btn-outline btn-sm';
-          delBtn.style.color = '#DC2626';
-          delBtn.textContent = 'Delete';
+          delBtn.className = 'btn btn-outline btn-sm pb-fb-del-btn';
+          delBtn.innerHTML =
+            '<svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>' +
+            '<span>Delete</span>';
+          delBtn.setAttribute('aria-label', 'Delete Question ' + (cardIndex + 1));
+          delBtn.title = 'Delete question card';
           delBtn.addEventListener('click', function () {
             if (formsBuilderQuestionCards.length <= 1) {
               PBNotify.toast('warning', 'Minimum 1 Question', 'An exam must have at least one question card.');
               return;
             }
-            formsBuilderQuestionCards.splice(cardIndex, 1);
-            markFormsBuilderDirty();
-            renderFormsBuilderQuestionCards({ restoreScroll: true });
+            var prefersReduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            var performDelete = function () {
+              formsBuilderQuestionCards.splice(cardIndex, 1);
+              markFormsBuilderDirty();
+              renderFormsBuilderQuestionCards({ restoreScroll: true });
+            };
+            if (prefersReduced) {
+              performDelete();
+            } else {
+              cardEl.classList.add('is-removing');
+              setTimeout(performDelete, 160);
+            }
           });
           rightHdr.appendChild(delBtn);
 
@@ -34866,22 +35345,22 @@ var qrcode = (function() {
     function setFormsAutoSaveStatusBadge(text, tone) {
       var el = document.getElementById('pb-forms-autosave-status');
       if (!el) return;
-      el.textContent = text;
-      if (tone === 'saving') {
-        el.style.background = '#E0F2FE';
-        el.style.color = '#0369A1';
-      } else if (tone === 'saved') {
-        el.style.background = '#DCFCE7';
-        el.style.color = '#166534';
-      } else if (tone === 'dirty') {
-        el.style.background = '#FEF3C7';
-        el.style.color = '#92400E';
-      } else if (tone === 'warn') {
-        el.style.background = '#FFEDD5';
-        el.style.color = '#9A3412';
+      var safeTone = tone === 'saving' || tone === 'saved' || tone === 'dirty' || tone === 'warn' ? tone : 'idle';
+      el.className = 'pb-fb-autosave-pill is-' + safeTone;
+      el.title = String(text || '');
+      var compactText = String(text || '');
+      if (safeTone === 'dirty' && compactText.indexOf('Unsaved edits') !== -1) {
+        compactText = 'Unsaved edits';
+      } else if (safeTone === 'idle' && compactText.indexOf('Every 1 min') !== -1) {
+        compactText = 'Auto-save: 1m';
+      } else if (safeTone === 'saved') {
+        compactText = compactText.replace(/^Saved at\s+/i, 'Saved ').replace(/\s*ICT$/i, '');
+      }
+      var textSpan = el.querySelector('.pb-fb-autosave-text');
+      if (textSpan) {
+        textSpan.textContent = compactText;
       } else {
-        el.style.background = '#F1F5F9';
-        el.style.color = '#475569';
+        el.textContent = compactText;
       }
     }
 
@@ -34935,19 +35414,30 @@ var qrcode = (function() {
 
     function syncFormsPdfBookletAttachedBanner() {
       var bannerEl = document.getElementById('forms-pdfkey-attached-banner');
-      if (!bannerEl) return;
+      var previewToggleBtn = document.getElementById('btn-forms-pdfkey-toggle-preview');
+      var previewWrap = document.getElementById('forms-pdfkey-inline-preview-wrap');
+      var previewFrame = document.getElementById('forms-pdfkey-inline-preview-iframe');
       var fid = ((document.getElementById('input-forms-exam-paper-file-id') || {}).value || '').trim();
       var fname = ((document.getElementById('input-forms-exam-paper-filename') || {}).value || '').trim();
+      if (previewToggleBtn) {
+        previewToggleBtn.classList.toggle('hidden', !fid);
+      }
+      if (!fid && previewWrap) {
+        previewWrap.classList.add('hidden');
+        if (previewFrame) previewFrame.src = 'about:blank';
+        if (previewToggleBtn) previewToggleBtn.textContent = 'Show PDF Preview';
+      }
+      if (!bannerEl) return;
       if (fid) {
-        bannerEl.style.background = '#ecfdf5';
-        bannerEl.style.borderColor = '#10b981';
-        bannerEl.style.color = '#065f46';
-        bannerEl.textContent = 'Attached Exam Booklet PDF: ' + (fname || 'Exam Booklet.pdf') + ' (' + fid + ') — Ready for CMA CBT Split-Screen!';
+        bannerEl.style.background = '';
+        bannerEl.style.borderColor = '';
+        bannerEl.style.color = '#065F46';
+        bannerEl.textContent = 'Attached: ' + (fname || 'Exam Booklet.pdf') + ' \u2022 Ready for CMA CBT Split-Screen';
       } else {
-        bannerEl.style.background = '#fef3c7';
-        bannerEl.style.borderColor = '#f59e0b';
-        bannerEl.style.color = '#92400e';
-        bannerEl.textContent = 'No Exam Booklet PDF attached yet — click "Upload / Replace Exam Booklet PDF" above (or Slot "1. Exam Paper (PDF)").';
+        bannerEl.style.background = '';
+        bannerEl.style.borderColor = '';
+        bannerEl.style.color = '#92400E';
+        bannerEl.textContent = 'No Exam Booklet PDF attached yet — drop a PDF here or click Upload.';
       }
     }
 
@@ -34956,14 +35446,29 @@ var qrcode = (function() {
       var isPdfMode = Boolean(srcSel && srcSel.value === 'pdf');
       var pdfKeyCard = document.getElementById('pb-forms-pdf-booklet-key-card');
       var qListHost = document.getElementById('pb-forms-questions-container');
+      var wordDock = document.getElementById('pb-forms-word-toolbar-dock');
       var toggleRawBtn = document.getElementById('btn-forms-toggle-raw-cards');
+      var modeQBtn = document.getElementById('btn-forms-mode-questions');
+      var modePdfBtn = document.getElementById('btn-forms-mode-pdf');
+      if (modeQBtn) {
+        modeQBtn.classList.toggle('is-active', !isPdfMode);
+        modeQBtn.setAttribute('aria-selected', !isPdfMode ? 'true' : 'false');
+      }
+      if (modePdfBtn) {
+        modePdfBtn.classList.toggle('is-active', isPdfMode);
+        modePdfBtn.setAttribute('aria-selected', isPdfMode ? 'true' : 'false');
+      }
       if (pdfKeyCard) pdfKeyCard.classList.toggle('hidden', !isPdfMode);
       if (qListHost) qListHost.classList.toggle('hidden', isPdfMode && !formsPdfShowRawCards);
+      if (wordDock) wordDock.classList.toggle('hidden', isPdfMode && !formsPdfShowRawCards);
       if (toggleRawBtn) {
         toggleRawBtn.textContent = formsPdfShowRawCards
           ? 'Hide Individual Question Cards'
           : 'Show Individual Question Cards';
       }
+      updateFormsGlanceableSummaryStrip();
+      syncFormsModeThumb();
+      syncFormsStickyToolbarOffset();
       if (isPdfMode) {
         syncFormsPdfBookletAttachedBanner();
         if (!Array.isArray(formsPdfStructureBlocks) || formsPdfStructureBlocks.length === 0) {
@@ -35347,15 +35852,29 @@ var qrcode = (function() {
     function updateFormsPdfQuickKeySummaryOnly() {
       var cards = Array.isArray(formsBuilderQuestionCards) ? formsBuilderQuestionCards : [];
       var totalPts = 0;
+      var keyedCount = 0;
       for (var i = 0; i < cards.length; i++) {
         var c = cards[i];
         if (!c) continue;
         var isFree = Boolean(c.isFreeQuestion) || Number(c.points) === 0;
         totalPts += isFree ? 0 : (Number(c.points) || 0);
+        var qt = c.questionType || 'SINGLE_CHOICE';
+        var isKeyed = false;
+        if (qt === 'NUMERIC_RESPONSE') {
+          isKeyed = String(c.numericTarget === undefined || c.numericTarget === null ? '' : c.numericTarget).trim() !== '';
+        } else if (qt === 'SHORT_ANSWER') {
+          isKeyed = String(c.acceptedAnswers || '').trim() !== '';
+        } else if (qt === 'COMPLEX_MULTIPLE_CHOICE') {
+          isKeyed = Array.isArray(c.options) && c.options.length > 0;
+        } else {
+          isKeyed = Array.isArray(c.options) && c.options.some(function (o) { return o && o.isCorrect; });
+        }
+        if (isKeyed) keyedCount += 1;
       }
       var sumBadge = document.getElementById('forms-pdfkey-summary-badge');
       if (sumBadge) {
-        sumBadge.textContent = cards.length + (cards.length === 1 ? ' Item' : ' Items') + ' \u2022 ' + totalPts.toFixed(2).replace(/\.00$/, '') + ' pts';
+        sumBadge.textContent =
+          keyedCount + ' / ' + cards.length + ' Keyed \u2022 ' + totalPts.toFixed(2).replace(/\.00$/, '') + ' pts';
       }
       if (typeof updateFormsBuilderSummaryBadge === 'function') {
         updateFormsBuilderSummaryBadge();
@@ -35635,6 +36154,7 @@ var qrcode = (function() {
         readVal('select-forms-cma-lang'),
         readVal('select-forms-paper-template'),
         readVal('input-forms-touch-offscreen-limit'),
+        readVal('input-forms-desktop-offscreen-limit'),
         String(Boolean((document.getElementById('chk-forms-enable-q0') || { checked: false }).checked)),
         readVal('select-forms-expected-set-code'),
         String(Boolean((document.getElementById('chk-forms-cma-include-lab') || { checked: true }).checked))
@@ -35786,16 +36306,22 @@ var qrcode = (function() {
       var fmCmaLangNew = document.getElementById('select-forms-cma-lang');
       var fmPaperTplNew = document.getElementById('select-forms-paper-template');
       var fmTouchLimNew = document.getElementById('input-forms-touch-offscreen-limit');
+      var fmDeskLimNew = document.getElementById('input-forms-desktop-offscreen-limit');
       var fmEnableQ0New = document.getElementById('chk-forms-enable-q0');
       var fmExpSetNew = document.getElementById('select-forms-expected-set-code');
       var fmIncLabNew = document.getElementById('chk-forms-cma-include-lab');
       formsPdfShowRawCards = false;
+      activeFormsTopicFilterId = '';
+      closeAllFormsBuilderPopovers();
+      setFormsOutlineDrawerOpen(false);
+      switchFormsBuilderTab('questions');
       if (fmSrcModeNew) fmSrcModeNew.value = 'questions';
       if (fmPolicyNew) fmPolicyNew.value = 'standard_only';
       if (fmUiModeNew) fmUiModeNew.value = 'standard';
       if (fmCmaLangNew) fmCmaLangNew.value = 'en';
       if (fmPaperTplNew) fmPaperTplNew.value = 'alevel';
       if (fmTouchLimNew) fmTouchLimNew.value = '5';
+      if (fmDeskLimNew) fmDeskLimNew.value = '3';
       if (fmEnableQ0New) fmEnableQ0New.checked = false;
       if (fmExpSetNew) fmExpSetNew.value = '';
       if (fmIncLabNew) fmIncLabNew.checked = true;
@@ -35803,7 +36329,7 @@ var qrcode = (function() {
         crsEl.selectedIndex = 1;
       }
 
-      setText('pb-forms-status-badge', 'A-LEVEL 66 BIO FORMAT');
+      setText('pb-forms-status-badge', 'A-LEVEL BIO FORMAT');
       var prog = document.getElementById('pb-forms-progress-banner');
       if (prog) prog.classList.add('hidden');
       if (typeof setExamPdfEditorSlotState === 'function') {
@@ -35917,10 +36443,15 @@ var qrcode = (function() {
       var fmCmaLangEdit = document.getElementById('select-forms-cma-lang');
       var fmPaperTplEdit = document.getElementById('select-forms-paper-template');
       var fmTouchLimEdit = document.getElementById('input-forms-touch-offscreen-limit');
+      var fmDeskLimEdit = document.getElementById('input-forms-desktop-offscreen-limit');
       var fmEnableQ0Edit = document.getElementById('chk-forms-enable-q0');
       var fmExpSetEdit = document.getElementById('select-forms-expected-set-code');
       var fmIncLabEdit = document.getElementById('chk-forms-cma-include-lab');
       formsPdfShowRawCards = false;
+      activeFormsTopicFilterId = '';
+      closeAllFormsBuilderPopovers();
+      setFormsOutlineDrawerOpen(false);
+      switchFormsBuilderTab('questions');
       if (fmSrcModeEdit) fmSrcModeEdit.value = fmCfgResolved.paperSourceMode || 'questions';
       if (!parsedFmPdf.examPaperPdf && fmCfgResolved.paperPdfFileId && typeof setExamPdfEditorSlotState === 'function') {
         setExamPdfEditorSlotState(FORMS_PAPER_PDF_CFG, fmCfgResolved.paperPdfFileId, 'Exam Booklet.pdf');
@@ -35930,6 +36461,7 @@ var qrcode = (function() {
       if (fmCmaLangEdit) fmCmaLangEdit.value = fmCfgResolved.cmaLanguage;
       if (fmPaperTplEdit) fmPaperTplEdit.value = fmCfgResolved.paperTemplate;
       if (fmTouchLimEdit) fmTouchLimEdit.value = String(fmCfgResolved.touchOffScreenLimit || 5);
+      if (fmDeskLimEdit) fmDeskLimEdit.value = String(fmCfgResolved.desktopOffScreenLimit || 3);
       if (fmEnableQ0Edit) fmEnableQ0Edit.checked = Boolean(fmCfgResolved.enableSetCodeQ0);
       if (fmExpSetEdit) fmExpSetEdit.value = fmCfgResolved.expectedSetCode || '';
       if (fmIncLabEdit) fmIncLabEdit.checked = fmCfgResolved.includeLabTable;
@@ -36021,6 +36553,8 @@ var qrcode = (function() {
 
     function closeFormsExamBuilderToCatalog(opt_opts) {
       stopFormsBuilderAutoSaveTimer();
+      closeAllFormsBuilderPopovers();
+      setFormsOutlineDrawerOpen(false);
       var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
       restoreFormsPreviewButtonsState();
       if (typeof PBEnhancedSelect === 'object' && PBEnhancedSelect) {
@@ -36488,6 +37022,8 @@ var qrcode = (function() {
             var effUi = polRaw === 'cma_only' ? 'cma' : (polRaw === 'standard_only' ? 'standard' : uiRaw);
             var tLimRaw = Number((document.getElementById('input-forms-touch-offscreen-limit') || {}).value || 5);
             var effTouchLim = tLimRaw >= 1 && tLimRaw <= 20 ? Math.round(tLimRaw) : 5;
+            var dLimRaw = Number((document.getElementById('input-forms-desktop-offscreen-limit') || {}).value || 3);
+            var effDeskLim = dLimRaw >= 1 && dLimRaw <= 20 ? Math.round(dLimRaw) : 3;
             return {
               paperSourceMode: ((document.getElementById('select-forms-content-source') || {}).value === 'pdf') ? 'pdf' : 'questions',
               paperPdfFileId: ((document.getElementById('input-forms-exam-paper-file-id') || {}).value || '').trim(),
@@ -36496,6 +37032,7 @@ var qrcode = (function() {
               cmaLanguage: ((document.getElementById('select-forms-cma-lang') || {}).value === 'th') ? 'th' : 'en',
               template: (document.getElementById('select-forms-paper-template') || {}).value || 'alevel',
               touchOffScreenLimit: effTouchLim,
+              desktopOffScreenLimit: effDeskLim,
               enableSetCodeQ0: Boolean((document.getElementById('chk-forms-enable-q0') || { checked: false }).checked),
               setCodeChoices: ['1', '2'],
               expectedSetCode: String((document.getElementById('select-forms-expected-set-code') || {}).value || '').trim(),
@@ -37055,23 +37592,19 @@ var qrcode = (function() {
           );
           markFormsBuilderDirty();
           renderFormsBuilderQuestionCards();
-          PBNotify.toast('success', 'A-Level 66 Bio Defaults Loaded', '90 minutes • 5-Option MC (2.4 pts) • Complex MC (3.2 pts) across 5 official topics.');
+          updateFormsGlanceableSummaryStrip();
+          PBNotify.toast('success', 'A-Level Bio Defaults Loaded', '90 minutes • 5-Option MC (2.4 pts) • Complex MC (3.2 pts) across 5 official topics.');
         });
       }
 
       var addComplexMcBtn = document.getElementById('btn-forms-add-complex-mc');
       if (addComplexMcBtn && !(addComplexMcBtn.dataset && addComplexMcBtn.dataset.boundAddCmc)) {
         if (addComplexMcBtn.dataset) addComplexMcBtn.dataset.boundAddCmc = '1';
-        addComplexMcBtn.addEventListener('click', function () {
-          var newCmcCard = createBlankFormsQuestionCardState({
-            questionType: 'COMPLEX_MULTIPLE_CHOICE',
-            points: String(PB_ALEVEL_66_BIO_BLUEPRINT.complexMcDefaultPoints),
-            blueprintSection: activeFormsBlueprintSectionId
+        if (!addComplexMcBtn.hasAttribute('data-fb-add-type')) {
+          addComplexMcBtn.addEventListener('click', function () {
+            addNewFormsQuestionByType('COMPLEX_MULTIPLE_CHOICE');
           });
-          formsBuilderQuestionCards.push(newCmcCard);
-          markFormsBuilderDirty();
-          renderFormsBuilderQuestionCards({ focusCardId: newCmcCard.localId, focusStem: true });
-        });
+        }
       }
       var studioTabBtns = document.querySelectorAll('[data-exam-studio-tab]');
       for (var i = 0; i < studioTabBtns.length; i++) {
@@ -37118,25 +37651,289 @@ var qrcode = (function() {
         });
       }
 
-      var addQBtns = [
-        document.getElementById('btn-forms-add-question-top'),
-        document.getElementById('btn-forms-add-question-bottom')
-      ];
-      for (var aq = 0; aq < addQBtns.length; aq++) {
-        (function (btn) {
-          if (!btn || (btn.dataset && btn.dataset.boundAddQ)) return;
-          if (btn.dataset) btn.dataset.boundAddQ = '1';
-          btn.addEventListener('click', function () {
-            var newQCard = createBlankFormsQuestionCardState();
-            formsBuilderQuestionCards.push(newQCard);
-            markFormsBuilderDirty();
-            renderFormsBuilderQuestionCards({ focusCardId: newQCard.localId, focusStem: true });
+      var addQBottomBtn = document.getElementById('btn-forms-add-question-bottom');
+      if (addQBottomBtn && !(addQBottomBtn.dataset && addQBottomBtn.dataset.boundAddQ)) {
+        if (addQBottomBtn.dataset) addQBottomBtn.dataset.boundAddQ = '1';
+        addQBottomBtn.addEventListener('click', function () {
+          addNewFormsQuestionByType('SINGLE_CHOICE');
+        });
+      }
+
+      // 2-Tab Navigation Switcher (Questions | Settings) + Jump Settings Link
+      var fbTabBtns = document.querySelectorAll('#pb-forms-tabbar [data-fb-tab]');
+      for (var tb = 0; tb < fbTabBtns.length; tb++) {
+        (function (tBtn) {
+          if (tBtn.dataset && tBtn.dataset.boundFbTab) return;
+          if (tBtn.dataset) tBtn.dataset.boundFbTab = '1';
+          tBtn.addEventListener('click', function () {
+            switchFormsBuilderTab(tBtn.getAttribute('data-fb-tab') || 'questions');
           });
-        })(addQBtns[aq]);
+        })(fbTabBtns[tb]);
+      }
+      var jumpSetBtn = document.getElementById('btn-forms-jump-settings');
+      if (jumpSetBtn && !(jumpSetBtn.dataset && jumpSetBtn.dataset.boundJumpSet)) {
+        if (jumpSetBtn.dataset) jumpSetBtn.dataset.boundJumpSet = '1';
+        jumpSetBtn.addEventListener('click', function () {
+          switchFormsBuilderTab('settings');
+          if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
+      }
+
+      // Segmented Authoring Mode Switcher (Typed Question Cards | PDF Booklet + Quick OMR)
+      var modeSegBtns = document.querySelectorAll('#pb-forms-mode-switcher [data-fb-source]');
+      for (var ms = 0; ms < modeSegBtns.length; ms++) {
+        (function (mBtn) {
+          if (mBtn.dataset && mBtn.dataset.boundFbMode) return;
+          if (mBtn.dataset) mBtn.dataset.boundFbMode = '1';
+          mBtn.addEventListener('click', function () {
+            var nextSrc = mBtn.getAttribute('data-fb-source') || 'questions';
+            var srcSel = document.getElementById('select-forms-content-source');
+            if (srcSel && srcSel.value !== nextSrc) {
+              srcSel.value = nextSrc;
+              srcSel.dispatchEvent(new Event('change', { bubbles: true }));
+            } else {
+              syncFormsContentSourceModeUi();
+            }
+            if (typeof window !== 'undefined' && (window.scrollY || window.pageYOffset || 0) > 200) {
+              window.scrollTo({ top: 0, behavior: 'auto' });
+            }
+          });
+        })(modeSegBtns[ms]);
+      }
+
+      // + Add 7-Type Popover Picker
+      var addPickerToggle = document.getElementById('btn-forms-add-picker-toggle');
+      var addPickerMenu = document.getElementById('pb-forms-add-picker-menu');
+      if (addPickerToggle && addPickerMenu && !(addPickerToggle.dataset && addPickerToggle.dataset.boundPicker)) {
+        if (addPickerToggle.dataset) addPickerToggle.dataset.boundPicker = '1';
+        addPickerToggle.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var willOpen = addPickerMenu.classList.contains('hidden');
+          closeAllFormsBuilderPopovers();
+          if (willOpen) {
+            addPickerMenu.classList.add('is-entering');
+            addPickerMenu.classList.remove('hidden');
+            addPickerToggle.setAttribute('aria-expanded', 'true');
+            if (typeof requestAnimationFrame === 'function') {
+              requestAnimationFrame(function () {
+                addPickerMenu.classList.remove('is-entering');
+              });
+            } else {
+              addPickerMenu.classList.remove('is-entering');
+            }
+          }
+        });
+        var typePickItems = addPickerMenu.querySelectorAll('[data-fb-add-type]');
+        for (var ti = 0; ti < typePickItems.length; ti++) {
+          (function (itemBtn) {
+            itemBtn.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              addNewFormsQuestionByType(itemBtn.getAttribute('data-fb-add-type') || 'SINGLE_CHOICE');
+            });
+          })(typePickItems[ti]);
+        }
+      }
+
+      // Overflow Menu Popover
+      var overflowToggle = document.getElementById('btn-forms-overflow-toggle');
+      var overflowMenu = document.getElementById('pb-forms-overflow-menu');
+      if (overflowToggle && overflowMenu && !(overflowToggle.dataset && overflowToggle.dataset.boundOverflow)) {
+        if (overflowToggle.dataset) overflowToggle.dataset.boundOverflow = '1';
+        overflowToggle.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var willOpen = overflowMenu.classList.contains('hidden');
+          closeAllFormsBuilderPopovers();
+          if (willOpen) {
+            overflowMenu.classList.add('is-entering');
+            overflowMenu.classList.remove('hidden');
+            overflowToggle.setAttribute('aria-expanded', 'true');
+            if (typeof requestAnimationFrame === 'function') {
+              requestAnimationFrame(function () {
+                overflowMenu.classList.remove('is-entering');
+              });
+            } else {
+              overflowMenu.classList.remove('is-entering');
+            }
+          }
+        });
+        overflowMenu.addEventListener('click', function (ev) {
+          var proxyBtn = ev.target && ev.target.closest ? ev.target.closest('[data-fb-proxy]') : null;
+          if (proxyBtn) {
+            var targetId = proxyBtn.getAttribute('data-fb-proxy');
+            closeAllFormsBuilderPopovers();
+            var targetBtn = targetId ? document.getElementById(targetId) : null;
+            if (targetBtn) targetBtn.click();
+            return;
+          }
+          var menuItem = ev.target && ev.target.closest ? ev.target.closest('.pb-fb-popover-item') : null;
+          if (menuItem) {
+            closeAllFormsBuilderPopovers();
+          }
+        });
+      }
+
+      // Outline & Bio Blueprint Slide-Over Drawer
+      var outlineToggle = document.getElementById('btn-forms-outline-toggle');
+      var outlineClose = document.getElementById('btn-forms-outline-close');
+      var outlineBackdrop = document.getElementById('pb-forms-outline-drawer-backdrop');
+      if (outlineToggle && !(outlineToggle.dataset && outlineToggle.dataset.boundOutline)) {
+        if (outlineToggle.dataset) outlineToggle.dataset.boundOutline = '1';
+        outlineToggle.addEventListener('click', function () {
+          var isCurrentlyOpen = Boolean(outlineBackdrop && outlineBackdrop.classList.contains('is-open'));
+          setFormsOutlineDrawerOpen(!isCurrentlyOpen);
+        });
+      }
+      if (outlineClose && !(outlineClose.dataset && outlineClose.dataset.boundOutlineClose)) {
+        if (outlineClose.dataset) outlineClose.dataset.boundOutlineClose = '1';
+        outlineClose.addEventListener('click', function () {
+          setFormsOutlineDrawerOpen(false);
+        });
+      }
+      if (outlineBackdrop && !(outlineBackdrop.dataset && outlineBackdrop.dataset.boundBackdrop)) {
+        if (outlineBackdrop.dataset) outlineBackdrop.dataset.boundBackdrop = '1';
+        outlineBackdrop.addEventListener('click', function (ev) {
+          if (ev.target === outlineBackdrop) setFormsOutlineDrawerOpen(false);
+        });
+      }
+
+      var clearTopicFilterBtns = [
+        document.getElementById('btn-forms-clear-topic-filter'),
+        document.getElementById('btn-forms-outline-reset-filter')
+      ];
+      for (var cf = 0; cf < clearTopicFilterBtns.length; cf++) {
+        (function (cBtn) {
+          if (!cBtn || (cBtn.dataset && cBtn.dataset.boundClearTopic)) return;
+          if (cBtn.dataset) cBtn.dataset.boundClearTopic = '1';
+          cBtn.addEventListener('click', function () {
+            activeFormsTopicFilterId = '';
+            applyFormsTopicFilterUi();
+            renderFormsOutlineDrawerContent();
+          });
+        })(clearTopicFilterBtns[cf]);
+      }
+
+      // Collapsible Custom Structure Builder Toggle
+      var toggleStructBtn = document.getElementById('btn-forms-toggle-structure-builder');
+      var structCollapseEl = document.getElementById('pb-forms-pdfkey-blocks-collapse');
+      if (toggleStructBtn && structCollapseEl && !(toggleStructBtn.dataset && toggleStructBtn.dataset.boundStructToggle)) {
+        if (toggleStructBtn.dataset) toggleStructBtn.dataset.boundStructToggle = '1';
+        toggleStructBtn.addEventListener('click', function () {
+          var isOpen = structCollapseEl.classList.toggle('is-open');
+          toggleStructBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          toggleStructBtn.textContent = isOpen ? 'Hide Structure Builder' : 'Show Structure Builder';
+        });
+      }
+
+      // Toggleable Inline Booklet PDF Preview
+      var togglePdfPrevBtn = document.getElementById('btn-forms-pdfkey-toggle-preview');
+      var hidePdfPrevBtn = document.getElementById('btn-forms-pdfkey-hide-preview');
+      var inlinePdfWrap = document.getElementById('forms-pdfkey-inline-preview-wrap');
+      var inlinePdfFrame = document.getElementById('forms-pdfkey-inline-preview-iframe');
+      var setBookletInlinePreviewVisible = function (show) {
+        if (!inlinePdfWrap || !inlinePdfFrame) return;
+        if (!show) {
+          inlinePdfWrap.classList.add('hidden');
+          if (togglePdfPrevBtn) togglePdfPrevBtn.textContent = 'Show PDF Preview';
+          return;
+        }
+        var fid = ((document.getElementById('input-forms-exam-paper-file-id') || {}).value || '').trim();
+        var fname = ((document.getElementById('input-forms-exam-paper-filename') || {}).value || '').trim();
+        var cid = ((document.getElementById('select-forms-exam-course') || {}).value || '').trim();
+        if (!fid) return;
+        setText('forms-pdfkey-inline-preview-label', fname || 'Booklet PDF Preview');
+        inlinePdfWrap.classList.remove('hidden');
+        if (togglePdfPrevBtn) togglePdfPrevBtn.textContent = 'Hide PDF Preview';
+        if (inlinePdfFrame.getAttribute('data-loaded-fid') !== fid) {
+          inlinePdfFrame.src = 'about:blank';
+          PBObjectUrlManager.fetchAndCreateObjectUrl(fid, cid, { skipRevokeCheck: true })
+            .then(function (entry) {
+              if (entry && entry.objectUrl) {
+                inlinePdfFrame.src = entry.objectUrl;
+                inlinePdfFrame.setAttribute('data-loaded-fid', fid);
+              }
+            })
+            .catch(function (err) {
+              PBNotify.toast('warning', 'PDF Preview Unavailable', (err && err.message) || 'Could not load inline PDF preview.');
+            });
+        }
+      };
+      if (togglePdfPrevBtn && !(togglePdfPrevBtn.dataset && togglePdfPrevBtn.dataset.boundTogglePdfPrev)) {
+        if (togglePdfPrevBtn.dataset) togglePdfPrevBtn.dataset.boundTogglePdfPrev = '1';
+        togglePdfPrevBtn.addEventListener('click', function () {
+          var isHidden = !inlinePdfWrap || inlinePdfWrap.classList.contains('hidden');
+          setBookletInlinePreviewVisible(isHidden);
+        });
+      }
+      if (hidePdfPrevBtn && !(hidePdfPrevBtn.dataset && hidePdfPrevBtn.dataset.boundHidePdfPrev)) {
+        if (hidePdfPrevBtn.dataset) hidePdfPrevBtn.dataset.boundHidePdfPrev = '1';
+        hidePdfPrevBtn.addEventListener('click', function () {
+          setBookletInlinePreviewVisible(false);
+        });
+      }
+
+      // Drag & Drop PDF Dropzones (Booklet Studio + Settings Card 4 Slots)
+      var bindPdfDropzone = function (zoneEl, slotCfg, triggerBtnId) {
+        if (!zoneEl || (zoneEl.dataset && zoneEl.dataset.boundPdfDrop)) return;
+        if (zoneEl.dataset) zoneEl.dataset.boundPdfDrop = '1';
+        zoneEl.addEventListener('dragover', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          zoneEl.classList.add('is-dragover');
+        });
+        zoneEl.addEventListener('dragleave', function (ev) {
+          if (!zoneEl.contains(ev.relatedTarget)) {
+            zoneEl.classList.remove('is-dragover');
+          }
+        });
+        zoneEl.addEventListener('drop', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          zoneEl.classList.remove('is-dragover');
+          var files = ev.dataTransfer && ev.dataTransfer.files;
+          var pdfFile = files && files[0];
+          if (!pdfFile) return;
+          var trigBtn = triggerBtnId ? document.getElementById(triggerBtnId) : null;
+          uploadAdminExamPdfFile(slotCfg, pdfFile, trigBtn);
+        });
+      };
+      bindPdfDropzone(document.getElementById('pb-forms-pdfkey-dropzone'), FORMS_PAPER_PDF_CFG, 'btn-forms-pdfkey-pick-pdf');
+      bindPdfDropzone(document.querySelector('#pb-forms-pdf-attachments-card [data-fb-pdf-drop="paper"]'), FORMS_PAPER_PDF_CFG, 'btn-forms-upload-exam-paper-pdf');
+      bindPdfDropzone(document.querySelector('#pb-forms-pdf-attachments-card [data-fb-pdf-drop="answer"]'), FORMS_ANSWER_PDF_CFG, 'btn-forms-upload-answer-sheet-pdf');
+
+      // Summary Strip Live Sync
+      ['select-forms-exam-course', 'select-forms-exam-mode', 'input-forms-exam-duration'].forEach(function (sid) {
+        var sEl = document.getElementById(sid);
+        if (sEl && !(sEl.dataset && sEl.dataset.boundSumSync)) {
+          if (sEl.dataset) sEl.dataset.boundSumSync = '1';
+          sEl.addEventListener('change', updateFormsGlanceableSummaryStrip);
+          sEl.addEventListener('input', updateFormsGlanceableSummaryStrip);
+        }
+      });
+
+      // Global Popover Outside-Click & Escape Dismissal (once)
+      if (typeof document !== 'undefined' && !document.documentElement.dataset.boundFbPopoversGlobal) {
+        document.documentElement.dataset.boundFbPopoversGlobal = '1';
+        document.addEventListener('click', function (ev) {
+          var t = ev && ev.target;
+          if (t && t.closest && t.closest('.pb-fb-popover-wrap')) return;
+          closeAllFormsBuilderPopovers();
+        });
+        document.addEventListener('keydown', function (ev) {
+          if (ev && ev.key === 'Escape') {
+            closeAllFormsBuilderPopovers();
+            var bd = document.getElementById('pb-forms-outline-drawer-backdrop');
+            if (bd && bd.classList.contains('is-open')) {
+              setFormsOutlineDrawerOpen(false);
+            }
+          }
+        });
       }
 
       var importBtns = [
         document.getElementById('btn-forms-import-bank-top'),
+        document.getElementById('btn-forms-import-bank-inline'),
         document.getElementById('btn-forms-import-bank-bottom')
       ];
       for (var im = 0; im < importBtns.length; im++) {
