@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="b284bfc0" />
+    <meta name="pb-build-version" content="a172151c" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -52,7 +52,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=7f833d90" />
+    <link rel="stylesheet" href="css/styles.min.css?v=97df1dd8" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=9cdde790" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=3a4071cd" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=3a4071cd" media="print" onload="this.media='all'" />
@@ -68,6 +68,7 @@
 
     <!-- Top Application Header -->
     <header class="site-header" id="site-header-navbar" role="banner">
+      <div class="pb-seasonal-header-badge hidden" id="pb-seasonal-header-badge" aria-hidden="true"></div>
       <div class="header-inner">
         <!-- Brand Logo (Left): Official School Logo Image + PB Fallback Badge + Pattanabhumi Biology -->
         <button
@@ -9491,12 +9492,16 @@
                 </div>
               </div>
               <div class="form-group" style="margin: 0;">
-                <label for="input-forms-open-at" class="form-label">Opening Date/Time (Optional YYYY-MM-DDTHH:mm)</label>
-                <input type="text" id="input-forms-open-at" class="form-input" placeholder="e.g. 2026-11-01T08:00" />
+                <label for="input-forms-open-at" class="form-label">Opening Date &amp; Time (ICT)</label>
+                <div class="pb-dtp-field-host" data-pb-dtp-host="input-forms-open-at">
+                  <input type="text" id="input-forms-open-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-placeholder="Optional — Click to pick date &amp; time" placeholder="e.g. 2026-11-01T08:00" autocomplete="off" />
+                </div>
               </div>
               <div class="form-group pb-fb-span-2" style="margin: 0;">
-                <label for="input-forms-close-at" class="form-label">Closing Deadline (Optional YYYY-MM-DDTHH:mm)</label>
-                <input type="text" id="input-forms-close-at" class="form-input" placeholder="e.g. 2026-12-31T23:59" />
+                <label for="input-forms-close-at" class="form-label">Closing Deadline (ICT)</label>
+                <div class="pb-dtp-field-host" data-pb-dtp-host="input-forms-close-at">
+                  <input type="text" id="input-forms-close-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-placeholder="Optional — Click to pick date &amp; time" placeholder="e.g. 2026-12-31T23:59" autocomplete="off" />
+                </div>
               </div>
             </div>
             <div class="pb-fb-policies-checks">
@@ -13488,9 +13493,20 @@
 >
   <div class="modal-dialog pb-release-modal-dialog" role="document">
     <div class="pb-wn-hero" id="release-notes-hero">
+      <div class="pb-wn-skyline-backdrop" id="release-notes-skyline-backdrop" aria-hidden="true"></div>
       <div class="pb-wn-hero-top">
         <h2 id="release-notes-modal-title" class="pb-sr-only">What&apos;s New in PPB Learning</h2>
         <span class="pb-wn-hero-pill" id="release-notes-version-badge">What&apos;s New &bull; Build latest</span>
+        <div class="pb-wn-gala-controls hidden" id="release-notes-gala-controls">
+          <button type="button" class="pb-wn-gala-pill-btn" id="btn-release-notes-replay-fx" title="Replay Bangkok Chao Phraya fireworks">
+            <svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v3"/><path d="M12 18v3"/><path d="m4.93 4.93 2.12 2.12"/><path d="m16.95 16.95 2.12 2.12"/><path d="M3 12h3"/><path d="M18 12h3"/><path d="m4.93 19.07 2.12-2.12"/><path d="m16.95 7.05 2.12-2.12"/></svg>
+            <span>Replay Fireworks</span>
+          </button>
+          <button type="button" class="pb-wn-gala-pill-btn" id="btn-release-notes-sound-toggle" aria-pressed="true" title="Toggle firework sound effects">
+            <span class="pb-wn-sound-ico" id="release-notes-sound-ico" aria-hidden="true"><svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></span>
+            <span id="release-notes-sound-label">Sound On</span>
+          </button>
+        </div>
       </div>
       <div class="pb-wn-hero-stage pb-play-all" id="release-notes-hero-stage" aria-hidden="true"></div>
     </div>
@@ -14328,9 +14344,15 @@
           <p class="footer-note" style="margin: 0;">
             &copy; 2026 Pattanabhumi Biology. All rights reserved.
           </p>
-          <p class="footer-note" style="margin: 0;">
-            Online Biology Tutoring &amp; Learning Portal | Timezone: Asia/Bangkok (ICT)
-          </p>
+          <div class="pb-footer-bottom-right">
+            <button type="button" id="btn-footer-seasonal-fx-toggle" class="pb-footer-seasonal-toggle hidden" aria-pressed="true" title="Toggle seasonal snow or starlight effects">
+              <span class="pb-seasonal-toggle-icon" aria-hidden="true"></span>
+              <span id="pb-footer-seasonal-fx-label">Festive Effects: On</span>
+            </button>
+            <p class="footer-note" style="margin: 0;">
+              Online Biology Tutoring &amp; Learning Portal | Timezone: Asia/Bangkok (ICT)
+            </p>
+          </div>
         </div>
       </div>
     </footer>
@@ -14345,6 +14367,6 @@
     <script defer src="js/supabase-backend.min.js?v=e00480c5"></script>
     <script defer src="js/supabase-exams.min.js?v=464b65fb"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=ad9dd504"></script>
+    <script defer src="js/app.min.js?v=be66a884"></script>
   </body>
 </html>
