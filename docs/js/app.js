@@ -48776,7 +48776,7 @@ var qrcode = (function() {
     })();
 
     var PBReleaseNotesManager = (function () {
-      var LOCAL_KEY_PREFIX = 'pb_release_seen_v1_';
+      var LOCAL_KEY_PREFIX = 'pb_release_seen_v2_';
       var manifestMeta = null;
       var checkedUserVersionKey = '';
       var pendingModalVersion = '';
@@ -48795,47 +48795,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'student-overview',
             title: "What's New",
-            subtitle: 'Meet the PPB Learning Home Screen App (PWA) with 30-day sliding auto-login, smarter exam sorting, multi-attempt results, and instant slip verification.',
+            subtitle: 'Ultra-fast portal loading (PageSpeed 97/100/100/100), razor-sharp Retina PDF Exam Booklets with 1-tap OMR Question Jump, smoother iPad PDF printing, and cleaner Streaming Theater playback.',
             rows: [
               {
                 icon: 'mode-cma',
                 tone: 'emerald',
-                title: 'PPB Learning App (PWA) & 30-Day Sliding Auto-Login',
-                desc: 'Install PPB Learning on iPad, iPhone, or Android—stay signed in automatically for up to 30 days of activity across Web and App.'
+                title: 'Ultra-Fast Portal Loading (PageSpeed 97/100/100/100)',
+                desc: 'Minified assets, instant startup rendering, and zero layout shift deliver near-instant page loads across Desktop, iPad, and Mobile.'
               },
               {
                 icon: 'omr-sheet',
                 tone: 'teal',
-                title: 'Smarter Exam Sorting & Multi-Attempt History',
-                desc: 'To Do exams appear first with Completed at the bottom, and View Past Result lets you switch across all completed attempts.'
+                title: 'Razor-Sharp Retina PDF Booklets & 1-Tap OMR Jump',
+                desc: 'HiDPI Retina rendering keeps biology diagrams crisp on iPad & PC, while a single tap on any OMR question number jumps straight to that item.'
               },
               {
                 icon: 'class-benchmark',
                 tone: 'amber',
-                title: 'Faster Automatic Tuition Slip Verification',
-                desc: 'Instant QR verification with multi-slip partial payment progress, updated remaining-balance QR, and clear overpayment notices.'
+                title: 'Smoother iPad PDF Printing, Theater Video & Flagged Filter',
+                desc: 'Cleaner native Exam Review & Answer Key PDF exports on iPad, clutter-free Streaming Theater video lessons, and accurate Flagged result filtering.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'student-exam',
-            eyebrow: 'EXAM EXPERIENCE & APP MODE',
+            eyebrow: 'SHARPER EXAMS & 1-TAP OMR',
             eyebrowTone: 'emerald',
-            title: 'PPB Learning App Mode, To Do Sorting & Mobile OMR',
-            desc: 'Take exams inside the installable PPB Learning Home Screen App (PWA) with automatic 30-day sliding sign-in on iPad, iPhone, and Android, browse exams sorted To Do first to Completed last, and use the Mobile Bottom OMR Bar with Q0 (1/2), Complex MCQ, and PDF double-click jump.',
+            title: 'Retina PDF Booklets & 1-Tap OMR Question Jump',
+            desc: 'Read exam papers and biology diagrams at sharper Retina resolution on iPad and Desktop, jump to any question with a single tap on its OMR number, and click Lab Reference or Back to Questions smoothly even while Pen or Highlighter is active.',
             howToIcon: 'omr-sheet',
-            howTo: 'Add **PPB Learning** to your Home Screen once—your session stays signed in automatically across restarts for full-screen exams.'
+            howTo: 'Tap or click any **Item #** button on the Answer Sheet once to jump straight to that question—no double-click needed.'
           },
           {
             kind: 'spotlight',
             heroType: 'student-pdf-scores',
-            eyebrow: 'RESULTS & INSTANT SLIP VERIFICATION',
+            eyebrow: 'SPEED, IPAD PRINTING & RESULTS',
             eyebrowTone: 'sky',
-            title: 'Multi-Attempt Switcher & Instant Tuition Verification',
-            desc: 'View Past Result opens on your Best attempt by default with smooth skeleton loading alongside anonymized Class Max / Min / Avg, while Tuition Payments verify Thai bank slips instantly with partial transfer tracking and overpayment notices.',
+            title: 'Ultra-Fast Portal, iPad PDF Export & Flagged Review',
+            desc: 'Enjoy ultra-fast loading (PageSpeed 97/100/100/100), smoother native iPad printing for Exam Review & Answer Key PDFs, cleaner Streaming Theater video lessons with private handouts, and working Flagged filtering inside Exam Results.',
             howToIcon: 'class-benchmark',
-            howTo: 'Tap any attempt pill inside **View Past Result** to review that attempt\'s answers anytime.'
+            howTo: 'Open **View Past Result** and tap **Flagged** to review every question you marked during your attempt.'
           }
         ],
         ADMIN: [
@@ -48843,47 +48843,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'admin-overview',
             title: "What's New",
-            subtitle: 'PPB Learning PWA with role-based sliding sessions, custom multi-type PDF OMR builder, ranked Leaderboard + 5-card KPIs, and automated RDCW slip verification.',
+            subtitle: 'Resumable Drive PDF Booklet uploads up to 50 MB (iPad & PC), redesigned Custom Structure Builder & Answer Key micro-cards, 0px-overflow Admin navbar, and E2E reliability fixes.',
             rows: [
               {
-                icon: 'omr-sheet',
+                icon: 'pdf-annotate',
                 tone: 'emerald',
-                title: 'Custom Multi-Type PDF OMR Key Builder',
-                desc: 'Mix MCQ, Multi-Select, Complex Yes/No, True/False, Numeric, and Short Answer groups freely with inline per-item editing.'
+                title: 'Resumable Drive PDF Uploads up to 50 MB (iPad & PC)',
+                desc: 'Upload large exam booklets reliably via Google Drive resumable XHR with byte materialization and clear [Step 1–5] diagnostics.'
               },
               {
-                icon: 'leaderboard',
+                icon: 'omr-sheet',
                 tone: 'teal',
-                title: 'Ranked Leaderboard & 5-Card Class KPIs',
-                desc: 'Rank 1, 2, 3 students stay strictly on top with all excluded or non-counted attempts neatly separated at the bottom.'
+                title: 'Redesigned Custom Structure Builder & Answer Key Cards',
+                desc: 'Responsive multi-type structure cards and balanced Answer Key micro-cards with Q# pill badges, centered pts pills, and Choices / Stmts steppers.'
               },
               {
                 icon: 'mode-lockdown',
                 tone: 'rose',
-                title: 'PPB Learning PWA, Sliding Sessions & RDCW Billing',
-                desc: '30-day student / 7-day admin sliding sessions across Web + PWA, Mobile/iPad PWA Exam Gate, and automated RDCW slip verification.'
+                title: '0px-Overflow Admin Navbar & Instant CMA Submit',
+                desc: 'All 6 Admin navbar tabs fit without clipping on Desktop & iPad Landscape, plus live CMA Submit grading feedback and verified E2E fixes.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'admin-tools',
-            eyebrow: 'EXAM BUILDER & LEADERBOARD',
+            eyebrow: 'PDF BOOKLET STUDIO',
             eyebrowTone: 'emerald',
-            title: 'Multi-Type OMR Builder, Lockdown & Leaderboard Sorting',
-            desc: 'Build custom PDF Booklet OMR keys mixing MCQ, Complex, Numeric, and Short Answer freely, configure Per-Exam Mode Lockdown, report issues via Admin Preview Bug Capture, and review ranked Leaderboard rows (#1–3 on top, excluded rows at the bottom).',
-            howToIcon: 'score-exclude',
-            howTo: 'Use **Manage Exclusions** to exclude test accounts globally across all exams.'
+            title: '50 MB Resumable PDF Uploads & Redesigned OMR Grid',
+            desc: 'Upload exam PDFs up to 50 MB reliably from iPad Files or Desktop via resumable XHR, combine MCQ, Multi-Select, Complex Yes/No, True/False, and Numeric blocks with zero overflow, and edit uniform 28px Answer Key micro-cards cleanly.',
+            howToIcon: 'omr-sheet',
+            howTo: 'Switch Content Source to **PDF Booklet + Quick OMR** to upload up to **50 MB** and apply a custom multi-type structure in one click.'
           },
           {
             kind: 'spotlight',
             heroType: 'admin-results',
-            eyebrow: 'BILLING AUTOMATION, PWA & SECURITY',
+            eyebrow: 'RESPONSIVE POLISH & E2E RELIABILITY',
             eyebrowTone: 'sky',
-            title: 'RDCW Auto Slip Verify, PPB Learning PWA & Sliding Sessions',
-            desc: 'RDCW Slip Verify combines jsQR pre-check, multi-slip partial payment accumulation, overpayment email alerts, and automatic manual fallback—paired with the PPB Learning PWA Exam Gate, role-based sliding sessions (30d student / 7d admin), and real unused Drive file cleanup.',
+            title: '0px-Overflow Admin Navbar & E2E Reliability Fixes',
+            desc: 'All 6 Admin navbar tabs stay cleanly aligned with zero clipping on Desktop and iPad Landscape, CMA Submit displays live grading status until finished, Calendar empty banners clear automatically, and Result Flagged filters work end-to-end.',
             howToIcon: 'mode-lockdown',
-            howTo: 'Toggle **PPB Learning PWA enforcement** or **RDCW auto-verify** anytime inside **Admin Settings**.'
+            howTo: 'All **Admin** and **Student** workflows are verified end-to-end across Desktop, iPad, and Mobile with **PageSpeed 97/100/100/100**.'
           }
         ]
       };
@@ -48956,7 +48956,7 @@ var qrcode = (function() {
                 '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Min</span><span class="pb-wn-stat-val">54%</span></div>' +
               '</div>' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-sky">' + ic('pdf-annotate', 15) + '<span>Double-click OMR to jump</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('pdf-annotate', 15) + '<span>1-Tap OMR Jump &bull; Retina PDF</span></span>' +
               '</div>' +
             '</div>'
           );
