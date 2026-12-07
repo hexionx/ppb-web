@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="1602b0e7" />
+    <meta name="pb-build-version" content="10008704" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -52,15 +52,15 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=2bd6409b" />
+    <link rel="stylesheet" href="css/styles.min.css?v=78bfe99a" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=9cdde790" />
-    <link rel="preload" as="style" href="css/pb_notifications.min.css?v=8794a61d" />
-    <link rel="stylesheet" href="css/pb_notifications.min.css?v=8794a61d" media="print" onload="this.media='all'" />
-    <link rel="preload" as="style" href="css/pb_cma_cbt.min.css?v=d4530f1e" />
-    <link rel="stylesheet" href="css/pb_cma_cbt.min.css?v=d4530f1e" media="print" onload="this.media='all'" />
+    <link rel="preload" as="style" href="css/pb_notifications.min.css?v=3a4071cd" />
+    <link rel="stylesheet" href="css/pb_notifications.min.css?v=3a4071cd" media="print" onload="this.media='all'" />
+    <link rel="preload" as="style" href="css/pb_cma_cbt.min.css?v=ec8e88c1" />
+    <link rel="stylesheet" href="css/pb_cma_cbt.min.css?v=ec8e88c1" media="print" onload="this.media='all'" />
     <noscript>
-      <link rel="stylesheet" href="css/pb_notifications.min.css?v=8794a61d" />
-      <link rel="stylesheet" href="css/pb_cma_cbt.min.css?v=d4530f1e" />
+      <link rel="stylesheet" href="css/pb_notifications.min.css?v=3a4071cd" />
+      <link rel="stylesheet" href="css/pb_cma_cbt.min.css?v=ec8e88c1" />
     </noscript>
   </head>
   <body>
@@ -7716,7 +7716,7 @@
           </div>
 
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px;">
-            <button type="submit" class="btn btn-secondary btn-sm" id="btn-save-section-editor">
+            <button type="submit" class="btn btn-primary btn-sm" id="btn-save-section-editor">
               Save Section
             </button>
             <span
@@ -7844,7 +7844,7 @@
           </div>
 
           <!-- Recording URL & Upload Date (Used for RECORDING_CARD or optional resource link) -->
-          <div class="form-grid-2col">
+          <div class="form-grid-2col" style="align-items: start;">
             <div class="form-group">
               <label class="form-label" for="input-card-editor-recording-url">
                 YouTube Video URL / Embed Code or External Recording URL (<code>https://</code> — Required for <code>RECORDING_CARD</code>)
@@ -7856,10 +7856,6 @@
                 placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/... or paste YouTube embed code"
                 maxlength="500"
               />
-              <div id="card-editor-youtube-preview-box" class="hidden" style="margin-top: 10px;">
-                <span class="badge badge-ok" id="card-editor-youtube-preview-badge">YouTube 16:9 Live Preview</span>
-                <div id="card-editor-youtube-player-host" class="pb-inline-youtube-card-player"></div>
-              </div>
             </div>
 
             <div class="form-group">
@@ -7871,6 +7867,11 @@
                 class="form-input"
                 id="input-card-editor-upload-date"
               />
+            </div>
+
+            <div id="card-editor-youtube-preview-box" class="hidden" style="grid-column: 1 / -1; max-width: 520px; margin: 0 0 6px 0;">
+              <span class="badge badge-ok" id="card-editor-youtube-preview-badge">YouTube 16:9 Live Preview</span>
+              <div id="card-editor-youtube-player-host" class="pb-inline-youtube-card-player"></div>
             </div>
 
             <div class="form-group">
@@ -14132,15 +14133,15 @@
     </footer>
 
     <!-- Core boot scripts (deferred, exact execution order) + on-demand lazy asset manifest -->
-    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=4892d43c",cmaModule:"js/cma-exam-module.min.js?v=321b6886",tuitionInvoice:"js/tuition-invoice.min.js?v=5c6df26c",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"};</script>
+    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=4892d43c",cmaModule:"js/cma-exam-module.min.js?v=987af776",tuitionInvoice:"js/tuition-invoice.min.js?v=5c6df26c",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"};</script>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="js/icons.min.js?v=d4e44189"></script>
     <script defer src="js/pb_notifications.min.js?v=70fb38c4"></script>
     <script defer src="js/config.min.js?v=eab4fd11"></script>
     <script defer src="js/drive-storage.min.js?v=ef5c739f"></script>
     <script defer src="js/supabase-backend.min.js?v=e00480c5"></script>
-    <script defer src="js/supabase-exams.min.js?v=0c1f5f78"></script>
+    <script defer src="js/supabase-exams.min.js?v=464b65fb"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=e920387d"></script>
+    <script defer src="js/app.min.js?v=35babdd6"></script>
   </body>
 </html>

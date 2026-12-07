@@ -235,8 +235,12 @@
 /* Icon micro-animations */
 .pb-check-draw path {
   stroke-dasharray: 28;
-  stroke-dashoffset: 28;
-  animation: pbDrawCheck 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pb-check-draw path {
+    animation: pbDrawCheck 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }
 .pb-bell-anim { transform-origin: top center; animation: pbBellRing 2.6s ease-in-out infinite; }
 .pb-warn-anim { animation: pbWarnPulse 2.2s ease-in-out infinite; }

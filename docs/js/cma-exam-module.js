@@ -749,6 +749,23 @@
     okBtn.className = 'btn ' + (opts.confirmClass || 'btn-primary') + ' btn-sm';
     okBtn.textContent = opts.confirmText || tr('dialogOk');
     okBtn.addEventListener('click', function () {
+      if (opts.keepOpenOnConfirm) {
+        okBtn.disabled = true;
+        if (cancelBtn) cancelBtn.disabled = true;
+        if (opts.confirmBusyText) okBtn.textContent = opts.confirmBusyText;
+        var closeDlg = function () {
+          bd.classList.add('hidden');
+        };
+        if (typeof opts.onConfirm === 'function') {
+          Promise.resolve()
+            .then(function () { return opts.onConfirm(closeDlg, okBtn, cancelBtn); })
+            .catch(function () {})
+            .then(closeDlg);
+        } else {
+          closeDlg();
+        }
+        return;
+      }
       bd.classList.add('hidden');
       if (typeof opts.onConfirm === 'function') opts.onConfirm();
     });
@@ -2288,14 +2305,18 @@
         cancelText: tr('subCancel'),
         confirmText: tr('subConfirm'),
         confirmClass: 'btn-primary',
+        keepOpenOnConfirm: true,
+        confirmBusyText: st.lang === 'th' ? 'กำลังส่งและตรวจคำตอบ...' : 'Submitting & Grading...',
         onConfirm: function () {
-          st.autosaveEngine.flushPendingSaves(false).catch(function () {}).then(function () {
+          return st.autosaveEngine.flushPendingSaves(false).catch(function () {}).then(function () {
             var attemptId = snap.attempt.attemptId;
             var isAdmPrev = Boolean(snap.attempt._isAdminPreview);
-            close();
             if (typeof st.onSubmitExam === 'function') {
-              st.onSubmitExam(attemptId, isAdmPrev, snap);
+              return Promise.resolve(st.onSubmitExam(attemptId, isAdmPrev, snap))
+                .catch(function () {})
+                .then(function () { close(); });
             }
+            close();
           });
         }
       });

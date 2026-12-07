@@ -655,6 +655,8 @@
   background: #fef9c3;
 }
 .cma-lab-back-bar {
+  position: relative;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -666,6 +668,8 @@
   color: #0f172a;
 }
 .cma-lab-back-btn {
+  position: relative;
+  z-index: 21;
   font-family: 'Sarabun', system-ui, sans-serif !important;
   font-size: 12.5px !important;
   padding: 5px 12px !important;
@@ -679,6 +683,8 @@
   margin: 0 0 6px 0;
 }
 .cma-paper-lab-link-row {
+  position: relative;
+  z-index: 20;
   margin: 0 0 18px 0;
   font-size: 0.98em;
 }
@@ -850,6 +856,35 @@
 .cma-annotation-svg.is-arrow path:hover {
   filter: drop-shadow(0 0 3px rgba(220, 38, 38, 0.55));
   cursor: pointer;
+}
+
+.cma-paper-sheet {
+  position: relative;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+}
+.cma-paper-lab-link {
+  position: relative;
+  z-index: 21;
+}
+.cma-lab-appendix,
+#cma-lab-appendix {
+  max-width: 100%;
+  overflow-x: auto;
+  box-sizing: border-box;
+}
+.cma-lab-appendix table,
+#cma-lab-appendix table {
+  max-width: 100%;
+  width: 100%;
+  table-layout: auto;
+}
+.cma-overlay-root,
+.cma-main-split {
+  max-width: 100vw;
+  overflow-x: hidden;
+  box-sizing: border-box;
 }
 
 /* Official Rule View Panel inside Left Pane */

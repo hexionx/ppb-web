@@ -16909,7 +16909,7 @@
     border-radius: 0 !important;
     border: none !important;
     margin-bottom: 0 !important;
-    overflow: visible !important;
+    overflow: hidden !important;
   }
 
   .pb-yt-watch-info-card {
@@ -24568,7 +24568,7 @@
     box-shadow: none !important;
   }
 
-  #view-calendar #calendar-empty-state.pb-mcal-slim-empty-bar {
+  #view-calendar #calendar-empty-state.pb-mcal-slim-empty-bar:not(.hidden) {
     display: flex !important;
     flex-direction: row !important;
     align-items: center !important;
@@ -25349,37 +25349,88 @@
     }
   }
 
-  @media (min-width: 901px) and (max-width: 1100px) {
+  @media (min-width: 901px) and (max-width: 1140px) {
     .site-header .header-inner {
-      padding: 8px 12px !important;
-      gap: 8px !important;
+      padding: 8px 10px !important;
+      gap: 6px !important;
     }
     .site-header .brand-logo-img {
-      max-height: 35px !important;
-      max-width: 132px !important;
+      max-height: 32px !important;
+      max-width: 112px !important;
+    }
+    .site-header .desktop-nav {
+      flex-wrap: nowrap !important;
+      gap: 4px !important;
+      min-width: 0 !important;
+      flex: 1 1 auto !important;
+    }
+    .site-header .desktop-nav .pb-nav-pill-track {
+      padding: 3px 5px !important;
+      gap: 1px !important;
+      min-width: 0 !important;
+      flex: 0 1 auto !important;
     }
     .site-header .desktop-nav .pb-nav-pill-track .nav-link {
-      padding: 4px 6.5px !important;
-      min-height: 31px !important;
-      font-size: 0.745rem !important;
-      gap: 4px !important;
+      padding: 4px 6px !important;
+      min-height: 30px !important;
+      font-size: 0.715rem !important;
+      gap: 3px !important;
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
     }
     .site-header .desktop-nav .pb-nav-pill-track .nav-link svg.pb-icon {
-      width: 14px !important;
-      height: 14px !important;
+      width: 12px !important;
+      height: 12px !important;
+      flex-shrink: 0 !important;
     }
     .site-header .desktop-nav #btn-header-announcements.pb-header-ann-btn {
-      min-width: 34px !important;
-      min-height: 34px !important;
-      width: 34px !important;
-      height: 34px !important;
+      min-width: 32px !important;
+      min-height: 32px !important;
+      width: 32px !important;
+      height: 32px !important;
+      flex-shrink: 0 !important;
     }
     .site-header .desktop-nav #btn-header-logout {
       margin-left: 2px !important;
       padding: 4px 8px !important;
-      min-height: 34px !important;
-      font-size: 0.745rem !important;
+      min-height: 32px !important;
+      font-size: 0.72rem !important;
+      flex-shrink: 0 !important;
+      white-space: nowrap !important;
     }
+  }
+  @media (min-width: 901px) and (max-width: 1030px) {
+    .site-header .desktop-nav .pb-nav-pill-track .nav-link svg.pb-icon {
+      display: none !important;
+    }
+    .site-header .desktop-nav .pb-nav-pill-track .nav-link {
+      padding: 4px 6px !important;
+      font-size: 0.71rem !important;
+    }
+  }
+
+  /* Card Editor Grid Alignment & Table Containment (Zero Stretching Gap / Zero Horizontal Clipping) */
+  #admin-card-editor-container .form-grid-2col {
+    align-items: start;
+  }
+  #admin-panel-exam-integrity .card,
+  #admin-exam-integrity-card,
+  #admin-exams-list-card {
+    max-width: 100%;
+    overflow: hidden;
+  }
+  #admin-exam-integrity-card .table-responsive,
+  #admin-exams-list-card .table-responsive {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box;
+  }
+  #student-profile-email,
+  #profile-email-display {
+    overflow-wrap: anywhere;
+    word-break: normal;
   }
 
   /* Users & Enrollments Table Containment (No card overflow) */

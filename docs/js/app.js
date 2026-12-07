@@ -8187,6 +8187,10 @@
       var setsCard = document.getElementById('admin-exam-builder-catalog-card');
       var qbankCard = document.getElementById('admin-question-bank-card');
       var workspace = document.getElementById('pb-forms-builder-workspace');
+      var staleTargetPill = document.querySelector('#pb-forms-word-toolbar-dock [data-word-target-badge="1"]');
+      if (staleTargetPill) {
+        staleTargetPill.textContent = 'Target: Click any stem or choice';
+      }
       var btnSets = document.getElementById('btn-exam-creation-subtab-sets');
       var btnQbank = document.getElementById('btn-exam-creation-subtab-qbank');
       var isQbank = subTabKey === 'qbank';
@@ -17390,6 +17394,7 @@
         setInputValue('input-card-editor-image-caption', '');
         setText('card-editor-mode-badge', 'Create New Card Mode');
         setText('card-editor-version-badge', 'Version: New (v1)');
+        setText('admin-card-editor-status', '');
         if (archWarn) {
           archWarn.classList.add('hidden');
         }
@@ -17445,9 +17450,12 @@
       var course = detail.course;
       var sections = Array.isArray(detail.sections) ? detail.sections : [];
       setText('selected-course-workspace-title', '[' + course.courseCode + '] ' + course.title);
+      var activeSectionsCount = sections.filter(function (s) {
+        return String((s && s.status) || 'PUBLISHED').toUpperCase() !== 'ARCHIVED';
+      }).length;
       setText(
         'selected-course-sections-badge',
-        String(sections.length) + ' Section(s) Active (Including 3 Default Sections)'
+        String(activeSectionsCount) + (activeSectionsCount === 1 ? ' Section Active' : ' Sections Active') + ' (Including 3 Default Sections)'
       );
 
       for (var sIdx = 0; sIdx < sections.length; sIdx++) {
@@ -17652,7 +17660,7 @@
             emptyP.style.margin = '10px 0 0 0';
             emptyP.style.fontSize = '0.86rem';
             emptyP.style.color = 'var(--color-text-muted)';
-            emptyP.textContent = 'No cards in this section yet. Click "+ Add Card Here" to add one.';
+            emptyP.textContent = 'No cards in this section yet. Click "+ Add Card" to add one.';
             secBox.appendChild(emptyP);
           } else {
             for (var cIdx = 0; cIdx < cards.length; cIdx++) {
@@ -27302,8 +27310,10 @@ var qrcode = (function() {
           var filenameText =
             doc.meta && doc.meta.originalFilename
               ? doc.meta.originalFilename
-              : doc.fileId;
-          meta.textContent = 'Authorized Private PDF (' + filenameText + ')';
+              : '';
+          meta.textContent = filenameText
+            ? 'Authorized Private PDF (' + filenameText + ')'
+            : 'Authorized Private PDF \u2022 Ready to View or Download';
           infoCol.appendChild(meta);
 
           var actionsCol = document.createElement('div');
@@ -32150,7 +32160,10 @@ var qrcode = (function() {
             );
           } else if (ex.canResumeAttempt) {
             startBtn.disabled = false;
-            startBtn.textContent = ex.examMode === 'PRACTICE' ? 'Resume Practice Quiz' : 'Resume Active Attempt';
+            var resumeLbl = ex.examMode === 'PRACTICE' ? 'Resume Practice Quiz' : 'Resume Active Attempt';
+            startBtn.textContent = resumeLbl;
+            startBtn.setAttribute('aria-label', resumeLbl);
+            startBtn.removeAttribute('title');
             setText('exam-inst-status-title', 'Active Attempt Available');
             setText(
               'exam-inst-status-message',
@@ -32162,7 +32175,7 @@ var qrcode = (function() {
             );
           } else if (ex.canStartNewAttempt) {
             startBtn.disabled = false;
-            startBtn.textContent =
+            var startLbl =
               ex.examMode === 'PRACTICE'
                 ? ex.attemptsUsed > 0
                   ? 'Start Practice Retake'
@@ -32170,6 +32183,9 @@ var qrcode = (function() {
                 : ex.attemptsUsed > 0
                 ? 'Start Retake Attempt'
                 : 'Start Examination';
+            startBtn.textContent = startLbl;
+            startBtn.setAttribute('aria-label', startLbl);
+            startBtn.removeAttribute('title');
             setText('exam-inst-status-title', 'Readiness Check');
             setText(
               'exam-inst-status-message',
@@ -34780,6 +34796,10 @@ var qrcode = (function() {
       var catalogCard = document.getElementById('admin-exam-builder-catalog-card');
       var qbankCard = document.getElementById('admin-question-bank-card');
       var workspace = document.getElementById('pb-forms-builder-workspace');
+      var staleTargetPill = document.querySelector('#pb-forms-word-toolbar-dock [data-word-target-badge="1"]');
+      if (staleTargetPill) {
+        staleTargetPill.textContent = 'Target: Click any stem or choice';
+      }
       if (catalogCard) catalogCard.classList.add('hidden');
       if (qbankCard) qbankCard.classList.add('hidden');
       if (isExamStudioModeActive) {
@@ -36009,6 +36029,10 @@ var qrcode = (function() {
       var catalogCard = document.getElementById('admin-exam-builder-catalog-card');
       var qbankCard = document.getElementById('admin-question-bank-card');
       var workspace = document.getElementById('pb-forms-builder-workspace');
+      var staleTargetPill = document.querySelector('#pb-forms-word-toolbar-dock [data-word-target-badge="1"]');
+      if (staleTargetPill) {
+        staleTargetPill.textContent = 'Target: Click any stem or choice';
+      }
       if (workspace) {
         unloadEmbeddedPdfFramesInElement(workspace);
         workspace.classList.add('hidden');
@@ -38501,9 +38525,13 @@ var qrcode = (function() {
       setText('exam-ws-section-label', item.sectionTitle || 'Section');
       var activeOptLen = Array.isArray(q.options) ? q.options.length : 0;
       setText('exam-ws-q-type-badge', formatQuestionTypeDisplayLabel(q.questionType || 'SINGLE_CHOICE', false, activeOptLen));
+      var rawPtsDisp = String(item.pointsDisplay || '1 pt').trim();
+      var formattedPtsDisp = /pt|free/i.test(rawPtsDisp)
+        ? rawPtsDisp
+        : rawPtsDisp + (Number(rawPtsDisp) === 1 ? ' pt' : ' pts');
       setText(
         'exam-ws-q-points-badge',
-        (item.pointsDisplay || '1 pt') +
+        formattedPtsDisp +
           (item.negativePointsBp > 0 ? ' (-' + item.negativePointsDisplay + ' penalty)' : '')
       );
 
@@ -38831,10 +38859,10 @@ var qrcode = (function() {
           (snap.exam && snap.exam.navigationMode === 'LINEAR');
       }
       if (nextBtn) {
-        nextBtn.textContent =
-          currentExamWorkspaceQuestionIndexPhase5 >= snap.items.length - 1
-            ? 'Review & Submit Exam'
-            : 'Next Question';
+        var isLastQuestion = currentExamWorkspaceQuestionIndexPhase5 >= snap.items.length - 1;
+        var nextBtnLabel = isLastQuestion ? 'Review & Submit Exam' : 'Next Question';
+        nextBtn.textContent = nextBtnLabel;
+        nextBtn.setAttribute('aria-label', nextBtnLabel);
       }
     }
 
@@ -38851,6 +38879,13 @@ var qrcode = (function() {
       renderActiveExamWorkspaceQuestionPhase5();
       renderExamAnswerSheetNavigatorPhase5();
       updateExamWorkspaceHeaderAndTimerPhase5();
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        try {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (_eScr) {
+          window.scrollTo(0, 0);
+        }
+      }
     }
 
     function openStudentExamWorkspacePhase5(workspaceBundle) {
@@ -38922,7 +38957,7 @@ var qrcode = (function() {
                 return;
               }
               if (typeof handleConfirmAndSubmitExamAttemptPhase6 === 'function') {
-                handleConfirmAndSubmitExamAttemptPhase6(attemptId);
+                return handleConfirmAndSubmitExamAttemptPhase6(attemptId);
               }
             },
             onAutoSubmitExpired: function (attemptId) {
