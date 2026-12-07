@@ -34120,11 +34120,12 @@ var qrcode = (function() {
         secCounts[sKey] = (secCounts[sKey] || 0) + 1;
       }
       var count = formsBuilderQuestionCards.length;
+      var formattedPts = totalPts.toFixed(2).replace(/\.?0+$/, '');
       setText(
         'pb-forms-live-summary',
         count +
           ' Q \u2022 ' +
-          totalPts.toFixed(2) +
+          formattedPts +
           ' pts' +
           (countFree > 0 ? ' (' + countFree + ' Free)' : '')
       );
@@ -35347,14 +35348,27 @@ var qrcode = (function() {
       if (!el) return;
       var safeTone = tone === 'saving' || tone === 'saved' || tone === 'dirty' || tone === 'warn' ? tone : 'idle';
       el.className = 'pb-fb-autosave-pill is-' + safeTone;
-      el.title = String(text || '');
-      var compactText = String(text || '');
-      if (safeTone === 'dirty' && compactText.indexOf('Unsaved edits') !== -1) {
-        compactText = 'Unsaved edits';
-      } else if (safeTone === 'idle' && compactText.indexOf('Every 1 min') !== -1) {
-        compactText = 'Auto-save: 1m';
+      var fullText = String(text || '');
+      el.title = fullText;
+      var compactText = fullText;
+      var timeMatch = fullText.match(/(\d{2}:\d{2})(?::\d{2})?/);
+      var progMatch = fullText.match(/\((\d+\/\d+)\)/);
+      if (safeTone === 'dirty') {
+        compactText = 'Unsaved';
+      } else if (safeTone === 'idle') {
+        compactText = 'Auto-save';
+      } else if (safeTone === 'saving') {
+        compactText = progMatch ? ('Saving ' + progMatch[1]) : 'Saving...';
       } else if (safeTone === 'saved') {
-        compactText = compactText.replace(/^Saved at\s+/i, 'Saved ').replace(/\s*ICT$/i, '');
+        if (/^Published/i.test(fullText)) {
+          compactText = timeMatch ? ('Published ' + timeMatch[1]) : 'Published';
+        } else {
+          compactText = timeMatch ? ('Saved ' + timeMatch[1]) : 'Saved';
+        }
+      } else if (safeTone === 'warn') {
+        if (/required/i.test(fullText)) compactText = 'Need fields';
+        else if (/retry/i.test(fullText)) compactText = 'Retry 1m';
+        else compactText = 'Check fields';
       }
       var textSpan = el.querySelector('.pb-fb-autosave-text');
       if (textSpan) {

@@ -27310,12 +27310,22 @@
     min-width: 0 !important;
   }
 
-  #pb-forms-builder-workspace .pb-forms-toolbar-left,
+  #pb-forms-builder-workspace .pb-forms-toolbar-left {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 5px !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
   #pb-forms-builder-workspace .pb-forms-toolbar-right {
     display: flex !important;
     align-items: center !important;
     flex-wrap: nowrap !important;
-    gap: 6px !important;
+    gap: 5px !important;
+    flex: 0 0 auto !important;
     min-width: 0 !important;
   }
 
@@ -27323,11 +27333,11 @@
   #pb-forms-builder-workspace .pb-forms-sticky-toolbar .btn-sm {
     min-height: 32px !important;
     height: 32px !important;
-    padding: 0 10px !important;
-    font-size: 0.78rem !important;
+    padding: 0 9px !important;
+    font-size: 0.77rem !important;
     white-space: nowrap !important;
     flex-shrink: 0 !important;
-    gap: 5px !important;
+    gap: 4px !important;
   }
 
   #pb-forms-builder-workspace .pb-fb-cmd-more {
@@ -27339,12 +27349,12 @@
     display: inline-flex;
     align-items: center;
     height: 28px;
-    padding: 0 9px;
+    padding: 0 8px;
     border-radius: 9999px;
     background: #F0FDF4;
     border: 1px solid #BBF7D0;
     color: #065F46;
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -27357,17 +27367,24 @@
     gap: 5px;
     height: 26px;
     padding: 0 8px;
+    max-width: 112px;
     border-radius: 9999px;
     background: #F1F5F9;
     color: #334155;
-    font-size: 0.72rem;
+    font-size: 0.71rem;
     font-weight: 700;
     white-space: nowrap;
-    flex-shrink: 1;
-    min-width: 0;
+    flex: 0 1 auto;
+    min-width: 24px;
+    overflow: hidden;
+    transition: background-color var(--pb-fb-fast) var(--pb-fb-ease), color var(--pb-fb-fast) var(--pb-fb-ease);
+  }
+
+  #pb-forms-builder-workspace .pb-fb-autosave-text {
     overflow: hidden;
     text-overflow: ellipsis;
-    transition: background-color var(--pb-fb-fast) var(--pb-fb-ease), color var(--pb-fb-fast) var(--pb-fb-ease);
+    white-space: nowrap;
+    min-width: 0;
   }
 
   #pb-forms-builder-workspace .pb-fb-autosave-dot {
