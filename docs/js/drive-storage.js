@@ -520,6 +520,7 @@
     var msg = String(err.message || err || '').toLowerCase();
     return (
       err.name === 'TypeError' ||
+      msg.indexOf('xhr network error') !== -1 ||
       msg.indexOf('load failed') !== -1 ||
       msg.indexOf('failed to fetch') !== -1 ||
       msg.indexOf('networkerror') !== -1 ||
@@ -528,11 +529,71 @@
     );
   }
 
+  function tagUploadStageError(stageLabel, err) {
+    var msg = err && err.message ? String(err.message) : String(err || 'Unexpected error');
+    if (msg.indexOf('[Step ') !== -1) {
+      return err instanceof Error ? err : new Error(msg);
+    }
+    var tagged = new Error('[' + stageLabel + '] ' + msg);
+    if (err && err.name) {
+      tagged.name = err.name;
+    }
+    return tagged;
+  }
+
+  /**
+   * Reliable binary upload transport using XMLHttpRequest (sends a Blob body rather than
+   * raw ArrayBuffer, avoiding iPadOS/WebKit fetch() "TypeError: Load failed" interruptions).
+   */
+  function xhrUploadRequest(method, url, headers, bodyBlob, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      var ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : 120000;
+      xhr.open(method, url, true);
+      xhr.timeout = ms;
+      if (headers && typeof headers === 'object') {
+        Object.keys(headers).forEach(function (k) {
+          if (headers[k] !== undefined && headers[k] !== null && headers[k] !== '') {
+            xhr.setRequestHeader(k, String(headers[k]));
+          }
+        });
+      }
+      xhr.onload = function () {
+        resolve({
+          ok: xhr.status >= 200 && xhr.status < 300,
+          status: xhr.status,
+          responseText: xhr.responseText || '',
+          getHeader: function (n) {
+            try {
+              return xhr.getResponseHeader(n);
+            } catch (_eHdr) {
+              return null;
+            }
+          }
+        });
+      };
+      xhr.onerror = function () {
+        reject(new Error('XHR network error (status ' + xhr.status + ')'));
+      };
+      xhr.ontimeout = function () {
+        reject(new Error('XHR upload timed out after ' + Math.round(ms / 1000) + 's.'));
+      };
+      xhr.onabort = function () {
+        reject(new Error('XHR upload was aborted.'));
+      };
+      try {
+        xhr.send(bodyBlob);
+      } catch (sendErr) {
+        reject(sendErr instanceof Error ? sendErr : new Error(String(sendErr || 'XHR send failed')));
+      }
+    });
+  }
+
   /**
    * Uploads a raw (or Canvas-compressed) File/Blob directly from the browser to
    * Google Drive REST API v3 using the OAuth token from `mint-drive-token`.
    * Materializes file bytes in memory first (preventing iOS/iPadOS Files & iCloud Drive
-   * handle drops mid-fetch) and uses `uploadType=resumable` for PDFs or files > 4 MB.
+   * handle drops mid-upload) and uses XHR with `uploadType=resumable` for PDFs or files > 4 MB.
    */
   async function uploadFileDirectToDrive(fileOrBlob, opt_meta) {
     var cfg = getCfg();
@@ -563,7 +624,7 @@
     var finalName = meta.storageFilename || meta.originalFilename || prepared.originalFilename;
     var finalMime = String(meta.mimeType || prepared.mimeType || 'application/octet-stream').trim() || 'application/octet-stream';
 
-    // Materialize file bytes in memory so iOS/iPadOS Files & iCloud Drive file handles never drop mid-fetch
+    // Materialize file bytes in memory so iOS/iPadOS Files & iCloud Drive file handles never drop mid-upload
     var fileBytes;
     try {
       fileBytes = await prepared.blob.arrayBuffer();
@@ -595,68 +656,114 @@
         'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart' +
         '&fields=id,name,mimeType,size,webViewLink,webContentLink&supportsAllDrives=true';
 
-      return fetchWithTimeout(
-        uploadEndpoint,
-        {
-          method: 'POST',
-          mode: 'cors',
-          headers: {
+      try {
+        var mpRes = await xhrUploadRequest(
+          'POST',
+          uploadEndpoint,
+          {
             Authorization: 'Bearer ' + token,
             'Content-Type': multipart.contentType
           },
-          body: multipart.body
-        },
-        120000
-      );
+          multipart.body,
+          120000
+        );
+        mpRes._stage = 'Step 4b: drive-multipart';
+        return mpRes;
+      } catch (mpErr) {
+        throw tagUploadStageError('Step 4b: drive-multipart', mpErr);
+      }
     }
 
     async function doResumableUpload(token, driveMeta) {
       var initEndpoint =
         'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable' +
         '&fields=id,name,mimeType,size,webViewLink,webContentLink&supportsAllDrives=true';
-      var initRes = await fetchWithTimeout(
-        initEndpoint,
-        {
-          method: 'POST',
-          mode: 'cors',
-          headers: {
-            Authorization: 'Bearer ' + token,
-            'Content-Type': 'application/json; charset=UTF-8',
-            'X-Upload-Content-Type': finalMime,
-            'X-Upload-Content-Length': String(fileBytes.byteLength)
+
+      var sessionUrl = '';
+      try {
+        var initRes = await fetchWithTimeout(
+          initEndpoint,
+          {
+            method: 'POST',
+            mode: 'cors',
+            headers: {
+              Authorization: 'Bearer ' + token,
+              'Content-Type': 'application/json; charset=UTF-8',
+              'X-Upload-Content-Type': finalMime,
+              'X-Upload-Content-Length': String(fileBytes.byteLength)
+            },
+            body: JSON.stringify(driveMeta)
           },
-          body: JSON.stringify(driveMeta)
-        },
-        30000
-      );
-      if (initRes.status === 401 || !initRes.ok) {
-        return initRes;
-      }
-      var sessionUrl = initRes.headers.get('Location') || initRes.headers.get('location') || '';
-      if (!sessionUrl) {
+          30000
+        );
+        if (initRes.status === 401) {
+          return {
+            ok: false,
+            status: 401,
+            responseText: '',
+            _stage: 'Step 3: drive-resumable-init'
+          };
+        }
+        if (!initRes.ok) {
+          var initErrTxt = '';
+          try { initErrTxt = await initRes.text(); } catch (_eInitTxt) {}
+          if (fileBytes.byteLength <= MULTIPART_MAX_BYTES) {
+            return doMultipartUpload(token, driveMeta);
+          }
+          return {
+            ok: false,
+            status: initRes.status,
+            responseText: initErrTxt,
+            _stage: 'Step 3: drive-resumable-init'
+          };
+        }
+        sessionUrl = initRes.headers.get('Location') || initRes.headers.get('location') || '';
+        if (!sessionUrl) {
+          if (fileBytes.byteLength <= MULTIPART_MAX_BYTES) {
+            return doMultipartUpload(token, driveMeta);
+          }
+          throw new Error('Google Drive did not return a resumable upload session URL (Location header missing).');
+        }
+      } catch (initErr) {
         if (fileBytes.byteLength <= MULTIPART_MAX_BYTES) {
           return doMultipartUpload(token, driveMeta);
         }
-        throw new Error('Google Drive did not return a resumable upload session URL.');
+        throw tagUploadStageError('Step 3: drive-resumable-init', initErr);
       }
 
-      return fetchWithTimeout(
-        sessionUrl,
-        {
-          method: 'PUT',
-          mode: 'cors',
-          headers: {
+      try {
+        var putRes = await xhrUploadRequest(
+          'PUT',
+          sessionUrl,
+          {
             'Content-Type': finalMime
           },
-          body: fileBytes
-        },
-        180000
-      );
+          materializedBlob,
+          180000
+        );
+        putRes._stage = 'Step 4: drive-resumable-put';
+        if (putRes.status === 401) {
+          return putRes;
+        }
+        if (!putRes.ok && fileBytes.byteLength <= MULTIPART_MAX_BYTES) {
+          return doMultipartUpload(token, driveMeta);
+        }
+        return putRes;
+      } catch (putErr) {
+        if (fileBytes.byteLength <= MULTIPART_MAX_BYTES) {
+          return doMultipartUpload(token, driveMeta);
+        }
+        throw tagUploadStageError('Step 4: drive-resumable-put', putErr);
+      }
     }
 
     async function doUploadWithToken(token) {
       if (pathSegments.length > 0) {
-        resolvedFolderInfo = await ensureDriveSubfolderPath(token, folderId, pathSegments);
+        try {
+          resolvedFolderInfo = await ensureDriveSubfolderPath(token, folderId, pathSegments);
+        } catch (subErr) {
+          throw tagUploadStageError('Step 2: drive-subfolder', subErr);
+        }
       }
       var driveMeta = {
         name: finalName,
@@ -681,20 +788,34 @@
       }
     }
 
-    var token = await fetchDriveOAuthToken(false);
+    var token;
+    try {
+      token = await fetchDriveOAuthToken(false);
+    } catch (tokErr1) {
+      throw tagUploadStageError('Step 1: mint-drive-token', tokErr1);
+    }
     var res = await executeUploadWithTransientRetry(token);
     if (res.status === 401) {
-      token = await fetchDriveOAuthToken(true);
+      try {
+        token = await fetchDriveOAuthToken(true);
+      } catch (tokErr2) {
+        throw tagUploadStageError('Step 1: mint-drive-token', tokErr2);
+      }
       res = await executeUploadWithTransientRetry(token);
     }
 
     if (!res.ok) {
-      var errTxt = '';
-      try { errTxt = await res.text(); } catch (e) {}
-      throw new Error('Google Drive direct upload failed (HTTP ' + res.status + '): ' + errTxt.slice(0, 300));
+      var errTxt = String(res.responseText || '');
+      var failStage = res._stage || (useResumable ? 'Step 4: drive-resumable-put' : 'Step 4b: drive-multipart');
+      throw new Error('[' + failStage + '] Google Drive direct upload failed (HTTP ' + res.status + '): ' + errTxt.slice(0, 300));
     }
 
-    var driveFile = await res.json();
+    var driveFile = null;
+    try {
+      driveFile = JSON.parse(res.responseText || '{}');
+    } catch (_parseErr) {
+      driveFile = null;
+    }
     if (!driveFile || !driveFile.id) {
       throw new Error('Google Drive upload succeeded but returned no file ID.');
     }

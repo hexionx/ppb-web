@@ -3503,7 +3503,8 @@
       var displayTitle = isNetworkIssue
         ? 'Connection Interrupted'
         : 'Request Failed (' + code + ')';
-      var message = isNetworkIssue
+      var hasStageDetails = /\[Step\b|Details:/i.test(rawMessage);
+      var message = isNetworkIssue && !hasStageDetails
         ? 'Unable to reach the server while running "' + action + '". Please check your internet connection and try again.'
         : rawMessage;
 
@@ -35380,7 +35381,7 @@ var qrcode = (function() {
             '</select>' +
             '<span class="pb-pdfkey-pts-wrap" title="Points for Q' + qNum + '">' +
               '<input type="number" class="pb-pdfkey-pts-input" data-pdfkey-input="points" data-idx="' + idx + '" min="0" max="100" step="0.1" value="' + escapeHtmlClient(ptsVal) + '"' + (isFree ? ' disabled' : '') + ' aria-label="Points for Q' + qNum + '" />' +
-              '<span class="pb-pdfkey-pts-unit">p</span>' +
+              '<span class="pb-pdfkey-pts-unit">pts</span>' +
             '</span>' +
             '<button type="button" class="pb-pdfkey-remove-btn" data-pdfkey-action="remove-item" data-idx="' + idx + '" title="Remove Q' + qNum + '" aria-label="Remove Q' + qNum + '">' +
               trashSvg +

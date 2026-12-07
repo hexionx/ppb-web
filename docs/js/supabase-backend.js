@@ -969,10 +969,22 @@
       created_at_utc: nowIso
     };
 
-    var inserted = throwIfPgErr(
-      await sb.from('files').insert(insertObj).select('*').single(),
-      'Save Drive file metadata to Supabase'
-    );
+    var inserted;
+    try {
+      inserted = throwIfPgErr(
+        await sb.from('files').insert(insertObj).select('*').single(),
+        'Save Drive file metadata to Supabase'
+      );
+    } catch (insErr) {
+      var insMsg = (insErr && insErr.message) ? String(insErr.message) : String(insErr || 'Insert failed');
+      if (insMsg.indexOf('[Step 5:') === -1) {
+        var wrappedInsErr = new Error('[Step 5: supabase-files-insert] ' + insMsg);
+        if (insErr && insErr.pbCode) wrappedInsErr.pbCode = insErr.pbCode;
+        if (insErr && insErr.code) wrappedInsErr.code = insErr.code;
+        throw wrappedInsErr;
+      }
+      throw insErr;
+    }
 
     // Optional entity linkage matching legacy DriveService behavior
     var updatedLogo = null;
@@ -3680,7 +3692,7 @@
         error: {
           code: isNetErr ? 'ERR_NETWORK' : rawCode,
           message: isNetErr
-            ? 'Connection interrupted while running "' + (action || 'request') + '". Please check your internet connection and try again.'
+            ? ('Connection interrupted while running "' + (action || 'request') + '". ' + (rawMessage ? ('Details: ' + rawMessage.slice(0, 220)) : 'Please check your internet connection and try again.'))
             : rawMessage,
           fieldErrors: (err && err.fieldErrors) || {}
         }
