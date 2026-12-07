@@ -1,4 +1,3 @@
-  @import url('https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
   :root {
     /* Phase 2 Design System — Color Tokens (WCAG 2.2 AA Verified) */
     --pb-bg-canvas: #F6F9F7;
@@ -10,7 +9,7 @@
     --pb-glass-border: rgba(15, 81, 50, 0.14);
     --pb-text-primary: #0F2419;
     --pb-text-secondary: #355243;
-    --pb-text-muted: #526E5F;
+    --pb-text-muted: #435E50;
     --pb-brand-primary: #0F6E43;
     --pb-brand-hover: #0B5533;
     --pb-brand-deep: #1B4332;
@@ -207,7 +206,8 @@
   .brand-logo-img {
     display: block;
     width: auto;
-    height: auto;
+    height: 44px;
+    aspect-ratio: 400 / 102;
     max-height: 44px;
     max-width: 185px;
     object-fit: contain;
@@ -3711,10 +3711,10 @@
   }
 
   .pb-contact-cta-btn.is-line {
-    background: linear-gradient(135deg, #06B6D4 0%, #10B981 100%) !important;
+    background: linear-gradient(135deg, #0E7490 0%, #047857 100%) !important;
     border-color: transparent !important;
     color: #FFFFFF !important;
-    box-shadow: 0 10px 22px -10px rgba(16, 185, 129, 0.55) !important;
+    box-shadow: 0 10px 22px -10px rgba(4, 120, 87, 0.45) !important;
   }
 
   .pb-contact-cta-btn.is-line:hover {
@@ -3891,14 +3891,14 @@
     --pb-font-display: 'Sarabun', "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --pb-font-sans: 'Sarabun', "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --pb-vibrant-cyan: #06B6D4;
-    --pb-vibrant-cyan-dark: #0891B2;
+    --pb-vibrant-cyan-dark: #0E7490;
     --pb-vibrant-emerald: #10B981;
-    --pb-vibrant-emerald-dark: #059669;
+    --pb-vibrant-emerald-dark: #047857;
     --pb-vibrant-navy: #0F172A;
     --pb-vibrant-navy-deep: #0B1120;
-    --pb-gradient-vibrant: linear-gradient(135deg, #06B6D4 0%, #10B981 100%);
-    --pb-gradient-vibrant-hover: linear-gradient(135deg, #0891B2 0%, #059669 100%);
-    --pb-gradient-brand-text: linear-gradient(90deg, #0891B2 0%, #10B981 100%);
+    --pb-gradient-vibrant: linear-gradient(90deg, #0E7490 0%, #047857 100%);
+    --pb-gradient-vibrant-hover: linear-gradient(90deg, #155E75 0%, #065F46 100%);
+    --pb-gradient-brand-text: linear-gradient(90deg, #0E7490 0%, #047857 100%);
     --pb-shadow-vibrant-pill: 0 10px 24px -6px rgba(16, 185, 129, 0.42), 0 4px 10px -2px rgba(6, 182, 212, 0.25);
     --pb-shadow-card-luminous: 0 20px 45px -15px rgba(15, 23, 42, 0.07), 0 4px 14px -4px rgba(6, 182, 212, 0.06);
   }
@@ -3956,13 +3956,13 @@
   }
 
   .nav-link:hover {
-    color: #0891B2;
+    color: #0E7490;
     background-color: #F0FDFA;
   }
 
   .nav-link[aria-current="page"],
   .nav-link.is-active {
-    color: #059669;
+    color: #047857;
     background-color: #ECFDF5;
     font-weight: 700;
   }
@@ -4026,7 +4026,7 @@
   .mobile-nav-link:hover,
   .mobile-nav-link.is-active {
     background-color: #F0FDFA;
-    color: #059669;
+    color: #047857;
   }
 
   /* 2. Split-Screen Vibrant Hero Section (Screenshot 1) */
@@ -4069,7 +4069,7 @@
     border-radius: 9999px;
     background: linear-gradient(90deg, #ECFEFF 0%, #ECFDF5 100%);
     border: 1px solid #A5F3FC;
-    color: #0891B2;
+    color: #0E7490;
     font-size: 0.85rem;
     font-weight: 700;
     letter-spacing: 0.01em;
@@ -4098,11 +4098,11 @@
     line-height: 1.14 !important;
     letter-spacing: -0.025em !important;
     margin: 0 !important;
-    background: linear-gradient(90deg, #06B6D4 0%, #10B981 65%, #059669 100%);
+    background: linear-gradient(90deg, #0E7490 0%, #047857 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    color: #059669;
+    color: #047857;
   }
 
   .pb-hero-vibrant-shell .pb-dek-rotator-bar {
@@ -4160,8 +4160,8 @@
   }
 
   .pb-hero-vibrant-shell .btn-hero-secondary:hover {
-    border-color: #06B6D4 !important;
-    color: #0891B2 !important;
+    border-color: #0E7490 !important;
+    color: #0E7490 !important;
     background: #F0FDFA !important;
   }
 
@@ -4265,7 +4265,7 @@
     padding: 4px 10px;
     border-radius: 9999px;
     background: #ECFDF5;
-    color: #059669;
+    color: #047857;
     border: 1px solid #A7F3D0;
     font-size: 0.74rem;
     font-weight: 700;
@@ -4508,7 +4508,7 @@
     font-family: var(--pb-font-display);
     font-size: clamp(1.08rem, 1.8vw, 1.28rem);
     font-weight: 800;
-    color: #059669;
+    color: #047857;
   }
 
   /* 4. Centered Minimalist Editorial About Us Section (Screenshot 3) */
@@ -4529,7 +4529,7 @@
   .pb-eyebrow-cyan {
     background: #ECFEFF !important;
     border: 1px solid #A5F3FC !important;
-    color: #0891B2 !important;
+    color: #0E7490 !important;
   }
 
   .pb-about-display-heading {
@@ -4539,7 +4539,7 @@
     line-height: 1.2;
     letter-spacing: -0.02em;
     margin: 12px 0 0 0;
-    background: linear-gradient(90deg, #0F172A 0%, #0891B2 55%, #10B981 100%);
+    background: linear-gradient(90deg, #0F172A 0%, #0E7490 55%, #047857 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -4667,11 +4667,11 @@
   }
 
   .pb-text-gradient-vibrant {
-    background: linear-gradient(90deg, #06B6D4 0%, #10B981 100%);
+    background: linear-gradient(90deg, #0E7490 0%, #047857 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    color: #0891B2;
+    color: #0E7490;
   }
 
   .pb-instructor-credentials-card {
@@ -4952,7 +4952,7 @@
   }
 
   .site-header .header-inner {
-    transition: padding 0.3s ease, min-height 0.3s ease;
+    transition: none;
   }
 
   .site-header .brand-logo-img,
@@ -5011,26 +5011,27 @@
 
   .pb-hero-ambient-blob {
     position: absolute;
-    width: 240px;
-    height: 240px;
+    width: 320px;
+    height: 320px;
     border-radius: 9999px;
-    filter: blur(42px);
-    opacity: 0.24;
+    filter: none;
+    opacity: 0.32;
     pointer-events: none;
     z-index: 0;
+    will-change: transform;
     animation: pbBlob 7s infinite ease-in-out;
   }
 
   .pb-hero-ambient-blob.is-cyan {
-    top: -24px;
-    left: -24px;
-    background: #67E8F9;
+    top: -48px;
+    left: -48px;
+    background: radial-gradient(circle, rgba(103, 232, 249, 0.55) 0%, rgba(103, 232, 249, 0) 70%);
   }
 
   .pb-hero-ambient-blob.is-emerald {
-    top: -16px;
-    right: -24px;
-    background: #6EE7B7;
+    top: -40px;
+    right: -48px;
+    background: radial-gradient(circle, rgba(110, 231, 183, 0.55) 0%, rgba(110, 231, 183, 0) 70%);
     animation-delay: 2s;
   }
 
@@ -5081,28 +5082,25 @@
     flex-direction: column;
     justify-content: space-between;
     transform-origin: center center;
-    transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.6s ease, filter 0.6s ease;
+    transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.6s ease;
   }
 
   .pb-hero-shuffle-card.card-pos-0 {
     z-index: 30;
     transform: translate(0, 0) scale(1);
     opacity: 1;
-    filter: brightness(1);
   }
 
   .pb-hero-shuffle-card.card-pos-1 {
     z-index: 20;
     transform: translate(4.5%, 4.5%) scale(0.955);
     opacity: 0.86;
-    filter: brightness(0.92);
   }
 
   .pb-hero-shuffle-card.card-pos-2 {
     z-index: 10;
     transform: translate(9%, 9%) scale(0.91);
     opacity: 0.68;
-    filter: brightness(0.82);
   }
 
   .pb-hero-shuffle-card.cycle-out {
@@ -5148,7 +5146,7 @@
     border-radius: 9999px;
     border: 1px solid #A5F3FC;
     background: #ECFEFF;
-    color: #0891B2;
+    color: #0E7490;
     font-family: var(--pb-font-sans);
     font-size: 0.8rem;
     font-weight: 700;
@@ -5172,7 +5170,7 @@
     padding: 2px 10px;
     margin-left: 6px;
     border-radius: 9999px;
-    background: linear-gradient(135deg, #06B6D4 0%, #10B981 100%);
+    background: linear-gradient(135deg, #0E7490 0%, #047857 100%);
     color: #FFFFFF;
     font-family: var(--pb-font-display);
     font-size: 0.86rem;
@@ -5427,11 +5425,11 @@
     justify-content: center;
     font-family: var(--pb-font-display);
     font-weight: 800;
-    background: linear-gradient(90deg, #06B6D4 0%, #10B981 100%);
+    background: linear-gradient(90deg, #0E7490 0%, #047857 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    color: #06B6D4;
+    color: #0E7490;
     will-change: transform, opacity;
     transition: none;
   }
@@ -5806,7 +5804,7 @@
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #0891B2;
+    color: #0E7490;
     margin-right: 4px;
   }
 
@@ -5983,10 +5981,10 @@
   .btn-primary,
   .pb-btn-pill-gradient,
   .btn-hero-login {
-    background: linear-gradient(90deg, #06B6D4 0%, #10B981 100%) !important;
+    background: linear-gradient(90deg, #0E7490 0%, #047857 100%) !important;
     color: #FFFFFF !important;
     border: 1.5px solid transparent !important;
-    box-shadow: 0 10px 22px -6px rgba(6, 182, 212, 0.38) !important;
+    box-shadow: 0 10px 22px -6px rgba(4, 120, 87, 0.36) !important;
   }
 
   .btn-primary:hover:not(:disabled),
@@ -6008,8 +6006,8 @@
   .btn-secondary:hover:not(:disabled),
   .btn-hero-secondary:hover:not(:disabled) {
     transform: translateY(-2px);
-    border-color: #06B6D4 !important;
-    color: #0891B2 !important;
+    border-color: #0E7490 !important;
+    color: #0E7490 !important;
     background: #F0FDFA !important;
     box-shadow: 0 10px 22px -6px rgba(6, 182, 212, 0.18) !important;
   }
@@ -6023,16 +6021,16 @@
   .btn-outline:hover:not(:disabled) {
     transform: translateY(-2px);
     background: #FFFFFF !important;
-    border-color: #0891B2 !important;
-    color: #0891B2 !important;
+    border-color: #0E7490 !important;
+    color: #0E7490 !important;
     box-shadow: 0 8px 18px -6px rgba(6, 182, 212, 0.16) !important;
   }
 
   .btn-danger {
-    background: linear-gradient(90deg, #EF4444 0%, #DC2626 100%) !important;
+    background: linear-gradient(90deg, #DC2626 0%, #B91C1C 100%) !important;
     color: #FFFFFF !important;
     border: 1.5px solid transparent !important;
-    box-shadow: 0 10px 22px -6px rgba(239, 68, 68, 0.35) !important;
+    box-shadow: 0 10px 22px -6px rgba(220, 38, 38, 0.35) !important;
   }
 
   .btn-danger:hover:not(:disabled) {
@@ -7188,10 +7186,10 @@
 
   .admin-subnav-btn.is-active,
   .pb-inpage-toc-pill.is-active {
-    background: linear-gradient(90deg, #06B6D4 0%, #10B981 100%) !important;
+    background: linear-gradient(90deg, #0E7490 0%, #047857 100%) !important;
     color: #FFFFFF !important;
     border-color: transparent !important;
-    box-shadow: 0 8px 18px -6px rgba(6, 182, 212, 0.42) !important;
+    box-shadow: 0 8px 18px -6px rgba(4, 120, 87, 0.36) !important;
   }
 
   /* 2. Refined My Profile & Balanced Side-by-Side Status/Card Grids on Desktop & iPad */
@@ -7355,10 +7353,10 @@
   .pb-btn-upload-animated:not(.hidden) {
     position: relative;
     overflow: hidden;
-    background: linear-gradient(135deg, #0891B2 0%, #06B6D4 48%, #10B981 100%) !important;
+    background: linear-gradient(135deg, #0E7490 0%, #047857 100%) !important;
     color: #FFFFFF !important;
     border: 1.5px solid rgba(255, 255, 255, 0.35) !important;
-    box-shadow: 0 10px 24px -6px rgba(6, 182, 212, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+    box-shadow: 0 10px 24px -6px rgba(4, 120, 87, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
     padding: 9px 18px !important;
     transition:
       transform 240ms var(--pb-ease-spring),
@@ -7419,8 +7417,8 @@
     margin-right: 10px;
     padding: 6px 14px;
     border-radius: 9999px;
-    border: 1px solid #06B6D4;
-    background: linear-gradient(90deg, #06B6D4 0%, #10B981 100%);
+    border: 1px solid #0E7490;
+    background: linear-gradient(90deg, #0E7490 0%, #047857 100%);
     color: #FFFFFF;
     font-family: var(--pb-font-sans);
     font-size: 0.78rem;

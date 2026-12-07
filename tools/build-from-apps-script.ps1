@@ -84,6 +84,17 @@ if ($statusView.Contains('includePartial_')) {
   $statusView = $loginView + "`r`n" + $statusView
 }
 
+# Minify CSS & JS into *.min.css / *.min.js (+ external .map source maps)
+$minifyScript = Join-Path $PSScriptRoot 'minify-assets.mjs'
+$nodeExe = (Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
+if (-not $nodeExe) {
+  $desktopNode = 'C:\Users\Nitro\OneDrive\Desktop\node.exe'
+  if (Test-Path -LiteralPath $desktopNode) { $nodeExe = $desktopNode }
+}
+if (-not $nodeExe) { throw 'Node.js binary not found for minification.' }
+& $nodeExe $minifyScript
+if ($LASTEXITCODE -ne 0) { throw "Asset minification failed with exit code $LASTEXITCODE" }
+
 # Index.html -> index.html (resolve scriptlets statically)
 function Get-ShortAssetHash([string]$AssetPath) {
   if (-not (Test-Path -LiteralPath $AssetPath)) { return "1" }
@@ -97,21 +108,21 @@ function Get-ShortAssetHash([string]$AssetPath) {
   }
 }
 
-$stylesHash    = Get-ShortAssetHash (Join-Path $docs 'css\styles.css')
-$iconsCssHash  = Get-ShortAssetHash (Join-Path $docs 'css\pb_icons_and_animations.css')
-$notifyCssHash = Get-ShortAssetHash (Join-Path $docs 'css\pb_notifications.css')
-$cmaCssHash    = Get-ShortAssetHash (Join-Path $docs 'css\pb_cma_cbt.css')
-$iconsJsHash   = Get-ShortAssetHash (Join-Path $docs 'js\icons.js')
-$notifyJsHash  = Get-ShortAssetHash (Join-Path $docs 'js\pb_notifications.js')
-$configHash    = Get-ShortAssetHash (Join-Path $docs 'js\config.js')
-$driveHash     = Get-ShortAssetHash (Join-Path $docs 'js\drive-storage.js')
-$sbBackendHash = Get-ShortAssetHash (Join-Path $docs 'js\supabase-backend.js')
-$sbExamsHash   = Get-ShortAssetHash (Join-Path $docs 'js\supabase-exams.js')
-$examPdfHash   = Get-ShortAssetHash (Join-Path $docs 'js\exam-pdf-export.js')
-$cmaJsHash     = Get-ShortAssetHash (Join-Path $docs 'js\cma-exam-module.js')
-$tuitionInvHash = Get-ShortAssetHash (Join-Path $docs 'js\tuition-invoice.js')
-$apiHash       = Get-ShortAssetHash (Join-Path $docs 'js\api.js')
-$appHash       = Get-ShortAssetHash (Join-Path $docs 'js\app.js')
+$stylesHash    = Get-ShortAssetHash (Join-Path $docs 'css\styles.min.css')
+$iconsCssHash  = Get-ShortAssetHash (Join-Path $docs 'css\pb_icons_and_animations.min.css')
+$notifyCssHash = Get-ShortAssetHash (Join-Path $docs 'css\pb_notifications.min.css')
+$cmaCssHash    = Get-ShortAssetHash (Join-Path $docs 'css\pb_cma_cbt.min.css')
+$iconsJsHash   = Get-ShortAssetHash (Join-Path $docs 'js\icons.min.js')
+$notifyJsHash  = Get-ShortAssetHash (Join-Path $docs 'js\pb_notifications.min.js')
+$configHash    = Get-ShortAssetHash (Join-Path $docs 'js\config.min.js')
+$driveHash     = Get-ShortAssetHash (Join-Path $docs 'js\drive-storage.min.js')
+$sbBackendHash = Get-ShortAssetHash (Join-Path $docs 'js\supabase-backend.min.js')
+$sbExamsHash   = Get-ShortAssetHash (Join-Path $docs 'js\supabase-exams.min.js')
+$examPdfHash   = Get-ShortAssetHash (Join-Path $docs 'js\exam-pdf-export.min.js')
+$cmaJsHash     = Get-ShortAssetHash (Join-Path $docs 'js\cma-exam-module.min.js')
+$tuitionInvHash = Get-ShortAssetHash (Join-Path $docs 'js\tuition-invoice.min.js')
+$apiHash       = Get-ShortAssetHash (Join-Path $docs 'js\api.min.js')
+$appHash       = Get-ShortAssetHash (Join-Path $docs 'js\app.min.js')
 
 $tagStyles = "<?!= includePartial_('Styles'); ?>"
 $tagStatus = "<?!= includePartial_('StatusView'); ?>"
@@ -120,27 +131,30 @@ foreach ($t in @($tagStyles, $tagStatus, $tagCore)) {
   if (-not $index.Contains($t)) { throw "Index.html no longer contains expected tag: $t" }
 }
 $index = $index.Replace($tagStyles, (@(
-  "<link rel=`"stylesheet`" href=`"css/styles.css?v=$stylesHash`" />",
-  "    <link rel=`"stylesheet`" href=`"css/pb_icons_and_animations.css?v=$iconsCssHash`" />",
-  "    <link rel=`"stylesheet`" href=`"css/pb_notifications.css?v=$notifyCssHash`" />",
-  "    <link rel=`"stylesheet`" href=`"css/pb_cma_cbt.css?v=$cmaCssHash`" />"
+  "<link rel=`"stylesheet`" href=`"css/styles.min.css?v=$stylesHash`" />",
+  "    <link rel=`"stylesheet`" href=`"css/pb_icons_and_animations.min.css?v=$iconsCssHash`" />",
+  "    <link rel=`"preload`" as=`"style`" href=`"css/pb_notifications.min.css?v=$notifyCssHash`" />",
+  "    <link rel=`"stylesheet`" href=`"css/pb_notifications.min.css?v=$notifyCssHash`" media=`"print`" onload=`"this.media='all'`" />",
+  "    <link rel=`"preload`" as=`"style`" href=`"css/pb_cma_cbt.min.css?v=$cmaCssHash`" />",
+  "    <link rel=`"stylesheet`" href=`"css/pb_cma_cbt.min.css?v=$cmaCssHash`" media=`"print`" onload=`"this.media='all'`" />",
+  '    <noscript>',
+  "      <link rel=`"stylesheet`" href=`"css/pb_notifications.min.css?v=$notifyCssHash`" />",
+  "      <link rel=`"stylesheet`" href=`"css/pb_cma_cbt.min.css?v=$cmaCssHash`" />",
+  '    </noscript>'
 ) -join "`r`n"))
 $index = $index.Replace($tagStatus, $statusView)
 $index = $index.Replace($tagCore, (@(
-  '<!-- Supabase client CDN, QR generator CDN, unified icons, adaptive notifications, backend config, Google Drive helper, Supabase modules, Tuition Invoice Engine, Exam PDF Exporter, CMA CBT Module, RPC shim, then client app -->',
-  '    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>',
-  '    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>',
-  "    <script src=`"js/icons.js?v=$iconsJsHash`"></script>",
-  "    <script src=`"js/pb_notifications.js?v=$notifyJsHash`"></script>",
-  "    <script src=`"js/config.js?v=$configHash`"></script>",
-  "    <script src=`"js/drive-storage.js?v=$driveHash`"></script>",
-  "    <script src=`"js/supabase-backend.js?v=$sbBackendHash`"></script>",
-  "    <script src=`"js/supabase-exams.js?v=$sbExamsHash`"></script>",
-  "    <script src=`"js/tuition-invoice.js?v=$tuitionInvHash`"></script>",
-  "    <script src=`"js/exam-pdf-export.js?v=$examPdfHash`"></script>",
-  "    <script src=`"js/cma-exam-module.js?v=$cmaJsHash`"></script>",
-  "    <script src=`"js/api.js?v=$apiHash`"></script>",
-  "    <script src=`"js/app.js?v=$appHash`"></script>"
+  '<!-- Core boot scripts (deferred, exact execution order) + on-demand lazy asset manifest -->',
+  "    <script>window.PB_LAZY_ASSETS={pdfExport:`"js/exam-pdf-export.min.js?v=$examPdfHash`",cmaModule:`"js/cma-exam-module.min.js?v=$cmaJsHash`",tuitionInvoice:`"js/tuition-invoice.min.js?v=$tuitionInvHash`",qrCode:`"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js`"};</script>",
+  '    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>',
+  "    <script defer src=`"js/icons.min.js?v=$iconsJsHash`"></script>",
+  "    <script defer src=`"js/pb_notifications.min.js?v=$notifyJsHash`"></script>",
+  "    <script defer src=`"js/config.min.js?v=$configHash`"></script>",
+  "    <script defer src=`"js/drive-storage.min.js?v=$driveHash`"></script>",
+  "    <script defer src=`"js/supabase-backend.min.js?v=$sbBackendHash`"></script>",
+  "    <script defer src=`"js/supabase-exams.min.js?v=$sbExamsHash`"></script>",
+  "    <script defer src=`"js/api.min.js?v=$apiHash`"></script>",
+  "    <script defer src=`"js/app.min.js?v=$appHash`"></script>"
 ) -join "`r`n"))
 # doGet() added these via HtmlOutput; add them as real tags.
 $index = $index.Replace('<meta charset="UTF-8" />', (@(
@@ -159,27 +173,30 @@ Write-Host ('Logo  : {0:N0} bytes -> docs/assets/logo.webp' -f $logoBytes.Length
 
 # Compute combined site build hash across generated assets + index.html and emit version.json
 $verSourceFiles = @(
-  'css\styles.css',
-  'css\pb_icons_and_animations.css',
-  'css\pb_notifications.css',
-  'css\pb_cma_cbt.css',
+  'css\styles.min.css',
+  'css\pb_icons_and_animations.min.css',
+  'css\pb_notifications.min.css',
+  'css\pb_cma_cbt.min.css',
   'fonts\THSarabunPSK-Regular.ttf',
   'fonts\THSarabunPSK-Bold.ttf',
   'fonts\THSarabunPSK-Italic.ttf',
   'fonts\THSarabunPSK-BoldItalic.ttf',
-  'js\icons.js',
-  'js\pb_notifications.js',
-  'js\config.js',
-  'js\drive-storage.js',
-  'js\supabase-backend.js',
-  'js\supabase-exams.js',
-  'js\tuition-invoice.js',
-  'js\exam-pdf-export.js',
-  'js\cma-exam-module.js',
+  'js\icons.min.js',
+  'js\pb_notifications.min.js',
+  'js\config.min.js',
+  'js\drive-storage.min.js',
+  'js\supabase-backend.min.js',
+  'js\supabase-exams.min.js',
+  'js\tuition-invoice.min.js',
+  'js\exam-pdf-export.min.js',
+  'js\cma-exam-module.min.js',
+  'assets\logo.webp',
+  'assets\cma-logo.png',
+  'assets\cma-logo.webp',
   'assets\ppb-emblem-bw.png',
   'assets\krungthai-logo.png',
-  'js\api.js',
-  'js\app.js',
+  'js\api.min.js',
+  'js\app.min.js',
   'index.html'
 )
 $combinedHashes = ($verSourceFiles | ForEach-Object { Get-ShortAssetHash (Join-Path $docs $_) }) -join ':'

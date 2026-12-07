@@ -2813,16 +2813,16 @@
       {
         imgId: 'brand-logo-img',
         badgeId: 'brand-logo-badge',
-        className: 'brand-logo-img hidden',
+        className: 'brand-logo-img',
         inlineStyle:
-          'max-height:50px;max-width:210px;width:auto;height:auto;object-fit:contain;background:transparent;padding:0;border-radius:0;flex-shrink:0;'
+          'max-height:44px;max-width:185px;width:auto;height:44px;object-fit:contain;background:transparent;padding:0;border-radius:0;flex-shrink:0;'
       },
       {
         imgId: 'mobile-drawer-logo-img',
         badgeId: 'mobile-drawer-logo-badge',
-        className: 'brand-logo-img hidden',
+        className: 'brand-logo-img',
         inlineStyle:
-          'max-height:42px;max-width:175px;width:auto;height:auto;object-fit:contain;background:transparent;padding:0;border-radius:0;flex-shrink:0;'
+          'max-height:42px;max-width:165px;width:auto;height:42px;object-fit:contain;background:transparent;padding:0;border-radius:0;flex-shrink:0;'
       },
       {
         imgId: 'landing-logo-img',
@@ -2834,30 +2834,30 @@
       {
         imgId: 'login-modal-logo-img',
         badgeId: 'login-modal-logo-badge',
-        className: 'modal-logo-img hidden',
+        className: 'modal-logo-img',
         inlineStyle:
-          'max-height:48px;max-width:190px;width:auto;height:auto;object-fit:contain;background:transparent;flex-shrink:0;'
+          'max-height:48px;max-width:188px;width:auto;height:48px;object-fit:contain;background:transparent;flex-shrink:0;'
       },
       {
         imgId: 'profile-header-logo-img',
         badgeId: 'profile-header-logo-badge',
-        className: 'portal-section-logo-img hidden',
+        className: 'portal-section-logo-img',
         inlineStyle:
-          'max-height:48px;max-width:190px;width:auto;height:auto;object-fit:contain;background:transparent;flex-shrink:0;'
+          'max-height:48px;max-width:188px;width:auto;height:48px;object-fit:contain;background:transparent;flex-shrink:0;'
       },
       {
         imgId: 'admin-header-logo-img',
         badgeId: 'admin-header-logo-badge',
-        className: 'portal-section-logo-img hidden',
+        className: 'portal-section-logo-img',
         inlineStyle:
-          'max-height:48px;max-width:190px;width:auto;height:auto;object-fit:contain;background:transparent;flex-shrink:0;'
+          'max-height:48px;max-width:188px;width:auto;height:48px;object-fit:contain;background:transparent;flex-shrink:0;'
       },
       {
         imgId: 'footer-logo-img',
         badgeId: 'footer-logo-badge',
-        className: 'footer-logo-img hidden',
+        className: 'footer-logo-img',
         inlineStyle:
-          'max-height:46px;max-width:210px;width:auto;height:auto;object-fit:contain;background:transparent;padding:0;filter:brightness(0) invert(1);flex-shrink:0;'
+          'max-height:46px;max-width:180px;width:auto;height:46px;object-fit:contain;background:transparent;padding:0;filter:brightness(0) invert(1);flex-shrink:0;'
       }
     ]);
 
@@ -3038,11 +3038,16 @@
             badgeEl.classList.remove('hidden');
           };
 
-          if (imgEl.getAttribute('src') !== resolvedDataUrl) {
-            imgEl.setAttribute('src', resolvedDataUrl);
+          if (imgEl.getAttribute('src') === resolvedDataUrl) {
+            if (imgEl.complete && imgEl.naturalWidth > 0) {
+              imgEl.classList.remove('hidden');
+              badgeEl.classList.add('hidden');
+              return;
+            }
             imgEl.classList.remove('hidden');
             badgeEl.classList.add('hidden');
           } else {
+            imgEl.setAttribute('src', resolvedDataUrl);
             imgEl.classList.remove('hidden');
             badgeEl.classList.add('hidden');
           }
@@ -4618,13 +4623,20 @@
             unloadEmbeddedPdfFramesInElement(el);
           }
           el.classList.toggle('hidden', !isMatch);
+          el.hidden = !isMatch;
           if (isMatch) {
+            el.removeAttribute('aria-hidden');
             resumeEmbeddedPdfFramesInElement(el);
+          } else {
+            el.setAttribute('aria-hidden', 'true');
           }
           if (key === 'loading') {
             el.setAttribute('aria-busy', isMatch ? 'true' : 'false');
           }
         }
+      }
+      if (viewName === 'payments' && window.PBModuleLoader && typeof window.PBModuleLoader.ensureTuitionInvoice === 'function') {
+        window.PBModuleLoader.ensureTuitionInvoice().catch(function () {});
       }
 
       /* Update active state on desktop and mobile navigation buttons across all views */
@@ -20548,29 +20560,40 @@
     }
 
     function openTuitionInvoicePreviewModal(invoicesInput, opt_billing, opt_options) {
-      if (typeof window.PBTuitionInvoice !== 'object' || !window.PBTuitionInvoice) return;
       var host = document.getElementById('modal-tuition-invoice-host');
       if (!host) return;
-      var billing = resolveClientBillingSettingsSnapshot(opt_billing);
-      var opts = opt_options && typeof opt_options === 'object' ? opt_options : {};
-      var model = window.PBTuitionInvoice.renderThaiInvoiceInto(host, invoicesInput, billing, opts);
-      currentModalTuitionInvoiceCtx = {
-        invoices: invoicesInput,
-        billing: billing,
-        options: opts
-      };
-      var badge = document.getElementById('modal-tuition-invoice-status-badge');
-      if (badge) {
-        badge.className = model && model.isPaid ? 'badge badge-ok' : 'badge badge-incomplete';
-        badge.textContent = model && model.isPaid ? 'ชำระเงินแล้ว (PAID)' : 'ใบแจ้งเก็บค่าเรียน';
-      }
-      setText(
-        'modal-tuition-invoice-title',
-        model
-          ? ('ใบแจ้งเก็บค่าเรียน เลขที่ ' + model.invoiceNoDisplay + ' / ' + model.invoiceYearDisplay + ' — ' + model.studentDisplayName)
-          : 'Tuition Invoice Preview'
-      );
-      openModalDialog('modal-tuition-invoice-preview', 'btn-modal-tuition-invoice-print');
+      var ensureInv = (typeof window.PBTuitionInvoice === 'object' && window.PBTuitionInvoice)
+        ? Promise.resolve()
+        : (window.PBModuleLoader && typeof window.PBModuleLoader.ensureTuitionInvoice === 'function'
+            ? window.PBModuleLoader.ensureTuitionInvoice()
+            : Promise.reject(new Error('Tuition invoice module is unavailable.')));
+      ensureInv.then(function () {
+        if (typeof window.PBTuitionInvoice !== 'object' || !window.PBTuitionInvoice) return;
+        var billing = resolveClientBillingSettingsSnapshot(opt_billing);
+        var opts = opt_options && typeof opt_options === 'object' ? opt_options : {};
+        var model = window.PBTuitionInvoice.renderThaiInvoiceInto(host, invoicesInput, billing, opts);
+        currentModalTuitionInvoiceCtx = {
+          invoices: invoicesInput,
+          billing: billing,
+          options: opts
+        };
+        var badge = document.getElementById('modal-tuition-invoice-status-badge');
+        if (badge) {
+          badge.className = model && model.isPaid ? 'badge badge-ok' : 'badge badge-incomplete';
+          badge.textContent = model && model.isPaid ? 'ชำระเงินแล้ว (PAID)' : 'ใบแจ้งเก็บค่าเรียน';
+        }
+        setText(
+          'modal-tuition-invoice-title',
+          model
+            ? ('ใบแจ้งเก็บค่าเรียน เลขที่ ' + model.invoiceNoDisplay + ' / ' + model.invoiceYearDisplay + ' — ' + model.studentDisplayName)
+            : 'Tuition Invoice Preview'
+        );
+        openModalDialog('modal-tuition-invoice-preview', 'btn-modal-tuition-invoice-print');
+      }).catch(function (invErr) {
+        if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+          PBNotify.toast('danger', 'Invoice Module Error', (invErr && invErr.message) || 'Could not load Tuition Invoice module.');
+        }
+      });
     }
 
     function recalculateAdminInvoiceItemsSum() {
@@ -21424,6 +21447,9 @@ var qrcode = (function() {
 
   return _qrcode;
 })();
+    if (typeof window !== 'undefined' && !window.qrcode) {
+      window.qrcode = qrcode;
+    }
 
     /**
      * Verified Browser-Compatible PromptPay EMVCo Payload + ISO/IEC 18004 QR SVG Engine.
@@ -22129,7 +22155,7 @@ var qrcode = (function() {
 
       var snap = paymentDto.recipientSnapshot || {};
       var step2DocHost = document.getElementById('payment-step2-thai-invoice-doc');
-      if (step2DocHost && typeof window.PBTuitionInvoice === 'object' && window.PBTuitionInvoice) {
+      if (step2DocHost) {
         var step2Invs = Array.isArray(paymentDto.invoices) && paymentDto.invoices.length > 0
           ? paymentDto.invoices
           : [{
@@ -22140,10 +22166,19 @@ var qrcode = (function() {
               dueDateBkk: '',
               status: paymentDto.status
             }];
-        window.PBTuitionInvoice.renderThaiInvoiceInto(step2DocHost, step2Invs, snap, {
-          forcePaid: paymentDto.status === 'PAID' || paymentDto.status === 'APPROVED',
-          qrAmountThbOverride: isPartialMode ? remThbVal : 0
-        });
+        var ensureStep2Inv = (typeof window.PBTuitionInvoice === 'object' && window.PBTuitionInvoice)
+          ? Promise.resolve()
+          : (window.PBModuleLoader && typeof window.PBModuleLoader.ensureTuitionInvoice === 'function'
+              ? window.PBModuleLoader.ensureTuitionInvoice()
+              : Promise.resolve());
+        ensureStep2Inv.then(function () {
+          if (step2DocHost && typeof window.PBTuitionInvoice === 'object' && window.PBTuitionInvoice) {
+            window.PBTuitionInvoice.renderThaiInvoiceInto(step2DocHost, step2Invs, snap, {
+              forcePaid: paymentDto.status === 'PAID' || paymentDto.status === 'APPROVED',
+              qrAmountThbOverride: isPartialMode ? remThbVal : 0
+            });
+          }
+        }).catch(function () {});
       }
       var ppView = document.getElementById('payment-method-view-promptpay');
       var bankView = document.getElementById('payment-method-view-bank');
@@ -30817,29 +30852,37 @@ var qrcode = (function() {
       if (typeof window !== 'undefined') {
         window.__pbRpcCallEnvelope = rpcCallEnvelope;
       }
-      if (!window.PBExamPdfExport || typeof window.PBExamPdfExport.openModal !== 'function') {
-        if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-          PBNotify.toast('danger', 'PDF Module Not Loaded', 'Please refresh the page to load the Exam PDF Exporter.');
+      var ensurePdf = (window.PBExamPdfExport && typeof window.PBExamPdfExport.openModal === 'function')
+        ? Promise.resolve()
+        : (window.PBModuleLoader && typeof window.PBModuleLoader.ensurePdfExport === 'function'
+            ? window.PBModuleLoader.ensurePdfExport()
+            : Promise.reject(new Error('Exam PDF Exporter module is unavailable.')));
+      ensurePdf.then(function () {
+        if (!window.PBExamPdfExport || typeof window.PBExamPdfExport.openModal !== 'function') {
+          throw new Error('Could not initialize the Exam PDF Exporter.');
         }
-        return;
-      }
-      var pub = (currentBootstrapData && currentBootstrapData.publicSettings) || {};
-      var schoolMeta = {
-        schoolName: pub.schoolName || 'Pattanabhumi Biology',
-        contactEmail: pub.contactEmail || '',
-        contactLineId: pub.contactLineId || '',
-        contactPhone: pub.contactPhone || ''
-      };
-      window.PBExamPdfExport.openModal(examDto, {
-        schoolMeta: schoolMeta,
-        onConfigSaved: function (savedExamId, savedPdfCfg) {
-          if (Array.isArray(currentAdminExamsListPhase3)) {
-            for (var k = 0; k < currentAdminExamsListPhase3.length; k++) {
-              if (currentAdminExamsListPhase3[k] && currentAdminExamsListPhase3[k].examSetId === savedExamId) {
-                currentAdminExamsListPhase3[k].pdfConfig = savedPdfCfg;
+        var pub = (currentBootstrapData && currentBootstrapData.publicSettings) || {};
+        var schoolMeta = {
+          schoolName: pub.schoolName || 'Pattanabhumi Biology',
+          contactEmail: pub.contactEmail || '',
+          contactLineId: pub.contactLineId || '',
+          contactPhone: pub.contactPhone || ''
+        };
+        window.PBExamPdfExport.openModal(examDto, {
+          schoolMeta: schoolMeta,
+          onConfigSaved: function (savedExamId, savedPdfCfg) {
+            if (Array.isArray(currentAdminExamsListPhase3)) {
+              for (var k = 0; k < currentAdminExamsListPhase3.length; k++) {
+                if (currentAdminExamsListPhase3[k] && currentAdminExamsListPhase3[k].examSetId === savedExamId) {
+                  currentAdminExamsListPhase3[k].pdfConfig = savedPdfCfg;
+                }
               }
             }
           }
+        });
+      }).catch(function (pdfErr) {
+        if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+          PBNotify.toast('danger', 'PDF Module Not Loaded', (pdfErr && pdfErr.message) || 'Please refresh the page to load the Exam PDF Exporter.');
         }
       });
     }
@@ -32156,9 +32199,19 @@ var qrcode = (function() {
         var lobbyCard = document.getElementById('exam-inst-cma-lobby-card');
         if (lobbyCard) {
           var cfgResolved = resolveExamConfiguredDisplayPrefs(ex);
-          var savedAttemptPrefs = (ex.activeAttemptId && window.CMAExamModule && typeof window.CMAExamModule.getSavedAttemptPrefs === 'function')
-            ? window.CMAExamModule.getSavedAttemptPrefs(ex.activeAttemptId)
-            : null;
+          var getSavedPrefs = function (attId) {
+            if (!attId) return null;
+            if (window.CMAExamModule && typeof window.CMAExamModule.getSavedAttemptPrefs === 'function') {
+              return window.CMAExamModule.getSavedAttemptPrefs(attId);
+            }
+            try {
+              var rawP = window.localStorage && window.localStorage.getItem('pb_cma_mode_attempt_' + attId);
+              return rawP ? JSON.parse(rawP) : null;
+            } catch (_eP) {
+              return null;
+            }
+          };
+          var savedAttemptPrefs = getSavedPrefs(ex.activeAttemptId);
           var isAdminLobby = Boolean(effectiveAdminPrev || isCurrentSessionAdminUser());
 
           // Students always receive the administrator's per-exam configuration; Admins can inspect/preview/save per-exam
@@ -38101,18 +38154,35 @@ var qrcode = (function() {
       if (lobbyExportPdfBtn && !lobbyExportPdfBtn.dataset.boundLobbyPdf) {
         lobbyExportPdfBtn.dataset.boundLobbyPdf = '1';
         lobbyExportPdfBtn.addEventListener('click', function () {
-          if (!currentSelectedInstructionExamPhase3 || !window.PBExamPdfExport) return;
+          if (!currentSelectedInstructionExamPhase3) return;
           var tplBtnAct = document.querySelector('#exam-inst-cma-lobby-card [data-lobby-paper-tpl].is-active');
           var chosenTpl = tplBtnAct ? tplBtnAct.getAttribute('data-lobby-paper-tpl') : 'cma';
           var incLab = Boolean((document.getElementById('chk-lobby-cma-include-lab') || {}).checked);
           var exId = currentSelectedInstructionExamPhase3.examSetId;
           var fullAdminExam = (currentAdminExamsListPhase3 || []).find(function (x) { return x && x.examSetId === exId; }) || currentSelectedInstructionExamPhase3;
-          closeStudentExamInstructionsModalPhase3();
-          window.PBExamPdfExport.openModal(fullAdminExam, {
-            configOverrides: {
-              template: chosenTpl,
-              cmaIncludeLab: incLab
+          var ensurePdf = (window.PBExamPdfExport && typeof window.PBExamPdfExport.openModal === 'function')
+            ? Promise.resolve()
+            : (window.PBModuleLoader && typeof window.PBModuleLoader.ensurePdfExport === 'function'
+                ? window.PBModuleLoader.ensurePdfExport()
+                : Promise.reject(new Error('Exam PDF Exporter module is unavailable.')));
+          lobbyExportPdfBtn.disabled = true;
+          ensurePdf.then(function () {
+            if (!window.PBExamPdfExport || typeof window.PBExamPdfExport.openModal !== 'function') {
+              throw new Error('Could not initialize Exam PDF Exporter.');
             }
+            closeStudentExamInstructionsModalPhase3();
+            window.PBExamPdfExport.openModal(fullAdminExam, {
+              configOverrides: {
+                template: chosenTpl,
+                cmaIncludeLab: incLab
+              }
+            });
+          }).catch(function (err) {
+            if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+              PBNotify.toast('danger', 'PDF Module Not Loaded', (err && err.message) || 'Could not load Exam PDF Exporter.');
+            }
+          }).then(function () {
+            lobbyExportPdfBtn.disabled = false;
           });
         });
       }
@@ -38794,7 +38864,14 @@ var qrcode = (function() {
       var lobbyPrefs = window.__pbSelectedExamLaunchPrefs || null;
       var savedCmaPrefs = (window.CMAExamModule && typeof window.CMAExamModule.getSavedAttemptPrefs === 'function')
         ? window.CMAExamModule.getSavedAttemptPrefs(snap.attempt.attemptId)
-        : null;
+        : (function () {
+            try {
+              var rawC = window.localStorage && window.localStorage.getItem('pb_cma_mode_attempt_' + snap.attempt.attemptId);
+              return rawC ? JSON.parse(rawC) : null;
+            } catch (_eC) {
+              return null;
+            }
+          })();
       var isAdminSessionNow = isCurrentSessionAdminUser();
       var stuPolicyNow = examDefaultPrefs.studentModePolicy || (examDefaultPrefs.uiMode === 'cma' ? 'cma_only' : 'standard_only');
       var shouldOpenCmaCbt = false;
@@ -38817,45 +38894,59 @@ var qrcode = (function() {
       }
       window.__pbSelectedExamLaunchPrefs = null;
 
-      if (shouldOpenCmaCbt && window.CMAExamModule && typeof window.CMAExamModule.open === 'function') {
+      if (shouldOpenCmaCbt) {
         var activePrefs = lobbyPrefs || (isAdminSessionNow && savedCmaPrefs ? savedCmaPrefs : null) || examDefaultPrefs;
-        if (typeof window.PBExamIntegrityGuard === 'object' && window.PBExamIntegrityGuard) {
-          window.PBExamIntegrityGuard.attachToWorkspaceBundle(workspaceBundle);
-        }
-        window.CMAExamModule.open({
-          workspaceBundle: workspaceBundle,
-          autosaveEngine: window.PBExamAutosaveEngine,
-          sessionUser: (currentSessionMeta && currentSessionMeta.user) || {},
-          launchPrefs: activePrefs,
-          onSubmitExam: function (attemptId, isAdmPrev, finalSnap) {
-            if (isAdmPrev && isCurrentSessionAdminUser()) {
-              showSectionView('admin');
-              updateNavbarActiveForExamStudio(isExamStudioModeActive);
-              PBNotify.toast('success', 'Admin Preview Completed', 'CMA CBT preview finished (' + (finalSnap ? finalSnap.answeredLocalCount : 0) + ' answered).');
-              return;
+        var ensureCma = (window.CMAExamModule && typeof window.CMAExamModule.open === 'function')
+          ? Promise.resolve()
+          : (window.PBModuleLoader && typeof window.PBModuleLoader.ensureCmaModule === 'function'
+              ? window.PBModuleLoader.ensureCmaModule()
+              : Promise.reject(new Error('CMA CBT Module is unavailable.')));
+        ensureCma.then(function () {
+          if (!window.CMAExamModule || typeof window.CMAExamModule.open !== 'function') {
+            throw new Error('Could not initialize CMA CBT Module.');
+          }
+          if (typeof window.PBExamIntegrityGuard === 'object' && window.PBExamIntegrityGuard) {
+            window.PBExamIntegrityGuard.attachToWorkspaceBundle(workspaceBundle);
+          }
+          window.CMAExamModule.open({
+            workspaceBundle: workspaceBundle,
+            autosaveEngine: window.PBExamAutosaveEngine,
+            sessionUser: (currentSessionMeta && currentSessionMeta.user) || {},
+            launchPrefs: activePrefs,
+            onSubmitExam: function (attemptId, isAdmPrev, finalSnap) {
+              if (isAdmPrev && isCurrentSessionAdminUser()) {
+                showSectionView('admin');
+                updateNavbarActiveForExamStudio(isExamStudioModeActive);
+                PBNotify.toast('success', 'Admin Preview Completed', 'CMA CBT preview finished (' + (finalSnap ? finalSnap.answeredLocalCount : 0) + ' answered).');
+                return;
+              }
+              if (typeof handleConfirmAndSubmitExamAttemptPhase6 === 'function') {
+                handleConfirmAndSubmitExamAttemptPhase6(attemptId);
+              }
+            },
+            onAutoSubmitExpired: function (attemptId) {
+              handleExamDeadlineAutoExpiryPhase5();
+            },
+            onExitExam: function (isPreview) {
+              if (isPreview && isCurrentSessionAdminUser()) {
+                showSectionView('admin');
+                updateNavbarActiveForExamStudio(isExamStudioModeActive);
+              } else if (currentStudentCourseId) {
+                showSectionView('courseDetail');
+                loadStudentCourseExamsCatalogPhase3(currentStudentCourseId);
+              } else {
+                showSectionView('profile');
+              }
             }
-            if (typeof handleConfirmAndSubmitExamAttemptPhase6 === 'function') {
-              handleConfirmAndSubmitExamAttemptPhase6(attemptId);
-            }
-          },
-          onAutoSubmitExpired: function (attemptId) {
-            handleExamDeadlineAutoExpiryPhase5();
-          },
-          onExitExam: function (isPreview) {
-            if (isPreview && isCurrentSessionAdminUser()) {
-              showSectionView('admin');
-              updateNavbarActiveForExamStudio(isExamStudioModeActive);
-            } else if (currentStudentCourseId) {
-              showSectionView('courseDetail');
-              loadStudentCourseExamsCatalogPhase3(currentStudentCourseId);
-            } else {
-              showSectionView('profile');
-            }
+          });
+          if (snap.pendingDirtyCount > 0) {
+            window.PBExamAutosaveEngine.flushPendingSaves(false).catch(function () {});
+          }
+        }).catch(function (cmaErr) {
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast('danger', 'CMA CBT Module Error', (cmaErr && cmaErr.message) || 'Could not load CMA CBT module.');
           }
         });
-        if (snap.pendingDirtyCount > 0) {
-          window.PBExamAutosaveEngine.flushPendingSaves(false).catch(function () {});
-        }
         return;
       }
 
@@ -39634,7 +39725,13 @@ var qrcode = (function() {
 
       var selectedSetCodeQ0 = (window.CMAExamModule && typeof window.CMAExamModule.getSelectedSetCodeQ0 === 'function')
         ? window.CMAExamModule.getSelectedSetCodeQ0(targetAttemptId)
-        : '';
+        : (function () {
+            try {
+              return String((window.localStorage && window.localStorage.getItem('pb_cma_setcode_q0_' + targetAttemptId)) || '').trim();
+            } catch (_eQ0) {
+              return '';
+            }
+          })();
       return rpcCallEnvelope('exams.submitAttempt', {
         attemptId: targetAttemptId,
         leaseToken: (snap && snap.attempt && snap.attempt.leaseToken) || '',
@@ -41096,7 +41193,10 @@ var qrcode = (function() {
 
           var expRevPdfBtn = document.getElementById('btn-exam-result-export-pdf');
           var expKeyPdfBtn = document.getElementById('btn-exam-result-download-key-pdf');
-          var canExportReview = Boolean(window.PBExamPdfExport && Array.isArray(d.items) && d.items.length > 0);
+          var canExportReview = Boolean((window.PBExamPdfExport || window.PBModuleLoader) && Array.isArray(d.items) && d.items.length > 0);
+          if (canExportReview && !window.PBExamPdfExport && window.PBModuleLoader && typeof window.PBModuleLoader.ensurePdfExport === 'function') {
+            window.PBModuleLoader.ensurePdfExport().catch(function () {});
+          }
           var buildLockedReviewPayload = function () {
             var revItemMap = {};
             var revItemsForPdf = (d.items || []).map(function (itObj, idxNum) {
@@ -41147,21 +41247,46 @@ var qrcode = (function() {
             expRevPdfBtn.classList.toggle('hidden', !canExportReview);
             expRevPdfBtn.onclick = canExportReview ? function () {
               var built = buildLockedReviewPayload();
-              if (isCurrentSessionAdminUser()) {
-                closeModalDialog('modal-student-exam-result');
-                window.PBExamPdfExport.openModal(built.examDto, {
-                  configOverrides: { exportMode: 'student_review' },
-                  studentReview: built.studentReview
-                });
-              } else {
-                // Students get direct one-click locked PDF download strictly using Admin's saved preset
-                window.PBExamPdfExport.directStudentExport(built.examDto, {
-                  exportMode: 'student_review',
-                  includeAnswerKey: false,
-                  studentReview: built.studentReview,
-                  triggerBtn: expRevPdfBtn
-                });
-              }
+              var origRevHtml = expRevPdfBtn.innerHTML;
+              var origRevText = expRevPdfBtn.textContent;
+              var ensurePdf = (window.PBExamPdfExport && typeof window.PBExamPdfExport.openModal === 'function')
+                ? Promise.resolve()
+                : (window.PBModuleLoader && typeof window.PBModuleLoader.ensurePdfExport === 'function'
+                    ? (function () {
+                        expRevPdfBtn.disabled = true;
+                        expRevPdfBtn.textContent = 'Preparing PDF...';
+                        return window.PBModuleLoader.ensurePdfExport();
+                      })()
+                    : Promise.reject(new Error('Exam PDF Exporter is unavailable.')));
+              ensurePdf.then(function () {
+                expRevPdfBtn.disabled = false;
+                expRevPdfBtn.innerHTML = origRevHtml;
+                if (!window.PBExamPdfExport) {
+                  throw new Error('Could not initialize Exam PDF Exporter.');
+                }
+                if (isCurrentSessionAdminUser()) {
+                  closeModalDialog('modal-student-exam-result');
+                  window.PBExamPdfExport.openModal(built.examDto, {
+                    configOverrides: { exportMode: 'student_review' },
+                    studentReview: built.studentReview
+                  });
+                } else {
+                  // Students get direct one-click locked PDF download strictly using Admin's saved preset
+                  window.PBExamPdfExport.directStudentExport(built.examDto, {
+                    exportMode: 'student_review',
+                    includeAnswerKey: false,
+                    studentReview: built.studentReview,
+                    triggerBtn: expRevPdfBtn
+                  });
+                }
+              }).catch(function (err) {
+                expRevPdfBtn.disabled = false;
+                if (origRevHtml) expRevPdfBtn.innerHTML = origRevHtml;
+                else expRevPdfBtn.textContent = origRevText;
+                if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                  PBNotify.toast('danger', 'PDF Export Error', (err && err.message) || 'Could not load Exam PDF Exporter.');
+                }
+              });
             } : null;
           }
 
@@ -41170,11 +41295,36 @@ var qrcode = (function() {
             expKeyPdfBtn.classList.toggle('hidden', !canDownloadKey);
             expKeyPdfBtn.onclick = canDownloadKey ? function () {
               var built = buildLockedReviewPayload();
-              window.PBExamPdfExport.directStudentExport(built.examDto, {
-                exportMode: 'answer_key',
-                includeAnswerKey: true,
-                studentReview: built.studentReview,
-                triggerBtn: expKeyPdfBtn
+              var origKeyHtml = expKeyPdfBtn.innerHTML;
+              var origKeyText = expKeyPdfBtn.textContent;
+              var ensurePdfKey = (window.PBExamPdfExport && typeof window.PBExamPdfExport.directStudentExport === 'function')
+                ? Promise.resolve()
+                : (window.PBModuleLoader && typeof window.PBModuleLoader.ensurePdfExport === 'function'
+                    ? (function () {
+                        expKeyPdfBtn.disabled = true;
+                        expKeyPdfBtn.textContent = 'Preparing PDF...';
+                        return window.PBModuleLoader.ensurePdfExport();
+                      })()
+                    : Promise.reject(new Error('Exam PDF Exporter is unavailable.')));
+              ensurePdfKey.then(function () {
+                expKeyPdfBtn.disabled = false;
+                expKeyPdfBtn.innerHTML = origKeyHtml;
+                if (!window.PBExamPdfExport) {
+                  throw new Error('Could not initialize Exam PDF Exporter.');
+                }
+                window.PBExamPdfExport.directStudentExport(built.examDto, {
+                  exportMode: 'answer_key',
+                  includeAnswerKey: true,
+                  studentReview: built.studentReview,
+                  triggerBtn: expKeyPdfBtn
+                });
+              }).catch(function (err) {
+                expKeyPdfBtn.disabled = false;
+                if (origKeyHtml) expKeyPdfBtn.innerHTML = origKeyHtml;
+                else expKeyPdfBtn.textContent = origKeyText;
+                if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                  PBNotify.toast('danger', 'PDF Export Error', (err && err.message) || 'Could not load Exam PDF Exporter.');
+                }
               });
             } : null;
           }
@@ -46016,24 +46166,39 @@ var qrcode = (function() {
       var btnStep2PrintInv = document.getElementById('btn-payment-step2-print-invoice');
       if (btnStep2PrintInv) {
         btnStep2PrintInv.addEventListener('click', function () {
-          if (typeof window.PBTuitionInvoice !== 'object' || !window.PBTuitionInvoice) return;
           var invs = (activePaymentSessionDto && activePaymentSessionDto.invoices) || [];
           var snap = resolveClientBillingSettingsSnapshot(activePaymentSessionDto && activePaymentSessionDto.recipientSnapshot);
-          window.PBTuitionInvoice.printInvoiceModel(invs, snap, {
-            forcePaid: Boolean(activePaymentSessionDto && (activePaymentSessionDto.status === 'PAID' || activePaymentSessionDto.status === 'APPROVED'))
-          });
+          var ensureInvPrint = (typeof window.PBTuitionInvoice === 'object' && window.PBTuitionInvoice)
+            ? Promise.resolve()
+            : (window.PBModuleLoader && typeof window.PBModuleLoader.ensureTuitionInvoice === 'function'
+                ? window.PBModuleLoader.ensureTuitionInvoice()
+                : Promise.reject(new Error('Tuition invoice module is unavailable.')));
+          ensureInvPrint.then(function () {
+            if (typeof window.PBTuitionInvoice !== 'object' || !window.PBTuitionInvoice) return;
+            window.PBTuitionInvoice.printInvoiceModel(invs, snap, {
+              forcePaid: Boolean(activePaymentSessionDto && (activePaymentSessionDto.status === 'PAID' || activePaymentSessionDto.status === 'APPROVED'))
+            });
+          }).catch(function () {});
         });
       }
       var btnModalPrintInv = document.getElementById('btn-modal-tuition-invoice-print');
       if (btnModalPrintInv) {
         btnModalPrintInv.addEventListener('click', function () {
-          if (currentModalTuitionInvoiceCtx && window.PBTuitionInvoice) {
-            window.PBTuitionInvoice.printInvoiceModel(
-              currentModalTuitionInvoiceCtx.invoices,
-              currentModalTuitionInvoiceCtx.billing,
-              currentModalTuitionInvoiceCtx.options
-            );
-          }
+          if (!currentModalTuitionInvoiceCtx) return;
+          var ensureModalInvPrint = (typeof window.PBTuitionInvoice === 'object' && window.PBTuitionInvoice)
+            ? Promise.resolve()
+            : (window.PBModuleLoader && typeof window.PBModuleLoader.ensureTuitionInvoice === 'function'
+                ? window.PBModuleLoader.ensureTuitionInvoice()
+                : Promise.reject(new Error('Tuition invoice module is unavailable.')));
+          ensureModalInvPrint.then(function () {
+            if (currentModalTuitionInvoiceCtx && window.PBTuitionInvoice) {
+              window.PBTuitionInvoice.printInvoiceModel(
+                currentModalTuitionInvoiceCtx.invoices,
+                currentModalTuitionInvoiceCtx.billing,
+                currentModalTuitionInvoiceCtx.options
+              );
+            }
+          }).catch(function () {});
         });
       }
       var btnModalCloseInv = document.getElementById('btn-modal-tuition-invoice-close');
@@ -50517,15 +50682,25 @@ var qrcode = (function() {
           }
           return;
         }
-        if (track.getAttribute('data-has-measured-pill') !== '1') {
-          track.setAttribute('data-has-measured-pill', '1');
-        }
+        // Batch all DOM layout reads BEFORE any DOM mutations to avoid forced synchronous reflow
+        var hadMeasuredPill = track.getAttribute('data-has-measured-pill') === '1';
         var trackRect = track.getBoundingClientRect();
         var elRect = activeEl.getBoundingClientRect();
-        var x = Math.round(elRect.left - trackRect.left + track.scrollLeft - track.clientLeft);
-        var y = Math.round(elRect.top - trackRect.top + track.scrollTop - track.clientTop);
+        var tScrollLeft = track.scrollLeft;
+        var tClientLeft = track.clientLeft;
+        var tScrollTop = track.scrollTop;
+        var tClientTop = track.clientTop;
+        var tScrollWidth = track.scrollWidth;
+        var tClientWidth = track.clientWidth;
+
+        var x = Math.round(elRect.left - trackRect.left + tScrollLeft - tClientLeft);
+        var y = Math.round(elRect.top - trackRect.top + tScrollTop - tClientTop);
         var w = Math.round(elRect.width);
         var h = Math.round(elRect.height);
+
+        if (!hadMeasuredPill) {
+          track.setAttribute('data-has-measured-pill', '1');
+        }
         if (w <= 0 || h <= 0) return;
 
         var nextKey = String(x) + ':' + String(y) + ':' + String(w) + ':' + String(h);
@@ -50536,8 +50711,8 @@ var qrcode = (function() {
           pill.style.transform = 'translate3d(' + String(x) + 'px, ' + String(y) + 'px, 0)';
           pill.style.opacity = '1';
         }
-        if (track.scrollWidth > track.clientWidth + 4 && typeof track.scrollTo === 'function') {
-          var targetScrollLeft = Math.max(0, x - (track.clientWidth - w) / 2);
+        if (tScrollWidth > tClientWidth + 4 && typeof track.scrollTo === 'function') {
+          var targetScrollLeft = Math.max(0, x - (tClientWidth - w) / 2);
           track.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
         }
       }

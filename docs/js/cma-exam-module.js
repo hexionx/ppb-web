@@ -453,7 +453,7 @@
       '<div class="cma-top-header" id="cma-top-header" role="region" aria-label="' + esc(tr('headerAria')) + '">' +
         '<div class="cma-header-left">' +
           '<div class="cma-brand-group">' +
-            '<img src="assets/cma-logo.png" alt="CMA (ศรว.)" class="cma-brand-logo" draggable="false" onerror="this.src=\'assets/logo.webp\'"/>' +
+            '<img src="assets/cma-logo.png" alt="CMA (ศรว.)" width="44" height="44" decoding="async" class="cma-brand-logo" draggable="false" onerror="this.src=\'assets/logo.webp\'"/>' +
             '<div style="min-width:0;">' +
               '<div class="cma-brand-org" id="cma-hdr-org-title">' + esc(tr('orgTitle')) + '</div>' +
               '<div class="cma-brand-sub" id="cma-hdr-subject">' + esc(tr('defaultSubject')) + '</div>' +
@@ -2564,4 +2564,5 @@
       }
     }
   };
+  global.PBCmaExamModule = global.CMAExamModule;
 })(typeof window !== 'undefined' ? window : this);

@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="7e4a8250" />
+    <meta name="pb-build-version" content="4eb0eada" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -19,18 +19,49 @@
     <link rel="icon" type="image/png" sizes="192x192" href="assets/pwa-icon-192.png" />
     <base target="_self" />
     <title>Pattanabhumi Biology — Learning Portal</title>
+    <meta
+      name="description"
+      content="Pattanabhumi Biology Learning Portal — Online biology courses, A-Level, POSN, and CMA mock examinations, answer key reviews, and interactive study tools for enrolled students."
+    />
+    <meta property="og:title" content="Pattanabhumi Biology — Learning Portal" />
+    <meta
+      property="og:description"
+      content="Online biology courses, mock examinations, and interactive study tools for Pattanabhumi Biology students."
+    />
+    <meta property="og:type" content="website" />
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
     <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://uqkbbevzwpbronolqizv.supabase.co" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
     />
-    <link rel="stylesheet" href="css/styles.css?v=b6e1efff" />
-    <link rel="stylesheet" href="css/pb_icons_and_animations.css?v=fa37e0d6" />
-    <link rel="stylesheet" href="css/pb_notifications.css?v=9f0500c4" />
-    <link rel="stylesheet" href="css/pb_cma_cbt.css?v=2bacf5be" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
+      />
+    </noscript>
+    <link rel="stylesheet" href="css/styles.min.css?v=2bd6409b" />
+    <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=9cdde790" />
+    <link rel="preload" as="style" href="css/pb_notifications.min.css?v=8794a61d" />
+    <link rel="stylesheet" href="css/pb_notifications.min.css?v=8794a61d" media="print" onload="this.media='all'" />
+    <link rel="preload" as="style" href="css/pb_cma_cbt.min.css?v=af7e115f" />
+    <link rel="stylesheet" href="css/pb_cma_cbt.min.css?v=af7e115f" media="print" onload="this.media='all'" />
+    <noscript>
+      <link rel="stylesheet" href="css/pb_notifications.min.css?v=8794a61d" />
+      <link rel="stylesheet" href="css/pb_cma_cbt.min.css?v=af7e115f" />
+    </noscript>
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -47,10 +78,16 @@
         >
           <img
             id="brand-logo-img"
-            class="brand-logo-img hidden"
+            class="brand-logo-img"
+            src="assets/logo.webp"
+            width="196"
+            height="50"
+            fetchpriority="high"
+            decoding="async"
             alt="Pattanabhumi Biology logo"
+            onerror="this.classList.add('hidden');var b=document.getElementById('brand-logo-badge');if(b)b.classList.remove('hidden');"
           />
-          <div class="brand-logo-placeholder" id="brand-logo-badge" aria-hidden="true">PB</div>
+          <div class="brand-logo-placeholder hidden" id="brand-logo-badge" aria-hidden="true">PB</div>
           <div class="brand-titles pb-sr-only">
             <span class="brand-name" id="header-school-name">Pattanabhumi Biology</span>
             <span class="brand-subtitle">Biology Tutoring &amp; Learning Portal</span>
@@ -263,10 +300,16 @@
         <div class="mobile-drawer-brand-bar">
           <img
             id="mobile-drawer-logo-img"
-            class="brand-logo-img hidden"
+            class="brand-logo-img"
+            src="assets/logo.webp"
+            width="165"
+            height="42"
+            loading="lazy"
+            decoding="async"
             alt="Pattanabhumi Biology logo"
+            onerror="this.classList.add('hidden');var b=document.getElementById('mobile-drawer-logo-badge');if(b)b.classList.remove('hidden');"
           />
-          <div class="brand-logo-placeholder" id="mobile-drawer-logo-badge" aria-hidden="true">PB</div>
+          <div class="brand-logo-placeholder hidden" id="mobile-drawer-logo-badge" aria-hidden="true">PB</div>
           <span class="mobile-drawer-school-name pb-sr-only" id="mobile-drawer-school-name">Pattanabhumi Biology</span>
         </div>
         <div class="mobile-nav-list">
@@ -589,6 +632,8 @@
 <section
   id="view-fatal-error"
   class="card hidden"
+  hidden
+  aria-hidden="true"
   role="alert"
   aria-labelledby="fatal-error-heading"
 >
@@ -649,9 +694,9 @@
         <div
           id="landing-dek-rotator-bar"
           class="pb-dek-rotator-bar hidden"
+          hidden
           role="group"
           aria-label="Student cohort welcome banner"
-          aria-hidden="true"
         >
           <div
             id="landing-dek-greeting-region"
@@ -743,6 +788,10 @@
                   <img
                     id="landing-logo-img"
                     class="hero-logo-img hidden"
+                    width="220"
+                    height="56"
+                    loading="lazy"
+                    decoding="async"
                     alt="Pattanabhumi Biology logo"
                   />
                   <div class="hero-logo-large" id="landing-logo-badge" aria-hidden="true">PB</div>
@@ -750,7 +799,7 @@
               </div>
 
               <div class="pb-hero-vesicle-illustration" aria-hidden="true">
-                <img id="hero-shuffle-card-img-0" class="pb-hero-shuffle-custom-img pb-blur-up-img hidden" alt="Biology visual card 1" />
+                <img id="hero-shuffle-card-img-0" class="pb-hero-shuffle-custom-img pb-blur-up-img hidden" width="420" height="300" decoding="async" alt="Biology visual card 1" />
                 <svg id="hero-shuffle-card-svg-0" viewBox="0 0 420 300" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true" focusable="false">
                   <defs>
                     <linearGradient id="pbCard0Bg" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -810,7 +859,7 @@
             <!-- Card 1 (Middle): Pure DNA Double Helix Visual -->
             <div class="pb-hero-shuffle-card card-pos-1" id="hero-shuffle-card-1" data-card-title="DNA Replication & Molecular Genetics">
               <div class="pb-hero-vesicle-illustration" aria-hidden="true">
-                <img id="hero-shuffle-card-img-1" class="pb-hero-shuffle-custom-img pb-blur-up-img hidden" alt="Biology visual card 2" />
+                <img id="hero-shuffle-card-img-1" class="pb-hero-shuffle-custom-img pb-blur-up-img hidden" width="420" height="300" loading="lazy" decoding="async" alt="Biology visual card 2" />
                 <svg id="hero-shuffle-card-svg-1" viewBox="0 0 420 300" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true" focusable="false">
                   <defs>
                     <linearGradient id="pbCard1Bg" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -839,7 +888,7 @@
             <!-- Card 2 (Back): Pure Cellular Bioenergetics & Mitochondrion Visual -->
             <div class="pb-hero-shuffle-card card-pos-2" id="hero-shuffle-card-2" data-card-title="Cellular Respiration & ATP Synthase">
               <div class="pb-hero-vesicle-illustration" aria-hidden="true">
-                <img id="hero-shuffle-card-img-2" class="pb-hero-shuffle-custom-img pb-blur-up-img hidden" alt="Biology visual card 3" />
+                <img id="hero-shuffle-card-img-2" class="pb-hero-shuffle-custom-img pb-blur-up-img hidden" width="420" height="300" loading="lazy" decoding="async" alt="Biology visual card 3" />
                 <svg id="hero-shuffle-card-svg-2" viewBox="0 0 420 300" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true" focusable="false">
                   <defs>
                     <linearGradient id="pbCard2Bg" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -1280,6 +1329,10 @@
           <img
             id="landing-instructor-portrait-img"
             class="pb-instructor-portrait-img hidden"
+            width="320"
+            height="320"
+            loading="lazy"
+            decoding="async"
             alt="Pattanabhumi Biology Instructor portrait"
           />
           <div
@@ -1488,11 +1541,45 @@
     </div>
   </section>
 </section>
+<script>
+  (function () {
+    try {
+      var keys = ['pb_lms_session_token_v1', 'pb_portal_session_token_v1', 'pb_session_token_v1'];
+      var hasTok = false;
+      for (var i = 0; i < keys.length; i++) {
+        try {
+          if ((window.localStorage && window.localStorage.getItem(keys[i])) ||
+              (window.sessionStorage && window.sessionStorage.getItem(keys[i]))) {
+            hasTok = true;
+            break;
+          }
+        } catch (_eSt) {}
+      }
+      var loadEl = document.getElementById('view-loading');
+      var landEl = document.getElementById('view-landing');
+      if (!hasTok && loadEl && landEl) {
+        loadEl.classList.add('hidden');
+        loadEl.hidden = true;
+        loadEl.setAttribute('aria-hidden', 'true');
+        loadEl.setAttribute('aria-busy', 'false');
+        landEl.classList.remove('hidden');
+        landEl.hidden = false;
+        landEl.removeAttribute('aria-hidden');
+      } else if (hasTok && landEl) {
+        landEl.classList.add('hidden');
+        landEl.hidden = true;
+        landEl.setAttribute('aria-hidden', 'true');
+      }
+    } catch (_eBootView) {}
+  })();
+</script>
 
 <!-- 5. Authenticated Student / User My Profile View (#view-profile) -->
 <section
   id="view-profile"
   class="hidden"
+  hidden
+  aria-hidden="true"
   aria-labelledby="profile-view-heading"
 >
   <nav class="pb-inpage-toc-bar hidden pb-public-launch-hidden" id="profile-inpage-toc-bar" style="display: none !important;" aria-hidden="true" aria-label="Student Profile Table of Contents">
@@ -1513,11 +1600,17 @@
       <div class="portal-header-brand-row pb-profile-brand-row-v2">
         <img
           id="profile-header-logo-img"
-          class="portal-section-logo-img hidden"
+          class="portal-section-logo-img"
+          src="assets/logo.webp"
+          width="188"
+          height="48"
+          loading="lazy"
+          decoding="async"
           alt="Pattanabhumi Biology logo"
+          onerror="this.classList.add('hidden');var b=document.getElementById('profile-header-logo-badge');if(b)b.classList.remove('hidden');"
         />
         <div
-          class="brand-logo-placeholder"
+          class="brand-logo-placeholder hidden"
           id="profile-header-logo-badge"
           aria-hidden="true"
         >
@@ -1820,6 +1913,8 @@
 <section
   id="view-course-detail"
   class="hidden"
+  hidden
+  aria-hidden="true"
   aria-labelledby="student-course-title"
 >
   <nav class="pb-inpage-toc-bar hidden pb-public-launch-hidden" id="course-detail-inpage-toc-bar" style="display: none !important;" aria-hidden="true" aria-label="Course Materials Table of Contents">
@@ -2160,6 +2255,8 @@
 <section
   id="view-exam-workspace"
   class="hidden"
+  hidden
+  aria-hidden="true"
   aria-labelledby="exam-ws-title"
 >
   <!-- Sticky Examination Workspace Top Header -->
@@ -2736,6 +2833,8 @@
 <section
   id="view-payments"
   class="hidden"
+  hidden
+  aria-hidden="true"
   aria-labelledby="payments-view-heading"
 >
   <nav class="pb-inpage-toc-bar hidden pb-public-launch-hidden" id="payments-inpage-toc-bar" style="display: none !important;" aria-hidden="true" aria-label="Tuition Payments Table of Contents">
@@ -3873,6 +3972,7 @@
                   width="120"
                   height="40"
                   loading="lazy"
+                  decoding="async"
                 />
                 <div style="font-weight: 800; font-size: 0.98rem; color: var(--color-brand-deep);">
                   PromptPay QR
@@ -4038,6 +4138,8 @@
                     class="pb-promptpay-qr-header-logo"
                     width="148"
                     height="50"
+                    loading="lazy"
+                    decoding="async"
                   />
                 </div>
                 <div
@@ -4577,6 +4679,8 @@
 <section
   id="view-calendar"
   class="hidden"
+  hidden
+  aria-hidden="true"
   aria-labelledby="calendar-view-heading"
 >
   <nav class="pb-inpage-toc-bar hidden pb-public-launch-hidden" id="calendar-inpage-toc-bar" style="display: none !important;" aria-hidden="true" aria-label="Class Calendar Table of Contents">
@@ -5197,6 +5301,8 @@
 <section
   id="view-admin"
   class="hidden"
+  hidden
+  aria-hidden="true"
   aria-labelledby="admin-view-heading"
 >
   <div class="card" id="admin-header-overview-card">
@@ -5204,11 +5310,17 @@
       <div class="portal-header-brand-row">
         <img
           id="admin-header-logo-img"
-          class="portal-section-logo-img hidden"
+          class="portal-section-logo-img"
+          src="assets/logo.webp"
+          width="188"
+          height="48"
+          loading="lazy"
+          decoding="async"
           alt="Pattanabhumi Biology logo"
+          onerror="this.classList.add('hidden');var b=document.getElementById('admin-header-logo-badge');if(b)b.classList.remove('hidden');"
         />
         <div
-          class="brand-logo-placeholder"
+          class="brand-logo-placeholder hidden"
           id="admin-header-logo-badge"
           aria-hidden="true"
         >
@@ -5996,6 +6108,10 @@
               <img
                 id="admin-instructor-portrait-thumb-img"
                 class="pb-admin-portrait-thumb-img hidden"
+                width="96"
+                height="96"
+                loading="lazy"
+                decoding="async"
                 alt="Instructor portrait preview"
               />
               <span id="admin-instructor-portrait-thumb-fallback">No Portrait Uploaded (Crest Active)</span>
@@ -6063,7 +6179,7 @@
                 <code id="admin-hero-card-file-id-1" style="font-size: 0.75rem;">Default SVG</code>
               </div>
               <div class="pb-admin-hero-card-thumb-stage">
-                <img id="admin-hero-card-thumb-img-1" class="pb-admin-hero-card-thumb-img hidden" alt="Hero Card 1 preview" />
+                <img id="admin-hero-card-thumb-img-1" class="pb-admin-hero-card-thumb-img hidden" width="140" height="100" loading="lazy" decoding="async" alt="Hero Card 1 preview" />
                 <span id="admin-hero-card-thumb-fallback-1" class="pb-admin-hero-card-thumb-fallback">Default Vesicle Illustration</span>
               </div>
             </div>
@@ -6074,7 +6190,7 @@
                 <code id="admin-hero-card-file-id-2" style="font-size: 0.75rem;">Default SVG</code>
               </div>
               <div class="pb-admin-hero-card-thumb-stage">
-                <img id="admin-hero-card-thumb-img-2" class="pb-admin-hero-card-thumb-img hidden" alt="Hero Card 2 preview" />
+                <img id="admin-hero-card-thumb-img-2" class="pb-admin-hero-card-thumb-img hidden" width="140" height="100" loading="lazy" decoding="async" alt="Hero Card 2 preview" />
                 <span id="admin-hero-card-thumb-fallback-2" class="pb-admin-hero-card-thumb-fallback">Default DNA Helix Illustration</span>
               </div>
             </div>
@@ -6085,7 +6201,7 @@
                 <code id="admin-hero-card-file-id-3" style="font-size: 0.75rem;">Default SVG</code>
               </div>
               <div class="pb-admin-hero-card-thumb-stage">
-                <img id="admin-hero-card-thumb-img-3" class="pb-admin-hero-card-thumb-img hidden" alt="Hero Card 3 preview" />
+                <img id="admin-hero-card-thumb-img-3" class="pb-admin-hero-card-thumb-img hidden" width="140" height="100" loading="lazy" decoding="async" alt="Hero Card 3 preview" />
                 <span id="admin-hero-card-thumb-fallback-3" class="pb-admin-hero-card-thumb-fallback">Default Mitochondrion Illustration</span>
               </div>
             </div>
@@ -7440,7 +7556,7 @@
             </div>
 
             <div class="pb-cropper-stage" id="course-cover-cropper-stage" aria-label="Interactive 4:1 banner crop area">
-              <img id="course-cover-cropper-img" class="pb-cropper-img hidden" alt="Course cover banner crop preview" />
+              <img id="course-cover-cropper-img" class="pb-cropper-img hidden" width="640" height="360" loading="lazy" decoding="async" alt="Course cover banner crop preview" />
               <div class="pb-cropper-guides" aria-hidden="true"></div>
               <span class="pb-cropper-hint-pill pb-vbtn" style="display:inline-flex;align-items:center;gap:6px;"><svg class="pb-icon pb-icon-sm pb-a-pop" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="pb-move" d="M12 3v18M3 12h18"/><path class="pb-move" d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>Drag to reposition &bull; 4:1 Frame</span>
             </div>
@@ -10766,6 +10882,8 @@
 <section
   id="view-contact"
   class="hidden"
+  hidden
+  aria-hidden="true"
   aria-labelledby="contact-view-heading"
 >
   <div class="card pb-contact-shell-card">
@@ -11027,11 +11145,17 @@
       <div class="pb-auth-ref-corner-emblem" title="Pattanabhumi Biology Verified Portal">
         <img
           id="login-modal-logo-img"
-          class="modal-logo-img hidden"
+          class="modal-logo-img"
+          src="assets/logo.webp"
+          width="188"
+          height="48"
+          loading="lazy"
+          decoding="async"
           alt="Pattanabhumi Biology logo"
+          onerror="this.classList.add('hidden');var b=document.getElementById('login-modal-logo-badge');if(b)b.classList.remove('hidden');"
         />
         <div
-          class="brand-logo-placeholder"
+          class="brand-logo-placeholder hidden"
           id="login-modal-logo-badge"
           aria-hidden="true"
         >
@@ -12450,6 +12574,8 @@
           alt="Pattanabhumi Biology App Icon"
           width="64"
           height="64"
+          loading="lazy"
+          decoding="async"
           class="pb-pwa-gate-app-icon"
         />
       </div>
@@ -13009,7 +13135,7 @@
       </div>
     </div>
     <div class="pb-modal-body pb-image-zoom-stage" id="pb-image-zoom-stage">
-      <img id="img-pb-image-zoom-target" class="pb-image-zoom-target" alt="Zoomed Question Diagram" />
+      <img id="img-pb-image-zoom-target" class="pb-image-zoom-target" width="800" height="600" loading="lazy" decoding="async" alt="Zoomed Question Diagram" />
     </div>
   </div>
 </div>
@@ -13159,6 +13285,7 @@
   <div class="modal-dialog pb-release-modal-dialog" role="document">
     <div class="pb-wn-hero" id="release-notes-hero">
       <div class="pb-wn-hero-top">
+        <h2 id="release-notes-modal-title" class="pb-sr-only">What&apos;s New in PPB Learning</h2>
         <span class="pb-wn-hero-pill" id="release-notes-version-badge">What&apos;s New &bull; Build latest</span>
       </div>
       <div class="pb-wn-hero-stage pb-play-all" id="release-notes-hero-stage" aria-hidden="true"></div>
@@ -13892,10 +14019,16 @@
             <div class="pb-footer-brand-row">
               <img
                 id="footer-logo-img"
-                class="footer-logo-img hidden"
+                class="footer-logo-img"
+                src="assets/logo.webp"
+                width="180"
+                height="46"
+                loading="lazy"
+                decoding="async"
                 alt="Pattanabhumi Biology logo"
+                onerror="this.classList.add('hidden');var b=document.getElementById('footer-logo-badge');if(b)b.classList.remove('hidden');"
               />
-              <div class="brand-logo-placeholder pb-footer-logo-badge" id="footer-logo-badge" aria-hidden="true">PB</div>
+              <div class="brand-logo-placeholder pb-footer-logo-badge hidden" id="footer-logo-badge" aria-hidden="true">PB</div>
               <div class="pb-sr-only">
                 <p class="footer-title" style="margin: 0;">
                   <strong id="footer-school-name">Pattanabhumi Biology</strong>
@@ -13998,19 +14131,16 @@
       </div>
     </footer>
 
-    <!-- Supabase client CDN, QR generator CDN, unified icons, adaptive notifications, backend config, Google Drive helper, Supabase modules, Tuition Invoice Engine, Exam PDF Exporter, CMA CBT Module, RPC shim, then client app -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-    <script src="js/icons.js?v=8e835e64"></script>
-    <script src="js/pb_notifications.js?v=beba1602"></script>
-    <script src="js/config.js?v=c6ccc00f"></script>
-    <script src="js/drive-storage.js?v=29fc3596"></script>
-    <script src="js/supabase-backend.js?v=8d33ab9a"></script>
-    <script src="js/supabase-exams.js?v=f8216d7b"></script>
-    <script src="js/tuition-invoice.js?v=38634f91"></script>
-    <script src="js/exam-pdf-export.js?v=e4cd2b1a"></script>
-    <script src="js/cma-exam-module.js?v=58eb4f52"></script>
-    <script src="js/api.js?v=9cd97d85"></script>
-    <script src="js/app.js?v=2588b2e5"></script>
+    <!-- Core boot scripts (deferred, exact execution order) + on-demand lazy asset manifest -->
+    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=4892d43c",cmaModule:"js/cma-exam-module.min.js?v=8ba2471e",tuitionInvoice:"js/tuition-invoice.min.js?v=5c6df26c",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"};</script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="js/icons.min.js?v=d4e44189"></script>
+    <script defer src="js/pb_notifications.min.js?v=70fb38c4"></script>
+    <script defer src="js/config.min.js?v=eab4fd11"></script>
+    <script defer src="js/drive-storage.min.js?v=42b032e6"></script>
+    <script defer src="js/supabase-backend.min.js?v=0ca49119"></script>
+    <script defer src="js/supabase-exams.min.js?v=0c1f5f78"></script>
+    <script defer src="js/api.min.js?v=274523bb"></script>
+    <script defer src="js/app.min.js?v=55dae2a2"></script>
   </body>
 </html>

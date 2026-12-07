@@ -51,3 +51,95 @@ window.PB_CONFIG = {
    */
   REQUEST_TIMEOUT_MS: 120000
 };
+
+/**
+ * PBModuleLoader — Cached on-demand lazy loader for heavy non-landing modules
+ * (`exam-pdf-export.min.js`, `cma-exam-module.min.js`, `tuition-invoice.min.js`, `qrcode.min.js`).
+ */
+(function (global) {
+  var inFlightScripts = Object.create(null);
+
+  function getLazyUrls() {
+    var cfg = (global && global.PB_LAZY_ASSETS) || {};
+    return {
+      pdfExport: cfg.pdfExport || 'js/exam-pdf-export.min.js',
+      cmaModule: cfg.cmaModule || 'js/cma-exam-module.min.js',
+      tuitionInvoice: cfg.tuitionInvoice || 'js/tuition-invoice.min.js',
+      qrCode: cfg.qrCode || 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'
+    };
+  }
+
+  function loadScriptOnce(url, checkFn) {
+    if (typeof checkFn === 'function') {
+      try {
+        if (checkFn()) return Promise.resolve();
+      } catch (_eChk) {}
+    }
+    if (!url) {
+      return Promise.reject(new Error('Missing script URL for module loader.'));
+    }
+    if (inFlightScripts[url]) {
+      return inFlightScripts[url];
+    }
+    inFlightScripts[url] = new Promise(function (resolve, reject) {
+      var scriptEl = document.createElement('script');
+      scriptEl.src = url;
+      scriptEl.async = true;
+      scriptEl.onload = function () {
+        resolve();
+      };
+      scriptEl.onerror = function () {
+        if (scriptEl.parentNode) {
+          scriptEl.parentNode.removeChild(scriptEl);
+        }
+        delete inFlightScripts[url];
+        reject(new Error('Failed to load module script: ' + url));
+      };
+      (document.head || document.documentElement).appendChild(scriptEl);
+    });
+    return inFlightScripts[url];
+  }
+
+  function ensureQrCode() {
+    if (typeof global.qrcode === 'function') return Promise.resolve();
+    return loadScriptOnce(getLazyUrls().qrCode, function () {
+      return typeof global.qrcode === 'function';
+    });
+  }
+
+  function ensurePdfExport() {
+    var urls = getLazyUrls();
+    return ensureQrCode().then(function () {
+      return loadScriptOnce(urls.pdfExport, function () {
+        return Boolean(global.PBExamPdfExport);
+      });
+    });
+  }
+
+  function ensureCmaModule() {
+    var urls = getLazyUrls();
+    return Promise.all([
+      ensurePdfExport(),
+      loadScriptOnce(urls.cmaModule, function () {
+        return Boolean(global.CMAExamModule);
+      })
+    ]);
+  }
+
+  function ensureTuitionInvoice() {
+    var urls = getLazyUrls();
+    return ensureQrCode().then(function () {
+      return loadScriptOnce(urls.tuitionInvoice, function () {
+        return Boolean(global.PBTuitionInvoice);
+      });
+    });
+  }
+
+  global.PBModuleLoader = {
+    loadScriptOnce: loadScriptOnce,
+    ensureQrCode: ensureQrCode,
+    ensurePdfExport: ensurePdfExport,
+    ensureCmaModule: ensureCmaModule,
+    ensureTuitionInvoice: ensureTuitionInvoice
+  };
+})(typeof window !== 'undefined' ? window : this);
