@@ -31873,6 +31873,8 @@ var qrcode = (function() {
       var touchOffScreenLimit = rawTouchLim >= 1 && rawTouchLim <= 20 ? Math.round(rawTouchLim) : 5;
       var rawDeskLim = Number(pcfg.desktopOffScreenLimit || 0);
       var desktopOffScreenLimit = rawDeskLim >= 1 && rawDeskLim <= 20 ? Math.round(rawDeskLim) : 3;
+      var rawPdfStart = Number(pcfg.pdfQuestionStartPage || 0);
+      var pdfQuestionStartPage = rawPdfStart >= 1 && rawPdfStart <= 99 ? Math.round(rawPdfStart) : 1;
       var enableSetCodeQ0 = Boolean(pcfg.enableSetCodeQ0);
       var setCodeChoices = Array.isArray(pcfg.setCodeChoices) && pcfg.setCodeChoices.length >= 2
         ? pcfg.setCodeChoices.map(String)
@@ -31888,6 +31890,7 @@ var qrcode = (function() {
         paperPdfFileId: paperPdfFileId,
         touchOffScreenLimit: touchOffScreenLimit,
         desktopOffScreenLimit: desktopOffScreenLimit,
+        pdfQuestionStartPage: pdfQuestionStartPage,
         enableSetCodeQ0: enableSetCodeQ0,
         setCodeChoices: setCodeChoices,
         expectedSetCode: expectedSetCode
@@ -35426,6 +35429,18 @@ var qrcode = (function() {
 
     var formsPdfShowRawCards = false;
 
+    function syncFormsPdfStartPageQuickPills() {
+      var inp = document.getElementById('input-forms-pdf-question-start-page');
+      var curVal = inp ? Math.max(1, Math.min(99, Math.round(Number(inp.value) || 1))) : 1;
+      var pills = document.querySelectorAll('#pb-forms-pdf-startpage-bar [data-fb-pdf-start-page]');
+      for (var i = 0; i < pills.length; i++) {
+        var pVal = Number(pills[i].getAttribute('data-fb-pdf-start-page') || 0);
+        var isAct = pVal === curVal;
+        pills[i].classList.toggle('is-active', isAct);
+        pills[i].setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      }
+    }
+
     function syncFormsPdfBookletAttachedBanner() {
       var bannerEl = document.getElementById('forms-pdfkey-attached-banner');
       var previewToggleBtn = document.getElementById('btn-forms-pdfkey-toggle-preview');
@@ -36163,6 +36178,7 @@ var qrcode = (function() {
         readVal('select-forms-sec-mode'),
         readVal('select-forms-content-source'),
         readVal('input-forms-exam-paper-file-id'),
+        readVal('input-forms-pdf-question-start-page'),
         readVal('select-forms-student-mode-policy'),
         readVal('select-forms-ui-mode'),
         readVal('select-forms-cma-lang'),
@@ -36321,6 +36337,7 @@ var qrcode = (function() {
       var fmPaperTplNew = document.getElementById('select-forms-paper-template');
       var fmTouchLimNew = document.getElementById('input-forms-touch-offscreen-limit');
       var fmDeskLimNew = document.getElementById('input-forms-desktop-offscreen-limit');
+      var fmPdfStartNew = document.getElementById('input-forms-pdf-question-start-page');
       var fmEnableQ0New = document.getElementById('chk-forms-enable-q0');
       var fmExpSetNew = document.getElementById('select-forms-expected-set-code');
       var fmIncLabNew = document.getElementById('chk-forms-cma-include-lab');
@@ -36336,6 +36353,8 @@ var qrcode = (function() {
       if (fmPaperTplNew) fmPaperTplNew.value = 'alevel';
       if (fmTouchLimNew) fmTouchLimNew.value = '5';
       if (fmDeskLimNew) fmDeskLimNew.value = '3';
+      if (fmPdfStartNew) fmPdfStartNew.value = '1';
+      syncFormsPdfStartPageQuickPills();
       if (fmEnableQ0New) fmEnableQ0New.checked = false;
       if (fmExpSetNew) fmExpSetNew.value = '';
       if (fmIncLabNew) fmIncLabNew.checked = true;
@@ -36458,6 +36477,7 @@ var qrcode = (function() {
       var fmPaperTplEdit = document.getElementById('select-forms-paper-template');
       var fmTouchLimEdit = document.getElementById('input-forms-touch-offscreen-limit');
       var fmDeskLimEdit = document.getElementById('input-forms-desktop-offscreen-limit');
+      var fmPdfStartEdit = document.getElementById('input-forms-pdf-question-start-page');
       var fmEnableQ0Edit = document.getElementById('chk-forms-enable-q0');
       var fmExpSetEdit = document.getElementById('select-forms-expected-set-code');
       var fmIncLabEdit = document.getElementById('chk-forms-cma-include-lab');
@@ -36476,6 +36496,8 @@ var qrcode = (function() {
       if (fmPaperTplEdit) fmPaperTplEdit.value = fmCfgResolved.paperTemplate;
       if (fmTouchLimEdit) fmTouchLimEdit.value = String(fmCfgResolved.touchOffScreenLimit || 5);
       if (fmDeskLimEdit) fmDeskLimEdit.value = String(fmCfgResolved.desktopOffScreenLimit || 3);
+      if (fmPdfStartEdit) fmPdfStartEdit.value = String(fmCfgResolved.pdfQuestionStartPage || 1);
+      syncFormsPdfStartPageQuickPills();
       if (fmEnableQ0Edit) fmEnableQ0Edit.checked = Boolean(fmCfgResolved.enableSetCodeQ0);
       if (fmExpSetEdit) fmExpSetEdit.value = fmCfgResolved.expectedSetCode || '';
       if (fmIncLabEdit) fmIncLabEdit.checked = fmCfgResolved.includeLabTable;
@@ -37038,9 +37060,12 @@ var qrcode = (function() {
             var effTouchLim = tLimRaw >= 1 && tLimRaw <= 20 ? Math.round(tLimRaw) : 5;
             var dLimRaw = Number((document.getElementById('input-forms-desktop-offscreen-limit') || {}).value || 3);
             var effDeskLim = dLimRaw >= 1 && dLimRaw <= 20 ? Math.round(dLimRaw) : 3;
+            var pdfStartRaw = Number((document.getElementById('input-forms-pdf-question-start-page') || {}).value || 1);
+            var effPdfStartPage = Math.max(1, Math.min(99, Math.round(pdfStartRaw || 1)));
             return {
               paperSourceMode: ((document.getElementById('select-forms-content-source') || {}).value === 'pdf') ? 'pdf' : 'questions',
               paperPdfFileId: ((document.getElementById('input-forms-exam-paper-file-id') || {}).value || '').trim(),
+              pdfQuestionStartPage: effPdfStartPage,
               studentModePolicy: polRaw,
               uiMode: effUi,
               cmaLanguage: ((document.getElementById('select-forms-cma-lang') || {}).value === 'th') ? 'th' : 'en',
@@ -37915,6 +37940,35 @@ var qrcode = (function() {
       bindPdfDropzone(document.getElementById('pb-forms-pdfkey-dropzone'), FORMS_PAPER_PDF_CFG, 'btn-forms-pdfkey-pick-pdf');
       bindPdfDropzone(document.querySelector('#pb-forms-pdf-attachments-card [data-fb-pdf-drop="paper"]'), FORMS_PAPER_PDF_CFG, 'btn-forms-upload-exam-paper-pdf');
       bindPdfDropzone(document.querySelector('#pb-forms-pdf-attachments-card [data-fb-pdf-drop="answer"]'), FORMS_ANSWER_PDF_CFG, 'btn-forms-upload-answer-sheet-pdf');
+
+      // First Question Page (PDF) Input + Quick-Pick Pills
+      var pdfStartInp = document.getElementById('input-forms-pdf-question-start-page');
+      if (pdfStartInp && !(pdfStartInp.dataset && pdfStartInp.dataset.boundStartPage)) {
+        if (pdfStartInp.dataset) pdfStartInp.dataset.boundStartPage = '1';
+        pdfStartInp.addEventListener('input', syncFormsPdfStartPageQuickPills);
+        pdfStartInp.addEventListener('change', function () {
+          var clamped = Math.max(1, Math.min(99, Math.round(Number(pdfStartInp.value) || 1)));
+          pdfStartInp.value = String(clamped);
+          syncFormsPdfStartPageQuickPills();
+        });
+      }
+      var pdfStartPills = document.querySelectorAll('#pb-forms-pdf-startpage-bar [data-fb-pdf-start-page]');
+      for (var sp = 0; sp < pdfStartPills.length; sp++) {
+        (function (pillBtn) {
+          if (pillBtn.dataset && pillBtn.dataset.boundStartPill) return;
+          if (pillBtn.dataset) pillBtn.dataset.boundStartPill = '1';
+          pillBtn.addEventListener('click', function () {
+            var targetPage = Math.max(1, Math.min(99, Number(pillBtn.getAttribute('data-fb-pdf-start-page')) || 1));
+            var inp = document.getElementById('input-forms-pdf-question-start-page');
+            if (inp) {
+              inp.value = String(targetPage);
+              inp.dispatchEvent(new Event('change', { bubbles: true }));
+            } else {
+              syncFormsPdfStartPageQuickPills();
+            }
+          });
+        })(pdfStartPills[sp]);
+      }
 
       // Summary Strip Live Sync
       ['select-forms-exam-course', 'select-forms-exam-mode', 'input-forms-exam-duration'].forEach(function (sid) {

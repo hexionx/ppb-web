@@ -274,6 +274,7 @@
     setCodeQ0: '',
     pdfRenderToken: 0,
     pdfQuestionPageMap: {},
+    pdfQuestionStartPage: 1,
     pdfTotalPages: 0,
     zoom: 1,
     tool: 'arrow', // 'arrow' | 'eraser' | 'pen' | 'highlight'
@@ -981,7 +982,12 @@
           var totalItems = (snapNow && Array.isArray(snapNow.items) && snapNow.items.length > 0)
             ? snapNow.items.length
             : parsedQ;
-          targetPageNo = Math.max(1, Math.min(numPages, Math.ceil((parsedQ / totalItems) * numPages)));
+          var startPage = Math.max(1, Math.min(numPages, Number(st.pdfQuestionStartPage) || 1));
+          var usablePages = Math.max(1, numPages - startPage + 1);
+          targetPageNo = Math.min(
+            numPages,
+            startPage + Math.floor(((parsedQ - 1) / Math.max(1, totalItems)) * usablePages)
+          );
         }
       }
 
@@ -1372,6 +1378,7 @@
         renderScale = Math.min(2.6, Math.max(2.25, dpr * 1.45));
       }
 
+      var startPage = Math.max(1, Math.min(numPages, Number(st.pdfQuestionStartPage) || 1));
       for (var pageNo = 1; pageNo <= numPages; pageNo++) {
         if (myToken !== st.pdfRenderToken) return;
         var page = await pdfDoc.getPage(pageNo);
@@ -1394,9 +1401,11 @@
           ctx.imageSmoothingQuality = 'high';
         }
         await page.render({ canvasContext: ctx, viewport: viewport }).promise;
-        try {
-          await indexPdfPageQuestionHeaders(page, viewport, pageNo, totalItemsCount, pdfIndexTracker);
-        } catch (_ePdfTextIdx) {}
+        if (pageNo >= startPage) {
+          try {
+            await indexPdfPageQuestionHeaders(page, viewport, pageNo, totalItemsCount, pdfIndexTracker);
+          } catch (_ePdfTextIdx) {}
+        }
         applyZoom(st.zoom);
       }
       if (statusBar) statusBar.classList.add('hidden');
@@ -2408,6 +2417,12 @@
     st.expectedSetCode = String(examPdfCfg.expectedSetCode || '').trim();
     st.setCodeQ0 = '';
     st.pdfQuestionPageMap = {};
+    var rawPdfStart = Number(
+      (o.launchPrefs && o.launchPrefs.pdfQuestionStartPage) ||
+      examPdfCfg.pdfQuestionStartPage ||
+      1
+    );
+    st.pdfQuestionStartPage = rawPdfStart >= 1 && rawPdfStart <= 99 ? Math.round(rawPdfStart) : 1;
     st.pdfTotalPages = 0;
     st.onSubmitExam = o.onSubmitExam || null;
     st.onAutoSubmitExpired = o.onAutoSubmitExpired || null;

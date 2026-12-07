@@ -28440,6 +28440,88 @@
     }
   }
 
+  /* First Question Page (PDF) Compact Control Row */
+  #pb-forms-builder-workspace .pb-fb-pdf-startpage-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding: 11px 14px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    box-sizing: border-box;
+  }
+  #pb-forms-builder-workspace .pb-fb-pdf-startpage-copy {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+  #pb-forms-builder-workspace .pb-fb-pdf-startpage-label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #0F172A;
+    margin-bottom: 2px;
+  }
+  #pb-forms-builder-workspace .pb-fb-pdf-startpage-hint {
+    font-size: 0.74rem;
+    color: #475569;
+    line-height: 1.35;
+  }
+  #pb-forms-builder-workspace .pb-fb-pdf-startpage-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #pb-forms-builder-workspace .pb-fb-startpage-input {
+    width: 68px !important;
+    min-height: 34px !important;
+    padding: 5px 8px !important;
+    text-align: center;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  #pb-forms-builder-workspace .pb-fb-startpage-pills {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #pb-forms-builder-workspace .pb-fb-startpage-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 9999px;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+  }
+  #pb-forms-builder-workspace .pb-fb-startpage-pill:hover {
+    border-color: #10B981;
+    color: #065F46;
+    background: #F0FDF4;
+  }
+  #pb-forms-builder-workspace .pb-fb-startpage-pill:active {
+    transform: scale(0.97);
+  }
+  #pb-forms-builder-workspace .pb-fb-startpage-pill.is-active {
+    background: #059669;
+    border-color: #059669;
+    color: #FFFFFF;
+    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.22);
+  }
+
   /* One-Time v3 Release Celebration Edition (Scoped strictly to #modal-release-notes.is-celebration-edition) */
   #modal-release-notes.is-celebration-edition .pb-wn-launch-pill {
     position: relative;

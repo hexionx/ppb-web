@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="bc79e509" />
+    <meta name="pb-build-version" content="b284bfc0" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -52,7 +52,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=f2d3bab0" />
+    <link rel="stylesheet" href="css/styles.min.css?v=7f833d90" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=9cdde790" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=3a4071cd" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=3a4071cd" media="print" onload="this.media='all'" />
@@ -9186,6 +9186,32 @@
               <iframe id="forms-pdfkey-inline-preview-iframe" title="Exam Booklet PDF Preview" class="pb-fb-pdf-preview-iframe"></iframe>
             </div>
 
+            <!-- First Question Page (PDF) Config for 1-Tap OMR Jump -->
+            <div class="pb-fb-pdf-startpage-bar" id="pb-forms-pdf-startpage-bar">
+              <div class="pb-fb-pdf-startpage-copy">
+                <label for="input-forms-pdf-question-start-page" class="pb-fb-pdf-startpage-label">First Question Page (PDF)</label>
+                <div class="pb-fb-pdf-startpage-hint">Skip cover/instruction pages for 1-tap OMR jump (e.g. set 2 if Page 1 is the cover).</div>
+              </div>
+              <div class="pb-fb-pdf-startpage-controls">
+                <input
+                  type="number"
+                  id="input-forms-pdf-question-start-page"
+                  class="form-input pb-fb-startpage-input"
+                  min="1"
+                  max="99"
+                  step="1"
+                  value="1"
+                  aria-label="First Question Page in PDF"
+                />
+                <div class="pb-fb-startpage-pills" role="group" aria-label="Quick-pick first question page">
+                  <button type="button" class="pb-fb-startpage-pill is-active" data-fb-pdf-start-page="1" aria-pressed="true">Page 1</button>
+                  <button type="button" class="pb-fb-startpage-pill" data-fb-pdf-start-page="2" aria-pressed="false">Page 2</button>
+                  <button type="button" class="pb-fb-startpage-pill" data-fb-pdf-start-page="3" aria-pressed="false">Page 3</button>
+                  <button type="button" class="pb-fb-startpage-pill" data-fb-pdf-start-page="4" aria-pressed="false">Page 4</button>
+                </div>
+              </div>
+            </div>
+
             <!-- Starting Template Presets + Collapsible Custom Structure Builder Toggle -->
             <div class="pb-pdfkey-preset-bar">
               <div class="form-group" style="margin: 0; flex: 1 1 260px;">
@@ -14310,7 +14336,7 @@
     </footer>
 
     <!-- Core boot scripts (deferred, exact execution order) + on-demand lazy asset manifest -->
-    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=4892d43c",cmaModule:"js/cma-exam-module.min.js?v=987af776",tuitionInvoice:"js/tuition-invoice.min.js?v=5c6df26c",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"};</script>
+    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=4892d43c",cmaModule:"js/cma-exam-module.min.js?v=f0ac7040",tuitionInvoice:"js/tuition-invoice.min.js?v=5c6df26c",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"};</script>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="js/icons.min.js?v=d4e44189"></script>
     <script defer src="js/pb_notifications.min.js?v=70fb38c4"></script>
@@ -14319,6 +14345,6 @@
     <script defer src="js/supabase-backend.min.js?v=e00480c5"></script>
     <script defer src="js/supabase-exams.min.js?v=464b65fb"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=e4995784"></script>
+    <script defer src="js/app.min.js?v=ad9dd504"></script>
   </body>
 </html>
