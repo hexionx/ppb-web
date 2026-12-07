@@ -28440,6 +28440,50 @@
     }
   }
 
+  /* One-Time v3 Release Celebration Edition (Scoped strictly to #modal-release-notes.is-celebration-edition) */
+  #modal-release-notes.is-celebration-edition .pb-wn-launch-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 11px;
+    margin-bottom: 8px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #059669 0%, #0D9488 55%, #0284C7 100%);
+    color: #FFFFFF;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    overflow: hidden;
+    box-shadow: 0 4px 14px -4px rgba(5, 150, 105, 0.42);
+  }
+  #modal-release-notes.is-celebration-edition .pb-wn-launch-pill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.38) 50%, transparent 80%);
+    transform: translateX(-110%);
+    animation: pbWnLaunchSheen 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s 2;
+    pointer-events: none;
+  }
+  @keyframes pbWnLaunchSheen {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(130%); }
+  }
+  #modal-release-notes.is-celebration-edition .pb-wn-illus-cluster.is-celebration-entrance {
+    animation: pbWnHeroClusterRise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @keyframes pbWnHeroClusterRise {
+    from { opacity: 0; transform: translateY(12px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #modal-release-notes.is-celebration-edition .pb-wn-launch-pill::after,
+    #modal-release-notes.is-celebration-edition .pb-wn-illus-cluster.is-celebration-entrance {
+      animation: none !important;
+    }
+  }
+
   /* Reduced Motion Respect */
   @media (prefers-reduced-motion: reduce) {
     #pb-forms-builder-workspace *,

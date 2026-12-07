@@ -49587,7 +49587,9 @@ var qrcode = (function() {
     })();
 
     var PBReleaseNotesManager = (function () {
-      var LOCAL_KEY_PREFIX = 'pb_release_seen_v2_';
+      var LOCAL_KEY_PREFIX = 'pb_release_seen_v3_';
+      var CELEBRATION_EDITION_KEY = 'pb_release_seen_v3_';
+      var IS_CELEBRATION_EDITION = LOCAL_KEY_PREFIX === CELEBRATION_EDITION_KEY;
       var manifestMeta = null;
       var checkedUserVersionKey = '';
       var pendingModalVersion = '';
@@ -49595,6 +49597,144 @@ var qrcode = (function() {
       var activeSlideIndex = 0;
       var lastDirection = 'next';
       var bound = false;
+      var celebrationCleanupFn = null;
+
+      function stopCelebrationFireworks() {
+        if (typeof celebrationCleanupFn === 'function') {
+          var fn = celebrationCleanupFn;
+          celebrationCleanupFn = null;
+          fn();
+        }
+      }
+
+      function launchCelebrationFireworks() {
+        if (!IS_CELEBRATION_EDITION) return;
+        if (typeof window === 'undefined' || typeof document === 'undefined') return;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        stopCelebrationFireworks();
+
+        var canvas = document.createElement('canvas');
+        canvas.id = 'pb-release-celebration-canvas';
+        canvas.setAttribute('aria-hidden', 'true');
+        canvas.style.cssText =
+          'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:12500;opacity:1;transition:opacity 280ms ease;';
+        document.body.appendChild(canvas);
+
+        var ctx = canvas.getContext && canvas.getContext('2d');
+        if (!ctx) {
+          if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+          return;
+        }
+
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        var vw = window.innerWidth || 1024;
+        var vh = window.innerHeight || 768;
+        canvas.width = Math.round(vw * dpr);
+        canvas.height = Math.round(vh * dpr);
+        ctx.scale(dpr, dpr);
+
+        var palette = ['#10B981', '#06B6D4', '#F59E0B', '#38BDF8', '#FFFFFF'];
+        var particles = [];
+        var rafId = null;
+        var timers = [];
+        var stopped = false;
+
+        function spawnBurst(cxRatio, cyRatio, count) {
+          if (stopped) return;
+          var cx = vw * cxRatio;
+          var cy = vh * cyRatio;
+          for (var i = 0; i < count; i++) {
+            var angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+            var speed = 2.6 + Math.random() * 5.2;
+            var isConfetti = i % 3 === 0;
+            particles.push({
+              x: cx,
+              y: cy,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed - 1.1,
+              size: isConfetti ? (4 + Math.random() * 3) : (2.2 + Math.random() * 2.2),
+              color: palette[i % palette.length],
+              alpha: 1,
+              decay: 0.013 + Math.random() * 0.008,
+              gravity: isConfetti ? 0.075 : 0.095,
+              drag: 0.968,
+              isConfetti: isConfetti,
+              rot: Math.random() * Math.PI * 2,
+              vRot: (Math.random() - 0.5) * 0.24
+            });
+          }
+        }
+
+        timers.push(setTimeout(function () { spawnBurst(0.24, 0.28, 34); }, 80));
+        timers.push(setTimeout(function () { spawnBurst(0.76, 0.26, 34); }, 440));
+        timers.push(setTimeout(function () { spawnBurst(0.50, 0.20, 38); }, 860));
+
+        var startTs = Date.now();
+        var maxDurationMs = 2650;
+
+        function cleanup(immediate) {
+          if (stopped) return;
+          stopped = true;
+          for (var t = 0; t < timers.length; t++) clearTimeout(timers[t]);
+          timers.length = 0;
+          if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          if (immediate) {
+            if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+          } else {
+            canvas.style.opacity = '0';
+            setTimeout(function () {
+              if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+            }, 300);
+          }
+        }
+
+        celebrationCleanupFn = function () { cleanup(true); };
+
+        function tick() {
+          if (stopped) return;
+          ctx.clearRect(0, 0, vw, vh);
+          var alive = 0;
+          for (var i = particles.length - 1; i >= 0; i--) {
+            var p = particles[i];
+            p.vx *= p.drag;
+            p.vy = p.vy * p.drag + p.gravity;
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += p.vRot;
+            p.alpha -= p.decay;
+            if (p.alpha <= 0.02) {
+              particles.splice(i, 1);
+              continue;
+            }
+            alive++;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha));
+            ctx.fillStyle = p.color;
+            ctx.translate(p.x, p.y);
+            if (p.isConfetti) {
+              ctx.rotate(p.rot);
+              ctx.fillRect(-p.size * 0.65, -p.size * 0.35, p.size * 1.3, p.size * 0.7);
+            } else {
+              ctx.beginPath();
+              ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+          var elapsed = Date.now() - startTs;
+          if (elapsed >= maxDurationMs || (elapsed > 1100 && alive === 0)) {
+            cleanup(false);
+            celebrationCleanupFn = null;
+            return;
+          }
+          rafId = requestAnimationFrame(tick);
+        }
+
+        rafId = requestAnimationFrame(tick);
+      }
 
       function ic(name, sizePx) {
         return typeof window.pbIcon === 'function' ? window.pbIcon(name, { size: sizePx || 18 }) : '';
@@ -49653,48 +49793,48 @@ var qrcode = (function() {
           {
             kind: 'overview',
             heroType: 'admin-overview',
-            title: "What's New",
-            subtitle: 'Resumable Drive PDF Booklet uploads up to 50 MB (iPad & PC), redesigned Custom Structure Builder & Answer Key micro-cards, 0px-overflow Admin navbar, and E2E reliability fixes.',
+            title: 'Introducing the Redesigned Exam & Quiz Studio',
+            subtitle: 'A calm, ultra-fast authoring workspace with a clean 2-tab layout, single-line sticky command bar, on-demand Blueprint drawer, and Drag & Drop PDF support.',
             rows: [
               {
-                icon: 'pdf-annotate',
-                tone: 'emerald',
-                title: 'Resumable Drive PDF Uploads up to 50 MB (iPad & PC)',
-                desc: 'Upload large exam booklets reliably via Google Drive resumable XHR with byte materialization and clear [Step 1–5] diagnostics.'
-              },
-              {
                 icon: 'omr-sheet',
-                tone: 'teal',
-                title: 'Redesigned Custom Structure Builder & Answer Key Cards',
-                desc: 'Responsive multi-type structure cards and balanced Answer Key micro-cards with Q# pill badges, centered pts pills, and Choices / Stmts steppers.'
+                tone: 'emerald',
+                title: 'Clean 2-Tab Questions | Settings Studio & Sticky Bar',
+                desc: 'Author immediately in a focused single-column workspace with a slim single-line sticky command bar, 7-type + Add picker, and compact overflow menu.'
               },
               {
-                icon: 'mode-lockdown',
-                tone: 'rose',
-                title: '0px-Overflow Admin Navbar & Instant CMA Submit',
-                desc: 'All 6 Admin navbar tabs fit without clipping on Desktop & iPad Landscape, plus live CMA Submit grading feedback and verified E2E fixes.'
+                icon: 'leaderboard',
+                tone: 'teal',
+                title: 'On-Demand Outline & MyTCAS Bio Blueprint Drawer',
+                desc: 'Open the slide-over drawer anytime to jump to any item number, filter questions by biology topic, or add new items directly into a topic.'
+              },
+              {
+                icon: 'pdf-annotate',
+                tone: 'amber',
+                title: 'Drag & Drop PDF Attachments & Live Inline Previews',
+                desc: 'Drop Exam Booklet or Answer Sheet PDFs up to 50 MB directly onto upload zones and toggle live inline PDF previews without leaving the builder.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'admin-tools',
-            eyebrow: 'PDF BOOKLET STUDIO',
+            eyebrow: 'NEW AUTHORING EXPERIENCE',
             eyebrowTone: 'emerald',
-            title: '50 MB Resumable PDF Uploads & Redesigned OMR Grid',
-            desc: 'Upload exam PDFs up to 50 MB reliably from iPad Files or Desktop via resumable XHR, combine MCQ, Multi-Select, Complex Yes/No, True/False, and Numeric blocks with zero overflow, and edit uniform 28px Answer Key micro-cards cleanly.',
+            title: 'Distraction-Free Question Authoring & 7 Question Types',
+            desc: 'Format stems and equations from a compact 1-row sticky Word & Math dock with a collapsible Greek & biology symbol drawer, adjust marks with the tactile Points Stepper, toggle inline embedded PDF previews, and switch instantly between Typed Question Cards and PDF Booklet + Quick OMR.',
             howToIcon: 'omr-sheet',
-            howTo: 'Switch Content Source to **PDF Booklet + Quick OMR** to upload up to **50 MB** and apply a custom multi-type structure in one click.'
+            howTo: 'Click **+ Add** in the top bar to pick any of the **7 question types**, or toggle the segmented switcher to author in **PDF Booklet + Quick OMR** mode.'
           },
           {
             kind: 'spotlight',
             heroType: 'admin-results',
-            eyebrow: 'RESPONSIVE POLISH & E2E RELIABILITY',
+            eyebrow: 'PROCTORING & RELIABLE UPLOADS',
             eyebrowTone: 'sky',
-            title: '0px-Overflow Admin Navbar & E2E Reliability Fixes',
-            desc: 'All 6 Admin navbar tabs stay cleanly aligned with zero clipping on Desktop and iPad Landscape, CMA Submit displays live grading status until finished, Calendar empty banners clear automatically, and Result Flagged filters work end-to-end.',
+            title: 'Grouped Settings & PC/iPad Proctoring Controls',
+            desc: 'Configure courses, timers, CMA CBT modes, release policies, and Drag & Drop PDFs across 4 organized Settings cards—now exposing PC / Desktop Off-Screen Limit right alongside iPad / Mobile Off-Screen Limit, backed by 50 MB Resumable Drive PDF uploads.',
             howToIcon: 'mode-lockdown',
-            howTo: 'All **Admin** and **Student** workflows are verified end-to-end across Desktop, iPad, and Mobile with **PageSpeed 97/100/100/100**.'
+            howTo: 'Open the **Settings** tab to tune both **iPad / Mobile** and **PC / Desktop Off-Screen Limits** independently before publishing.'
           }
         ]
       };
@@ -49731,8 +49871,9 @@ var qrcode = (function() {
 
       function buildHeroIllustrationHtml(heroType) {
         if (heroType === 'student-overview') {
+          var stuCelebCls = IS_CELEBRATION_EDITION ? ' is-celebration-entrance' : '';
           return (
-            '<div class="pb-wn-illus-cluster">' +
+            '<div class="pb-wn-illus-cluster' + stuCelebCls + '">' +
               '<span class="pb-wn-glass-tile is-teal">' + ic('omr-sheet', 24) + '</span>' +
               '<span class="pb-wn-glass-tile is-main">' +
                 '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
@@ -49773,27 +49914,28 @@ var qrcode = (function() {
           );
         }
         if (heroType === 'admin-overview') {
+          var celebCls = IS_CELEBRATION_EDITION ? ' is-celebration-entrance' : '';
           return (
-            '<div class="pb-wn-illus-cluster">' +
-              '<span class="pb-wn-glass-tile">' + ic('leaderboard', 24) + '</span>' +
-              '<span class="pb-wn-glass-tile is-main is-teal">' + ic('mode-lockdown', 28) + '</span>' +
-              '<span class="pb-wn-glass-tile is-rose">' + ic('bug-capture', 24) + '</span>' +
+            '<div class="pb-wn-illus-cluster' + celebCls + '">' +
+              '<span class="pb-wn-glass-tile is-teal">' + ic('omr-sheet', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-main">' +
+                '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
+              '</span>' +
+              '<span class="pb-wn-glass-tile is-sky">' + ic('pdf-annotate', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-amber">' + ic('mode-lockdown', 24) + '</span>' +
             '</div>'
           );
         }
         if (heroType === 'admin-results') {
           return (
             '<div class="pb-wn-mock-stack">' +
-              '<div class="pb-wn-stat-strip">' +
-                '<span class="pb-wn-squircle is-emerald" style="width:32px;height:32px;border-radius:9px;">' + ic('leaderboard', 17) + '</span>' +
-                '<span class="pb-wn-rank-badge r1">1</span>' +
-                '<span class="pb-wn-rank-badge r2">2</span>' +
-                '<span class="pb-wn-rank-badge r3">3</span>' +
-                '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Max</span><span class="pb-wn-stat-val is-best">98%</span></div>' +
-                '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Avg</span><span class="pb-wn-stat-val">81%</span></div>' +
+              '<div class="pb-wn-mock-row">' +
+                '<span class="pb-wn-chip is-teal">' + ic('mode-lockdown', 15) + '<span>iPad Limit: 5</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('mode-lockdown', 15) + '<span>PC Limit: 3</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-amber">' + ic('score-exclude', 15) + '<span>Exclude Test Account</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('pdf-annotate', 15) + '<span>50 MB Resumable PDF</span></span>' +
+                '<span class="pb-wn-chip is-amber">' + ic('omr-sheet', 15) + '<span>4 Settings Cards</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -49801,12 +49943,12 @@ var qrcode = (function() {
         return (
           '<div class="pb-wn-mock-stack">' +
             '<div class="pb-wn-mock-row">' +
-              '<span class="pb-wn-chip is-sky">' + ic('pdf-annotate', 15) + '<span>PDF Booklet + Quick OMR</span></span>' +
-              '<span class="pb-wn-chip is-teal">' + ic('q0-set-code', 15) + '<span>Q0 (1/2)</span></span>' +
+              '<span class="pb-wn-chip is-emerald-solid">' + ic('omr-sheet', 15) + '<span>Typed Cards &bull; PDF + OMR</span></span>' +
+              '<span class="pb-wn-chip">' + ic('q0-set-code', 15) + '<span>7 Types</span></span>' +
             '</div>' +
             '<div class="pb-wn-mock-row">' +
-              '<span class="pb-wn-chip is-rose">' + ic('bug-capture', 15) + '<span>Capture Bug</span></span>' +
-              '<span class="pb-wn-chip">' + ic('orphan-cleanup', 15) + '<span>Clean &gt;24h Orphans</span></span>' +
+              '<span class="pb-wn-chip is-teal"><span>&alpha; &beta; &#8652; Symbols</span></span>' +
+              '<span class="pb-wn-chip is-sky"><span>&minus; 2.4 + pts</span></span>' +
             '</div>' +
           '</div>'
         );
@@ -49834,6 +49976,12 @@ var qrcode = (function() {
           wrap.className = 'pb-wn-slide-content' + (opt_skipAnim ? '' : (lastDirection === 'prev' ? ' is-enter-prev' : ' is-enter-next'));
 
           if (slide.kind === 'overview') {
+            if (IS_CELEBRATION_EDITION && activeSlideIndex === 0) {
+              var launchPill = document.createElement('span');
+              launchPill.className = 'pb-wn-launch-pill';
+              launchPill.textContent = activeRole === 'ADMIN' ? 'MAJOR UPDATE \u2022 NEW LAUNCH' : 'MAJOR UPDATE';
+              wrap.appendChild(launchPill);
+            }
             var h2 = document.createElement('h2');
             h2.id = 'release-notes-modal-title';
             h2.className = 'pb-wn-title';
@@ -49997,7 +50145,14 @@ var qrcode = (function() {
         var ver = getCurrentVersionTag() || getDeclaredBuildVersion() || 'latest';
         pendingModalVersion = ver;
         renderForRole(roleStr, ver);
+        var modalEl = document.getElementById('modal-release-notes');
+        if (modalEl) {
+          modalEl.classList.toggle('is-celebration-edition', IS_CELEBRATION_EDITION);
+        }
         openModalDialog('modal-release-notes', 'btn-release-notes-ack');
+        if (IS_CELEBRATION_EDITION) {
+          launchCelebrationFireworks();
+        }
         if (opt_recordDisplayed && ver && ver !== 'dev' && ver !== 'latest') {
           recordSeenOnServer(ver);
         }
@@ -50005,6 +50160,9 @@ var qrcode = (function() {
 
       function dismissModal() {
         var ver = pendingModalVersion || getCurrentVersionTag();
+        stopCelebrationFireworks();
+        var modalEl = document.getElementById('modal-release-notes');
+        if (modalEl) modalEl.classList.remove('is-celebration-edition');
         closeModalDialog('modal-release-notes');
         if (ver && ver !== 'dev') {
           recordSeenOnServer(ver);
