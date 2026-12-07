@@ -35042,7 +35042,7 @@ var qrcode = (function() {
         : (formsPdfStructureBlocks = getPdfPresetBlocks('cma_mcq'));
       var trashSvg = (typeof window !== 'undefined' && window.PB_ICONS && window.PB_ICONS.trash)
         ? window.PB_ICONS.trash
-        : '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
+        : '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>';
 
       var cursorStart = 1;
       var html = [];
@@ -35348,7 +35348,7 @@ var qrcode = (function() {
       var cards = Array.isArray(formsBuilderQuestionCards) ? formsBuilderQuestionCards : [];
       var trashSvg = (typeof window !== 'undefined' && window.PB_ICONS && window.PB_ICONS.trash)
         ? window.PB_ICONS.trash
-        : '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+        : '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>';
       var plusSvg = '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
       var html = [];
 
@@ -35391,7 +35391,7 @@ var qrcode = (function() {
         var stepperHtml = '';
         if (meta.hasOpts) {
           var curOptLen = Math.max(meta.minOpts, Math.min(meta.maxOpts, (Array.isArray(c.options) ? c.options.length : meta.defOpts) || meta.defOpts));
-          var stepUnit = qt === 'COMPLEX_MULTIPLE_CHOICE' ? 'sub' : 'ch';
+          var stepUnit = qt === 'COMPLEX_MULTIPLE_CHOICE' ? 'Stmts' : 'Choices';
           stepperHtml =
             '<span class="pb-pdfkey-stepper" title="' + escapeHtmlClient(meta.optUnit) + ' count">' +
               '<button type="button" class="pb-pdfkey-step-btn" data-pdfkey-action="step-opts" data-delta="-1" data-idx="' + idx + '"' + (curOptLen <= meta.minOpts ? ' disabled' : '') + ' aria-label="Decrease ' + escapeHtmlClient(meta.optUnit) + '">\u2212</button>' +

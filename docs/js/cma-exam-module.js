@@ -87,10 +87,10 @@
       labBackBtn: '\u2191 Back to Questions',
       omrAria: 'OMR Answer Sheet',
       omrTitle: 'Answer Sheet',
-      omrHint: 'Double-click "Item n" to jump \u2022 Click circle to answer',
+      omrHint: 'Tap / Click "Item n" to jump \u2022 Tap circle to answer',
       omrColItem: 'Item',
       omrRowFmt: 'Item {n}',
-      omrJumpTipFmt: 'Double-click to jump to Item {n}',
+      omrJumpTipFmt: 'Tap / Click to jump to Item {n}',
       omrBubbleAriaFmt: 'Item {q} choice {c}',
       curtainAria: 'Screen Hidden',
       curtainTitle: 'Examination Screen Temporarily Hidden',
@@ -206,10 +206,10 @@
       labBackBtn: '\u2191 กลับไปยังข้อสอบ',
       omrAria: 'กระดาษคำตอบ',
       omrTitle: 'กระดาษคำตอบ',
-      omrHint: 'ดับเบิลคลิก "ข้อ n" เพื่อข้ามข้อ \u2022 คลิกวงกลมเพื่อตอบ',
+      omrHint: 'แตะ / คลิก "ข้อ n" เพื่อข้ามข้อ \u2022 แตะวงกลมเพื่อตอบ',
       omrColItem: 'ข้อ',
       omrRowFmt: 'ข้อ {n}',
-      omrJumpTipFmt: 'ดับเบิลคลิกเพื่อไปยังข้อที่ {n}',
+      omrJumpTipFmt: 'แตะ / คลิกเพื่อไปยังข้อที่ {n}',
       omrBubbleAriaFmt: 'ข้อที่ {q} ตัวเลือกที่ {c}',
       curtainAria: 'ซ่อนหน้าจอข้อสอบชั่วคราว',
       curtainTitle: 'ซ่อนหน้าจอข้อสอบชั่วคราว',
@@ -380,7 +380,7 @@
           '<ul>' +
             '<li>คลิกวงกลมตัวเลือก (1–5) ใน<strong>กระดาษคำตอบ</strong>ด้านขวา เมื่อเลือกแล้วปุ่ม <strong>"ข้อ n"</strong> จะเปลี่ยนเป็น<strong>สีเขียว</strong> แสดงว่าบันทึกคำตอบแล้ว</li>' +
             '<li>สามารถเปลี่ยนตัวเลือกใหม่ได้ตลอดเวลาก่อนหมดเวลาสอบ แต่เมื่อเลือกคำตอบในข้อนั้นแล้ว <strong>ไม่สามารถยกเลิกให้กลับเป็นข้อว่างได้</strong> ตามเกณฑ์มาตรฐาน ศรว.</li>' +
-            '<li><strong>ดับเบิลคลิก</strong>ที่ปุ่ม <strong>"ข้อ n"</strong> ในกระดาษคำตอบด้านขวา เพื่อเลื่อนไปยังข้อสอบข้อนั้นทันที</li>' +
+            '<li><strong>แตะหรือคลิก</strong>ที่ปุ่ม <strong>"ข้อ n"</strong> ในกระดาษคำตอบด้านขวา เพื่อเลื่อนไปยังข้อสอบข้อนั้นทันที</li>' +
           '</ul>' +
           '<h3>3. การแจ้งเตือนเวลาสอบและระบบป้องกันการทุจริต</h3>' +
           '<ul>' +
@@ -409,7 +409,7 @@
         '<ul>' +
           '<li>Click a numbered bubble (1–5) in the right-hand <strong>Answer Sheet</strong>. Once answered, the <strong>"Item n"</strong> button turns <strong>green</strong> and syncs automatically to the server.</li>' +
           '<li>You may change your selected answer as many times as needed before time expires, but once an item is answered it <strong>cannot be cleared back to blank</strong> per official CMA rules.</li>' +
-          '<li><strong>Double-click</strong> any <strong>"Item n"</strong> button in the Answer Sheet to jump straight to that question on the exam paper.</li>' +
+          '<li><strong>Tap or click</strong> any <strong>"Item n"</strong> button in the Answer Sheet to jump straight to that question on the exam paper.</li>' +
         '</ul>' +
         '<h3>3. Time Warnings &amp; Anti-Fraud Proctoring System</h3>' +
         '<ul>' +
@@ -970,6 +970,12 @@
 
       if (targetPageNo >= 1) {
         var pageWrap = document.getElementById('cma-pdf-page-wrap-' + targetPageNo);
+        if (!pageWrap) {
+          var fallbackWraps = document.querySelectorAll('#cma-pdf-pages-stage .cma-pdf-page-wrap');
+          if (fallbackWraps && fallbackWraps.length > 0) {
+            pageWrap = fallbackWraps[Math.min(fallbackWraps.length - 1, Math.max(0, targetPageNo - 1))];
+          }
+        }
         if (pageWrap) {
           if (leftPane && targetYRatio !== null) {
             var canvasEl = pageWrap.querySelector('.cma-pdf-page-canvas') || pageWrap;
@@ -1334,12 +1340,20 @@
       var pagesStage = document.getElementById('cma-pdf-pages-stage');
       if (!pagesStage) return;
 
-      // Use balanced canvas scale on iPad/touch devices so 20-40 page booklets never exceed Safari GPU memory
+      // Dynamic HiDPI/Retina canvas scale for sharp text & biology diagrams while staying safely within iPad GPU memory
       var isTouchLike = Boolean(
         (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1) ||
         (typeof window !== 'undefined' && window.innerWidth <= 1180)
       );
-      var renderScale = isTouchLike ? 1.45 : 1.8;
+      var dpr = Math.min(2.5, Math.max(1, Number(window.devicePixelRatio) || 1));
+      var renderScale;
+      if (isTouchLike) {
+        renderScale = numPages <= 25
+          ? Math.min(2.35, Math.max(2.1, dpr * 1.15))
+          : 1.9;
+      } else {
+        renderScale = Math.min(2.6, Math.max(2.25, dpr * 1.45));
+      }
 
       for (var pageNo = 1; pageNo <= numPages; pageNo++) {
         if (myToken !== st.pdfRenderToken) return;
@@ -1358,6 +1372,10 @@
         pagesStage.appendChild(wrap);
 
         var ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+        }
         await page.render({ canvasContext: ctx, viewport: viewport }).promise;
         try {
           await indexPdfPageQuestionHeaders(page, viewport, pageNo, totalItemsCount, pdfIndexTracker);
@@ -2051,10 +2069,21 @@
       });
     }
 
-    // OMR Bubble Selection (Cannot unselect back to blank per CMA rule.pdf) & Double-Click Jump
+    // OMR Bubble Selection (Cannot unselect back to blank per CMA rule.pdf) & Instant Tap/Click Jump
     var rowsEl = document.getElementById('cma-omr-rows');
     rowsEl.addEventListener('click', function (e) {
       if (isIntegrityBlockedNow()) return;
+      var jumpBtn = e.target && e.target.closest ? e.target.closest('[data-omr-jump-q]') : null;
+      if (jumpBtn) {
+        var jumpQNum = Number(jumpBtn.getAttribute('data-omr-jump-q'));
+        if (jumpQNum >= 1) {
+          st._lastOmrJumpQ = jumpQNum;
+          st._lastOmrJumpAt = Date.now();
+          setMobileOmrDrawerOpen(false);
+          scrollToQuestionNumber(jumpQNum);
+        }
+        return;
+      }
       var bubble = e.target.closest('.cma-omr-bubble');
       if (!bubble || !st.autosaveEngine) return;
 
@@ -2158,9 +2187,13 @@
 
     rowsEl.addEventListener('dblclick', function (e) {
       if (isIntegrityBlockedNow()) return;
-      var qBtn = e.target.closest('[data-omr-jump-q]');
+      var qBtn = e.target && e.target.closest ? e.target.closest('[data-omr-jump-q]') : null;
       if (!qBtn) return;
       var qNum = Number(qBtn.getAttribute('data-omr-jump-q'));
+      if (!(qNum >= 1)) return;
+      if (st._lastOmrJumpQ === qNum && (Date.now() - (st._lastOmrJumpAt || 0)) < 450) return;
+      st._lastOmrJumpQ = qNum;
+      st._lastOmrJumpAt = Date.now();
       setMobileOmrDrawerOpen(false);
       scrollToQuestionNumber(qNum);
     });
