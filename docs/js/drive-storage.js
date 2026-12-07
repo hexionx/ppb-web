@@ -286,13 +286,13 @@
     }
     try {
       if (global.sessionStorage) {
-        var sTok = global.sessionStorage.getItem('pb_portal_session_token_v1');
+        var sTok = global.sessionStorage.getItem('pb_lms_session_token_v1') || global.sessionStorage.getItem('pb_portal_session_token_v1');
         if (sTok) return String(sTok).trim();
       }
     } catch (_eSs) {}
     try {
       if (global.localStorage) {
-        var lTok = global.localStorage.getItem('pb_portal_session_token_v1');
+        var lTok = global.localStorage.getItem('pb_lms_session_token_v1') || global.localStorage.getItem('pb_portal_session_token_v1');
         if (lTok) return String(lTok).trim();
       }
     } catch (_eLs) {}
@@ -511,15 +511,39 @@
     };
   }
 
+  var MAX_DIRECT_UPLOAD_BYTES = 50 * 1024 * 1024;
+  var RESUMABLE_THRESHOLD_BYTES = 4 * 1024 * 1024;
+  var MULTIPART_MAX_BYTES = 5 * 1024 * 1024;
+
+  function isTransientNetworkUploadError(err) {
+    if (!err) return false;
+    var msg = String(err.message || err || '').toLowerCase();
+    return (
+      err.name === 'TypeError' ||
+      msg.indexOf('load failed') !== -1 ||
+      msg.indexOf('failed to fetch') !== -1 ||
+      msg.indexOf('networkerror') !== -1 ||
+      msg.indexOf('network request failed') !== -1 ||
+      msg.indexOf('connection') !== -1
+    );
+  }
+
   /**
    * Uploads a raw (or Canvas-compressed) File/Blob directly from the browser to
-   * Google Drive REST API v3 using the OAuth token from `gas-token-provider`.
+   * Google Drive REST API v3 using the OAuth token from `mint-drive-token`.
+   * Materializes file bytes in memory first (preventing iOS/iPadOS Files & iCloud Drive
+   * handle drops mid-fetch) and uses `uploadType=resumable` for PDFs or files > 4 MB.
    */
   async function uploadFileDirectToDrive(fileOrBlob, opt_meta) {
     var cfg = getCfg();
     var folderId = String(cfg.GOOGLE_DRIVE_FOLDER_ID || '').trim();
     if (!isConfiguredValue(folderId)) {
       throw new Error('GOOGLE_DRIVE_FOLDER_ID is not configured in docs/js/config.js.');
+    }
+
+    if (fileOrBlob && Number(fileOrBlob.size || 0) > MAX_DIRECT_UPLOAD_BYTES) {
+      var rawMb = (Number(fileOrBlob.size) / (1024 * 1024)).toFixed(1);
+      throw new Error('File is too large (' + rawMb + ' MB). Maximum supported upload size is 50 MB.');
     }
 
     var meta = opt_meta && typeof opt_meta === 'object' ? opt_meta : {};
@@ -537,22 +561,36 @@
         });
 
     var finalName = meta.storageFilename || meta.originalFilename || prepared.originalFilename;
-    var finalMime = meta.mimeType || prepared.mimeType;
+    var finalMime = String(meta.mimeType || prepared.mimeType || 'application/octet-stream').trim() || 'application/octet-stream';
+
+    // Materialize file bytes in memory so iOS/iPadOS Files & iCloud Drive file handles never drop mid-fetch
+    var fileBytes;
+    try {
+      fileBytes = await prepared.blob.arrayBuffer();
+    } catch (_readErr) {
+      throw new Error('Could not read the selected file from device storage. Please re-select the file and try again.');
+    }
+    if (!fileBytes || fileBytes.byteLength === 0) {
+      throw new Error('Selected file is empty (0 bytes). Please choose a valid file.');
+    }
+    if (fileBytes.byteLength > MAX_DIRECT_UPLOAD_BYTES) {
+      var finalMb = (fileBytes.byteLength / (1024 * 1024)).toFixed(1);
+      throw new Error('File is too large (' + finalMb + ' MB). Maximum supported upload size is 50 MB.');
+    }
+    var materializedBlob = new Blob([fileBytes], { type: finalMime });
+    prepared.blob = materializedBlob;
+    prepared.sizeBytes = fileBytes.byteLength;
+
     var pathSegments = [];
     if (meta.category) pathSegments.push(String(meta.category));
     if (meta.subFolder) pathSegments.push(String(meta.subFolder));
     var resolvedFolderInfo = { folderId: folderId, folderName: '' };
+    var useResumable =
+      finalMime.toLowerCase() === 'application/pdf' ||
+      fileBytes.byteLength > RESUMABLE_THRESHOLD_BYTES;
 
-    async function doUploadWithToken(token) {
-      if (pathSegments.length > 0) {
-        resolvedFolderInfo = await ensureDriveSubfolderPath(token, folderId, pathSegments);
-      }
-      var driveMeta = {
-        name: finalName,
-        mimeType: finalMime,
-        parents: [resolvedFolderInfo.folderId || folderId]
-      };
-      var multipart = buildDriveMultipartBlob(driveMeta, prepared.blob);
+    async function doMultipartUpload(token, driveMeta) {
+      var multipart = buildDriveMultipartBlob(driveMeta, materializedBlob);
       var uploadEndpoint =
         'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart' +
         '&fields=id,name,mimeType,size,webViewLink,webContentLink&supportsAllDrives=true';
@@ -572,11 +610,82 @@
       );
     }
 
+    async function doResumableUpload(token, driveMeta) {
+      var initEndpoint =
+        'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable' +
+        '&fields=id,name,mimeType,size,webViewLink,webContentLink&supportsAllDrives=true';
+      var initRes = await fetchWithTimeout(
+        initEndpoint,
+        {
+          method: 'POST',
+          mode: 'cors',
+          headers: {
+            Authorization: 'Bearer ' + token,
+            'Content-Type': 'application/json; charset=UTF-8',
+            'X-Upload-Content-Type': finalMime,
+            'X-Upload-Content-Length': String(fileBytes.byteLength)
+          },
+          body: JSON.stringify(driveMeta)
+        },
+        30000
+      );
+      if (initRes.status === 401 || !initRes.ok) {
+        return initRes;
+      }
+      var sessionUrl = initRes.headers.get('Location') || initRes.headers.get('location') || '';
+      if (!sessionUrl) {
+        if (fileBytes.byteLength <= MULTIPART_MAX_BYTES) {
+          return doMultipartUpload(token, driveMeta);
+        }
+        throw new Error('Google Drive did not return a resumable upload session URL.');
+      }
+
+      return fetchWithTimeout(
+        sessionUrl,
+        {
+          method: 'PUT',
+          mode: 'cors',
+          headers: {
+            'Content-Type': finalMime
+          },
+          body: fileBytes
+        },
+        180000
+      );
+    }
+
+    async function doUploadWithToken(token) {
+      if (pathSegments.length > 0) {
+        resolvedFolderInfo = await ensureDriveSubfolderPath(token, folderId, pathSegments);
+      }
+      var driveMeta = {
+        name: finalName,
+        mimeType: finalMime,
+        parents: [resolvedFolderInfo.folderId || folderId]
+      };
+      if (useResumable) {
+        return doResumableUpload(token, driveMeta);
+      }
+      return doMultipartUpload(token, driveMeta);
+    }
+
+    async function executeUploadWithTransientRetry(token) {
+      try {
+        return await doUploadWithToken(token);
+      } catch (firstErr) {
+        if (!isTransientNetworkUploadError(firstErr)) {
+          throw firstErr;
+        }
+        await new Promise(function (r) { setTimeout(r, 600); });
+        return await doUploadWithToken(token);
+      }
+    }
+
     var token = await fetchDriveOAuthToken(false);
-    var res = await doUploadWithToken(token);
+    var res = await executeUploadWithTransientRetry(token);
     if (res.status === 401) {
       token = await fetchDriveOAuthToken(true);
-      res = await doUploadWithToken(token);
+      res = await executeUploadWithTransientRetry(token);
     }
 
     if (!res.ok) {
