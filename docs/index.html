@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="a172151c" />
+    <meta name="pb-build-version" content="276427d7" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -52,7 +52,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=97df1dd8" />
+    <link rel="stylesheet" href="css/styles.min.css?v=169100c6" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=9cdde790" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=3a4071cd" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=3a4071cd" media="print" onload="this.media='all'" />
@@ -11481,6 +11481,62 @@
       </div>
     </div>
 
+    <!-- Tier-2 Smart Session Guard Verification Panel (hidden by default) -->
+    <div id="login-session-guard-panel" class="pb-login-guard-panel hidden" role="region" aria-live="polite" aria-labelledby="login-guard-title">
+      <div class="pb-login-guard-header">
+        <div class="pb-login-guard-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+            <path d="M12 8v4"/><path d="M12 16h.01"/>
+          </svg>
+        </div>
+        <div class="pb-login-guard-heading">
+          <h3 id="login-guard-title" class="pb-login-guard-title">Account Active on Another Device</h3>
+          <p id="login-guard-subtitle" class="pb-login-guard-subtitle">Your account is currently signed in on another device. We sent a verification prompt to that device.</p>
+        </div>
+      </div>
+
+      <div id="login-guard-device-chip" class="pb-login-guard-device-chip">
+        <span class="pb-login-guard-chip-dot" aria-hidden="true"></span>
+        <span id="login-guard-device-label">Another Device</span>
+        <span class="pb-login-guard-chip-sep" aria-hidden="true">&bull;</span>
+        <span id="login-guard-last-seen">Active just now</span>
+      </div>
+
+      <div id="login-guard-unsaved-callout" class="pb-login-guard-unsaved hidden" role="alert">
+        <span class="pb-login-guard-unsaved-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+            <path d="M12 9v4"/><path d="M12 17h.01"/>
+          </svg>
+        </span>
+        <div class="pb-login-guard-unsaved-copy">
+          <strong>Unsaved Draft Detected</strong>
+          <span>Unsaved changes detected on that device. Signing in here may discard unsaved form edits.</span>
+        </div>
+      </div>
+
+      <div class="pb-login-guard-progress-block">
+        <div class="pb-login-guard-status-row">
+          <span class="pb-login-guard-pulse" aria-hidden="true"></span>
+          <span id="login-guard-status-text">Waiting for confirmation on your other device...</span>
+          <span id="login-guard-expiry-text" class="pb-login-guard-expiry-badge">90s</span>
+        </div>
+        <div class="pb-login-guard-bar-track" aria-hidden="true">
+          <div id="login-guard-countdown-bar" class="pb-login-guard-bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="pb-login-guard-actions">
+        <button type="button" id="btn-login-guard-force" class="btn btn-primary pb-login-guard-force-btn" disabled>
+          Sign In Here (available in 30s)
+        </button>
+        <button type="button" id="btn-login-guard-cancel" class="btn btn-secondary pb-login-guard-cancel-btn">
+          Cancel
+        </button>
+      </div>
+    </div>
+
     <!-- Login Form -->
     <form id="form-login" class="pb-auth-ref-form" method="post" autocomplete="on" novalidate>
       <div id="login-view-signin-pane" class="pb-auth-ref-pane">
@@ -13526,6 +13582,100 @@
   </div>
 </div>
 
+<!-- Two-Sided Smart Session Guard: Incoming Sign-In Verification Modal -->
+<div
+  class="modal-backdrop hidden pb-session-challenge-backdrop"
+  id="modal-session-login-challenge"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="session-challenge-modal-title"
+  aria-describedby="session-challenge-modal-desc"
+  aria-hidden="true"
+>
+  <div class="modal-dialog pb-session-challenge-dialog" id="modal-session-login-challenge-dialog" role="document">
+    <div class="pb-session-challenge-topbar">
+      <span class="pb-session-challenge-badge">
+        <span class="pb-session-challenge-badge-dot" aria-hidden="true"></span>
+        SECURITY CHECK
+      </span>
+      <button
+        type="button"
+        class="pb-session-challenge-close"
+        id="btn-session-challenge-close"
+        aria-label="Dismiss security verification prompt"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Active Decision State -->
+    <div id="session-challenge-decision-view" class="pb-session-challenge-body">
+      <div class="pb-session-challenge-hero">
+        <div class="pb-session-challenge-shield" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+            <rect width="8" height="5" x="8" y="11" rx="1"/>
+            <path d="M10 11V9a2 2 0 1 1 4 0v2"/>
+          </svg>
+        </div>
+        <h2 id="session-challenge-modal-title" class="pb-session-challenge-title">Sign-In Request on Another Device</h2>
+        <p id="session-challenge-modal-desc" class="pb-session-challenge-subtitle">Someone is trying to sign in to your account. Confirm whether this is you before granting access.</p>
+      </div>
+
+      <div class="pb-session-challenge-meta-card">
+        <div class="pb-session-challenge-meta-row">
+          <span class="pb-session-challenge-meta-label">Requester Device</span>
+          <strong id="session-challenge-device-value" class="pb-session-challenge-meta-value">Unknown Device</strong>
+        </div>
+        <div class="pb-session-challenge-meta-row">
+          <span class="pb-session-challenge-meta-label">Requested At</span>
+          <span id="session-challenge-time-value" class="pb-session-challenge-meta-value">Just now</span>
+        </div>
+        <div class="pb-session-challenge-meta-row">
+          <span class="pb-session-challenge-meta-label">Time Remaining</span>
+          <span id="session-challenge-countdown-value" class="pb-session-challenge-timer-pill">90s remaining</span>
+        </div>
+      </div>
+
+      <div id="session-challenge-inline-error" class="pb-session-challenge-error hidden" role="alert"></div>
+
+      <div class="pb-session-challenge-actions">
+        <button type="button" id="btn-session-challenge-deny" class="btn btn-danger pb-session-challenge-deny-btn">
+          No, Block This Sign-In
+        </button>
+        <button type="button" id="btn-session-challenge-allow" class="btn btn-secondary pb-session-challenge-allow-btn">
+          Yes, Allow Sign-In
+        </button>
+      </div>
+    </div>
+
+    <!-- Post-Deny Confirmation + 1-Click Change Password State -->
+    <div id="session-challenge-denied-view" class="pb-session-challenge-body hidden">
+      <div class="pb-session-challenge-hero">
+        <div class="pb-session-challenge-shield is-blocked" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+            <path d="m14.5 9.5-5 5"/><path d="m9.5 9.5 5 5"/>
+          </svg>
+        </div>
+        <h2 class="pb-session-challenge-title">Sign-In Blocked &amp; Logged</h2>
+        <p id="session-challenge-denied-desc" class="pb-session-challenge-subtitle">Sign-in blocked. If this wasn't you, we recommend updating your password immediately.</p>
+      </div>
+
+      <div class="pb-session-challenge-actions">
+        <button type="button" id="btn-session-challenge-change-password" class="btn btn-primary pb-session-challenge-pw-btn">
+          Change Password
+        </button>
+        <button type="button" id="btn-session-challenge-dismiss" class="btn btn-secondary pb-session-challenge-dismiss-btn">
+          Dismiss
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Styled Confirmation Modal Card (replaces native browser confirm dialogs) -->
 <div
   id="modal-admin-confirm-action"
@@ -14364,9 +14514,9 @@
     <script defer src="js/pb_notifications.min.js?v=70fb38c4"></script>
     <script defer src="js/config.min.js?v=eab4fd11"></script>
     <script defer src="js/drive-storage.min.js?v=ef5c739f"></script>
-    <script defer src="js/supabase-backend.min.js?v=e00480c5"></script>
+    <script defer src="js/supabase-backend.min.js?v=67423fc5"></script>
     <script defer src="js/supabase-exams.min.js?v=464b65fb"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=be66a884"></script>
+    <script defer src="js/app.min.js?v=18b17082"></script>
   </body>
 </html>

@@ -234,6 +234,17 @@
     try { return JSON.parse(raw); } catch (e) { return fallback; }
   }
 
+  function isMissingRpcError(res, fnName) {
+    if (!res || !res.error) return false;
+    var code = String(res.error.code || '').toUpperCase();
+    var msg = String(res.error.message || '');
+    var status = Number(res.status || res.error.status || 0);
+    if (code === 'PGRST202' || code === '42883' || status === 404) return true;
+    if (msg.indexOf('Could not find the function') !== -1) return true;
+    if (fnName && msg.indexOf(fnName) !== -1 && msg.indexOf('schema cache') !== -1) return true;
+    return false;
+  }
+
   function toArabicNumerals(val) {
     if (val === undefined || val === null) return '';
     return String(val).replace(/[\u0E50-\u0E59]/g, function (ch) {
@@ -3193,12 +3204,21 @@
         data = await handlePublicGetBootstrap(payload, token);
       } else if (action === 'auth.login') {
         clearSessionValidationCache();
-        data = unwrapRpcResult(await getSupabase().rpc('pb_auth_login', {
+        var loginRpcRes = await getSupabase().rpc('pb_auth_login', {
           p_username: payload.username || '',
           p_password: payload.password || '',
-          p_remember_me: Boolean(payload.rememberMe)
-        }));
-        if (data && (data.sessionToken || data.authToken)) {
+          p_remember_me: Boolean(payload.rememberMe),
+          p_device_label: cleanSingleLine(payload.deviceLabel || '', 64)
+        });
+        if (isMissingRpcError(loginRpcRes, 'pb_auth_login')) {
+          loginRpcRes = await getSupabase().rpc('pb_auth_login', {
+            p_username: payload.username || '',
+            p_password: payload.password || '',
+            p_remember_me: Boolean(payload.rememberMe)
+          });
+        }
+        data = unwrapRpcResult(loginRpcRes);
+        if (data && !data.challengeRequired && (data.sessionToken || data.authToken)) {
           setActiveSessionToken(data.sessionToken || data.authToken);
         }
       } else if (action === 'auth.logout') {
@@ -3216,7 +3236,91 @@
           p_new_password: payload.newPassword || ''
         }));
       } else if (action === 'auth.getSessionStatus') {
+        clearSessionValidationCache();
         data = unwrapRpcResult(await getSupabase().rpc('pb_auth_get_session_status', { p_session_token: token }));
+      } else if (action === 'auth.heartbeat') {
+        var hbActState = cleanSingleLine(payload && payload.activityState, 40) || 'BROWSING';
+        var hbCtx = (payload && payload.activityContext && typeof payload.activityContext === 'object' && !Array.isArray(payload.activityContext))
+          ? payload.activityContext
+          : {};
+        var hbDev = cleanSingleLine(payload && payload.deviceLabel, 64);
+        var hbRes = await getSupabase().rpc('pb_auth_heartbeat', {
+          p_session_token: token,
+          p_activity_state: hbActState,
+          p_activity_context: hbCtx,
+          p_device_label: hbDev
+        });
+        if (isMissingRpcError(hbRes, 'pb_auth_heartbeat')) {
+          clearSessionValidationCache();
+          var hbFallbackRes = await getSupabase().rpc('pb_auth_get_session_status', { p_session_token: token });
+          var hbFallbackData = unwrapRpcResult(hbFallbackRes);
+          data = {
+            sessionId: (hbFallbackData && hbFallbackData.sessionId) || '',
+            activityState: hbActState,
+            pendingChallenge: null,
+            blockedAlerts: [],
+            fallback: true
+          };
+        } else {
+          if (!hbRes || hbRes.error || (hbRes.data && hbRes.data.ok === false)) {
+            clearSessionValidationCache();
+          }
+          data = unwrapRpcResult(hbRes);
+        }
+      } else if (action === 'auth.pollLoginChallenge') {
+        clearSessionValidationCache();
+        var pollRes = await getSupabase().rpc('pb_auth_poll_login_challenge', {
+          p_challenge_id: cleanSingleLine(payload && payload.challengeId, 80),
+          p_challenge_secret: cleanSingleLine(payload && payload.challengeSecret, 128)
+        });
+        if (isMissingRpcError(pollRes, 'pb_auth_poll_login_challenge')) {
+          throw pbError('ERR_RPC_NOT_DEPLOYED', 'Smart session guard database migration is pending deployment.');
+        }
+        data = unwrapRpcResult(pollRes);
+        if (data && data.challengeStatus === 'APPROVED' && (data.sessionToken || data.authToken)) {
+          setActiveSessionToken(data.sessionToken || data.authToken);
+        }
+      } else if (action === 'auth.respondLoginChallenge') {
+        clearSessionValidationCache();
+        var respRes = await getSupabase().rpc('pb_auth_respond_login_challenge', {
+          p_session_token: token,
+          p_challenge_id: cleanSingleLine(payload && payload.challengeId, 80),
+          p_decision: cleanSingleLine(payload && payload.decision, 24)
+        });
+        if (isMissingRpcError(respRes, 'pb_auth_respond_login_challenge')) {
+          throw pbError('ERR_RPC_NOT_DEPLOYED', 'Smart session guard database migration is pending deployment.');
+        }
+        data = unwrapRpcResult(respRes);
+        if (data && data.decision === 'APPROVED') {
+          clearSessionValidationCache();
+          setActiveSessionToken('');
+          if (global.PB_DRIVE && typeof global.PB_DRIVE.clearTokenCache === 'function') {
+            global.PB_DRIVE.clearTokenCache();
+          }
+        }
+      } else if (action === 'auth.forceLoginChallenge') {
+        clearSessionValidationCache();
+        var forceRes = await getSupabase().rpc('pb_auth_force_login_challenge', {
+          p_challenge_id: cleanSingleLine(payload && payload.challengeId, 80),
+          p_challenge_secret: cleanSingleLine(payload && payload.challengeSecret, 128)
+        });
+        if (isMissingRpcError(forceRes, 'pb_auth_force_login_challenge')) {
+          throw pbError('ERR_RPC_NOT_DEPLOYED', 'Smart session guard database migration is pending deployment.');
+        }
+        data = unwrapRpcResult(forceRes);
+        if (data && (data.sessionToken || data.authToken)) {
+          setActiveSessionToken(data.sessionToken || data.authToken);
+        }
+      } else if (action === 'auth.cancelLoginChallenge') {
+        var cancelRes = await getSupabase().rpc('pb_auth_cancel_login_challenge', {
+          p_challenge_id: cleanSingleLine(payload && payload.challengeId, 80),
+          p_challenge_secret: cleanSingleLine(payload && payload.challengeSecret, 128)
+        });
+        if (isMissingRpcError(cancelRes, 'pb_auth_cancel_login_challenge')) {
+          data = { cancelled: false, fallback: true };
+        } else {
+          data = unwrapRpcResult(cancelRes);
+        }
       } else if (action === 'auth.getIntegrityLockStatus') {
         data = unwrapRpcResult(await getSupabase().rpc('pb_get_integrity_lock_status', { p_username: payload.username || '' }));
       } else if (action === 'privacy.acknowledge') {

@@ -3437,20 +3437,32 @@
     /**
      * Displays an inline status or error banner inside the Login Modal (#login-inline-alert).
      */
-    function setLoginInlineAlert(variant, opt_title, opt_message) {
+    function setLoginInlineAlert(variant, opt_title, opt_message, opt_opts) {
       var box = document.getElementById('login-inline-alert');
       if (!box) {
         return;
       }
+      var existingRecovery = box.querySelector('.pb-login-critical-recovery');
+      if (existingRecovery && existingRecovery.parentNode) {
+        existingRecovery.parentNode.removeChild(existingRecovery);
+      }
+      box.classList.remove('is-critical-block');
       if (variant === 'hidden') {
         box.classList.add('hidden');
         return;
       }
-      box.className = 'banner banner-' + (variant || 'danger');
+      var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
+      box.className = 'banner banner-' + (variant || 'danger') + (opts.criticalBlock ? ' is-critical-block' : '');
       var tTitle = opt_title || 'Sign In Notice';
       var tMsg = opt_message || '';
       setText('login-inline-alert-title', tTitle);
       setText('login-inline-alert-message', tMsg);
+      if (opts.recoveryNote) {
+        var recEl = document.createElement('div');
+        recEl.className = 'pb-login-critical-recovery';
+        recEl.textContent = String(opts.recoveryNote);
+        box.appendChild(recEl);
+      }
       box.classList.remove('hidden');
       if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
         PBNotify.toast(variant || 'danger', tTitle, tMsg);
@@ -3682,6 +3694,11 @@
           zoomImg.removeAttribute('src');
         }
       }
+      if (modalId === 'modal-login' && typeof PBLoginSessionGuard === 'object' && PBLoginSessionGuard && PBLoginSessionGuard.isActive()) {
+        PBLoginSessionGuard.cancel(true);
+      } else if (modalId === 'modal-session-login-challenge' && typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.onChallengeModalClosed === 'function') {
+        PBSessionWatcher.onChallengeModalClosed();
+      }
       unloadEmbeddedPdfFramesInElement(modalEl);
       modalEl.classList.add('hidden');
       modalEl.setAttribute('aria-hidden', 'true');
@@ -3858,10 +3875,14 @@
         try {
           el.scrollTop = 0;
         } catch (ignoreScrollErr) {}
+        if (targetId === 'admin-manual-grading-modal-card' && typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.notifyActivityTransition === 'function') {
+          PBSessionWatcher.notifyActivityTransition();
+        }
         return true;
       }
 
       function close() {
+        var closingModalId = activeModalId;
         if (activeModalId) {
           var el = document.getElementById(activeModalId);
           if (el) {
@@ -3886,6 +3907,9 @@
         }
         if (document.body && document.body.classList) {
           document.body.classList.remove('pb-admin-modal-lock');
+        }
+        if (closingModalId === 'admin-manual-grading-modal-card' && typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.notifyActivityTransition === 'function') {
+          PBSessionWatcher.notifyActivityTransition();
         }
       }
 
@@ -4711,6 +4735,9 @@
         PBPortalRouter.syncHashForCurrentState(false);
       }
       scrollToTopOfActiveView(viewName);
+      if (typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.notifyActivityTransition === 'function') {
+        PBSessionWatcher.notifyActivityTransition();
+      }
     }
 
     /**
@@ -5040,7 +5067,10 @@
               ? 'profile-overview-card'
               : '';
           var ctrlEl = controlTargetId ? document.getElementById(controlTargetId) : null;
-          if (ctrlEl) {
+          var modalOpenNow =
+            Boolean(activeModalId) ||
+            Boolean(document.activeElement && document.activeElement.closest && document.activeElement.closest('.modal-backdrop:not(.hidden)'));
+          if (ctrlEl && !modalOpenNow) {
             if (typeof ctrlEl.hasAttribute === 'function' ? !ctrlEl.hasAttribute('tabindex') : !ctrlEl.getAttribute('tabindex')) {
               ctrlEl.setAttribute('tabindex', '-1');
             }
@@ -5840,6 +5870,974 @@
      * - Authenticated `STUDENT` with `requiresPrivacyAck === false` -> Opens `My Profile` (`#view-profile`).
      * - Authenticated `ADMIN` with `requiresPrivacyAck === false` -> Opens `Admin Dashboard` (`#view-admin`).
      */
+    var triggerChangePasswordModal = null;
+    var inFlightPaymentReceiptUploads = 0;
+    var lastUserInteractionMs = Date.now();
+    var CRITICAL_ACTIVITY_STATES_SET = {
+      TAKING_EXAM: true,
+      PAYMENT_CHECKOUT: true,
+      EDITING_EXAM: true,
+      GRADING_OR_BULK_APPROVE: true
+    };
+
+    /**
+     * Derives a clean, human-readable "<Device/OS> • <Browser>" label without
+     * exposing raw User-Agent strings. Capped at 64 chars.
+     */
+    function getClientDeviceLabel() {
+      var ua = '';
+      var platform = '';
+      var touchPts = 0;
+      try {
+        ua = typeof navigator !== 'undefined' && navigator.userAgent ? String(navigator.userAgent) : '';
+        platform = typeof navigator !== 'undefined' && navigator.platform ? String(navigator.platform) : '';
+        touchPts = typeof navigator !== 'undefined' && Number(navigator.maxTouchPoints) ? Number(navigator.maxTouchPoints) : 0;
+      } catch (e) {}
+
+      var osLabel = 'Desktop';
+      if (/iPad/i.test(ua) || (/Macintosh|MacIntel/i.test(ua + ' ' + platform) && touchPts > 1)) {
+        osLabel = 'iPad';
+      } else if (/iPhone/i.test(ua)) {
+        osLabel = 'iPhone';
+      } else if (/Android/i.test(ua)) {
+        osLabel = /Mobile/i.test(ua) ? 'Android' : 'Android Tablet';
+      } else if (/Windows/i.test(ua)) {
+        osLabel = 'Windows';
+      } else if (/Macintosh|Mac OS X/i.test(ua)) {
+        osLabel = 'macOS';
+      } else if (/CrOS/i.test(ua)) {
+        osLabel = 'Chromebook';
+      } else if (/Linux/i.test(ua)) {
+        osLabel = 'Linux';
+      }
+
+      var browserLabel = 'Browser';
+      if (/Edg\//i.test(ua) || /EdgiOS\//i.test(ua) || /EdgA\//i.test(ua)) {
+        browserLabel = 'Edge';
+      } else if (/CriOS\//i.test(ua) || (/Chrome\//i.test(ua) && !/OPR\//i.test(ua) && !/SamsungBrowser\//i.test(ua))) {
+        browserLabel = 'Chrome';
+      } else if (/FxiOS\//i.test(ua) || /Firefox\//i.test(ua)) {
+        browserLabel = 'Firefox';
+      } else if (/SamsungBrowser\//i.test(ua)) {
+        browserLabel = 'Samsung Internet';
+      } else if (/OPR\//i.test(ua)) {
+        browserLabel = 'Opera';
+      } else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) {
+        browserLabel = 'Safari';
+      }
+
+      return (osLabel + ' \u2022 ' + browserLabel).slice(0, 64);
+    }
+
+    function formatFriendlyCriticalActivityName(state) {
+      var st = String(state || '').toUpperCase();
+      if (st === 'TAKING_EXAM') return 'active exam';
+      if (st === 'PAYMENT_CHECKOUT') return 'tuition payment checkout';
+      if (st === 'EDITING_EXAM') return 'Exam & Quiz Studio editing session';
+      if (st === 'GRADING_OR_BULK_APPROVE') return 'grading or bulk payment verification';
+      if (st === 'UNSAVED_DRAFT') return 'unsaved work';
+      return 'active session';
+    }
+
+    function buildCriticalBlockCopy(activityState, activeDeviceLabel) {
+      var dev = activeDeviceLabel && String(activeDeviceLabel).trim() ? String(activeDeviceLabel).trim() : 'Another Device';
+      var st = String(activityState || '').toUpperCase();
+      var body = 'Your account is currently in a protected activity on ' + dev + '.';
+      if (st === 'TAKING_EXAM') {
+        body = 'Your account is currently taking an exam on ' + dev + '. Concurrent sign-in is blocked to protect exam integrity.';
+      } else if (st === 'PAYMENT_CHECKOUT') {
+        body = 'A tuition payment checkout is currently active on ' + dev + '. Please finish or cancel it before signing in here.';
+      } else if (st === 'EDITING_EXAM') {
+        body = 'Exam & Quiz Studio is currently open on ' + dev + '. Concurrent sign-in is blocked to prevent losing unsaved exam edits.';
+      } else if (st === 'GRADING_OR_BULK_APPROVE') {
+        body = 'Grading or bulk payment verification is currently in progress on ' + dev + '.';
+      }
+      return {
+        body: body,
+        recoveryNote: 'If that device lost power or disconnected, wait ~60 seconds and try signing in again.'
+      };
+    }
+
+    function isElementVisibleForGuard(el) {
+      return Boolean(el && el.classList && !el.classList.contains('hidden') && !el.hidden);
+    }
+
+    /**
+     * Dynamically detects current session activity state for Tier 1/2/3 enforcement.
+     */
+    function detectCurrentSessionActivityState() {
+      var ctx = {};
+      var examWorkspaceEl = document.getElementById('view-exam-workspace');
+      var cmaRootEl = document.getElementById('pb-cma-cbt-root');
+      var examSnap = null;
+      try {
+        if (window.PBExamAutosaveEngine && typeof window.PBExamAutosaveEngine.getSnapshot === 'function') {
+          examSnap = window.PBExamAutosaveEngine.getSnapshot();
+        }
+      } catch (e) {}
+      var isAdminExamPreview = Boolean(examSnap && examSnap.attempt && examSnap.attempt._isAdminPreview === true);
+      if (
+        !isAdminExamPreview &&
+        (currentActiveViewName === 'examWorkspace' || isElementVisibleForGuard(examWorkspaceEl) || isElementVisibleForGuard(cmaRootEl))
+      ) {
+        if (examSnap && examSnap.attempt) {
+          if (examSnap.attempt.attemptId) ctx.attemptId = String(examSnap.attempt.attemptId).slice(0, 80);
+          var snapExamTitle = examSnap.exam && examSnap.exam.title ? examSnap.exam.title : examSnap.attempt.examTitle;
+          if (snapExamTitle) ctx.examTitle = String(snapExamTitle).slice(0, 80);
+        }
+        return { state: 'TAKING_EXAM', context: ctx };
+      }
+
+      if (
+        inFlightPaymentReceiptUploads > 0 ||
+        (currentActiveViewName === 'payments' &&
+          typeof activePaymentSessionDto !== 'undefined' &&
+          activePaymentSessionDto &&
+          activePaymentSessionDto.canResume &&
+          (currentStudentStepperStep === 'transfer' || currentStudentStepperStep === 'upload'))
+      ) {
+        ctx.step = String(inFlightPaymentReceiptUploads > 0 ? 'uploading' : currentStudentStepperStep || 'transfer').slice(0, 80);
+        return { state: 'PAYMENT_CHECKOUT', context: ctx };
+      }
+
+      if (typeof isExamStudioModeActive !== 'undefined' && isExamStudioModeActive === true) {
+        return { state: 'EDITING_EXAM', context: ctx };
+      }
+
+      var manualGradingCard = document.getElementById('admin-manual-grading-modal-card');
+      if (
+        (typeof adminIsBulkApprovingStep11 !== 'undefined' && adminIsBulkApprovingStep11 === true) ||
+        (manualGradingCard && manualGradingCard.classList.contains('is-modal-open') && !manualGradingCard.classList.contains('hidden'))
+      ) {
+        return { state: 'GRADING_OR_BULK_APPROVE', context: ctx };
+      }
+
+      var hasCmsDraft = Boolean(
+        typeof currentAdminPublicCmsState !== 'undefined' &&
+          currentAdminPublicCmsState &&
+          currentAdminPublicCmsState.hasUnpublishedDraft
+      );
+      if ((typeof hasUnsavedCourseChanges !== 'undefined' && hasUnsavedCourseChanges === true) || hasCmsDraft) {
+        return { state: 'UNSAVED_DRAFT', context: ctx };
+      }
+
+      if (Date.now() - lastUserInteractionMs > 5 * 60 * 1000) {
+        return { state: 'IDLE', context: ctx };
+      }
+      return { state: 'BROWSING', context: ctx };
+    }
+
+    /**
+     * Module-level singleton session watcher:
+     * - Maintains strictly 1 active 15s heartbeat interval across login/logout cycles.
+     * - Syncs session token changes across same-browser tabs via `storage` event.
+     * - Handles Tier-3 `blockedAlerts` (passive toast only) and Tier-2 `pendingChallenge` modal.
+     */
+    var PBSessionWatcher = (function () {
+      var pollTimerId = null;
+      var challengeTickTimerId = null;
+      var bound = false;
+      var lastCheckMs = 0;
+      var lastReportedState = '';
+      var heartbeatInFlight = false;
+      var queuedForceHeartbeat = false;
+      var activeChallenge = null;
+      var activeChallengeMode = 'decision';
+      var challengeRespondedMap = {};
+      var lastAckBlockedKeys = {};
+
+      function recordUserInteraction() {
+        var nowMs = Date.now();
+        if (nowMs - lastUserInteractionMs >= 10000) {
+          lastUserInteractionMs = nowMs;
+        }
+      }
+
+      function stopChallengeCountdown() {
+        if (challengeTickTimerId) {
+          clearInterval(challengeTickTimerId);
+          challengeTickTimerId = null;
+        }
+      }
+
+      function renderChallengeCountdown() {
+        var pillEl = document.getElementById('session-challenge-countdown-value');
+        if (!pillEl || !activeChallenge) return;
+        var rem = Math.max(0, Math.ceil((activeChallenge.localExpiresAtMs - Date.now()) / 1000));
+        pillEl.textContent = String(rem) + 's remaining';
+        if (rem <= 0) {
+          stopChallengeCountdown();
+          if (activeChallengeMode === 'decision') {
+            challengeRespondedMap[activeChallenge.challengeId] = true;
+            activeChallenge = null;
+            closeModalDialog('modal-session-login-challenge');
+          }
+        }
+      }
+
+      function setChallengeButtonsDisabled(disabled) {
+        var allowBtn = document.getElementById('btn-session-challenge-allow');
+        var denyBtn = document.getElementById('btn-session-challenge-deny');
+        if (allowBtn) allowBtn.disabled = Boolean(disabled);
+        if (denyBtn) denyBtn.disabled = Boolean(disabled);
+      }
+
+      function setChallengeError(msg) {
+        var errEl = document.getElementById('session-challenge-inline-error');
+        if (!errEl) return;
+        if (!msg) {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+        } else {
+          errEl.textContent = String(msg);
+          errEl.classList.remove('hidden');
+        }
+      }
+
+      function openIncomingChallengeModal(pending) {
+        if (!pending || !pending.challengeId) return;
+        if (challengeRespondedMap[pending.challengeId]) return;
+
+        var modalEl = document.getElementById('modal-session-login-challenge');
+        if (!modalEl) return;
+
+        var sameOpen =
+          activeChallenge &&
+          activeChallenge.challengeId === pending.challengeId &&
+          !modalEl.classList.contains('hidden');
+
+        var secRem = Math.max(1, Number(pending.secondsRemaining) || 90);
+        activeChallenge = {
+          challengeId: String(pending.challengeId),
+          requesterDeviceLabel: String(pending.requesterDeviceLabel || 'Unknown Device'),
+          createdAtUtc: String(pending.createdAtUtc || ''),
+          localExpiresAtMs: Date.now() + secRem * 1000
+        };
+
+        if (sameOpen) {
+          renderChallengeCountdown();
+          return;
+        }
+
+        activeChallengeMode = 'decision';
+        setChallengeButtonsDisabled(false);
+        setChallengeError('');
+
+        var decView = document.getElementById('session-challenge-decision-view');
+        var denView = document.getElementById('session-challenge-denied-view');
+        if (decView) decView.classList.remove('hidden');
+        if (denView) denView.classList.add('hidden');
+
+        setText('session-challenge-device-value', activeChallenge.requesterDeviceLabel);
+        var timeDisplay = 'Just now';
+        if (activeChallenge.createdAtUtc) {
+          try {
+            var dt = new Date(activeChallenge.createdAtUtc);
+            if (!isNaN(dt.getTime())) {
+              timeDisplay = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            }
+          } catch (e) {}
+        }
+        setText('session-challenge-time-value', timeDisplay);
+        renderChallengeCountdown();
+
+        stopChallengeCountdown();
+        challengeTickTimerId = setInterval(renderChallengeCountdown, 1000);
+        openModalDialog('modal-session-login-challenge', 'btn-session-challenge-deny');
+      }
+
+      function respondToActiveChallenge(decision) {
+        if (!activeChallenge || !activeChallenge.challengeId) return;
+        var ch = activeChallenge;
+        setChallengeError('');
+        setChallengeButtonsDisabled(true);
+
+        rpcCallEnvelope(
+          'auth.respondLoginChallenge',
+          {
+            challengeId: ch.challengeId,
+            decision: decision
+          },
+          { suppressErrorBanner: true, keepSessionOnAuthError: false }
+        )
+          .then(function (envelope) {
+            var res = (envelope && envelope.data) || {};
+            challengeRespondedMap[ch.challengeId] = true;
+            stopChallengeCountdown();
+
+            if (decision === 'APPROVE') {
+              activeChallenge = null;
+              closeModalDialog('modal-session-login-challenge');
+              stop();
+              clearClientSessionCredential();
+              applySessionAndRouteState(null, 'LOGGED_OUT');
+              if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                PBNotify.toast(
+                  'info',
+                  'Sign-In Approved',
+                  'Approved sign-in on ' + (res.requesterDeviceLabel || ch.requesterDeviceLabel) + '. You have been signed out on this device.'
+                );
+              }
+              return;
+            }
+
+            activeChallengeMode = 'denied';
+            var decView = document.getElementById('session-challenge-decision-view');
+            var denView = document.getElementById('session-challenge-denied-view');
+            if (decView) decView.classList.add('hidden');
+            if (denView) denView.classList.remove('hidden');
+            var pwBtn = document.getElementById('btn-session-challenge-change-password');
+            if (pwBtn && typeof pwBtn.focus === 'function') {
+              try { pwBtn.focus(); } catch (e) {}
+            }
+          })
+          .catch(function (err) {
+            setChallengeButtonsDisabled(false);
+            setChallengeError((err && err.message) || 'Could not process your response. Please try again.');
+          });
+      }
+
+      function bindChallengeModalControlsOnce() {
+        if (bindChallengeModalControlsOnce._bound) return;
+        bindChallengeModalControlsOnce._bound = true;
+
+        var allowBtn = document.getElementById('btn-session-challenge-allow');
+        if (allowBtn) {
+          allowBtn.addEventListener('click', function () {
+            respondToActiveChallenge('APPROVE');
+          });
+        }
+        var denyBtn = document.getElementById('btn-session-challenge-deny');
+        if (denyBtn) {
+          denyBtn.addEventListener('click', function () {
+            respondToActiveChallenge('DENY');
+          });
+        }
+        var closeBtn = document.getElementById('btn-session-challenge-close');
+        if (closeBtn) {
+          closeBtn.addEventListener('click', function () {
+            if (activeChallenge && activeChallenge.challengeId) {
+              challengeRespondedMap[activeChallenge.challengeId] = true;
+            }
+            closeModalDialog('modal-session-login-challenge');
+          });
+        }
+        var dismissBtn = document.getElementById('btn-session-challenge-dismiss');
+        if (dismissBtn) {
+          dismissBtn.addEventListener('click', function () {
+            if (activeChallenge && activeChallenge.challengeId) {
+              challengeRespondedMap[activeChallenge.challengeId] = true;
+            }
+            closeModalDialog('modal-session-login-challenge');
+          });
+        }
+        var changePwBtn = document.getElementById('btn-session-challenge-change-password');
+        if (changePwBtn) {
+          changePwBtn.addEventListener('click', function () {
+            if (activeChallenge && activeChallenge.challengeId) {
+              challengeRespondedMap[activeChallenge.challengeId] = true;
+            }
+            closeModalDialog('modal-session-login-challenge');
+            if (typeof triggerChangePasswordModal === 'function') {
+              triggerChangePasswordModal();
+            } else {
+              openModalDialog('modal-change-password', 'input-modal-current-password');
+            }
+          });
+        }
+        var backdropEl = document.getElementById('modal-session-login-challenge');
+        if (backdropEl) {
+          backdropEl.addEventListener('click', function (evt) {
+            if (evt.target === backdropEl) {
+              if (activeChallenge && activeChallenge.challengeId) {
+                challengeRespondedMap[activeChallenge.challengeId] = true;
+              }
+              closeModalDialog('modal-session-login-challenge');
+            }
+          });
+        }
+      }
+
+      function handleHeartbeatPayload(data) {
+        if (!data || typeof data !== 'object') return;
+        var currentActivity = detectCurrentSessionActivityState();
+
+        var blockedList = Array.isArray(data.blockedAlerts) ? data.blockedAlerts : [];
+        for (var i = 0; i < blockedList.length; i++) {
+          var al = blockedList[i] || {};
+          var alKey = String(al.requesterDeviceLabel || '') + '|' + String(al.blockedActivityState || '') + '|' + String(al.createdAtUtc || '');
+          if (lastAckBlockedKeys[alKey]) continue;
+          lastAckBlockedKeys[alKey] = true;
+          var dev = al.requesterDeviceLabel && String(al.requesterDeviceLabel).trim() ? String(al.requesterDeviceLabel).trim() : 'Another Device';
+          var friendlyName = formatFriendlyCriticalActivityName(al.blockedActivityState || currentActivity.state);
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast(
+              'warning',
+              'Blocked Sign-In Attempt',
+              'Blocked a sign-in attempt from ' + dev + ' while your ' + friendlyName + ' is active.'
+            );
+          }
+        }
+
+        var modalEl = document.getElementById('modal-session-login-challenge');
+        if (data.pendingChallenge && data.pendingChallenge.challengeId) {
+          if (currentActivity.state === 'TAKING_EXAM' || currentActivity.state === 'PAYMENT_CHECKOUT') {
+            return;
+          }
+          openIncomingChallengeModal(data.pendingChallenge);
+        } else if (
+          activeChallenge &&
+          activeChallengeMode === 'decision' &&
+          modalEl &&
+          !modalEl.classList.contains('hidden')
+        ) {
+          activeChallenge = null;
+          stopChallengeCountdown();
+          closeModalDialog('modal-session-login-challenge');
+        }
+      }
+
+      function runSessionHeartbeatCheck(opt_force) {
+        if (!currentSessionMeta || !currentSessionMeta.user || isLogoutInProgress) {
+          queuedForceHeartbeat = false;
+          return;
+        }
+        if (document.visibilityState === 'hidden' && !opt_force) return;
+        if (heartbeatInFlight) {
+          if (opt_force) {
+            queuedForceHeartbeat = true;
+          }
+          return;
+        }
+        var nowMs = Date.now();
+        if (!opt_force && nowMs - lastCheckMs < 4000) return;
+        lastCheckMs = nowMs;
+        heartbeatInFlight = true;
+
+        var actInfo = detectCurrentSessionActivityState();
+        lastReportedState = actInfo.state;
+
+        rpcCallEnvelope(
+          'auth.heartbeat',
+          {
+            activityState: actInfo.state,
+            activityContext: actInfo.context || {},
+            deviceLabel: getClientDeviceLabel()
+          },
+          { silent: true, suppressErrorBanner: true }
+        )
+          .then(function (envelope) {
+            heartbeatInFlight = false;
+            if (envelope && envelope.data) {
+              handleHeartbeatPayload(envelope.data);
+            }
+            if (queuedForceHeartbeat) {
+              queuedForceHeartbeat = false;
+              runSessionHeartbeatCheck(true);
+            }
+          })
+          .catch(function () {
+            heartbeatInFlight = false;
+            if (queuedForceHeartbeat) {
+              queuedForceHeartbeat = false;
+              runSessionHeartbeatCheck(true);
+            }
+          });
+      }
+
+      function notifyActivityTransition() {
+        if (!currentSessionMeta || !currentSessionMeta.user || isLogoutInProgress) {
+          lastReportedState = '';
+          return;
+        }
+        var nextInfo = detectCurrentSessionActivityState();
+        var prevCritical = Boolean(CRITICAL_ACTIVITY_STATES_SET[lastReportedState]);
+        var nextCritical = Boolean(CRITICAL_ACTIVITY_STATES_SET[nextInfo.state]);
+        if (nextInfo.state !== lastReportedState && (prevCritical || nextCritical)) {
+          runSessionHeartbeatCheck(true);
+        }
+      }
+
+      function onStorageSync(evt) {
+        if (!evt || evt.key !== STORAGE_KEY_SESSION_TOKEN) return;
+        if (!currentSessionMeta || !currentSessionMeta.user || isLogoutInProgress) return;
+        var curTok = String(inMemorySessionToken || '').trim();
+        var newTok = evt.newValue === null || evt.newValue === undefined ? '' : String(evt.newValue).trim();
+        if (!newTok || newTok !== curTok) {
+          runSessionHeartbeatCheck(true);
+        }
+      }
+
+      function ensureListeners() {
+        bindChallengeModalControlsOnce();
+        if (bound || typeof document === 'undefined') return;
+        bound = true;
+
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') {
+            runSessionHeartbeatCheck(true);
+          }
+        });
+        document.addEventListener('pointerdown', recordUserInteraction, { passive: true });
+        document.addEventListener('keydown', recordUserInteraction, { passive: true });
+        document.addEventListener('scroll', recordUserInteraction, { passive: true });
+
+        if (typeof window !== 'undefined' && window.addEventListener) {
+          window.addEventListener('focus', function () {
+            runSessionHeartbeatCheck(true);
+          });
+          window.addEventListener('storage', onStorageSync);
+        }
+      }
+
+      function start() {
+        ensureListeners();
+        if (pollTimerId) {
+          clearInterval(pollTimerId);
+          pollTimerId = null;
+        }
+        pollTimerId = setInterval(function () {
+          runSessionHeartbeatCheck(false);
+        }, 15000);
+      }
+
+      function stop() {
+        if (pollTimerId) {
+          clearInterval(pollTimerId);
+          pollTimerId = null;
+        }
+        stopChallengeCountdown();
+        heartbeatInFlight = false;
+        queuedForceHeartbeat = false;
+        activeChallenge = null;
+        activeChallengeMode = 'decision';
+        lastReportedState = '';
+        var chModal = document.getElementById('modal-session-login-challenge');
+        if (chModal && !chModal.classList.contains('hidden')) {
+          closeModalDialog('modal-session-login-challenge');
+        }
+      }
+
+      return {
+        start: start,
+        stop: stop,
+        checkNow: runSessionHeartbeatCheck,
+        notifyActivityTransition: notifyActivityTransition,
+        handleHeartbeatPayload: handleHeartbeatPayload,
+        onChallengeModalClosed: function () {
+          stopChallengeCountdown();
+          if (activeChallenge && activeChallenge.challengeId) {
+            challengeRespondedMap[activeChallenge.challengeId] = true;
+          }
+          activeChallenge = null;
+          activeChallengeMode = 'decision';
+        },
+        getActiveIntervalCount: function () {
+          return pollTimerId ? 1 : 0;
+        }
+      };
+    })();
+
+    /**
+     * Tier-2 Login Session Guard UI controller inside `#modal-login` (`#login-session-guard-panel`).
+     * Holds single-use cryptographic `challengeSecret` only in closure memory.
+     */
+    var PBLoginSessionGuard = (function () {
+      var pollTimerId = null;
+      var tickTimerId = null;
+      var state = null;
+      var bound = false;
+
+      function stopTimers() {
+        if (pollTimerId) {
+          clearInterval(pollTimerId);
+          pollTimerId = null;
+        }
+        if (tickTimerId) {
+          clearInterval(tickTimerId);
+          tickTimerId = null;
+        }
+      }
+
+      function formatAgoLabel(seconds) {
+        var s = Math.max(0, Math.floor(Number(seconds) || 0));
+        if (s < 10) return 'Active just now';
+        if (s < 60) return 'Active ' + String(s) + 's ago';
+        var mins = Math.floor(s / 60);
+        return 'Active ' + String(mins) + (mins === 1 ? ' min ago' : ' mins ago');
+      }
+
+      function updateCountdownUi() {
+        if (!state) return;
+        var nowMs = Date.now();
+        var secUntilForce = Math.max(0, Math.ceil((state.forceAllowedAtMs - nowMs) / 1000));
+        var secRem = Math.max(0, Math.ceil((state.expiresAtMs - nowMs) / 1000));
+        var canForceNow = Boolean(state.canForceTakeover) && secUntilForce <= 0;
+
+        var forceBtn = document.getElementById('btn-login-guard-force');
+        if (forceBtn) {
+          if (state.forcingInFlight) {
+            forceBtn.disabled = true;
+            forceBtn.textContent = 'Signing In...';
+          } else if (canForceNow) {
+            forceBtn.disabled = false;
+            forceBtn.textContent = 'Sign In Here & Sign Out Other Device';
+          } else {
+            forceBtn.disabled = true;
+            forceBtn.textContent = 'Sign In Here (available in ' + String(Math.max(1, secUntilForce)) + 's)';
+          }
+        }
+
+        var expiryBadge = document.getElementById('login-guard-expiry-text');
+        if (expiryBadge) {
+          expiryBadge.textContent = String(secRem) + 's';
+        }
+
+        var statusTxt = document.getElementById('login-guard-status-text');
+        if (statusTxt) {
+          statusTxt.textContent = canForceNow
+            ? 'No response yet \u2014 you can now sign in here and sign out your other device.'
+            : 'Waiting for confirmation on your other device...';
+        }
+
+        var barEl = document.getElementById('login-guard-countdown-bar');
+        if (barEl) {
+          var totalForceSec = Math.max(1, state.forceTotalSec || 30);
+          var ratio = canForceNow ? 1 : Math.min(1, Math.max(0.05, 1 - secUntilForce / totalForceSec));
+          barEl.style.transform = 'scaleX(' + ratio.toFixed(3) + ')';
+        }
+      }
+
+      function clear(opt_notifyServer) {
+        var prev = state;
+        stopTimers();
+        state = null;
+
+        var panel = document.getElementById('login-session-guard-panel');
+        var formEl = document.getElementById('form-login');
+        var unsavedEl = document.getElementById('login-guard-unsaved-callout');
+        if (panel) panel.classList.add('hidden');
+        if (unsavedEl) unsavedEl.classList.add('hidden');
+        if (formEl) formEl.classList.remove('hidden');
+
+        if (opt_notifyServer && prev && prev.challengeId && prev.challengeSecret) {
+          rpcCallEnvelope(
+            'auth.cancelLoginChallenge',
+            {
+              challengeId: prev.challengeId,
+              challengeSecret: prev.challengeSecret
+            },
+            { silent: true, suppressErrorBanner: true }
+          ).catch(function () {});
+        }
+      }
+
+      function returnToFormWithAlert(variant, title, msg, opt_alertOpts) {
+        clear(false);
+        setLoginInlineAlert(variant, title, msg, opt_alertOpts);
+        var uEl = document.getElementById('input-login-username');
+        if (uEl && typeof uEl.focus === 'function') {
+          try { uEl.focus(); } catch (e) {}
+        }
+      }
+
+      function pollOnce() {
+        if (!state || state.pollingInFlight || state.forcingInFlight) return;
+        var currentState = state;
+        currentState.pollingInFlight = true;
+
+        rpcCallEnvelope(
+          'auth.pollLoginChallenge',
+          {
+            challengeId: currentState.challengeId,
+            challengeSecret: currentState.challengeSecret
+          },
+          { silent: true, suppressErrorBanner: true }
+        )
+          .then(function (envelope) {
+            if (!state || state.challengeId !== currentState.challengeId) return;
+            state.pollingInFlight = false;
+            var d = (envelope && envelope.data) || {};
+            var chStatus = String(d.challengeStatus || '').toUpperCase();
+
+            if (chStatus === 'APPROVED' && (d.sessionToken || d.authToken)) {
+              var opts = { rememberMe: currentState.rememberMe, isPwaLogin: currentState.isPwaLogin };
+              clear(false);
+              completeAuthenticatedLoginFlow(
+                d,
+                opts.rememberMe,
+                opts.isPwaLogin,
+                'Approved by your other device \u2014 Welcome back!'
+              );
+              return;
+            }
+
+            if (chStatus === 'DENIED') {
+              returnToFormWithAlert(
+                'danger',
+                'Sign-In Declined',
+                d.message || 'The active device declined this sign-in request.'
+              );
+              return;
+            }
+
+            if (chStatus === 'EXPIRED' || chStatus === 'CANCELLED' || chStatus === 'CONSUMED' || chStatus === 'BLOCKED_CRITICAL') {
+              returnToFormWithAlert('warning', 'Verification Timed Out', 'Please sign in again.');
+              return;
+            }
+
+            state.canForceTakeover = Boolean(d.canForceTakeover);
+            if (typeof d.secondsUntilForce === 'number') {
+              state.forceAllowedAtMs = Date.now() + Math.max(0, d.secondsUntilForce) * 1000;
+            }
+            if (typeof d.secondsRemaining === 'number') {
+              state.expiresAtMs = Date.now() + Math.max(0, d.secondsRemaining) * 1000;
+            }
+            updateCountdownUi();
+          })
+          .catch(function (err) {
+            if (!state || state.challengeId !== currentState.challengeId) return;
+            state.pollingInFlight = false;
+            var code = err && err.code ? String(err.code) : '';
+            if (code === 'ERR_CHALLENGE_INVALID' || code === 'ERR_ACCOUNT_SUSPENDED') {
+              returnToFormWithAlert(
+                'warning',
+                'Verification Timed Out',
+                (err && err.message) || 'Please sign in again.'
+              );
+            }
+          });
+      }
+
+      function handleForceClick() {
+        if (!state || state.forcingInFlight) return;
+        var currentState = state;
+        currentState.forcingInFlight = true;
+        updateCountdownUi();
+
+        rpcCallEnvelope(
+          'auth.forceLoginChallenge',
+          {
+            challengeId: currentState.challengeId,
+            challengeSecret: currentState.challengeSecret
+          },
+          { suppressErrorBanner: true }
+        )
+          .then(function (envelope) {
+            var d = (envelope && envelope.data) || {};
+            if (d.sessionToken || d.authToken) {
+              var opts = { rememberMe: currentState.rememberMe, isPwaLogin: currentState.isPwaLogin };
+              clear(false);
+              completeAuthenticatedLoginFlow(
+                d,
+                opts.rememberMe,
+                opts.isPwaLogin,
+                'Signed in here \u2014 your other device has been signed out.'
+              );
+            } else {
+              if (state) {
+                state.forcingInFlight = false;
+                updateCountdownUi();
+              }
+            }
+          })
+          .catch(function (err) {
+            var code = err && err.code ? String(err.code) : '';
+            var fe = err && err.fieldErrors && typeof err.fieldErrors === 'object' ? err.fieldErrors : {};
+            if (code === 'ERR_LOGIN_BLOCKED_CRITICAL_ACTIVITY') {
+              var copy = buildCriticalBlockCopy(fe.activityState, fe.activeDeviceLabel);
+              returnToFormWithAlert('danger', 'Sign-In Temporarily Blocked', copy.body, {
+                criticalBlock: true,
+                recoveryNote: copy.recoveryNote
+              });
+              return;
+            }
+            if (code === 'ERR_FORCE_TOO_EARLY') {
+              if (state) {
+                state.forcingInFlight = false;
+                state.canForceTakeover = false;
+                if (fe.secondsUntilForce) {
+                  state.forceAllowedAtMs = Date.now() + Math.max(1, Number(fe.secondsUntilForce)) * 1000;
+                }
+                updateCountdownUi();
+              }
+              return;
+            }
+            if (code === 'ERR_CHALLENGE_DENIED') {
+              returnToFormWithAlert('danger', 'Sign-In Declined', (err && err.message) || 'The active device declined this sign-in request.');
+              return;
+            }
+            returnToFormWithAlert(
+              'warning',
+              'Verification Timed Out',
+              (err && err.message) || 'Please sign in again.'
+            );
+          });
+      }
+
+      function ensureListeners() {
+        if (bound) return;
+        bound = true;
+        var forceBtn = document.getElementById('btn-login-guard-force');
+        if (forceBtn) {
+          forceBtn.addEventListener('click', handleForceClick);
+        }
+        var cancelBtn = document.getElementById('btn-login-guard-cancel');
+        if (cancelBtn) {
+          cancelBtn.addEventListener('click', function () {
+            clear(true);
+            setLoginInlineAlert('hidden');
+            var uEl = document.getElementById('input-login-username');
+            if (uEl && typeof uEl.focus === 'function') {
+              try { uEl.focus(); } catch (e) {}
+            }
+          });
+        }
+      }
+
+      function start(challengeData, opt_opts) {
+        ensureListeners();
+        stopTimers();
+
+        var ch = challengeData || {};
+        var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
+        var forceSec = Math.max(0, Number(ch.forceAllowedAfterSeconds !== undefined ? ch.forceAllowedAfterSeconds : 30));
+        var expSec = Math.max(forceSec + 1, Number(ch.expiresInSeconds || 90));
+        var nowMs = Date.now();
+
+        state = {
+          challengeId: String(ch.challengeId || ''),
+          challengeSecret: String(ch.challengeSecret || ''),
+          existingDeviceLabel: String(ch.existingDeviceLabel || 'Another Device'),
+          hasUnsavedDraft: Boolean(ch.hasUnsavedDraft),
+          rememberMe: Boolean(opts.rememberMe),
+          isPwaLogin: Boolean(opts.isPwaLogin),
+          forceTotalSec: Math.max(1, forceSec || 30),
+          forceAllowedAtMs: nowMs + forceSec * 1000,
+          expiresAtMs: nowMs + expSec * 1000,
+          canForceTakeover: forceSec <= 0,
+          pollingInFlight: false,
+          forcingInFlight: false
+        };
+
+        var panel = document.getElementById('login-session-guard-panel');
+        var formEl = document.getElementById('form-login');
+        var unsavedEl = document.getElementById('login-guard-unsaved-callout');
+        var agoLabel = formatAgoLabel(ch.existingLastSeenSecondsAgo);
+
+        setText(
+          'login-guard-subtitle',
+          'Your account is currently signed in on ' +
+            state.existingDeviceLabel +
+            ' (' +
+            agoLabel.replace(/^Active\s+/i, 'active ') +
+            '). We sent a verification prompt to that device.'
+        );
+        setText('login-guard-device-label', state.existingDeviceLabel);
+        setText('login-guard-last-seen', agoLabel);
+
+        if (unsavedEl) {
+          unsavedEl.classList.toggle('hidden', !state.hasUnsavedDraft);
+        }
+        if (formEl) formEl.classList.add('hidden');
+        if (panel) panel.classList.remove('hidden');
+
+        updateCountdownUi();
+        tickTimerId = setInterval(updateCountdownUi, 1000);
+        pollTimerId = setInterval(pollOnce, 2000);
+      }
+
+      return {
+        start: start,
+        cancel: function (notifyServer) {
+          clear(Boolean(notifyServer));
+        },
+        clear: function () {
+          clear(false);
+        },
+        isActive: function () {
+          return Boolean(state && state.challengeId);
+        }
+      };
+    })();
+
+    /**
+     * Shared authenticated login finalizer used by direct sign-in, approved Tier-2 challenge,
+     * and after-30s force takeover.
+     */
+    function completeAuthenticatedLoginFlow(loginData, rememberMe, isPwaLogin, opt_toastMsg) {
+      var dataObj = loginData || {};
+      var issuedToken = dataObj.sessionToken || dataObj.authToken || '';
+      var storageOutcome = storeSessionCredential(
+        issuedToken,
+        Boolean(dataObj.rememberMe !== undefined ? dataObj.rememberMe : rememberMe) || Boolean(isPwaLogin)
+      );
+
+      var sessionSummary = {
+        sessionId: dataObj.sessionId,
+        expiresAtUtc: dataObj.expiresAtUtc,
+        expiresAtBangkok: dataObj.expiresAtBangkok,
+        rememberMe: dataObj.rememberMe !== undefined ? dataObj.rememberMe : Boolean(rememberMe),
+        user: dataObj.user
+      };
+
+      setLoginModalSkeletonState(
+        true,
+        'Welcome back! Entering learning portal...',
+        'Verified',
+        3
+      );
+
+      return new Promise(function (resolve) {
+        setTimeout(function () {
+          setLoginModalSkeletonState(false);
+          if (typeof PBLoginSessionGuard === 'object' && PBLoginSessionGuard) {
+            PBLoginSessionGuard.clear();
+          }
+          if (typeof closeModalDialog === 'function') {
+            closeModalDialog('modal-login');
+          }
+          resetAllPortalSessionState('FRESH_LOGIN_SWITCH');
+          syncHeaderNavigation(sessionSummary.user);
+          var roleTitle =
+            dataObj.user && String(dataObj.user.role || '').toUpperCase() === 'ADMIN'
+              ? 'Administrator'
+              : 'Student';
+          showTransitionLoadingView(
+            'Verifying Account & Loading Portal\u2026',
+            'Initializing your authorized ' + roleTitle + ' workspace\u2026'
+          );
+          setTimeout(function () {
+            applySessionAndRouteState(sessionSummary, 'FRESH_LOGIN');
+            if (typeof PBPortalEnhancements === 'object' && PBPortalEnhancements && typeof PBPortalEnhancements.onAuthStateUpdated === 'function') {
+              PBPortalEnhancements.onAuthStateUpdated(dataObj.user, 'FRESH_LOGIN');
+            }
+            if (opt_toastMsg && typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+              PBNotify.toast('success', 'Signed In', opt_toastMsg);
+            }
+            if (dataObj.user) {
+              renderDiagnosticResult(
+                'PASS: Login succeeded for ' +
+                  dataObj.user.username +
+                  ' (' +
+                  dataObj.user.role +
+                  ') | Requires Privacy Ack: ' +
+                  String(Boolean(dataObj.user.requiresPrivacyAck)),
+                {
+                  sessionId: dataObj.sessionId,
+                  expiresAtBangkok: dataObj.expiresAtBangkok,
+                  storageMode: currentStorageMode,
+                  persistedToLocalStorage: storageOutcome.persistedToLocalStorage,
+                  user: dataObj.user
+                }
+              );
+            }
+            resolve();
+          }, 160);
+        }, 160);
+      });
+    }
+
     function applySessionAndRouteState(sessionSummary, opt_restoreStatus) {
       var prevUserId =
         currentSessionMeta && currentSessionMeta.user
@@ -5857,55 +6855,6 @@
         currentStudentCourseFromAdminPreview = false;
       }
 
-      var PBSessionWatcher = (function () {
-        var pollTimerId = null;
-        var bound = false;
-        var lastCheckMs = 0;
-
-        function runSessionHeartbeatCheck() {
-          if (!currentSessionMeta || !currentSessionMeta.user || isLogoutInProgress) {
-            return;
-          }
-          if (document.visibilityState === 'hidden') return;
-          var nowMs = Date.now();
-          if (nowMs - lastCheckMs < 4000) return;
-          lastCheckMs = nowMs;
-          rpcCallEnvelope('auth.getSessionStatus', {}, { silent: true, suppressErrorBanner: true }).catch(function () {});
-        }
-
-        function ensureListeners() {
-          if (bound || typeof document === 'undefined') return;
-          bound = true;
-          document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'visible') {
-              runSessionHeartbeatCheck();
-            }
-          });
-          if (typeof window !== 'undefined' && window.addEventListener) {
-            window.addEventListener('focus', function () {
-              runSessionHeartbeatCheck();
-            });
-          }
-        }
-
-        return {
-          start: function () {
-            ensureListeners();
-            if (pollTimerId) clearInterval(pollTimerId);
-            pollTimerId = setInterval(function () {
-              runSessionHeartbeatCheck();
-            }, 20000);
-          },
-          stop: function () {
-            if (pollTimerId) {
-              clearInterval(pollTimerId);
-              pollTimerId = null;
-            }
-          },
-          checkNow: runSessionHeartbeatCheck
-        };
-      })();
-
       if (!sessionSummary || !sessionSummary.user) {
         if (typeof PBSessionWatcher === 'object' && PBSessionWatcher) {
           PBSessionWatcher.stop();
@@ -5922,12 +6871,18 @@
             typeof arguments[2] === 'string' && arguments[2].trim()
               ? arguments[2].trim()
               : 'You have been automatically signed out because your account was logged in on another device.';
+          if (typeof PBLoginSessionGuard === 'object' && PBLoginSessionGuard) {
+            PBLoginSessionGuard.clear();
+          }
           openModalDialog('modal-login', 'input-login-username');
-          setLoginInlineAlert('warning', 'Signed Out — Logged In on Another Device', supMsg);
+          setLoginInlineAlert('warning', 'Signed Out \u2014 Logged In on Another Device', supMsg);
           if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-            PBNotify.toast('warning', 'Logged Out — Signed In Elsewhere', supMsg);
+            PBNotify.toast('warning', 'Logged Out \u2014 Signed In Elsewhere', supMsg);
           }
         } else if (opt_restoreStatus === 'INVALID_OR_EXPIRED') {
+          if (typeof PBLoginSessionGuard === 'object' && PBLoginSessionGuard) {
+            PBLoginSessionGuard.clear();
+          }
           openModalDialog('modal-login', 'input-login-username');
           setLoginInlineAlert(
             'warning',
@@ -5940,6 +6895,7 @@
 
       if (typeof PBSessionWatcher === 'object' && PBSessionWatcher) {
         PBSessionWatcher.start();
+        PBSessionWatcher.checkNow(true);
       }
 
       var usr = sessionSummary.user;
@@ -6299,9 +7255,11 @@
               errorObj.suppressedDuringLogout = true;
             } else {
               var feObj = errorObj.fieldErrors && typeof errorObj.fieldErrors === 'object' ? errorObj.fieldErrors : {};
+              var revReasonUpper = String(feObj.revokeReason || '').toUpperCase();
               var isSuperseded = Boolean(
                 feObj.sessionSuperseded ||
-                  feObj.revokeReason === 'NEW_DEVICE_LOGIN' ||
+                  revReasonUpper === 'NEW_DEVICE_LOGIN' ||
+                  revReasonUpper === 'USER_APPROVED_NEW_DEVICE' ||
                   String(errorObj.message || '').indexOf('another device') !== -1
               );
               clearClientSessionCredential();
@@ -6418,6 +7376,21 @@
         }
 
         inFlightLocks[dedupeKey] = true;
+        var isTrackedReceiptUpload = safeAction === 'payment.uploadReceipt';
+        if (isTrackedReceiptUpload) {
+          inFlightPaymentReceiptUploads++;
+          if (typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.notifyActivityTransition === 'function') {
+            PBSessionWatcher.notifyActivityTransition();
+          }
+        }
+        function releaseTrackedReceiptUpload() {
+          if (!isTrackedReceiptUpload) return;
+          isTrackedReceiptUpload = false;
+          inFlightPaymentReceiptUploads = Math.max(0, inFlightPaymentReceiptUploads - 1);
+          if (typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.notifyActivityTransition === 'function') {
+            PBSessionWatcher.notifyActivityTransition();
+          }
+        }
 
         var activeTok =
           inMemorySessionToken || window.__PB_SESSION_TOKEN__ || null;
@@ -6441,6 +7414,7 @@
             google.script.run
               .withSuccessHandler(function (response) {
                 releaseGasTransportSlot();
+                releaseTrackedReceiptUpload();
                 delete inFlightLocks[dedupeKey];
                 delete inFlightPromises[dedupeKey];
 
@@ -6503,6 +7477,7 @@
 
                 delete inFlightLocks[dedupeKey];
                 delete inFlightPromises[dedupeKey];
+                releaseTrackedReceiptUpload();
 
                 var rawMsg =
                   nativeError && nativeError.message
@@ -7517,7 +8492,8 @@
         {
           username: username,
           password: password,
-          rememberMe: rememberMe
+          rememberMe: rememberMe,
+          deviceLabel: getClientDeviceLabel()
         },
         { suppressErrorBanner: true }
       )
@@ -7529,75 +8505,30 @@
           if (passwordInput) {
             passwordInput.value = '';
           }
+          setLoginInlineAlert('hidden');
+
+          var loginData = envelope.data || {};
+          if (loginData.challengeRequired) {
+            setLoginModalSkeletonState(false);
+            if (typeof PBLoginSessionGuard === 'object' && PBLoginSessionGuard) {
+              PBLoginSessionGuard.start(loginData, {
+                rememberMe: rememberMe,
+                isPwaLogin: isPwaLogin
+              });
+            }
+            return Promise.resolve();
+          }
+
           setLoginModalSkeletonState(
             true,
             'Credentials verified! Unlocking your workspace...',
             'Step 2 of 3',
             2
           );
-          setLoginInlineAlert('hidden');
-
-          var loginData = envelope.data || {};
-          var issuedToken =
-            loginData.sessionToken || loginData.authToken || '';
-          var storageOutcome = storeSessionCredential(
-            issuedToken,
-            Boolean(loginData.rememberMe) || isPwaLogin
-          );
-
-          var sessionSummary = {
-            sessionId: loginData.sessionId,
-            expiresAtUtc: loginData.expiresAtUtc,
-            expiresAtBangkok: loginData.expiresAtBangkok,
-            rememberMe: loginData.rememberMe,
-            user: loginData.user
-          };
 
           return new Promise(function (resolve) {
             setTimeout(function () {
-              setLoginModalSkeletonState(
-                true,
-                'Welcome back! Entering learning portal...',
-                'Verified',
-                3
-              );
-              setTimeout(function () {
-                if (typeof closeModalDialog === 'function') {
-                  closeModalDialog('modal-login');
-                }
-                resetAllPortalSessionState('FRESH_LOGIN_SWITCH');
-                syncHeaderNavigation(sessionSummary.user);
-                var roleTitle =
-                  loginData.user && String(loginData.user.role || '').toUpperCase() === 'ADMIN'
-                    ? 'Administrator'
-                    : 'Student';
-                showTransitionLoadingView(
-                  'Verifying Account & Loading Portal…',
-                  'Initializing your authorized ' + roleTitle + ' workspace…'
-                );
-                setTimeout(function () {
-                  applySessionAndRouteState(sessionSummary, 'FRESH_LOGIN');
-                  if (typeof PBPortalEnhancements === 'object' && PBPortalEnhancements && typeof PBPortalEnhancements.onAuthStateUpdated === 'function') {
-                    PBPortalEnhancements.onAuthStateUpdated(loginData.user, 'FRESH_LOGIN');
-                  }
-                  renderDiagnosticResult(
-                    'PASS: Login succeeded for ' +
-                      loginData.user.username +
-                      ' (' +
-                      loginData.user.role +
-                      ') | Requires Privacy Ack: ' +
-                      String(Boolean(loginData.user.requiresPrivacyAck)),
-                    {
-                      sessionId: loginData.sessionId,
-                      expiresAtBangkok: loginData.expiresAtBangkok,
-                      storageMode: currentStorageMode,
-                      persistedToLocalStorage: storageOutcome.persistedToLocalStorage,
-                      user: loginData.user
-                    }
-                  );
-                  resolve();
-                }, 160);
-              }, 160);
+              completeAuthenticatedLoginFlow(loginData, rememberMe, isPwaLogin).then(resolve);
             }, 120);
           });
         })
@@ -7617,19 +8548,34 @@
             err && err.message
               ? String(err.message)
               : 'Sign-in could not be completed.';
+          var errFe = err && err.fieldErrors && typeof err.fieldErrors === 'object' ? err.fieldErrors : {};
+
+          if (code === 'ERR_LOGIN_BLOCKED_CRITICAL_ACTIVITY') {
+            if (passwordInput) {
+              passwordInput.value = '';
+            }
+            var critCopy = buildCriticalBlockCopy(errFe.activityState, errFe.activeDeviceLabel);
+            setLoginInlineAlert('danger', 'Sign-In Temporarily Blocked', critCopy.body, {
+              criticalBlock: true,
+              recoveryNote: critCopy.recoveryNote
+            });
+            renderDiagnosticResult('Login blocked (' + code + ')', err);
+            return;
+          }
+
           var usrKey = String(username || 'account').toLowerCase();
           if (code === 'ERR_INVALID_CREDENTIALS') {
             clientLoginFailureCountsByUsername[usrKey] =
               Number(clientLoginFailureCountsByUsername[usrKey] || 0) + 1;
           }
           var serverFailCount =
-            err && err.fieldErrors && err.fieldErrors.failureCount
-              ? Number(err.fieldErrors.failureCount)
+            errFe.failureCount
+              ? Number(errFe.failureCount)
               : Number(clientLoginFailureCountsByUsername[usrKey] || 0);
           var isLockedOut =
             code === 'ERR_RATE_LIMITED' ||
             code === 'ERR_ACCOUNT_SUSPENDED' ||
-            Boolean(err && err.fieldErrors && err.fieldErrors.accountLocked === 'true') ||
+            Boolean(errFe.accountLocked === 'true') ||
             serverFailCount > 5;
 
           if (code === 'ERR_ACCOUNT_INTEGRITY_LOCKED') {
@@ -7642,13 +8588,13 @@
               openAccountIntegrityLockedModalPhaseC({
                 username: username,
                 password: password,
-                fieldErrors: (err && err.fieldErrors) || {}
+                fieldErrors: errFe
               });
             }
           } else if (isLockedOut) {
             var lockMsg =
               'Your account has been locked because an incorrect password was entered more than 5 times. Please contact Pattanabhumi Biology support (Phone: Tel.0966821528 | LINE ID: poowadatch | Email: pattanabhumi.biology@gmail.com) to unlock your account.';
-            setLoginInlineAlert('danger', 'Account Locked — Contact Support', lockMsg);
+            setLoginInlineAlert('danger', 'Account Locked \u2014 Contact Support', lockMsg);
             openAccountLockedPopupModal(username, lockMsg);
           } else {
             var remAttempts = Math.max(0, 5 - serverFailCount);
@@ -7656,7 +8602,7 @@
               code === 'ERR_INVALID_CREDENTIALS' && serverFailCount > 0
                 ? ' (Attempt ' +
                   String(serverFailCount) +
-                  ' of 5 — ' +
+                  ' of 5 \u2014 ' +
                   String(remAttempts) +
                   ' attempt(s) remaining before account lockout.)'
                 : '';
@@ -21805,6 +22751,9 @@ var qrcode = (function() {
       if ((target === 'transfer' || target === 'upload') && typeof window._pbLoadJsQrLazy === 'function') {
         window._pbLoadJsQrLazy();
       }
+      if (typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.notifyActivityTransition === 'function') {
+        PBSessionWatcher.notifyActivityTransition();
+      }
     }
 
     function recalculateSelectedInstallmentsTotalStep11() {
@@ -33387,12 +34336,18 @@ var qrcode = (function() {
       if (studioHeader) studioHeader.classList.remove('hidden');
       updateNavbarActiveForExamStudio(true);
       switchAdminExamStudioTab(opt_studioTab || currentExamStudioTab || 'builder');
+      if (typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.notifyActivityTransition === 'function') {
+        PBSessionWatcher.notifyActivityTransition();
+      }
     }
 
     function exitAdminExamsStudioMode(opt_force, opt_opts) {
       var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
       if (!isExamStudioModeActive && !opt_force) return;
       isExamStudioModeActive = false;
+      if (typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.notifyActivityTransition === 'function') {
+        PBSessionWatcher.notifyActivityTransition();
+      }
       currentExamStudioTab = 'builder';
       if (typeof PBEnhancedSelect === 'object' && PBEnhancedSelect) {
         PBEnhancedSelect.closeActive(true, false);
@@ -44343,6 +45298,9 @@ var qrcode = (function() {
           } else if (activeModalId === 'modal-pb-table-editor') {
             evt.preventDefault();
             closeModalDialog('modal-pb-table-editor');
+          } else if (activeModalId === 'modal-session-login-challenge') {
+            evt.preventDefault();
+            closeModalDialog('modal-session-login-challenge');
           } else if (activeModalId === 'modal-student-exam-instructions') {
             evt.preventDefault();
             closeStudentExamInstructionsModalPhase3();
@@ -44909,6 +45867,7 @@ var qrcode = (function() {
           isLockedStudent ? 'btn-change-password-modal-cancel' : 'input-modal-current-password'
         );
       }
+      triggerChangePasswordModal = openChangePasswordModal;
 
       var openPwModalBtn = document.getElementById('btn-profile-open-change-password');
       if (openPwModalBtn) {
@@ -47266,6 +48225,9 @@ var qrcode = (function() {
         var sharedNote = bulkNoteEl ? String(bulkNoteEl.value || '').trim() : '';
         adminIsBulkApprovingStep11 = true;
         syncAdminBulkApproveToolbarStep11();
+        if (typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.notifyActivityTransition === 'function') {
+          PBSessionWatcher.notifyActivityTransition();
+        }
 
         var approvedIds = [];
         var failedList = [];
@@ -47305,6 +48267,9 @@ var qrcode = (function() {
 
         return processNext(0).then(function () {
           adminIsBulkApprovingStep11 = false;
+          if (typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.notifyActivityTransition === 'function') {
+            PBSessionWatcher.notifyActivityTransition();
+          }
           setText('admin-payments-bulk-progress', '');
           if (failedList.length === 0) {
             if (bulkNoteEl) bulkNoteEl.value = '';
@@ -52620,6 +53585,10 @@ var qrcode = (function() {
       dateTimePicker: PBDateTimePicker,
       adminConfigAdvisor: PBAdminConfigAdvisor,
       announcements: PBAnnouncementsManager,
+      sessionWatcher: PBSessionWatcher,
+      loginSessionGuard: PBLoginSessionGuard,
+      getClientDeviceLabel: getClientDeviceLabel,
+      detectCurrentSessionActivityState: detectCurrentSessionActivityState,
       rpcCall: rpcCall,
       rpcCallEnvelope: rpcCallEnvelope,
       nextRequestId: nextRequestId,

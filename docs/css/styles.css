@@ -29255,3 +29255,475 @@
       animation-duration: 0.01ms !important;
     }
   }
+
+  /* ============================================================================
+     3-Tier Smart Session Guard & Incoming Sign-In Challenge Modal
+     ============================================================================ */
+  #login-session-guard-panel.hidden,
+  #login-guard-unsaved-callout.hidden,
+  #modal-session-login-challenge.hidden,
+  #session-challenge-decision-view.hidden,
+  #session-challenge-denied-view.hidden,
+  #session-challenge-inline-error.hidden {
+    display: none !important;
+  }
+
+  #login-session-guard-panel {
+    margin: 4px 0 6px;
+    padding: 18px 18px 16px;
+    border-radius: 18px;
+    border: 1.5px solid #BAE6FD;
+    background: linear-gradient(180deg, #F0F9FF 0%, #FFFFFF 100%);
+    box-shadow: 0 12px 28px -16px rgba(14, 116, 144, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .pb-login-guard-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .pb-login-guard-icon {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 14px -6px rgba(2, 132, 199, 0.45);
+  }
+
+  .pb-login-guard-heading {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .pb-login-guard-title {
+    margin: 0 0 4px;
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.25;
+  }
+
+  .pb-login-guard-subtitle {
+    margin: 0;
+    font-size: 0.85rem;
+    color: #475569;
+    line-height: 1.45;
+  }
+
+  .pb-login-guard-device-chip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #0F172A;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pb-login-guard-chip-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #10B981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    flex-shrink: 0;
+  }
+
+  .pb-login-guard-chip-sep {
+    color: #94A3B8;
+  }
+
+  #login-guard-last-seen {
+    color: #475569;
+    font-weight: 600;
+  }
+
+  .pb-login-guard-unsaved {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 13px;
+    border-radius: 12px;
+    background: #FFFBEB;
+    border: 1.5px solid #FCD34D;
+    color: #92400E;
+    font-size: 0.81rem;
+    line-height: 1.42;
+  }
+
+  .pb-login-guard-unsaved-icon {
+    flex-shrink: 0;
+    color: #D97706;
+    margin-top: 1px;
+  }
+
+  .pb-login-guard-unsaved-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .pb-login-guard-unsaved-copy strong {
+    font-weight: 800;
+    color: #78350F;
+  }
+
+  .pb-login-guard-progress-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pb-login-guard-status-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.81rem;
+    font-weight: 600;
+    color: #334155;
+  }
+
+  .pb-login-guard-pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #0284C7;
+    flex-shrink: 0;
+    animation: pb-guard-pulse 1.6s ease-in-out infinite;
+  }
+
+  #login-guard-status-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .pb-login-guard-expiry-badge {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #0369A1;
+    background: #E0F2FE;
+    border: 1px solid #BAE6FD;
+    border-radius: 999px;
+    padding: 2px 9px;
+    flex-shrink: 0;
+  }
+
+  .pb-login-guard-bar-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: #E2E8F0;
+    overflow: hidden;
+  }
+
+  .pb-login-guard-bar-fill {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #0EA5E9 0%, #10B981 100%);
+    transform-origin: left center;
+    transition: transform 0.35s ease;
+  }
+
+  .pb-login-guard-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .pb-login-guard-force-btn,
+  .pb-login-guard-cancel-btn {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 12px !important;
+    font-weight: 700 !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pb-login-guard-force-btn:disabled {
+    background: #E2E8F0 !important;
+    border-color: #CBD5E1 !important;
+    color: #475569 !important;
+    box-shadow: none !important;
+    cursor: not-allowed !important;
+    opacity: 1 !important;
+  }
+
+  #modal-login #login-inline-alert.is-critical-block {
+    background: linear-gradient(180deg, #FEF2F2 0%, #FFF7ED 100%) !important;
+    border-color: #F87171 !important;
+    color: #7F1D1D !important;
+    box-shadow: 0 10px 24px -12px rgba(220, 38, 38, 0.28) !important;
+  }
+
+  #modal-login #login-inline-alert.is-critical-block .banner-title {
+    color: #991B1B !important;
+    font-weight: 800 !important;
+  }
+
+  #modal-login #login-inline-alert.is-critical-block .pb-login-critical-recovery {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(185, 28, 28, 0.25);
+    font-size: 0.8rem;
+    color: #9A3412;
+    font-weight: 600;
+  }
+
+  /* Incoming Sign-In Challenge Modal (Existing Session Device A) */
+  #modal-session-login-challenge.pb-session-challenge-backdrop {
+    z-index: 12650 !important;
+    padding: 16px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #modal-session-login-challenge-dialog.pb-session-challenge-dialog {
+    width: min(100%, 450px);
+    max-width: 450px;
+    border-radius: 22px;
+    border: 1.5px solid #E2E8F0;
+    background: #FFFFFF;
+    box-shadow: 0 28px 60px -18px rgba(15, 23, 42, 0.34);
+    padding: 18px 22px 22px;
+    overflow: hidden;
+  }
+
+  .pb-session-challenge-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .pb-session-challenge-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #FEF3C7;
+    border: 1px solid #FDE68A;
+    color: #92400E;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+
+  .pb-session-challenge-badge-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #D97706;
+  }
+
+  .pb-session-challenge-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .pb-session-challenge-close:hover,
+  .pb-session-challenge-close:focus-visible {
+    background: #F1F5F9;
+    border-color: #CBD5E1;
+    color: #0F172A;
+    outline: none;
+  }
+
+  .pb-session-challenge-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .pb-session-challenge-hero {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pb-session-challenge-shield {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #0F766E 0%, #0EA5E9 100%);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 12px 24px -10px rgba(14, 165, 233, 0.5);
+  }
+
+  .pb-session-challenge-shield.is-blocked {
+    background: linear-gradient(135deg, #DC2626 0%, #EA580C 100%);
+    box-shadow: 0 12px 24px -10px rgba(220, 38, 38, 0.45);
+  }
+
+  .pb-session-challenge-title {
+    margin: 4px 0 0;
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.25;
+  }
+
+  .pb-session-challenge-subtitle {
+    margin: 0;
+    font-size: 0.88rem;
+    color: #475569;
+    line-height: 1.5;
+    max-width: 36ch;
+  }
+
+  .pb-session-challenge-meta-card {
+    border-radius: 14px;
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .pb-session-challenge-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 0.84rem;
+  }
+
+  .pb-session-challenge-meta-label {
+    color: #64748B;
+    font-weight: 600;
+  }
+
+  .pb-session-challenge-meta-value {
+    color: #0F172A;
+    font-weight: 700;
+    text-align: right;
+    word-break: break-word;
+  }
+
+  .pb-session-challenge-timer-pill {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #0369A1;
+    background: #E0F2FE;
+    border: 1px solid #BAE6FD;
+    border-radius: 999px;
+    padding: 2px 10px;
+  }
+
+  .pb-session-challenge-error {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #991B1B;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .pb-session-challenge-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .pb-session-challenge-deny-btn,
+  .pb-session-challenge-allow-btn,
+  .pb-session-challenge-pw-btn,
+  .pb-session-challenge-dismiss-btn {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 12px !important;
+    font-weight: 700 !important;
+  }
+
+  .pb-session-challenge-allow-btn {
+    background: #ECFDF5 !important;
+    border: 1.5px solid #6EE7B7 !important;
+    color: #065F46 !important;
+  }
+
+  .pb-session-challenge-allow-btn:hover,
+  .pb-session-challenge-allow-btn:focus-visible {
+    background: #D1FAE5 !important;
+    border-color: #34D399 !important;
+    color: #064E3B !important;
+  }
+
+  @keyframes pb-guard-pulse {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(0.86);
+    }
+  }
+
+  @media (max-width: 480px) {
+    #login-session-guard-panel {
+      padding: 15px 14px 14px;
+      border-radius: 16px;
+    }
+
+    #modal-session-login-challenge-dialog.pb-session-challenge-dialog {
+      padding: 16px 16px 18px;
+      border-radius: 18px;
+    }
+
+    .pb-session-challenge-title {
+      font-size: 1.08rem;
+    }
+
+    .pb-session-challenge-meta-row {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+    }
+
+    .pb-session-challenge-meta-value {
+      text-align: left;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pb-login-guard-pulse,
+    .pb-login-guard-bar-fill,
+    .pb-session-challenge-close {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
