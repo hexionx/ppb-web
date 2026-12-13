@@ -1538,6 +1538,594 @@
       });
     })();
 
+    /* ======================================================================
+     * UNIFIED STAGED FILE UPLOAD MANAGER (PBFileUploadStaging)
+     * Enforces zero auto-upload on select/drop across all Drive/Storage inputs:
+     * local ObjectURL preview (image thumbnail / Preview PDF), per-file Remove,
+     * and explicit Upload trigger with automatic ObjectURL cleanup.
+     * ====================================================================== */
+    var PBFileUploadStaging = (function () {
+      var slotsByKey = {};
+      var seqCounter = 0;
+
+      function formatBytes(bytes) {
+        var n = Math.max(0, Number(bytes) || 0);
+        if (n < 1024) return Math.round(n) + ' B';
+        if (n < 1024 * 1024) {
+          var kb = n / 1024;
+          return (kb >= 100 ? Math.round(kb) : kb.toFixed(1).replace(/\.0$/, '')) + ' KB';
+        }
+        if (n < 1024 * 1024 * 1024) {
+          return (n / (1024 * 1024)).toFixed(1).replace(/\.0$/, '') + ' MB';
+        }
+        return (n / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+      }
+
+      function createSvgIcon(kind, sizePx) {
+        var sz = String(sizePx || 15);
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', sz);
+        svg.setAttribute('height', sz);
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.85');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.style.flexShrink = '0';
+        var paths = '';
+        if (kind === 'pdf') {
+          paths = '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="M9 15h6"></path><path d="M9 18h4"></path>';
+        } else if (kind === 'eye') {
+          paths = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>';
+        } else if (kind === 'trash') {
+          paths = '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>';
+        } else if (kind === 'upload') {
+          paths = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>';
+        } else if (kind === 'image') {
+          paths = '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline>';
+        } else {
+          paths = '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline>';
+        }
+        svg.innerHTML = paths;
+        return svg;
+      }
+
+      function isImageFile(fileObj) {
+        if (!fileObj) return false;
+        var mime = String(fileObj.type || '').toLowerCase();
+        var name = String(fileObj.name || '').toLowerCase();
+        return mime.indexOf('image/') === 0 || /\.(png|jpe?g|webp|gif|svg)$/i.test(name);
+      }
+
+      function isPdfFile(fileObj) {
+        if (!fileObj) return false;
+        var mime = String(fileObj.type || '').toLowerCase();
+        var name = String(fileObj.name || '').toLowerCase();
+        return mime === 'application/pdf' || /\.pdf$/i.test(name);
+      }
+
+      function resolveEl(elOrId) {
+        if (!elOrId) return null;
+        return typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+      }
+
+      function ensureDefaultTray(slot) {
+        if (slot.trayEl && slot.trayEl.parentNode) return slot.trayEl;
+        if (slot.trayHostEl) {
+          var host = resolveEl(slot.trayHostEl);
+          if (host) {
+            slot.trayEl = host;
+            slot.trayEl.classList.add('pb-staged-upload-tray');
+            return slot.trayEl;
+          }
+        }
+        var anchor = resolveEl(slot.mountAfterEl);
+        if (!anchor && slot.inputEl) {
+          anchor =
+            (slot.inputEl.closest && (slot.inputEl.closest('.pb-file-upload-bar') || slot.inputEl.closest('.pb-exam-pdf-file-row'))) ||
+            slot.inputEl;
+        }
+        if (!anchor || !anchor.parentNode) return null;
+        var tray = document.createElement('div');
+        tray.className = 'pb-staged-upload-tray hidden';
+        tray.setAttribute('aria-live', 'polite');
+        tray.setAttribute('data-pb-staging-tray', slot.key);
+        if (anchor.nextSibling) {
+          anchor.parentNode.insertBefore(tray, anchor.nextSibling);
+        } else {
+          anchor.parentNode.appendChild(tray);
+        }
+        slot.trayEl = tray;
+        return tray;
+      }
+
+      function revokeItems(items) {
+        if (!Array.isArray(items)) return;
+        for (var i = 0; i < items.length; i++) {
+          if (items[i] && items[i].objectUrl) {
+            try {
+              URL.revokeObjectURL(items[i].objectUrl);
+            } catch (_revErr) {}
+          }
+        }
+      }
+
+      function syncNativeInput(slot) {
+        var inp = slot.inputEl;
+        if (!inp) return;
+        if (!slot.items || slot.items.length === 0) {
+          try { inp.value = ''; } catch (_clrErr) {}
+          return;
+        }
+        if (typeof DataTransfer === 'function') {
+          try {
+            var dt = new DataTransfer();
+            for (var i = 0; i < slot.items.length; i++) {
+              if (slot.items[i] && slot.items[i].file) {
+                dt.items.add(slot.items[i].file);
+              }
+            }
+            inp.files = dt.files;
+          } catch (_dtErr) {}
+        }
+      }
+
+      function syncUploadButtonState(slot) {
+        var btn = resolveEl(slot.uploadBtn);
+        if (!btn) return;
+        if (btn.dataset && btn.dataset.pbLoading === '1') return;
+        var hasFiles = slot.items.length > 0;
+        var keepEnabled = false;
+        if (typeof slot.keepUploadBtnEnabledFn === 'function') {
+          try { keepEnabled = Boolean(slot.keepUploadBtnEnabledFn()); } catch (_kErr) {}
+        }
+        btn.disabled = !(hasFiles || keepEnabled);
+      }
+
+      function openLocalPdfPreview(item) {
+        if (!item || !item.objectUrl) return;
+        if (typeof openInAppPdfViewerModal === 'function' && document.getElementById('modal-pb-pdf-viewer')) {
+          openInAppPdfViewerModal(
+            {
+              objectUrl: item.objectUrl,
+              originalFilename: item.name || 'document.pdf',
+              sizeBytes: item.sizeBytes || 0
+            },
+            { allowDownload: true }
+          );
+          return;
+        }
+        try {
+          window.open(item.objectUrl, '_blank');
+        } catch (_openErr) {}
+      }
+
+      function openLocalImagePreview(item) {
+        if (!item || !item.objectUrl) return;
+        if (typeof openInAppImageZoomModal === 'function' && document.getElementById('modal-pb-image-zoom')) {
+          openInAppImageZoomModal(item.objectUrl, item.name || 'Selected Image');
+          return;
+        }
+        try {
+          window.open(item.objectUrl, '_blank');
+        } catch (_openImgErr) {}
+      }
+
+      function buildStagedCardEl(slot, item, showInlineUploadOnCard) {
+        var card = document.createElement('div');
+        card.className = 'pb-staged-upload-card' + (slot.uploading ? ' is-uploading' : '');
+        card.setAttribute('data-pb-staged-item-id', item.id);
+
+        var thumbWrap = document.createElement('div');
+        thumbWrap.className =
+          'pb-staged-upload-thumb-wrap' +
+          (item.isPdf ? ' is-pdf' : (item.isImage ? '' : ' is-file'));
+
+        if (item.isImage && item.objectUrl) {
+          var img = document.createElement('img');
+          img.className = 'pb-staged-upload-thumb-img';
+          img.src = item.objectUrl;
+          img.alt = item.name || 'Selected image preview';
+          img.title = 'Click to inspect full image';
+          img.addEventListener('click', function () {
+            openLocalImagePreview(item);
+          });
+          thumbWrap.appendChild(img);
+        } else if (item.isPdf) {
+          thumbWrap.appendChild(createSvgIcon('pdf', 22));
+        } else {
+          thumbWrap.appendChild(createSvgIcon('file', 20));
+        }
+        card.appendChild(thumbWrap);
+
+        var meta = document.createElement('div');
+        meta.className = 'pb-staged-upload-meta';
+
+        var nameEl = document.createElement('div');
+        nameEl.className = 'pb-staged-upload-name';
+        nameEl.textContent = item.name || 'Selected file';
+        nameEl.title = item.name || '';
+
+        var subEl = document.createElement('div');
+        subEl.className = 'pb-staged-upload-sub';
+
+        var badgeEl = document.createElement('span');
+        badgeEl.className = 'pb-staged-upload-badge' + (item.isPdf ? ' is-pdf' : '');
+        badgeEl.textContent = item.isPdf ? 'PDF Staged' : (item.isImage ? 'Image Staged' : 'Staged');
+
+        var sizeEl = document.createElement('span');
+        sizeEl.textContent = formatBytes(item.sizeBytes);
+
+        subEl.appendChild(badgeEl);
+        subEl.appendChild(sizeEl);
+        meta.appendChild(nameEl);
+        meta.appendChild(subEl);
+        card.appendChild(meta);
+
+        var actions = document.createElement('div');
+        actions.className = 'pb-staged-upload-actions';
+
+        if (item.isPdf && item.objectUrl) {
+          var previewBtn = document.createElement('button');
+          previewBtn.type = 'button';
+          previewBtn.className = 'pb-staged-upload-btn is-preview';
+          previewBtn.setAttribute('data-pb-staging-action', 'preview-pdf');
+          previewBtn.appendChild(createSvgIcon('eye', 14));
+          var pLbl = document.createElement('span');
+          pLbl.textContent = 'Preview PDF';
+          previewBtn.appendChild(pLbl);
+          previewBtn.addEventListener('click', function () {
+            openLocalPdfPreview(item);
+          });
+          actions.appendChild(previewBtn);
+        }
+
+        if (showInlineUploadOnCard && typeof slot.onUpload === 'function') {
+          var upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.className = 'pb-staged-upload-btn is-upload';
+          upBtn.setAttribute('data-pb-staging-action', 'upload');
+          upBtn.disabled = Boolean(slot.uploading);
+          upBtn.appendChild(createSvgIcon('upload', 14));
+          var uLbl = document.createElement('span');
+          uLbl.textContent = slot.uploading ? 'Uploading...' : (slot.uploadLabel || 'Upload to Drive');
+          upBtn.appendChild(uLbl);
+          upBtn.addEventListener('click', function () {
+            triggerSlotUpload(slot, upBtn);
+          });
+          actions.appendChild(upBtn);
+        }
+
+        var remBtn = document.createElement('button');
+        remBtn.type = 'button';
+        remBtn.className = 'pb-staged-upload-btn is-remove';
+        remBtn.setAttribute('data-pb-staging-action', 'remove');
+        remBtn.disabled = Boolean(slot.uploading);
+        remBtn.appendChild(createSvgIcon('trash', 14));
+        var rLbl = document.createElement('span');
+        rLbl.textContent = 'Remove';
+        remBtn.appendChild(rLbl);
+        remBtn.addEventListener('click', function () {
+          removeItem(slot.key, item.id);
+        });
+        actions.appendChild(remBtn);
+
+        card.appendChild(actions);
+        return card;
+      }
+
+      function renderIntoTray(slot, trayEl, inlineUploadAllowed) {
+        if (!trayEl) return;
+        while (trayEl.firstChild) trayEl.removeChild(trayEl.firstChild);
+        if (!slot.items || slot.items.length === 0) {
+          trayEl.classList.add('hidden');
+          trayEl.classList.remove('is-multi');
+          return;
+        }
+        trayEl.classList.remove('hidden');
+        var isMultiMode = Boolean(slot.multiple && slot.items.length > 1);
+        trayEl.classList.toggle('is-multi', isMultiMode);
+
+        var inlineOnEachCard = Boolean(inlineUploadAllowed && !slot.multiple);
+        for (var i = 0; i < slot.items.length; i++) {
+          trayEl.appendChild(buildStagedCardEl(slot, slot.items[i], inlineOnEachCard));
+        }
+
+        if (slot.multiple && slot.items.length > 0) {
+          var totalBytes = 0;
+          for (var j = 0; j < slot.items.length; j++) {
+            totalBytes += Number(slot.items[j].sizeBytes) || 0;
+          }
+          var footer = document.createElement('div');
+          footer.className = 'pb-staged-upload-footer';
+          var summary = document.createElement('span');
+          summary.textContent =
+            slot.items.length +
+            (slot.items.length === 1 ? ' file staged (' : ' files staged (') +
+            formatBytes(totalBytes) +
+            ') — Click Upload to save to Drive';
+          footer.appendChild(summary);
+
+          var fActions = document.createElement('div');
+          fActions.style.display = 'flex';
+          fActions.style.gap = '6px';
+          fActions.style.alignItems = 'center';
+
+          if (inlineUploadAllowed && typeof slot.onUpload === 'function') {
+            var batchUpBtn = document.createElement('button');
+            batchUpBtn.type = 'button';
+            batchUpBtn.className = 'pb-staged-upload-btn is-upload';
+            batchUpBtn.disabled = Boolean(slot.uploading);
+            batchUpBtn.appendChild(createSvgIcon('upload', 14));
+            var bLbl = document.createElement('span');
+            bLbl.textContent = slot.uploading ? 'Uploading...' : (slot.uploadLabel || 'Upload to Drive');
+            batchUpBtn.appendChild(bLbl);
+            batchUpBtn.addEventListener('click', function () {
+              triggerSlotUpload(slot, batchUpBtn);
+            });
+            fActions.appendChild(batchUpBtn);
+          }
+
+          if (slot.items.length > 1) {
+            var clrAllBtn = document.createElement('button');
+            clrAllBtn.type = 'button';
+            clrAllBtn.className = 'pb-staged-upload-btn is-remove';
+            clrAllBtn.disabled = Boolean(slot.uploading);
+            clrAllBtn.textContent = 'Clear All';
+            clrAllBtn.addEventListener('click', function () {
+              clearSlot(slot.key);
+            });
+            fActions.appendChild(clrAllBtn);
+          }
+          footer.appendChild(fActions);
+          trayEl.appendChild(footer);
+        }
+      }
+
+      function renderSlot(slot) {
+        var mainTray = ensureDefaultTray(slot);
+        renderIntoTray(slot, mainTray, Boolean(slot.showInlineUploadBtn));
+        if (slot.mirrorTrayHostEl) {
+          var mirrorEl = resolveEl(slot.mirrorTrayHostEl);
+          if (mirrorEl) {
+            renderIntoTray(slot, mirrorEl, slot.mirrorShowInlineUploadBtn !== false);
+          }
+        }
+        syncUploadButtonState(slot);
+      }
+
+      function triggerSlotUpload(slot, triggerBtn) {
+        if (!slot || slot.uploading || !slot.items.length || typeof slot.onUpload !== 'function') {
+          return Promise.resolve(null);
+        }
+        var filesCopy = slot.items.map(function (it) { return it.file; });
+        slot.uploading = true;
+        renderSlot(slot);
+        var slotApi = {
+          clear: function () { clearSlot(slot.key); },
+          getFiles: function () { return getFiles(slot.key); }
+        };
+        var p;
+        try {
+          p = Promise.resolve(slot.onUpload(filesCopy, slotApi, triggerBtn));
+        } catch (syncErr) {
+          p = Promise.reject(syncErr);
+        }
+        return p.then(
+          function (res) {
+            slot.uploading = false;
+            if (res !== false && res !== null && slot.clearOnSuccess !== false) {
+              clearSlot(slot.key);
+            } else {
+              renderSlot(slot);
+            }
+            return res;
+          },
+          function (err) {
+            slot.uploading = false;
+            renderSlot(slot);
+            throw err;
+          }
+        );
+      }
+
+      function stageFiles(slotKey, fileList) {
+        var slot = slotsByKey[slotKey];
+        if (!slot) return [];
+        var incoming = fileList ? Array.prototype.slice.call(fileList) : [];
+        if (incoming.length === 0) {
+          if (!slot.multiple) {
+            clearSlot(slotKey);
+          }
+          return [];
+        }
+        if (!slot.multiple) {
+          revokeItems(slot.items);
+          slot.items = [];
+          incoming = [incoming[0]];
+        }
+        for (var i = 0; i < incoming.length; i++) {
+          var f = incoming[i];
+          if (!f) continue;
+          var objUrl = '';
+          try {
+            objUrl = URL.createObjectURL(f);
+          } catch (_urlErr) {}
+          seqCounter += 1;
+          slot.items.push({
+            id: 'stg_' + seqCounter,
+            file: f,
+            objectUrl: objUrl,
+            isImage: isImageFile(f),
+            isPdf: isPdfFile(f),
+            name: String(f.name || 'selected_file'),
+            sizeBytes: Number(f.size) || 0
+          });
+        }
+        syncNativeInput(slot);
+        renderSlot(slot);
+        if (typeof slot.onChange === 'function') {
+          try { slot.onChange(getFiles(slotKey)); } catch (_chgErr) {}
+        }
+        return getFiles(slotKey);
+      }
+
+      function removeItem(slotKey, itemId) {
+        var slot = slotsByKey[slotKey];
+        if (!slot) return;
+        var next = [];
+        for (var i = 0; i < slot.items.length; i++) {
+          if (slot.items[i].id === itemId) {
+            revokeItems([slot.items[i]]);
+          } else {
+            next.push(slot.items[i]);
+          }
+        }
+        slot.items = next;
+        syncNativeInput(slot);
+        renderSlot(slot);
+        if (typeof slot.onRemove === 'function') {
+          try { slot.onRemove(getFiles(slotKey)); } catch (_remErr) {}
+        }
+      }
+
+      function clearSlot(slotKey) {
+        var slot = slotsByKey[slotKey];
+        if (!slot) return;
+        revokeItems(slot.items);
+        slot.items = [];
+        slot.uploading = false;
+        syncNativeInput(slot);
+        renderSlot(slot);
+        if (typeof slot.onRemove === 'function') {
+          try { slot.onRemove([]); } catch (_remErr) {}
+        }
+      }
+
+      function getFiles(slotKey) {
+        var slot = slotsByKey[slotKey];
+        if (slot && slot.items && slot.items.length > 0) {
+          return slot.items.map(function (it) { return it.file; });
+        }
+        var el = (slot && slot.inputEl) || document.getElementById(slotKey);
+        if (el && el.files && el.files.length > 0) {
+          return Array.prototype.slice.call(el.files);
+        }
+        return [];
+      }
+
+      function getFirstFile(slotKey) {
+        var list = getFiles(slotKey);
+        return list.length > 0 ? list[0] : null;
+      }
+
+      function attach(cfg) {
+        if (!cfg) return null;
+        var inputEl = resolveEl(cfg.inputEl || cfg.inputId);
+        var key = String(cfg.slotKey || (inputEl && inputEl.id) || cfg.inputId || ('pb_stg_' + (++seqCounter)));
+        if (slotsByKey[key]) {
+          // Update dynamic callbacks/hosts if re-attached
+          var existing = slotsByKey[key];
+          if (inputEl) existing.inputEl = inputEl;
+          if (cfg.uploadBtn || cfg.uploadBtnId) existing.uploadBtn = cfg.uploadBtn || cfg.uploadBtnId;
+          if (cfg.trayHostEl) existing.trayHostEl = cfg.trayHostEl;
+          if (cfg.mirrorTrayHostEl) existing.mirrorTrayHostEl = cfg.mirrorTrayHostEl;
+          if (typeof cfg.onUpload === 'function') existing.onUpload = cfg.onUpload;
+          if (typeof cfg.onChange === 'function') existing.onChange = cfg.onChange;
+          if (typeof cfg.onRemove === 'function') existing.onRemove = cfg.onRemove;
+          if (typeof cfg.keepUploadBtnEnabledFn === 'function') existing.keepUploadBtnEnabledFn = cfg.keepUploadBtnEnabledFn;
+          syncUploadButtonState(existing);
+          return existing;
+        }
+        var slot = {
+          key: key,
+          inputEl: inputEl,
+          uploadBtn: cfg.uploadBtn || cfg.uploadBtnId || null,
+          keepUploadBtnEnabledFn: cfg.keepUploadBtnEnabledFn || null,
+          mountAfterEl: cfg.mountAfterEl || null,
+          trayHostEl: cfg.trayHostEl || null,
+          trayEl: null,
+          mirrorTrayHostEl: cfg.mirrorTrayHostEl || null,
+          mirrorShowInlineUploadBtn: cfg.mirrorShowInlineUploadBtn !== false,
+          multiple: cfg.multiple !== undefined ? Boolean(cfg.multiple) : Boolean(inputEl && inputEl.multiple),
+          showInlineUploadBtn: Boolean(cfg.showInlineUploadBtn),
+          uploadLabel: cfg.uploadLabel || 'Upload to Drive',
+          clearOnSuccess: cfg.clearOnSuccess !== false,
+          onUpload: cfg.onUpload || null,
+          onChange: cfg.onChange || null,
+          onRemove: cfg.onRemove || null,
+          items: [],
+          uploading: false
+        };
+        slotsByKey[key] = slot;
+
+        if (inputEl && !(inputEl.dataset && inputEl.dataset.pbStagingBound === '1')) {
+          if (inputEl.dataset) inputEl.dataset.pbStagingBound = '1';
+          inputEl.addEventListener('change', function () {
+            var picked = inputEl.files ? Array.prototype.slice.call(inputEl.files) : [];
+            if (picked.length > 0) {
+              stageFiles(key, picked);
+            } else if (!slot.multiple) {
+              clearSlot(key);
+            }
+          });
+        }
+        syncUploadButtonState(slot);
+        return slot;
+      }
+
+      function syncButton(slotKey) {
+        var slot = slotsByKey[slotKey];
+        if (slot) syncUploadButtonState(slot);
+      }
+
+      function revokeAllIn(containerEl) {
+        if (!containerEl) return;
+        var keys = Object.keys(slotsByKey);
+        for (var i = 0; i < keys.length; i++) {
+          var s = slotsByKey[keys[i]];
+          if (!s || !s.items || s.items.length === 0) continue;
+          var insideInput = Boolean(s.inputEl && containerEl.contains(s.inputEl));
+          var insideTray = Boolean(s.trayEl && containerEl.contains(s.trayEl));
+          var mirrorEl = s.mirrorTrayHostEl ? resolveEl(s.mirrorTrayHostEl) : null;
+          var insideMirror = Boolean(mirrorEl && containerEl.contains(mirrorEl));
+          if (insideInput || insideTray || insideMirror) {
+            clearSlot(s.key);
+          }
+        }
+      }
+
+      function revokeAll() {
+        var keys = Object.keys(slotsByKey);
+        for (var i = 0; i < keys.length; i++) {
+          clearSlot(keys[i]);
+        }
+      }
+
+      if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('beforeunload', revokeAll);
+      }
+
+      var api = Object.freeze({
+        attach: attach,
+        stageFiles: stageFiles,
+        removeItem: removeItem,
+        clearSlot: clearSlot,
+        getFiles: getFiles,
+        getFirstFile: getFirstFile,
+        syncButton: syncButton,
+        revokeAllIn: revokeAllIn,
+        revokeAll: revokeAll,
+        formatBytes: formatBytes
+      });
+      if (typeof window !== 'undefined') {
+        window.PBFileUploadStaging = api;
+      }
+      return api;
+    })();
+
     var PBNotify = (function () {
       var MAX_VISIBLE_TOASTS = 4;
       var DEFAULT_TOAST_DURATION_MS = 4800;
@@ -3709,6 +4297,9 @@
         PBSessionWatcher.onChallengeModalClosed();
       }
       unloadEmbeddedPdfFramesInElement(modalEl);
+      if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+        PBFileUploadStaging.revokeAllIn(modalEl);
+      }
       modalEl.classList.add('hidden');
       modalEl.setAttribute('aria-hidden', 'true');
 
@@ -3935,6 +4526,9 @@
               clearChildren('qbank-preview-body-container');
             } else {
               unloadEmbeddedPdfFramesInElement(el);
+            }
+            if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+              PBFileUploadStaging.revokeAllIn(el);
             }
             el.classList.remove('is-modal-open');
             el.classList.remove('has-eas-projector-open');
@@ -14897,7 +15491,11 @@
             if (isFormsPaperSlot && typeof markFormsBuilderDirty === 'function') {
               markFormsBuilderDirty();
             }
-            if (fileInp) fileInp.value = '';
+            if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging && cfg.fileInputId) {
+              PBFileUploadStaging.clearSlot(cfg.fileInputId);
+            } else if (fileInp) {
+              fileInp.value = '';
+            }
             PBNotify.toast('success', 'PDF Uploaded', (finalName || 'PDF') + ' attached (' + finalFileId + '). Save or Publish to persist.');
             return uploaded;
           })
@@ -14922,10 +15520,28 @@
       var fileInp = document.getElementById(cfg.fileInputId);
       var openBtn = document.getElementById(cfg.openBtnId);
       var removeBtn = document.getElementById(cfg.removeBtnId);
+      if (fileInp && typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+        var isFormsPaper = cfg.fileInputId === 'input-forms-exam-paper-file';
+        PBFileUploadStaging.attach({
+          slotKey: cfg.fileInputId,
+          inputEl: fileInp,
+          uploadBtn: uploadBtn,
+          mirrorTrayHostEl: isFormsPaper ? 'pb-forms-pdfkey-staged-tray' : null,
+          mirrorShowInlineUploadBtn: isFormsPaper,
+          showInlineUploadBtn: false,
+          uploadLabel: 'Upload to Drive',
+          onUpload: function (files, _slotApi, trigBtn) {
+            return uploadAdminExamPdfFile(cfg, files && files[0], trigBtn || uploadBtn);
+          }
+        });
+      }
       if (uploadBtn && !(uploadBtn.dataset && uploadBtn.dataset.boundPdfSlot)) {
         if (uploadBtn.dataset) uploadBtn.dataset.boundPdfSlot = '1';
         uploadBtn.addEventListener('click', function () {
-          var fileObj = fileInp && fileInp.files && fileInp.files[0];
+          var fileObj =
+            (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
+              ? PBFileUploadStaging.getFirstFile(cfg.fileInputId)
+              : null) || (fileInp && fileInp.files && fileInp.files[0]);
           uploadAdminExamPdfFile(cfg, fileObj, uploadBtn);
         });
       }
@@ -14940,7 +15556,11 @@
         if (removeBtn.dataset) removeBtn.dataset.boundPdfRem = '1';
         removeBtn.addEventListener('click', function () {
           setExamPdfEditorSlotState(cfg, '', '', 'AFTER_SUBMIT');
-          if (fileInp) fileInp.value = '';
+          if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging && cfg.fileInputId) {
+            PBFileUploadStaging.clearSlot(cfg.fileInputId);
+          } else if (fileInp) {
+            fileInp.value = '';
+          }
         });
       }
     }
@@ -17442,21 +18062,23 @@
         hiddenImgInput.accept = 'image/png,image/jpeg,image/webp,image/gif';
         hiddenImgInput.style.display = 'none';
 
+        var rtImgStageTray = document.createElement('div');
+        rtImgStageTray.className = 'pb-staged-upload-tray hidden';
+        var rtPdfStageTray = document.createElement('div');
+        rtPdfStageTray.className = 'pb-staged-upload-tray hidden';
+
         var insertImgBtn = document.createElement('button');
         insertImgBtn.type = 'button';
         insertImgBtn.className = 'pb-rt-btn';
-        insertImgBtn.title = 'Upload PNG, JPEG, or WebP (<= 200 MB) to Private Drive and insert block';
+        insertImgBtn.title = 'Stage PNG, JPEG, or WebP (<= 200 MB), preview locally, then upload to Private Drive';
         insertImgBtn.textContent = '+ Insert Image (<= 200 MB)';
         insertImgBtn.addEventListener('click', function () {
           hiddenImgInput.value = '';
           hiddenImgInput.click();
         });
 
-        hiddenImgInput.addEventListener('change', function () {
-          var fileObj = hiddenImgInput.files && hiddenImgInput.files[0];
-          if (!fileObj) {
-            return;
-          }
+        var uploadStagedRtImage = function (fileObj) {
+          if (!fileObj) return Promise.resolve(false);
           var activeCourseId =
             (currentSelectedCourseDetail &&
               currentSelectedCourseDetail.course &&
@@ -17465,7 +18087,7 @@
             '';
           insertImgBtn.disabled = true;
           insertImgBtn.textContent = 'Uploading Image...';
-          readBrowserFileAsBase64Step8(fileObj)
+          return readBrowserFileAsBase64Step8(fileObj)
             .then(function (fileData) {
               return rpcCallEnvelope('admin.uploadFile', {
                 purpose: 'RICHTEXT_IMAGE',
@@ -17490,13 +18112,26 @@
                 setCourseEditorDirtyState(true, editorLabel);
                 renderEditorBlocksDom();
                 updatePreviewAndToolbarState();
+                return true;
               }
+              return false;
             })
             .catch(function (err) {
               insertImgBtn.disabled = false;
               insertImgBtn.textContent = '+ Insert Image (<= 200 MB)';
               showUiErrorBanner(err);
+              return false;
             });
+        };
+
+        PBFileUploadStaging.attach({
+          inputEl: hiddenImgInput,
+          trayHostEl: rtImgStageTray,
+          showInlineUploadBtn: true,
+          uploadLabel: 'Upload & Insert',
+          onUpload: function (files) {
+            return uploadStagedRtImage(files && files[0]);
+          }
         });
 
         var hiddenPdfInput = document.createElement('input');
@@ -17507,18 +18142,15 @@
         var insertPdfBtn = document.createElement('button');
         insertPdfBtn.type = 'button';
         insertPdfBtn.className = 'pb-rt-btn';
-        insertPdfBtn.title = 'Upload PDF (<= 200 MB) to Private Drive and insert PDF attachment block';
+        insertPdfBtn.title = 'Stage PDF (<= 200 MB), preview locally, then upload to Private Drive';
         insertPdfBtn.textContent = '+ Attach PDF (<= 200 MB)';
         insertPdfBtn.addEventListener('click', function () {
           hiddenPdfInput.value = '';
           hiddenPdfInput.click();
         });
 
-        hiddenPdfInput.addEventListener('change', function () {
-          var fileObj = hiddenPdfInput.files && hiddenPdfInput.files[0];
-          if (!fileObj) {
-            return;
-          }
+        var uploadStagedRtPdf = function (fileObj) {
+          if (!fileObj) return Promise.resolve(false);
           var activeCourseId =
             (currentSelectedCourseDetail &&
               currentSelectedCourseDetail.course &&
@@ -17527,7 +18159,7 @@
             '';
           insertPdfBtn.disabled = true;
           insertPdfBtn.textContent = 'Uploading PDF...';
-          readBrowserFileAsBase64Step8(fileObj)
+          return readBrowserFileAsBase64Step8(fileObj)
             .then(function (fileData) {
               return rpcCallEnvelope('admin.uploadFile', {
                 purpose: 'PDF_ATTACHMENT',
@@ -17553,13 +18185,26 @@
                 setCourseEditorDirtyState(true, editorLabel);
                 renderEditorBlocksDom();
                 updatePreviewAndToolbarState();
+                return true;
               }
+              return false;
             })
             .catch(function (err) {
               insertPdfBtn.disabled = false;
               insertPdfBtn.textContent = '+ Attach PDF (<= 200 MB)';
               showUiErrorBanner(err);
+              return false;
             });
+        };
+
+        PBFileUploadStaging.attach({
+          inputEl: hiddenPdfInput,
+          trayHostEl: rtPdfStageTray,
+          showInlineUploadBtn: true,
+          uploadLabel: 'Upload & Attach',
+          onUpload: function (files) {
+            return uploadStagedRtPdf(files && files[0]);
+          }
         });
 
         grpFiles.appendChild(hiddenImgInput);
@@ -17569,6 +18214,8 @@
         toolbar.appendChild(grpFiles);
 
         box.appendChild(toolbar);
+        box.appendChild(rtImgStageTray);
+        box.appendChild(rtPdfStageTray);
 
         blocksListEl = document.createElement('div');
         blocksListEl.className = 'pb-rt-blocks-list';
@@ -29222,6 +29869,11 @@ var qrcode = (function() {
       bar.style.gap = '6px';
       bar.style.flexWrap = 'wrap';
 
+      var qStemImgTray = document.createElement('div');
+      qStemImgTray.className = 'pb-staged-upload-tray hidden';
+      var qStemPdfTray = document.createElement('div');
+      qStemPdfTray.className = 'pb-staged-upload-tray hidden';
+
       var imgInp = document.createElement('input');
       imgInp.type = 'file';
       imgInp.accept = 'image/png,image/jpeg,image/webp,image/gif';
@@ -29230,23 +29882,29 @@ var qrcode = (function() {
       imgBtn.type = 'button';
       imgBtn.className = 'btn btn-outline btn-sm';
       setElementVectorIconLabel(imgBtn, 'image', 'Add Diagram', 'pb-icon-xs');
-      imgBtn.addEventListener('click', function () { imgInp.click(); });
-      imgInp.addEventListener('change', function () {
-        var f = imgInp.files && imgInp.files[0];
-        if (!f) return;
-        runButtonWithLoadingState(imgBtn, 'Uploading...', function () {
-          return uploadQuestionStemAttachmentFile(f, 'image', '').then(function (res) {
-            ed.addMediaBlock({
-              type: 'image_attachment',
-              fileId: res.fileId,
-              altText: String(res.originalFilename || 'Question diagram').replace(/\.[^.]+$/, ''),
-              caption: '',
-              widthPct: 75
+      imgBtn.addEventListener('click', function () { imgInp.value = ''; imgInp.click(); });
+      PBFileUploadStaging.attach({
+        inputEl: imgInp,
+        trayHostEl: qStemImgTray,
+        showInlineUploadBtn: true,
+        uploadLabel: 'Upload & Embed',
+        onUpload: function (files, _slotApi, trigBtn) {
+          var f = files && files[0];
+          if (!f) return Promise.resolve(false);
+          return runButtonWithLoadingState(trigBtn || imgBtn, 'Uploading...', function () {
+            return uploadQuestionStemAttachmentFile(f, 'image', '').then(function (res) {
+              ed.addMediaBlock({
+                type: 'image_attachment',
+                fileId: res.fileId,
+                altText: String(res.originalFilename || 'Question diagram').replace(/\.[^.]+$/, ''),
+                caption: '',
+                widthPct: 75
+              });
+              PBNotify.toast('success', 'Image Embedded', 'Added resizable diagram ' + res.fileId + ' to stem.');
+              return true;
             });
-            imgInp.value = '';
-            PBNotify.toast('success', 'Image Embedded', 'Added resizable diagram ' + res.fileId + ' to stem.');
           });
-        });
+        }
       });
 
       var pdfInp = document.createElement('input');
@@ -29258,30 +29916,36 @@ var qrcode = (function() {
       pdfBtn.className = 'btn btn-outline btn-sm';
       setElementVectorIconLabel(pdfBtn, 'file-pdf', 'Embed PDF', 'pb-icon-xs');
       var qPdfAllowDlToggle = createPdfDownloadTogglePill(true);
-      pdfBtn.addEventListener('click', function () { pdfInp.click(); });
-      pdfInp.addEventListener('change', function () {
-        var f = pdfInp.files && pdfInp.files[0];
-        if (!f) return;
-        runButtonWithLoadingState(pdfBtn, 'Uploading PDF...', function () {
-          return uploadQuestionStemAttachmentFile(f, 'pdf', '').then(function (res) {
-            var allowDl = qPdfAllowDlToggle.isAllowed();
-            ed.addMediaBlock({
-              type: 'pdf_attachment',
-              fileId: res.fileId,
-              title: res.originalFilename || 'Question PDF Reference.pdf',
-              displayMode: 'embed',
-              widthPct: 100,
-              heightPx: 420,
-              allowDownload: allowDl
+      pdfBtn.addEventListener('click', function () { pdfInp.value = ''; pdfInp.click(); });
+      PBFileUploadStaging.attach({
+        inputEl: pdfInp,
+        trayHostEl: qStemPdfTray,
+        showInlineUploadBtn: true,
+        uploadLabel: 'Upload & Embed',
+        onUpload: function (files, _slotApi, trigBtn) {
+          var f = files && files[0];
+          if (!f) return Promise.resolve(false);
+          return runButtonWithLoadingState(trigBtn || pdfBtn, 'Uploading PDF...', function () {
+            return uploadQuestionStemAttachmentFile(f, 'pdf', '').then(function (res) {
+              var allowDl = qPdfAllowDlToggle.isAllowed();
+              ed.addMediaBlock({
+                type: 'pdf_attachment',
+                fileId: res.fileId,
+                title: res.originalFilename || 'Question PDF Reference.pdf',
+                displayMode: 'embed',
+                widthPct: 100,
+                heightPx: 420,
+                allowDownload: allowDl
+              });
+              PBNotify.toast(
+                'success',
+                'PDF Embedded',
+                'Attached embedded PDF ' + res.fileId + (allowDl ? ' (Downloadable).' : ' (View Only / No Download).')
+              );
+              return true;
             });
-            pdfInp.value = '';
-            PBNotify.toast(
-              'success',
-              'PDF Embedded',
-              'Attached embedded PDF ' + res.fileId + (allowDl ? ' (Downloadable).' : ' (View Only / No Download).')
-            );
           });
-        });
+        }
       });
 
       var tblBtn = document.createElement('button');
@@ -29302,6 +29966,8 @@ var qrcode = (function() {
       bar.appendChild(qPdfAllowDlToggle.element);
       bar.appendChild(tblBtn);
       host.appendChild(bar);
+      host.appendChild(qStemImgTray);
+      host.appendChild(qStemPdfTray);
 
       var listHost = document.createElement('div');
       host.appendChild(listHost);
@@ -30665,19 +31331,22 @@ var qrcode = (function() {
       }
 
       var qImgFileInput = document.getElementById('input-qbank-image-file');
-      if (qImgFileInput && !(qImgFileInput.dataset && qImgFileInput.dataset.boundAutoPreview)) {
-        if (qImgFileInput.dataset) qImgFileInput.dataset.boundAutoPreview = '1';
-        qImgFileInput.addEventListener('change', function () {
-          var upBtn = document.getElementById('btn-qbank-upload-image');
-          if (qImgFileInput.files && qImgFileInput.files.length > 0 && upBtn) {
-            upBtn.click();
-          }
+      if (qImgFileInput && typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+        PBFileUploadStaging.attach({
+          slotKey: 'input-qbank-image-file',
+          inputEl: qImgFileInput,
+          uploadBtnId: 'btn-qbank-upload-image',
+          multiple: true,
+          showInlineUploadBtn: false
         });
       }
 
       bindActionButton('btn-qbank-upload-image', function () {
         var fileInp = document.getElementById('input-qbank-image-file');
-        var filesList = fileInp && fileInp.files ? Array.prototype.slice.call(fileInp.files) : [];
+        var filesList =
+          typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
+            ? PBFileUploadStaging.getFiles('input-qbank-image-file')
+            : (fileInp && fileInp.files ? Array.prototype.slice.call(fileInp.files) : []);
         if (filesList.length === 0) {
           PBNotify.toast('warning', 'No Image Selected', 'Please choose one or more image files to upload.');
           return Promise.resolve();
@@ -30715,7 +31384,11 @@ var qrcode = (function() {
         }
         return chain
           .then(function () {
-            if (fileInp) fileInp.value = '';
+            if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+              PBFileUploadStaging.clearSlot('input-qbank-image-file');
+            } else if (fileInp) {
+              fileInp.value = '';
+            }
             PBNotify.toast(
               'success',
               'Question Diagram(s) Uploaded',
@@ -31341,6 +32014,7 @@ var qrcode = (function() {
     function populateAdminExamEditorForEditPhase3(examDto) {
       resetAdminExamEditorFormPhase3();
       if (!examDto) return;
+      recordAdminExamOpened(examDto.examSetId);
       var idEl = document.getElementById('input-exam-editor-id');
       var verEl = document.getElementById('input-exam-editor-expected-version');
       if (idEl) idEl.value = examDto.examSetId || '';
@@ -31614,9 +32288,101 @@ var qrcode = (function() {
       }
     }
 
+    var ADMIN_EXAMS_SORT_STORAGE_KEY = 'pb_admin_exams_sort_v1';
+    var ADMIN_EXAM_LAST_OPENED_KEY = 'pb_admin_exam_last_opened_v1';
+    var lastAdminExamsBundlePhase3 = null;
+
+    function getAdminExamsSortPreference() {
+      var allowed = { code_asc: 1, code_desc: 1, created_desc: 1, created_asc: 1, recent_opened: 1 };
+      try {
+        var saved = localStorage.getItem(ADMIN_EXAMS_SORT_STORAGE_KEY);
+        if (saved && allowed[saved]) return saved;
+      } catch (_lsErr) {}
+      return 'code_asc';
+    }
+
+    function saveAdminExamsSortPreference(mode) {
+      var allowed = { code_asc: 1, code_desc: 1, created_desc: 1, created_asc: 1, recent_opened: 1 };
+      var cleanMode = allowed[mode] ? mode : 'code_asc';
+      try {
+        localStorage.setItem(ADMIN_EXAMS_SORT_STORAGE_KEY, cleanMode);
+      } catch (_lsErr) {}
+      return cleanMode;
+    }
+
+    function getAdminExamLastOpenedMap() {
+      try {
+        var raw = localStorage.getItem(ADMIN_EXAM_LAST_OPENED_KEY);
+        if (!raw) return {};
+        var parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (_mapErr) {
+        return {};
+      }
+    }
+
+    function recordAdminExamOpened(examSetId) {
+      var id = String(examSetId || '').trim();
+      if (!id) return;
+      try {
+        var map = getAdminExamLastOpenedMap();
+        map[id] = Date.now();
+        localStorage.setItem(ADMIN_EXAM_LAST_OPENED_KEY, JSON.stringify(map));
+      } catch (_recErr) {}
+      if (lastAdminExamsBundlePhase3 && getAdminExamsSortPreference() === 'recent_opened') {
+        renderAdminExamsTablePhase3(lastAdminExamsBundlePhase3);
+      }
+    }
+
+    function parseExamTimestampMs(val) {
+      if (typeof val === 'number' && isFinite(val)) return val;
+      if (!val) return 0;
+      var ms = Date.parse(String(val));
+      return isFinite(ms) ? ms : 0;
+    }
+
+    function sortAdminExamsListPhase3(list, sortMode) {
+      var arr = Array.isArray(list) ? list.slice() : [];
+      var mode = sortMode || getAdminExamsSortPreference();
+      var openedMap = mode === 'recent_opened' ? getAdminExamLastOpenedMap() : null;
+      arr.sort(function (a, b) {
+        var codeA = String((a && a.examCode) || '');
+        var codeB = String((b && b.examCode) || '');
+        if (mode === 'code_desc') {
+          var cmpDesc = codeB.localeCompare(codeA, undefined, { numeric: true, sensitivity: 'base' });
+          if (cmpDesc !== 0) return cmpDesc;
+        } else if (mode === 'created_desc') {
+          var cA = parseExamTimestampMs(a && (a.createdAtUtc || a.created_at_utc || a.updatedAtUtc));
+          var cB = parseExamTimestampMs(b && (b.createdAtUtc || b.created_at_utc || b.updatedAtUtc));
+          if (cB !== cA) return cB - cA;
+        } else if (mode === 'created_asc') {
+          var caA = parseExamTimestampMs(a && (a.createdAtUtc || a.created_at_utc || a.updatedAtUtc));
+          var caB = parseExamTimestampMs(b && (b.createdAtUtc || b.created_at_utc || b.updatedAtUtc));
+          if (caA !== caB) return caA - caB;
+        } else if (mode === 'recent_opened') {
+          var oA = Number(openedMap && a && a.examSetId ? openedMap[a.examSetId] : 0) || parseExamTimestampMs(a && (a.updatedAtUtc || a.createdAtUtc));
+          var oB = Number(openedMap && b && b.examSetId ? openedMap[b.examSetId] : 0) || parseExamTimestampMs(b && (b.updatedAtUtc || b.createdAtUtc));
+          if (oB !== oA) return oB - oA;
+        } else {
+          // Default: Code (A-Z) natural alphanumeric ascending
+          var cmpAsc = codeA.localeCompare(codeB, undefined, { numeric: true, sensitivity: 'base' });
+          if (cmpAsc !== 0) return cmpAsc;
+        }
+        return codeA.localeCompare(codeB, undefined, { numeric: true, sensitivity: 'base' });
+      });
+      return arr;
+    }
+
     function renderAdminExamsTablePhase3(bundle) {
       var data = bundle || {};
-      var exams = Array.isArray(data.exams) ? data.exams : [];
+      lastAdminExamsBundlePhase3 = data;
+      var sortSel = document.getElementById('select-admin-exams-sort');
+      var activeSortMode = getAdminExamsSortPreference();
+      if (sortSel && sortSel.value !== activeSortMode) {
+        sortSel.value = activeSortMode;
+      }
+      var rawExams = Array.isArray(data.exams) ? data.exams : [];
+      var exams = sortAdminExamsListPhase3(rawExams, activeSortMode);
       currentAdminExamsListPhase3 = exams;
 
       var summary = data.summary || {};
@@ -31796,6 +32562,7 @@ var qrcode = (function() {
           prevBtn.className = 'btn btn-outline btn-sm';
           setBtnVectorIcon(prevBtn, 'preview', 'Preview', 'Preview examination set');
           prevBtn.addEventListener('click', function () {
+            recordAdminExamOpened(ex.examSetId);
             runButtonWithLoadingState(prevBtn, 'Loading Preview...', function () {
               return openStudentExamInstructionsModalPhase3(ex.examSetId, true);
             });
@@ -31934,6 +32701,7 @@ var qrcode = (function() {
 
     function openAdminExamPdfExportModal(examDto) {
       if (!examDto) return;
+      recordAdminExamOpened(examDto.examSetId);
       if (typeof window !== 'undefined') {
         window.__pbRpcCallEnvelope = rpcCallEnvelope;
       }
@@ -36121,6 +36889,11 @@ var qrcode = (function() {
           rightFtr.style.gap = '8px';
           rightFtr.style.flexWrap = 'wrap';
 
+          var cardImgStageTray = document.createElement('div');
+          cardImgStageTray.className = 'pb-staged-upload-tray hidden';
+          var cardPdfStageTray = document.createElement('div');
+          cardPdfStageTray.className = 'pb-staged-upload-tray hidden';
+
           var fileInp = document.createElement('input');
           fileInp.type = 'file';
           fileInp.accept = 'image/png,image/jpeg,image/webp,image/gif';
@@ -36130,29 +36903,36 @@ var qrcode = (function() {
           upImgBtn.className = 'btn btn-outline btn-sm';
           setElementVectorIconLabel(upImgBtn, 'image', 'Add Diagram', 'pb-icon-xs');
           upImgBtn.addEventListener('click', function () {
+            fileInp.value = '';
             fileInp.click();
           });
-          fileInp.addEventListener('change', function () {
-            var f = fileInp.files && fileInp.files[0];
-            if (!f) return;
-            var assignedCrs = ((document.getElementById('select-forms-exam-course') || {}).value || '').trim();
-            runButtonWithLoadingState(upImgBtn, 'Uploading...', function () {
-              return uploadQuestionStemAttachmentFile(f, 'image', assignedCrs).then(function (res) {
-                stemEd.addMediaBlock({
-                  type: 'image_attachment',
-                  fileId: res.fileId,
-                  altText: String(res.originalFilename || ('Figure ' + (cardIndex + 1))).replace(/\.[^.]+$/, ''),
-                  caption: '',
-                  widthPct: 75
+          PBFileUploadStaging.attach({
+            inputEl: fileInp,
+            trayHostEl: cardImgStageTray,
+            showInlineUploadBtn: true,
+            uploadLabel: 'Upload & Embed',
+            onUpload: function (files, _slotApi, trigBtn) {
+              var f = files && files[0];
+              if (!f) return Promise.resolve(false);
+              var assignedCrs = ((document.getElementById('select-forms-exam-course') || {}).value || '').trim();
+              return runButtonWithLoadingState(trigBtn || upImgBtn, 'Uploading...', function () {
+                return uploadQuestionStemAttachmentFile(f, 'image', assignedCrs).then(function (res) {
+                  stemEd.addMediaBlock({
+                    type: 'image_attachment',
+                    fileId: res.fileId,
+                    altText: String(res.originalFilename || ('Figure ' + (cardIndex + 1))).replace(/\.[^.]+$/, ''),
+                    caption: '',
+                    widthPct: 75
+                  });
+                  card.stemDoc = stemEd.getValueDoc();
+                  card.stem = extractPlainTextFromRichTextDoc(card.stemDoc);
+                  markFormsCardDirty(card);
+                  syncCardRichMediaTray();
+                  PBNotify.toast('success', 'Diagram Embedded', 'Added resizable image ' + res.fileId + ' to Question ' + (cardIndex + 1) + '.');
+                  return true;
                 });
-                card.stemDoc = stemEd.getValueDoc();
-                card.stem = extractPlainTextFromRichTextDoc(card.stemDoc);
-                markFormsCardDirty(card);
-                syncCardRichMediaTray();
-                fileInp.value = '';
-                PBNotify.toast('success', 'Diagram Embedded', 'Added resizable image ' + res.fileId + ' to Question ' + (cardIndex + 1) + '.');
               });
-            });
+            }
           });
           rightFtr.appendChild(fileInp);
           rightFtr.appendChild(upImgBtn);
@@ -36189,36 +36969,43 @@ var qrcode = (function() {
             }
           });
           upPdfBtn.addEventListener('click', function () {
+            pdfFileInp.value = '';
             pdfFileInp.click();
           });
-          pdfFileInp.addEventListener('change', function () {
-            var f = pdfFileInp.files && pdfFileInp.files[0];
-            if (!f) return;
-            var assignedCrs = ((document.getElementById('select-forms-exam-course') || {}).value || '').trim();
-            runButtonWithLoadingState(upPdfBtn, 'Uploading PDF...', function () {
-              return uploadQuestionStemAttachmentFile(f, 'pdf', assignedCrs).then(function (res) {
-                var allowDl = fmPdfAllowDlToggle.isAllowed();
-                stemEd.addMediaBlock({
-                  type: 'pdf_attachment',
-                  fileId: res.fileId,
-                  title: res.originalFilename || 'Attached PDF.pdf',
-                  displayMode: 'embed',
-                  widthPct: 100,
-                  heightPx: 420,
-                  allowDownload: allowDl
+          PBFileUploadStaging.attach({
+            inputEl: pdfFileInp,
+            trayHostEl: cardPdfStageTray,
+            showInlineUploadBtn: true,
+            uploadLabel: 'Upload & Embed',
+            onUpload: function (files, _slotApi, trigBtn) {
+              var f = files && files[0];
+              if (!f) return Promise.resolve(false);
+              var assignedCrs = ((document.getElementById('select-forms-exam-course') || {}).value || '').trim();
+              return runButtonWithLoadingState(trigBtn || upPdfBtn, 'Uploading PDF...', function () {
+                return uploadQuestionStemAttachmentFile(f, 'pdf', assignedCrs).then(function (res) {
+                  var allowDl = fmPdfAllowDlToggle.isAllowed();
+                  stemEd.addMediaBlock({
+                    type: 'pdf_attachment',
+                    fileId: res.fileId,
+                    title: res.originalFilename || 'Attached PDF.pdf',
+                    displayMode: 'embed',
+                    widthPct: 100,
+                    heightPx: 420,
+                    allowDownload: allowDl
+                  });
+                  card.stemDoc = stemEd.getValueDoc();
+                  card.stem = extractPlainTextFromRichTextDoc(card.stemDoc);
+                  markFormsCardDirty(card);
+                  syncCardRichMediaTray();
+                  PBNotify.toast(
+                    'success',
+                    'PDF Embedded',
+                    'Attached embedded PDF ' + res.fileId + ' to Question ' + (cardIndex + 1) + (allowDl ? ' (Downloadable).' : ' (View Only / No Download).')
+                  );
+                  return true;
                 });
-                card.stemDoc = stemEd.getValueDoc();
-                card.stem = extractPlainTextFromRichTextDoc(card.stemDoc);
-                markFormsCardDirty(card);
-                syncCardRichMediaTray();
-                pdfFileInp.value = '';
-                PBNotify.toast(
-                  'success',
-                  'PDF Embedded',
-                  'Attached embedded PDF ' + res.fileId + ' to Question ' + (cardIndex + 1) + (allowDl ? ' (Downloadable).' : ' (View Only / No Download).')
-                );
               });
-            });
+            }
           });
           rightFtr.appendChild(pdfFileInp);
           rightFtr.appendChild(upPdfBtn);
@@ -36242,6 +37029,8 @@ var qrcode = (function() {
 
           ftr.appendChild(rightFtr);
           cardEl.appendChild(ftr);
+          cardEl.appendChild(cardImgStageTray);
+          cardEl.appendChild(cardPdfStageTray);
 
           // Optional per-card Advanced Settings (Difficulty, Topic, Question Code)
           var advDetails = document.createElement('details');
@@ -37459,6 +38248,7 @@ var qrcode = (function() {
         openFormsExamBuilderForNewExam();
         return;
       }
+      recordAdminExamOpened(examDto.examSetId);
       restoreFormsPreviewButtonsState();
       populateAdminExamBuilderCourseAndStudentDropdownsPhase3();
       enterFormsBuilderWorkspaceLayout();
@@ -39263,8 +40053,16 @@ var qrcode = (function() {
           var files = ev.dataTransfer && ev.dataTransfer.files;
           var pdfFile = files && files[0];
           if (!pdfFile) return;
-          var trigBtn = triggerBtnId ? document.getElementById(triggerBtnId) : null;
-          uploadAdminExamPdfFile(slotCfg, pdfFile, trigBtn);
+          var nameLower = String(pdfFile.name || '').toLowerCase();
+          var mimeLower = String(pdfFile.type || '').toLowerCase();
+          if (mimeLower && mimeLower !== 'application/pdf' && !nameLower.endsWith('.pdf')) {
+            PBNotify.toast('danger', 'Invalid File Type', 'Only PDF documents (.pdf) can be dropped here.');
+            return;
+          }
+          if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging && slotCfg && slotCfg.fileInputId) {
+            PBFileUploadStaging.stageFiles(slotCfg.fileInputId, [pdfFile]);
+            PBNotify.toast('info', 'PDF Staged Locally', 'Preview or click Upload to Drive to save "' + pdfFile.name + '".');
+          }
         });
       };
       bindPdfDropzone(document.getElementById('pb-forms-pdfkey-dropzone'), FORMS_PAPER_PDF_CFG, 'btn-forms-pdfkey-pick-pdf');
@@ -39649,6 +40447,18 @@ var qrcode = (function() {
         });
       }
 
+      var adminSortSel = document.getElementById('select-admin-exams-sort');
+      if (adminSortSel && !(adminSortSel.dataset && adminSortSel.dataset.boundSort)) {
+        if (adminSortSel.dataset) adminSortSel.dataset.boundSort = '1';
+        adminSortSel.value = getAdminExamsSortPreference();
+        adminSortSel.addEventListener('change', function () {
+          saveAdminExamsSortPreference(adminSortSel.value);
+          if (lastAdminExamsBundlePhase3) {
+            renderAdminExamsTablePhase3(lastAdminExamsBundlePhase3);
+          }
+        });
+      }
+
       var adminClearBtn = document.getElementById('btn-admin-exams-clear-filter');
       if (adminClearBtn) {
         adminClearBtn.addEventListener('click', function () {
@@ -39961,19 +40771,9 @@ var qrcode = (function() {
       var rawPaperFileInp = document.getElementById('input-forms-exam-paper-file');
       if (pickPdfQuickBtn && rawPaperFileInp && !pickPdfQuickBtn.dataset.boundPickPdf) {
         pickPdfQuickBtn.dataset.boundPickPdf = '1';
-        var autoUploadNextPick = false;
         pickPdfQuickBtn.addEventListener('click', function () {
-          autoUploadNextPick = true;
           rawPaperFileInp.value = '';
           rawPaperFileInp.click();
-        });
-        rawPaperFileInp.addEventListener('change', function () {
-          if (!autoUploadNextPick) return;
-          autoUploadNextPick = false;
-          var pickedFile = rawPaperFileInp.files && rawPaperFileInp.files[0];
-          if (pickedFile) {
-            uploadAdminExamPdfFile(FORMS_PAPER_PDF_CFG, pickedFile, pickPdfQuickBtn);
-          }
         });
       }
 
@@ -42724,6 +43524,9 @@ var qrcode = (function() {
         .then(function (env) {
           var d = env.data || {};
           var att = d.attempt || {};
+          if (att.examSetId) {
+            recordAdminExamOpened(att.examSetId);
+          }
           var items = Array.isArray(d.items) ? d.items : [];
 
           var idInp = document.getElementById('input-manual-grading-attempt-id');
@@ -43640,6 +44443,7 @@ var qrcode = (function() {
 
     function openAdminExamRegradeAndAnalyticsModalPhase7(examDto) {
       if (!examDto) return;
+      recordAdminExamOpened(examDto.examSetId);
       var idInp = document.getElementById('input-regrade-exam-id');
       if (idInp) idInp.value = examDto.examSetId || '';
       setText('regrade-modal-code-badge', examDto.examCode || 'EXAM');
@@ -47128,7 +47932,10 @@ var qrcode = (function() {
 
       bindActionButton('btn-admin-upload-instructor-portrait', function () {
         var fileInp = document.getElementById('input-admin-instructor-portrait-file');
-        var fileObj = fileInp && fileInp.files && fileInp.files[0];
+        var fileObj =
+          (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
+            ? PBFileUploadStaging.getFirstFile('input-admin-instructor-portrait-file')
+            : null) || (fileInp && fileInp.files && fileInp.files[0]);
         var progHost = document.getElementById('admin-instructor-portrait-upload-progress');
         PBUploadProgress.render(progHost, 'STAGE_1_READING', 'Stage 1/2: Reading portrait file...');
         return readBrowserFileAsBase64Step8(fileObj)
@@ -47147,6 +47954,9 @@ var qrcode = (function() {
             });
           })
           .then(function (env) {
+            if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+              PBFileUploadStaging.clearSlot('input-admin-instructor-portrait-file');
+            }
             var d = env.data || {};
             var uploaded = d.file || {};
             PBUploadProgress.render(
@@ -47252,7 +48062,10 @@ var qrcode = (function() {
 
       bindActionButton('btn-admin-upload-hero-card', function () {
         var fileInp = document.getElementById('input-admin-hero-card-file');
-        var fileObj = fileInp && fileInp.files && fileInp.files[0];
+        var fileObj =
+          (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
+            ? PBFileUploadStaging.getFirstFile('input-admin-hero-card-file')
+            : null) || (fileInp && fileInp.files && fileInp.files[0]);
         var slotSel = document.getElementById('select-admin-hero-card-slot');
         var slotNum = (slotSel && slotSel.value) || '1';
         var targetType = 'HERO_CARD_' + String(slotNum);
@@ -47279,6 +48092,9 @@ var qrcode = (function() {
             });
           })
           .then(function (env) {
+            if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+              PBFileUploadStaging.clearSlot('input-admin-hero-card-file');
+            }
             var d = env.data || {};
             var uploaded = d.file || {};
             PBUploadProgress.render(
@@ -47456,7 +48272,10 @@ var qrcode = (function() {
 
       bindActionButton('btn-admin-upload-logo-file', function () {
         var fileInp = document.getElementById('input-admin-logo-upload-file');
-        var fileObj = fileInp && fileInp.files && fileInp.files[0];
+        var fileObj =
+          (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
+            ? PBFileUploadStaging.getFirstFile('input-admin-logo-upload-file')
+            : null) || (fileInp && fileInp.files && fileInp.files[0]);
         setText('admin-logo-upload-status', 'Validating & uploading logo...');
         return readBrowserFileAsBase64Step8(fileObj, 'input-admin-logo-upload-file')
           .then(function (fileData) {
@@ -47470,6 +48289,9 @@ var qrcode = (function() {
           })
           .then(function (env) {
             PBUploadProgress.completeAndHide('input-admin-logo-upload-file');
+            if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+              PBFileUploadStaging.clearSlot('input-admin-logo-upload-file');
+            }
             var d = env.data || {};
             var uploaded = d.file || {};
             setInputValue('input-admin-logo-override', uploaded.fileId || '');
@@ -47866,6 +48688,9 @@ var qrcode = (function() {
           })
           .then(function (env) {
             PBUploadProgress.completeAndHide('input-course-editor-cover-file');
+            if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+              PBFileUploadStaging.clearSlot('input-course-editor-cover-file');
+            }
             var d = env.data || {};
             var uploaded = d.file || {};
             setInputValue('input-course-editor-cover-file-id', uploaded.fileId || '');
@@ -47926,7 +48751,10 @@ var qrcode = (function() {
         var autoCropChk = document.getElementById('chk-course-editor-autocrop-banner');
         var shouldCrop = Boolean(autoCropChk && autoCropChk.checked);
         var fileInp = document.getElementById('input-course-editor-cover-file');
-        var fileObj = fileInp && fileInp.files && fileInp.files[0];
+        var fileObj =
+          (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
+            ? PBFileUploadStaging.getFirstFile('input-course-editor-cover-file')
+            : null) || (fileInp && fileInp.files && fileInp.files[0]);
 
         if (shouldCrop && PBCourseBannerCropper.isActive()) {
           return uploadCourseCoverPayloadStep8(
@@ -47987,6 +48815,9 @@ var qrcode = (function() {
             );
           })
           .then(function () {
+            if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+              PBFileUploadStaging.syncButton('input-course-editor-cover-file');
+            }
             setText('course-editor-cover-upload-status', 'Saved cover loaded in 1600×400 cropper. Adjust and click Crop & Upload.');
           })
           .catch(function (err) {
@@ -48056,7 +48887,10 @@ var qrcode = (function() {
         }
         var cardId = document.getElementById('input-card-editor-id').value.trim();
         var fileInp = document.getElementById('input-card-editor-image-file');
-        var fileObj = fileInp && fileInp.files && fileInp.files[0];
+        var fileObj =
+          (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
+            ? PBFileUploadStaging.getFirstFile('input-card-editor-image-file')
+            : null) || (fileInp && fileInp.files && fileInp.files[0]);
         setText('card-editor-image-upload-status', 'Uploading card figure...');
         return readBrowserFileAsBase64Step8(fileObj, 'input-card-editor-image-file')
           .then(function (fileData) {
@@ -48072,6 +48906,9 @@ var qrcode = (function() {
           })
           .then(function (env) {
             PBUploadProgress.completeAndHide('input-card-editor-image-file');
+            if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+              PBFileUploadStaging.clearSlot('input-card-editor-image-file');
+            }
             var d = env.data || {};
             var uploaded = d.file || {};
             setInputValue('input-card-editor-image-file-id', uploaded.fileId || '');
@@ -48131,7 +48968,10 @@ var qrcode = (function() {
           .getElementById('input-assessment-editor-id')
           .value.trim();
         var fileInp = document.getElementById('input-assessment-editor-pdf-file');
-        var fileObj = fileInp && fileInp.files && fileInp.files[0];
+        var fileObj =
+          (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
+            ? PBFileUploadStaging.getFirstFile('input-assessment-editor-pdf-file')
+            : null) || (fileInp && fileInp.files && fileInp.files[0]);
         setText('assessment-editor-pdf-upload-status', 'Uploading PDF attachment...');
         return readBrowserFileAsBase64Step8(fileObj, 'input-assessment-editor-pdf-file')
           .then(function (fileData) {
@@ -48146,6 +48986,9 @@ var qrcode = (function() {
           })
           .then(function (env) {
             PBUploadProgress.completeAndHide('input-assessment-editor-pdf-file');
+            if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+              PBFileUploadStaging.clearSlot('input-assessment-editor-pdf-file');
+            }
             var d = env.data || {};
             var uploaded = d.file || {};
             setInputValue('input-assessment-editor-pdf-file-id', uploaded.fileId || '');
@@ -49384,7 +50227,10 @@ var qrcode = (function() {
           return Promise.resolve();
         }
         var fileInp = document.getElementById('input-payment-receipt-file');
-        var fileObj = fileInp && fileInp.files && fileInp.files[0];
+        var fileObj =
+          (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
+            ? PBFileUploadStaging.getFirstFile('input-payment-receipt-file')
+            : null) || (fileInp && fileInp.files && fileInp.files[0]);
         var capturedFileData = null;
         var capturedScan = { qrPayload: '', fileSha256: '', isRasterImage: false };
         setStudentRdcwNoticeStep3('hidden');
@@ -49418,6 +50264,9 @@ var qrcode = (function() {
           })
           .then(function (env) {
             PBUploadProgress.completeAndHide('input-payment-receipt-file');
+            if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+              PBFileUploadStaging.clearSlot('input-payment-receipt-file');
+            }
             var d = env.data || {};
             var uploaded = d.file || d.receiptFile || {};
             var fid = d.receiptFileId || uploaded.fileId || '';
@@ -50969,49 +51818,37 @@ var qrcode = (function() {
         });
       }
 
-      /* Instant Progressive Blur-Up Image Preview on File Input Selection */
-      var imagePreviewInputPairs = [
-        { inputId: 'input-course-editor-cover-file', previewBoxId: 'course-editor-cover-preview-box' },
-        { inputId: 'input-card-editor-image-file', previewBoxId: 'card-editor-image-preview-box' },
-        { inputId: 'input-payment-receipt-file', previewBoxId: 'payment-receipt-thumbnail-box' }
-      ];
-      for (var ipIdx = 0; ipIdx < imagePreviewInputPairs.length; ipIdx++) {
-        (function (pair) {
-          var fInp = document.getElementById(pair.inputId);
-          var pBox = document.getElementById(pair.previewBoxId);
-          if (!fInp || !pBox) return;
-          fInp.addEventListener('change', function () {
-            var fObj = fInp.files && fInp.files[0];
-            if (!fObj || !/^image\/(png|jpeg|webp|gif)$/i.test(fObj.type || '')) return;
-            while (pBox.firstChild) {
-              pBox.removeChild(pBox.firstChild);
+      /* Unified Staged File Preview & Remove Binding for All Static Drive Upload Controls */
+      if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+        [
+          { inputId: 'input-payment-receipt-file', uploadBtnId: 'btn-payment-upload-receipt' },
+          { inputId: 'input-admin-logo-upload-file', uploadBtnId: 'btn-admin-upload-logo-file' },
+          { inputId: 'input-admin-instructor-portrait-file', uploadBtnId: 'btn-admin-upload-instructor-portrait' },
+          { inputId: 'input-admin-hero-card-file', uploadBtnId: 'btn-admin-upload-hero-card' },
+          {
+            inputId: 'input-course-editor-cover-file',
+            uploadBtnId: 'btn-course-editor-upload-cover',
+            keepUploadBtnEnabledFn: function () {
+              return Boolean(typeof PBCourseBannerCropper === 'object' && PBCourseBannerCropper && PBCourseBannerCropper.isActive());
+            },
+            onRemove: function (remaining) {
+              if ((!remaining || remaining.length === 0) && typeof PBCourseBannerCropper === 'object' && PBCourseBannerCropper) {
+                PBCourseBannerCropper.close(false);
+              }
             }
-            pBox.classList.remove('hidden');
-            var stage = document.createElement('div');
-            stage.className = 'pb-blur-up-stage is-uploading';
-            var img = document.createElement('img');
-            img.className = 'pb-blur-up-img is-uploading-blur';
-            img.alt = 'Selected Image Preview';
-            var cap = document.createElement('div');
-            cap.className = 'pb-blur-up-caption';
-            cap.textContent = 'Image selected — Click Upload to save';
-            stage.appendChild(img);
-            stage.appendChild(cap);
-            pBox.appendChild(stage);
-            try {
-              var rdr = new FileReader();
-              rdr.onload = function () {
-                img.src = String(rdr.result || '');
-                setTimeout(function () {
-                  stage.classList.remove('is-uploading');
-                  img.classList.remove('is-uploading-blur');
-                  img.classList.add('is-sharp');
-                }, 260);
-              };
-              rdr.readAsDataURL(fObj);
-            } catch (ignorePreviewErr) {}
+          },
+          { inputId: 'input-card-editor-image-file', uploadBtnId: 'btn-card-editor-upload-image' },
+          { inputId: 'input-assessment-editor-pdf-file', uploadBtnId: 'btn-assessment-editor-upload-pdf' }
+        ].forEach(function (cfg) {
+          PBFileUploadStaging.attach({
+            slotKey: cfg.inputId,
+            inputId: cfg.inputId,
+            uploadBtnId: cfg.uploadBtnId,
+            keepUploadBtnEnabledFn: cfg.keepUploadBtnEnabledFn || null,
+            onRemove: cfg.onRemove || null,
+            showInlineUploadBtn: false
           });
-        })(imagePreviewInputPairs[ipIdx]);
+        });
       }
 
       var dblClickBtn = document.getElementById('btn-test-double-click');

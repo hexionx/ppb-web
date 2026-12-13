@@ -2866,49 +2866,65 @@
     });
 
     var logoFileInp = document.getElementById('file-pdf-logo-upload');
-    if (logoFileInp) {
-      logoFileInp.addEventListener('change', async function () {
-        var f = logoFileInp.files && logoFileInp.files[0];
-        if (!f) return;
-        try {
-          var upPromise = uploadAssetToSupabase(f, 'logo');
-          var uri = (global.PBNotify && typeof global.PBNotify.promise === 'function')
-            ? await global.PBNotify.promise(upPromise, {
-                loading: 'Uploading exam logo...',
-                success: 'Exam logo uploaded',
-                error: 'Logo upload failed'
-              })
-            : await upPromise;
-          var inp = document.getElementById('input-pdf-logo-url');
-          if (inp) inp.value = uri;
-          renderLivePreview(false);
-        } catch (_err) {
-        } finally {
-          logoFileInp.value = '';
+    if (logoFileInp && global.PBFileUploadStaging && typeof global.PBFileUploadStaging.attach === 'function') {
+      var logoLabelWrap = logoFileInp.parentElement && logoFileInp.parentElement.parentElement;
+      global.PBFileUploadStaging.attach({
+        slotKey: 'file-pdf-logo-upload',
+        inputEl: logoFileInp,
+        mountAfterEl: logoLabelWrap || logoFileInp.parentElement || logoFileInp,
+        showInlineUploadBtn: true,
+        uploadLabel: 'Upload',
+        onUpload: async function (files) {
+          var f = files && files[0];
+          if (!f) return false;
+          try {
+            var upPromise = uploadAssetToSupabase(f, 'logo');
+            var uri = (global.PBNotify && typeof global.PBNotify.promise === 'function')
+              ? await global.PBNotify.promise(upPromise, {
+                  loading: 'Uploading exam logo...',
+                  success: 'Exam logo uploaded',
+                  error: 'Logo upload failed'
+                })
+              : await upPromise;
+            var inp = document.getElementById('input-pdf-logo-url');
+            if (inp) inp.value = uri;
+            renderLivePreview(false);
+            return true;
+          } catch (_err) {
+            return false;
+          }
         }
       });
     }
 
     var wmFileInp = document.getElementById('file-pdf-watermark-upload');
-    if (wmFileInp) {
-      wmFileInp.addEventListener('change', async function () {
-        var f = wmFileInp.files && wmFileInp.files[0];
-        if (!f) return;
-        try {
-          var wmPromise = uploadAssetToSupabase(f, 'watermark');
-          var uri = (global.PBNotify && typeof global.PBNotify.promise === 'function')
-            ? await global.PBNotify.promise(wmPromise, {
-                loading: 'Uploading watermark image...',
-                success: 'Watermark uploaded',
-                error: 'Watermark upload failed'
-              })
-            : await wmPromise;
-          var inp = document.getElementById('input-pdf-watermark-url');
-          if (inp) inp.value = uri;
-          renderLivePreview(false);
-        } catch (_err) {
-        } finally {
-          wmFileInp.value = '';
+    if (wmFileInp && global.PBFileUploadStaging && typeof global.PBFileUploadStaging.attach === 'function') {
+      var wmLabelWrap = wmFileInp.parentElement && wmFileInp.parentElement.parentElement;
+      global.PBFileUploadStaging.attach({
+        slotKey: 'file-pdf-watermark-upload',
+        inputEl: wmFileInp,
+        mountAfterEl: wmLabelWrap || wmFileInp.parentElement || wmFileInp,
+        showInlineUploadBtn: true,
+        uploadLabel: 'Upload',
+        onUpload: async function (files) {
+          var f = files && files[0];
+          if (!f) return false;
+          try {
+            var wmPromise = uploadAssetToSupabase(f, 'watermark');
+            var uri = (global.PBNotify && typeof global.PBNotify.promise === 'function')
+              ? await global.PBNotify.promise(wmPromise, {
+                  loading: 'Uploading watermark image...',
+                  success: 'Watermark uploaded',
+                  error: 'Watermark upload failed'
+                })
+              : await wmPromise;
+            var inp = document.getElementById('input-pdf-watermark-url');
+            if (inp) inp.value = uri;
+            renderLivePreview(false);
+            return true;
+          } catch (_err) {
+            return false;
+          }
         }
       });
     }

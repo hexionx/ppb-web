@@ -1650,11 +1650,64 @@
     var prevTitle = document.title;
     var cleaned = false;
     var fallbackTimer = null;
+    var hiddenPrintSiblings = [];
+    var siblingsHidden = false;
+
+    function hideSiblingsForPrint() {
+      if (siblingsHidden) return;
+      siblingsHidden = true;
+      hiddenPrintSiblings = [];
+      var children = document.body ? document.body.children : [];
+      for (var i = 0; i < children.length; i++) {
+        var child = children[i];
+        if (!child || child === root || child.id === 'pb-eas-print-root') continue;
+        hiddenPrintSiblings.push({
+          el: child,
+          val: child.style.getPropertyValue('display'),
+          prio: child.style.getPropertyPriority('display')
+        });
+        child.style.setProperty('display', 'none', 'important');
+      }
+      // Explicitly guard portaled modal / backdrop / drawer if nested anywhere
+      var explicitOverlays = document.querySelectorAll('#admin-exam-regrade-analytics-modal-card, .pb-admin-modal-card, .pb-admin-modal-backdrop, #pb-eas-student-drawer');
+      for (var j = 0; j < explicitOverlays.length; j++) {
+        var ov = explicitOverlays[j];
+        if (!ov || ov === root || root.contains(ov)) continue;
+        var alreadyTracked = false;
+        for (var k = 0; k < hiddenPrintSiblings.length; k++) {
+          if (hiddenPrintSiblings[k].el === ov) { alreadyTracked = true; break; }
+        }
+        if (!alreadyTracked) {
+          hiddenPrintSiblings.push({
+            el: ov,
+            val: ov.style.getPropertyValue('display'),
+            prio: ov.style.getPropertyPriority('display')
+          });
+          ov.style.setProperty('display', 'none', 'important');
+        }
+      }
+    }
+
+    function restoreHiddenSiblings() {
+      if (!siblingsHidden) return;
+      siblingsHidden = false;
+      for (var i = 0; i < hiddenPrintSiblings.length; i++) {
+        var rec = hiddenPrintSiblings[i];
+        if (!rec || !rec.el || !rec.el.style) continue;
+        if (rec.val) {
+          rec.el.style.setProperty('display', rec.val, rec.prio || '');
+        } else {
+          rec.el.style.removeProperty('display');
+        }
+      }
+      hiddenPrintSiblings = [];
+    }
 
     function cleanup() {
       if (cleaned) return;
       cleaned = true;
       if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+      restoreHiddenSiblings();
       document.body.classList.remove('pb-print-analytics-brief', 'pb-print-student-report');
       document.title = prevTitle;
       window.removeEventListener('afterprint', cleanup);
@@ -1675,6 +1728,7 @@
     function firePrint() {
       if (printed || cleaned) return;
       printed = true;
+      hideSiblingsForPrint();
       try {
         window.print();
       } catch (_ePrint) {

@@ -115,6 +115,29 @@
     --pb-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     --pb-ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
   }
+
+  /* Highest-priority @layer !important print isolation for Analytics Studio PDFs
+     (beats @layer legacy !important rules on portaled .pb-admin-modal-card.is-modal-open) */
+  @media print {
+    body.pb-print-analytics-brief > *:not(#pb-eas-print-root),
+    body.pb-print-student-report > *:not(#pb-eas-print-root),
+    body.pb-print-analytics-brief #admin-exam-regrade-analytics-modal-card.is-modal-open,
+    body.pb-print-student-report #admin-exam-regrade-analytics-modal-card.is-modal-open,
+    body.pb-print-analytics-brief .pb-admin-modal-card.is-modal-open,
+    body.pb-print-student-report .pb-admin-modal-card.is-modal-open,
+    body.pb-print-analytics-brief .pb-admin-modal-backdrop,
+    body.pb-print-student-report .pb-admin-modal-backdrop,
+    body.pb-print-analytics-brief #pb-eas-student-drawer,
+    body.pb-print-student-report #pb-eas-student-drawer {
+      display: none !important;
+      visibility: hidden !important;
+    }
+    body.pb-print-analytics-brief > #pb-eas-print-root,
+    body.pb-print-student-report > #pb-eas-print-root {
+      display: block !important;
+      visibility: visible !important;
+    }
+  }
 }
 
 /* ==========================================================================
@@ -28834,6 +28857,199 @@
       flex: 1 1 auto;
     }
   }
+
+  /* ========================================================================
+   * UNIFIED STAGED FILE UPLOAD PREVIEW CARDS (PBFileUploadStaging)
+   * Zero auto-upload on select/drop: stage locally, preview, remove, or upload
+   * ======================================================================== */
+  .pb-staged-upload-tray {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .pb-staged-upload-tray.hidden {
+    display: none;
+  }
+  .pb-staged-upload-tray.is-multi {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 8px;
+  }
+  .pb-staged-upload-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid #a7f3d0;
+    background: linear-gradient(180deg, #f0fdf9 0%, #ffffff 100%);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .pb-staged-upload-card.is-uploading {
+    opacity: 0.78;
+    pointer-events: none;
+  }
+  .pb-staged-upload-thumb-wrap {
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+  .pb-staged-upload-thumb-wrap.is-pdf {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+  }
+  .pb-staged-upload-thumb-wrap.is-file {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #334155;
+  }
+  .pb-staged-upload-thumb-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    cursor: zoom-in;
+  }
+  .pb-staged-upload-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pb-staged-upload-name {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pb-staged-upload-sub {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.72rem;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-staged-upload-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: #dcfce7;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+  }
+  .pb-staged-upload-badge.is-pdf {
+    background: #fee2e2;
+    color: #991b1b;
+    border-color: #fecaca;
+  }
+  .pb-staged-upload-actions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pb-staged-upload-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .pb-staged-upload-btn:hover:not(:disabled) {
+    background: #f8fafc;
+    border-color: #94a3b8;
+  }
+  .pb-staged-upload-btn.is-preview {
+    border-color: #99f6e4;
+    background: #f0fdfa;
+    color: #0f766e;
+  }
+  .pb-staged-upload-btn.is-preview:hover:not(:disabled) {
+    background: #ccfbf1;
+    border-color: #2dd4bf;
+  }
+  .pb-staged-upload-btn.is-upload {
+    border-color: #047857;
+    background: linear-gradient(90deg, #0e7490 0%, #047857 100%);
+    color: #ffffff;
+  }
+  .pb-staged-upload-btn.is-upload:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+  .pb-staged-upload-btn.is-remove {
+    border-color: #fecaca;
+    background: #fff1f2;
+    color: #be123c;
+  }
+  .pb-staged-upload-btn.is-remove:hover:not(:disabled) {
+    background: #ffe4e6;
+    border-color: #fda4af;
+  }
+  .pb-staged-upload-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .pb-staged-upload-footer {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    font-size: 0.74rem;
+    color: #475569;
+  }
+  @media (max-width: 640px) {
+    .pb-staged-upload-card {
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .pb-staged-upload-actions {
+      width: 100%;
+      justify-content: flex-end;
+    }
+    .pb-staged-upload-tray.is-multi {
+      grid-template-columns: 1fr;
+    }
+  }
 }
 
 /* ==========================================================================
@@ -29461,6 +29677,24 @@
   }
 
 @media print {
+    body.pb-print-analytics-brief > *:not(#pb-eas-print-root),
+    body.pb-print-student-report > *:not(#pb-eas-print-root),
+    body.pb-print-analytics-brief #admin-exam-regrade-analytics-modal-card.is-modal-open,
+    body.pb-print-student-report #admin-exam-regrade-analytics-modal-card.is-modal-open,
+    body.pb-print-analytics-brief .pb-admin-modal-card.is-modal-open,
+    body.pb-print-student-report .pb-admin-modal-card.is-modal-open,
+    body.pb-print-analytics-brief .pb-admin-modal-backdrop,
+    body.pb-print-student-report .pb-admin-modal-backdrop,
+    body.pb-print-analytics-brief #pb-eas-student-drawer,
+    body.pb-print-student-report #pb-eas-student-drawer {
+      display: none !important;
+      visibility: hidden !important;
+    }
+    body.pb-print-analytics-brief > #pb-eas-print-root,
+    body.pb-print-student-report > #pb-eas-print-root {
+      display: block !important;
+      visibility: visible !important;
+    }
     #pb-seasonal-fx-canvas,
     #pb-seasonal-header-badge,
     #btn-footer-seasonal-fx-toggle,

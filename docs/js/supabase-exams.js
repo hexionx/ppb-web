@@ -1495,6 +1495,8 @@
         validationReport: valRep,
         pdfConfig: asJsonObj(ex.pdf_config, {}),
         solutionAccessPolicy: normalizeSolutionAccessPolicy(asJsonObj(ex.pdf_config, {}).solutionAccessPolicy, ex),
+        createdAtUtc: ex.created_at_utc || ex.updated_at_utc || '',
+        createdAtBangkok: fmtBkk(ex.created_at_utc || ex.updated_at_utc || ''),
         updatedAtUtc: ex.updated_at_utc,
         updatedAtBangkok: fmtBkk(ex.updated_at_utc),
         version: Number(ex.version) || 1
