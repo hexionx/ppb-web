@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="276427d7" />
+    <meta name="pb-build-version" content="7b431730" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -52,15 +52,15 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=169100c6" />
-    <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=9cdde790" />
-    <link rel="preload" as="style" href="css/pb_notifications.min.css?v=3a4071cd" />
-    <link rel="stylesheet" href="css/pb_notifications.min.css?v=3a4071cd" media="print" onload="this.media='all'" />
-    <link rel="preload" as="style" href="css/pb_cma_cbt.min.css?v=ec8e88c1" />
-    <link rel="stylesheet" href="css/pb_cma_cbt.min.css?v=ec8e88c1" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="css/styles.min.css?v=df755247" />
+    <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=6db28c0f" />
+    <link rel="preload" as="style" href="css/pb_notifications.min.css?v=8f6aff2c" />
+    <link rel="stylesheet" href="css/pb_notifications.min.css?v=8f6aff2c" media="print" onload="this.media='all'" />
+    <link rel="preload" as="style" href="css/pb_cma_cbt.min.css?v=a724125d" />
+    <link rel="stylesheet" href="css/pb_cma_cbt.min.css?v=a724125d" media="print" onload="this.media='all'" />
     <noscript>
-      <link rel="stylesheet" href="css/pb_notifications.min.css?v=3a4071cd" />
-      <link rel="stylesheet" href="css/pb_cma_cbt.min.css?v=ec8e88c1" />
+      <link rel="stylesheet" href="css/pb_notifications.min.css?v=8f6aff2c" />
+      <link rel="stylesheet" href="css/pb_cma_cbt.min.css?v=a724125d" />
     </noscript>
   </head>
   <body>
@@ -8787,108 +8787,128 @@
     </div>
 
 
-    <!-- Phase 7 Admin Modal Card: Bulk Publication, Audited Regrade & Item Analytics (#admin-exam-regrade-analytics-modal-card) -->
+    <!-- Phase 7 & 6B Admin Modal Card: 4-Tab Exam Analytics Studio + Collapsible Publication & Audited Regrade (#admin-exam-regrade-analytics-modal-card) -->
     <div class="card pb-admin-modal-target pb-admin-modal-card" id="admin-exam-regrade-analytics-modal-card">
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
         <div>
           <span class="badge badge-ok" id="regrade-modal-code-badge">EXAMINATION ANALYTICS &amp; REGRADE</span>
-          <h3 style="margin: 6px 0 0 0; font-size: 1.16rem; color: var(--color-brand-deep);" id="regrade-modal-heading">
-            Score Publication, Audited Regrade &amp; Item Performance Analytics
+          <h3 style="margin: 6px 0 0 0; font-size: 1.12rem; color: var(--color-brand-deep);" id="regrade-modal-heading">
+            Exam Analytics Studio, Publication &amp; Audited Regrade
           </h3>
         </div>
       </div>
 
-      <div class="pb-exam-summary-kpi-grid" style="margin-bottom: 14px;">
-        <div class="status-item">
-          <div class="status-label">Graded Attempts</div>
-          <div class="status-value" id="analytics-kpi-graded">0</div>
-        </div>
-        <div class="status-item">
-          <div class="status-label">Mean / Median</div>
-          <div class="status-value" id="analytics-kpi-mean-median">-</div>
-        </div>
-        <div class="status-item">
-          <div class="status-label">Pass Rate</div>
-          <div class="status-value" id="analytics-kpi-pass-rate">-</div>
-        </div>
-        <div class="status-item">
-          <div class="status-label">High / Low Score</div>
-          <div class="status-value" id="analytics-kpi-high-low">-</div>
-        </div>
-      </div>
+      <!-- Primary 4-Tab Interactive Analytics Studio Mount Point (Lazy-Loaded) -->
+      <div id="pb-exam-analytics-studio-root" style="margin-bottom: 14px;"></div>
 
-      <div class="status-item" style="margin-bottom: 14px;">
-        <div class="status-label">Batch Score &amp; Explanation Publication Controls</div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
-          <button type="button" class="btn btn-primary btn-sm" id="btn-admin-batch-publish-scores">
-            Publish All Graded Scores
-          </button>
-          <button type="button" class="btn btn-outline btn-sm" id="btn-admin-batch-withhold-scores">
-            Withhold Scores
-          </button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-batch-release-explanations">
-            Release Explanations &amp; Keys
-          </button>
-          <button type="button" class="btn btn-outline btn-sm" id="btn-admin-batch-withhold-explanations">
-            Withhold Explanations
-          </button>
-        </div>
-      </div>
-
-      <form id="form-admin-exam-regrade" class="status-item" style="margin-bottom: 14px;" onsubmit="return false;">
-        <input type="hidden" id="input-regrade-exam-id" value="" />
-        <div class="status-label">Audited Regrade Engine (Requires Mandatory Audit Reason)</div>
-        <div class="form-grid-2col" style="margin-top: 8px;">
-          <div class="form-group">
-            <label for="select-regrade-mode" class="form-label">Regrade Mode</label>
-            <select id="select-regrade-mode" class="form-input">
-              <option value="RE_EVALUATE_CURRENT_KEYS">Re-score Against Current Answer Keys</option>
-              <option value="FULL_CREDIT_ITEM">Award Full Points on Target Question</option>
-            </select>
+      <!-- Collapsible Score Publication & Audited Regrade Controls -->
+      <details id="pb-analytics-pub-regrade-drawer" class="pb-eas-admin-drawer" style="margin-bottom: 12px;">
+        <summary>
+          <span>Score Publication &amp; Audited Regrade Controls</span>
+          <span style="font-size: 0.74rem; color: #64748b; font-weight: 600;">Expand / Collapse</span>
+        </summary>
+        <div style="margin-top: 12px;">
+          <div class="status-item" style="margin-bottom: 14px;">
+            <div class="status-label">Batch Score &amp; Explanation Publication Controls</div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-admin-batch-publish-scores">
+                Publish All Graded Scores
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-admin-batch-withhold-scores">
+                Withhold Scores
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-batch-release-explanations">
+                Release Explanations &amp; Keys
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-admin-batch-withhold-explanations">
+                Withhold Explanations
+              </button>
+            </div>
           </div>
-          <div class="form-group">
-            <label for="select-regrade-question" class="form-label">Target Question (Optional for Full Re-Evaluate)</label>
-            <select id="select-regrade-question" class="form-input">
-              <option value="">-- All Questions in Exam --</option>
-            </select>
+
+          <form id="form-admin-exam-regrade" class="status-item" style="margin-bottom: 0;" onsubmit="return false;">
+            <input type="hidden" id="input-regrade-exam-id" value="" />
+            <div class="status-label">Audited Regrade Engine (Requires Mandatory Audit Reason)</div>
+            <div class="form-grid-2col" style="margin-top: 8px;">
+              <div class="form-group">
+                <label for="select-regrade-mode" class="form-label">Regrade Mode</label>
+                <select id="select-regrade-mode" class="form-input">
+                  <option value="RE_EVALUATE_CURRENT_KEYS">Re-score Against Current Answer Keys</option>
+                  <option value="FULL_CREDIT_ITEM">Award Full Points on Target Question</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="select-regrade-question" class="form-label">Target Question (Optional for Full Re-Evaluate)</label>
+                <select id="select-regrade-question" class="form-input">
+                  <option value="">-- All Questions in Exam --</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin: 6px 0;">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.84rem;">
+                <input type="checkbox" id="chk-regrade-upgrade-version" checked />
+                Upgrade affected attempt items to latest QuestionBank active version before regrading
+              </label>
+            </div>
+            <div class="form-group">
+              <label for="input-regrade-reason" class="form-label">Mandatory Regrade Audit Reason (Min 5 characters)</label>
+              <input type="text" id="input-regrade-reason" class="form-input" placeholder="e.g., Updated accepted numeric range on Question 3 after post-exam review" required />
+            </div>
+            <div id="regrade-modal-status-text" style="font-size: 0.84rem; margin: 6px 0; color: var(--color-text-secondary);"></div>
+            <div style="display: flex; justify-content: flex-end;">
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-admin-execute-regrade">
+                Execute Audited Regrade
+              </button>
+            </div>
+          </form>
+        </div>
+      </details>
+
+      <!-- Backwards-Compatible Raw Summary & Item Table (DOM IDs Preserved 100%) -->
+      <details id="pb-analytics-legacy-table-drawer" class="pb-eas-admin-drawer">
+        <summary>
+          <span>Compact Summary KPIs &amp; Raw Item Table</span>
+          <span style="font-size: 0.74rem; color: #64748b; font-weight: 600;">Expand / Collapse</span>
+        </summary>
+        <div style="margin-top: 12px;">
+          <div class="pb-exam-summary-kpi-grid" style="margin-bottom: 12px;">
+            <div class="status-item">
+              <div class="status-label">Graded Attempts</div>
+              <div class="status-value" id="analytics-kpi-graded">0</div>
+            </div>
+            <div class="status-item">
+              <div class="status-label">Mean / Median</div>
+              <div class="status-value" id="analytics-kpi-mean-median">-</div>
+            </div>
+            <div class="status-item">
+              <div class="status-label">Pass Rate</div>
+              <div class="status-value" id="analytics-kpi-pass-rate">-</div>
+            </div>
+            <div class="status-item">
+              <div class="status-label">High / Low Score</div>
+              <div class="status-value" id="analytics-kpi-high-low">-</div>
+            </div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">Per-Question Item Performance Analytics</div>
+            <div class="pb-scores-table-wrap" style="margin-top: 8px;">
+              <table class="pb-scores-table" aria-label="Per-question item performance analytics">
+                <thead>
+                  <tr>
+                    <th scope="col">Question</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Delivered / Answered</th>
+                    <th scope="col">Correct Rate</th>
+                    <th scope="col">Flagged Rate</th>
+                    <th scope="col">Average Score</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-exam-analytics-tbody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
-        <div style="margin: 6px 0;">
-          <label style="display: flex; align-items: center; gap: 6px; font-size: 0.84rem;">
-            <input type="checkbox" id="chk-regrade-upgrade-version" checked />
-            Upgrade affected attempt items to latest QuestionBank active version before regrading
-          </label>
-        </div>
-        <div class="form-group">
-          <label for="input-regrade-reason" class="form-label">Mandatory Regrade Audit Reason (Min 5 characters)</label>
-          <input type="text" id="input-regrade-reason" class="form-input" placeholder="e.g., Updated accepted numeric range on Question 3 after post-exam review" required />
-        </div>
-        <div id="regrade-modal-status-text" style="font-size: 0.84rem; margin: 6px 0; color: var(--color-text-secondary);"></div>
-        <div style="display: flex; justify-content: flex-end;">
-          <button type="submit" class="btn btn-primary btn-sm" id="btn-admin-execute-regrade">
-            Execute Audited Regrade
-          </button>
-        </div>
-      </form>
-
-      <div class="status-item">
-        <div class="status-label">Per-Question Item Performance Analytics</div>
-        <div class="pb-scores-table-wrap" style="margin-top: 8px;">
-          <table class="pb-scores-table" aria-label="Per-question item performance analytics">
-            <thead>
-              <tr>
-                <th scope="col">Question</th>
-                <th scope="col">Type</th>
-                <th scope="col">Delivered / Answered</th>
-                <th scope="col">Correct Rate</th>
-                <th scope="col">Flagged Rate</th>
-                <th scope="col">Average Score</th>
-              </tr>
-            </thead>
-            <tbody id="admin-exam-analytics-tbody"></tbody>
-          </table>
-        </div>
-      </div>
+      </details>
     </div>
   </div>
 
@@ -9521,6 +9541,50 @@
                 <input type="checkbox" id="chk-forms-copy-policy" checked />
                 <span>Enable Copy-Protection &amp; Integrity Guard</span>
               </label>
+            </div>
+            <!-- Granular Solution & PDF Download Access Policy (Editable Anytime Before or After Publish) -->
+            <div id="pb-forms-solution-access-panel" style="margin-top: 14px; padding: 14px; border-radius: 14px; background: #F8FAFC; border: 1px solid #CBD5E1;">
+              <div style="font-size: 0.84rem; font-weight: 800; color: #0F172A; margin-bottom: 8px;">Solution &amp; PDF Download Access Controls</div>
+              <div class="pb-fb-policies-checks" style="margin-bottom: 10px;">
+                <label class="pb-fb-check-row">
+                  <input type="checkbox" id="chk-forms-enable-solutions" checked />
+                  <span>Enable Student Solutions &amp; Answer Key</span>
+                </label>
+                <label class="pb-fb-check-row">
+                  <input type="checkbox" id="chk-forms-allow-sol-pdf" checked />
+                  <span>Allow Students to Download / Print Solution PDF</span>
+                </label>
+                <label class="pb-fb-check-row">
+                  <input type="checkbox" id="chk-forms-allow-paper-pdf" checked />
+                  <span>Allow Students to Download Raw Exam Paper PDF</span>
+                </label>
+              </div>
+              <div id="wrap-forms-sol-unlock-rule" class="pb-fb-settings-grid" style="margin-top: 8px;">
+                <div class="form-group" style="margin: 0;">
+                  <label for="select-forms-sol-unlock-rule" class="form-label">Solution Unlock Rule</label>
+                  <select id="select-forms-sol-unlock-rule" class="form-input">
+                    <option value="IMMEDIATE_WITH_SCORE" selected>Immediately with Score</option>
+                    <option value="AFTER_ALL_ATTEMPTS">After All Attempts Used</option>
+                    <option value="MIN_SCORE_THRESHOLD">Minimum Score Threshold (%)</option>
+                    <option value="AFTER_EXAM_CLOSE">After Exam Closes</option>
+                    <option value="SCHEDULED_AT">Scheduled Date &amp; Time</option>
+                    <option value="MANUAL_ONLY">Manual Release Only</option>
+                  </select>
+                </div>
+                <div id="wrap-forms-sol-min-score" class="form-group hidden" style="margin: 0;">
+                  <label for="input-forms-sol-min-score-pct" class="form-label">Minimum Score to Unlock (%)</label>
+                  <input type="number" id="input-forms-sol-min-score-pct" class="form-input" min="0" max="100" value="60" placeholder="60" />
+                </div>
+                <div id="wrap-forms-sol-scheduled-at" class="form-group hidden" style="margin: 0;">
+                  <label for="input-forms-sol-scheduled-at" class="form-label">Scheduled Solution Unlock (ICT)</label>
+                  <div class="pb-dtp-field-host" data-pb-dtp-host="input-forms-sol-scheduled-at">
+                    <input type="text" id="input-forms-sol-scheduled-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-placeholder="Click to pick unlock date &amp; time" placeholder="e.g. 2026-12-31T18:00" autocomplete="off" />
+                  </div>
+                </div>
+              </div>
+              <p id="forms-sol-unlimited-warn" class="hidden" style="margin: 8px 0 0 0; font-size: 0.78rem; color: #B45309; font-weight: 600;">
+                Note: This exam allows unlimited attempts — "After All Attempts Used" will unlock solutions after the first graded submission.
+              </p>
             </div>
           </section>
 
@@ -12723,6 +12787,9 @@
       <div id="exam-result-policy-banner" class="banner banner-info" style="margin-bottom: 12px;">
         <p id="exam-result-policy-text" style="margin: 0; font-size: 0.86rem;"></p>
       </div>
+      <div id="exam-result-solution-lock-callout" class="banner banner-info hidden" style="margin-bottom: 12px; background: #FFFBEB; border-color: #FDE68A; color: #92400E;">
+        <p id="exam-result-solution-lock-text" style="margin: 0; font-size: 0.85rem; font-weight: 600;"></p>
+      </div>
 
       <div id="exam-result-pdf-box" class="pb-student-pdf-resources-box hidden" style="margin-bottom: 14px;"></div>
 
@@ -12812,6 +12879,9 @@
         <button type="button" class="btn btn-outline btn-sm hidden" id="btn-exam-result-download-key-pdf" data-pb-icon="export-pdf">
           Download Answer Key PDF
         </button>
+        <span id="exam-result-pdf-restricted-badge" class="badge hidden" style="background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; align-self: center;">
+          Solution PDF download disabled by instructor
+        </span>
         <button type="button" class="btn btn-secondary btn-sm hidden pb-vbtn" id="btn-exam-result-retake" data-pb-icon="retake">
           Retake Exam
         </button>
@@ -12819,6 +12889,110 @@
       <button type="button" class="btn btn-primary btn-sm pb-vbtn" id="btn-exam-result-close" data-pb-icon="back-arrow">
         Back to Exams
       </button>
+    </div>
+  </div>
+</div>
+
+<!-- Phase 5C: Pre-Publish Confirmation & Solution/PDF Access Settings Modal -->
+<div
+  id="admin-exam-publish-confirm-modal"
+  class="modal-backdrop pb-modal-backdrop hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="pub-confirm-modal-title"
+>
+  <div class="pb-modal-dialog" style="max-width: 560px; width: 95%;">
+    <div class="pb-modal-header" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
+      <div>
+        <div style="font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #0F766E; margin-bottom: 4px;">
+          Pre-Publish Verification
+        </div>
+        <h2 id="pub-confirm-modal-title" style="margin: 0; font-size: 1.18rem; color: #0F172A;">
+          Publish &amp; Access Settings
+        </h2>
+      </div>
+      <button type="button" class="pb-icon-only-btn modal-close-btn" id="btn-pub-confirm-close" aria-label="Close publish dialog" title="Close">
+        <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="pb-modal-body" style="margin-top: 12px; display: flex; flex-direction: column; gap: 14px;">
+      <!-- Target Summary Strip -->
+      <div id="pub-confirm-summary-strip" style="padding: 12px 14px; border-radius: 12px; background: #F0FDFA; border: 1px solid #99F6E4; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 12px;">
+        <div>
+          <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: #0F766E;">Examination</div>
+          <div id="pub-confirm-exam-label" style="font-size: 0.86rem; font-weight: 800; color: #0F172A; margin-top: 2px;">-</div>
+        </div>
+        <div>
+          <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: #0F766E;">Target Course</div>
+          <div id="pub-confirm-course-label" style="font-size: 0.86rem; font-weight: 700; color: #0F172A; margin-top: 2px;">-</div>
+        </div>
+        <div>
+          <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: #0F766E;">Assignment Scope</div>
+          <div id="pub-confirm-scope-label" style="font-size: 0.86rem; font-weight: 700; color: #0F172A; margin-top: 2px;">-</div>
+        </div>
+      </div>
+
+      <!-- 3 Granular Access Toggles -->
+      <div style="display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #F8FAFC; border: 1px solid #CBD5E1;">
+        <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+          <input type="checkbox" id="chk-pub-enable-solutions" checked style="margin-top: 3px; width: 16px; height: 16px; accent-color: #059669;" />
+          <div>
+            <div style="font-size: 0.86rem; font-weight: 700; color: #0F172A;">Enable Student Solutions &amp; Answer Key</div>
+            <div style="font-size: 0.76rem; color: #475569;">When off, students see scores only and never see correct answers or explanations.</div>
+          </div>
+        </label>
+        <label id="lbl-pub-allow-sol-pdf" style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+          <input type="checkbox" id="chk-pub-allow-sol-pdf" checked style="margin-top: 3px; width: 16px; height: 16px; accent-color: #059669;" />
+          <div>
+            <div style="font-size: 0.86rem; font-weight: 700; color: #0F172A;">Allow Students to Download / Print Solution PDF</div>
+            <div style="font-size: 0.76rem; color: #475569;">When off, hides and blocks student Review / Answer Key PDF downloads.</div>
+          </div>
+        </label>
+        <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+          <input type="checkbox" id="chk-pub-allow-paper-pdf" checked style="margin-top: 3px; width: 16px; height: 16px; accent-color: #059669;" />
+          <div>
+            <div style="font-size: 0.86rem; font-weight: 700; color: #0F172A;">Allow Students to Download Raw Exam Paper PDF</div>
+            <div style="font-size: 0.76rem; color: #475569;">When off, students can still view the exam inside the in-app viewer / CBT, while raw download is hidden.</div>
+          </div>
+        </label>
+      </div>
+
+      <!-- Solution Unlock Rule Selector -->
+      <div id="wrap-pub-unlock-rule-section" style="display: flex; flex-direction: column; gap: 10px;">
+        <div class="form-group" style="margin: 0;">
+          <label for="select-pub-unlock-rule" class="form-label">Solution Unlock Rule</label>
+          <select id="select-pub-unlock-rule" class="form-input">
+            <option value="IMMEDIATE_WITH_SCORE">Immediately with Score</option>
+            <option value="AFTER_ALL_ATTEMPTS">After All Attempts Used</option>
+            <option value="MIN_SCORE_THRESHOLD">Minimum Score Threshold (%)</option>
+            <option value="AFTER_EXAM_CLOSE">After Exam Closes</option>
+            <option value="SCHEDULED_AT">Scheduled Date &amp; Time</option>
+            <option value="MANUAL_ONLY">Manual Release Only</option>
+          </select>
+        </div>
+
+        <div id="wrap-pub-min-score" class="form-group hidden" style="margin: 0;">
+          <label for="input-pub-min-score-pct" class="form-label">Minimum Score Threshold (%)</label>
+          <input type="number" id="input-pub-min-score-pct" class="form-input" min="0" max="100" value="60" placeholder="60" />
+        </div>
+
+        <div id="wrap-pub-scheduled-at" class="form-group hidden" style="margin: 0;">
+          <label for="input-pub-scheduled-at" class="form-label">Scheduled Solution Unlock Date &amp; Time (ICT)</label>
+          <div class="pb-dtp-field-host" data-pb-dtp-host="input-pub-scheduled-at">
+            <input type="text" id="input-pub-scheduled-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-placeholder="Click to pick unlock date &amp; time" placeholder="e.g. 2026-12-31T18:00" autocomplete="off" />
+          </div>
+        </div>
+
+        <p id="pub-confirm-unlimited-warn" class="hidden" style="margin: 0; padding: 8px 10px; border-radius: 8px; background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; font-size: 0.78rem; font-weight: 600;">
+          Heads up: This exam has Unlimited Attempts (0). Selecting "After All Attempts Used" unlocks solutions after the student completes their first graded submission.
+        </p>
+      </div>
+    </div>
+
+    <div class="pb-modal-footer" style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #E2E8F0;">
+      <button type="button" class="btn btn-outline btn-sm" id="btn-pub-confirm-cancel">Cancel</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-pub-confirm-publish">Confirm &amp; Publish Exam</button>
     </div>
   </div>
 </div>
@@ -13816,9 +13990,9 @@
           <div class="form-group" style="margin-bottom: 10px;">
             <label class="form-label" for="input-pdf-logo-url">Logo Image URL or Supabase Storage URI</label>
             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-              <input type="text" class="form-input" id="input-pdf-logo-url" placeholder="assets/logo.webp or assets/cma-logo.png" style="flex: 1 1 150px;" />
+              <input type="text" class="form-input" id="input-pdf-logo-url" placeholder="assets/logo.webp" style="flex: 1 1 150px;" />
               <button type="button" class="btn btn-outline btn-sm" id="btn-pdf-use-school-logo">School Logo</button>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-pdf-use-cma-logo" title="Use Official CMA (ศรว.) Emblem">CMA Logo</button>
+              <button type="button" class="btn btn-outline btn-sm hidden" id="btn-pdf-use-cma-logo" hidden aria-hidden="true" tabindex="-1">School Logo</button>
               <label class="btn btn-secondary btn-sm" style="margin: 0; cursor: pointer;">
                 Upload
                 <input type="file" id="file-pdf-logo-upload" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" />
@@ -14508,15 +14682,16 @@
     </footer>
 
     <!-- Core boot scripts (deferred, exact execution order) + on-demand lazy asset manifest -->
-    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=4892d43c",cmaModule:"js/cma-exam-module.min.js?v=f0ac7040",tuitionInvoice:"js/tuition-invoice.min.js?v=5c6df26c",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"};</script>
+    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=9cd9ea22",cmaModule:"js/cma-exam-module.min.js?v=313e3839",tuitionInvoice:"js/tuition-invoice.min.js?v=454b62e7",examAnalyticsJs:"js/exam-analytics-studio.min.js?v=4ab0e224",examAnalyticsCss:"css/pb_exam_analytics.min.css?v=1caeec1f",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"};</script>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script defer src="js/icons.min.js?v=d4e44189"></script>
-    <script defer src="js/pb_notifications.min.js?v=70fb38c4"></script>
-    <script defer src="js/config.min.js?v=eab4fd11"></script>
+    <script defer src="js/pb-utils.min.js?v=cea5bf05"></script>
+    <script defer src="js/icons.min.js?v=aaaa0f05"></script>
+    <script defer src="js/pb_notifications.min.js?v=3afd0a47"></script>
+    <script defer src="js/config.min.js?v=a977b09b"></script>
     <script defer src="js/drive-storage.min.js?v=ef5c739f"></script>
-    <script defer src="js/supabase-backend.min.js?v=67423fc5"></script>
-    <script defer src="js/supabase-exams.min.js?v=464b65fb"></script>
+    <script defer src="js/supabase-backend.min.js?v=02aca3be"></script>
+    <script defer src="js/supabase-exams.min.js?v=b8b35eff"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=18b17082"></script>
+    <script defer src="js/app.min.js?v=93a6e1c8"></script>
   </body>
 </html>

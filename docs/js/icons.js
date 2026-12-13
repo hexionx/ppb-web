@@ -121,7 +121,21 @@ window.PB_ICONS = {
   "auto-save-cloud": "<path d=\"M6.5 19h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.6 9.5 3.8 3.8 0 0 0 6.5 19Z\"/><path class=\"pb-chk\" d=\"m9.5 14 1.8 1.8 3.5-3.6\"/>",
   "eye-toggle": "<path d=\"M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z\"/><circle class=\"pb-pupil\" cx=\"12\" cy=\"12\" r=\"2.8\"/>",
   "crop-frame": "<path d=\"M6 2v14a2 2 0 0 0 2 2h14\"/><path d=\"M18 22V8a2 2 0 0 0-2-2H2\"/>",
-  "keyboard-shortcut": "<rect x=\"2.5\" y=\"5\" width=\"19\" height=\"14\" rx=\"2.5\"/><path d=\"M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M8 14.5h8\"/>"
+  "keyboard-shortcut": "<rect x=\"2.5\" y=\"5\" width=\"19\" height=\"14\" rx=\"2.5\"/><path d=\"M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M8 14.5h8\"/>",
+  "score-histogram": "<path d=\"M3 19.5h18\"/><path class=\"pb-nh-b1\" d=\"M6.5 19.5v-4\"/><path class=\"pb-nh-b2\" d=\"M10.2 19.5v-9\"/><path class=\"pb-nh-b3\" d=\"M13.8 19.5v-9\"/><path class=\"pb-nh-b4\" d=\"M17.5 19.5v-4.5\"/><path class=\"pb-nh-curve\" d=\"M4 13.5C7 13 8.8 5 12 5s5 8 8 8.5\"/>",
+  "scatter-time-score": "<path d=\"M3 3v18h18\"/><circle class=\"pb-sc-1\" cx=\"8\" cy=\"15\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/><circle class=\"pb-sc-2\" cx=\"11.5\" cy=\"10.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/><circle class=\"pb-sc-3\" cx=\"16\" cy=\"13.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/><circle class=\"pb-sc-4\" cx=\"18\" cy=\"7\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>",
+  "reliability-alpha": "<path class=\"pb-al-arc\" d=\"M4.5 16a8 8 0 1 1 15 0\"/><path class=\"pb-al-needle\" d=\"M12 15l4.2-4.5\"/><circle cx=\"12\" cy=\"15\" r=\"1.5\"/><path d=\"M8.5 19.5h7\"/>",
+  "distractor-alert": "<path d=\"M4 7h10\"/><path class=\"pb-da-bar\" d=\"M4 12h11\"/><path d=\"M4 17h7\"/><g class=\"pb-da-bang\"><line x1=\"19\" y1=\"8.5\" x2=\"19\" y2=\"13.5\"/><line x1=\"19\" y1=\"16.5\" x2=\"19.01\" y2=\"16.5\"/></g>",
+  "psychometric-split": "<line x1=\"12\" y1=\"4\" x2=\"12\" y2=\"20\" stroke-dasharray=\"2.5 2.5\"/><path class=\"pb-ps-left\" d=\"M9 12H3.5m0 0 2.8-2.8M3.5 12l2.8 2.8\"/><path class=\"pb-ps-right\" d=\"M15 12h5.5m0 0-2.8-2.8M20.5 12l-2.8 2.8\"/>",
+  "topic-blueprint": "<path d=\"M8.5 8.5 15.5 12M8.5 15.5 15.5 12\"/><circle class=\"pb-tb-n1\" cx=\"6.5\" cy=\"7.5\" r=\"2.5\"/><circle class=\"pb-tb-n2\" cx=\"6.5\" cy=\"16.5\" r=\"2.5\"/><circle class=\"pb-tb-n3\" cx=\"17.5\" cy=\"12\" r=\"2.5\"/>",
+  "matrix-heatmap": "<rect x=\"3.5\" y=\"3.5\" width=\"4.5\" height=\"4.5\" rx=\"1\"/><rect class=\"pb-hm-1\" x=\"9.75\" y=\"3.5\" width=\"4.5\" height=\"4.5\" rx=\"1\" fill=\"currentColor\"/><rect x=\"16\" y=\"3.5\" width=\"4.5\" height=\"4.5\" rx=\"1\"/><rect class=\"pb-hm-2\" x=\"3.5\" y=\"9.75\" width=\"4.5\" height=\"4.5\" rx=\"1\" fill=\"currentColor\"/><rect x=\"9.75\" y=\"9.75\" width=\"4.5\" height=\"4.5\" rx=\"1\"/><rect class=\"pb-hm-3\" x=\"16\" y=\"9.75\" width=\"4.5\" height=\"4.5\" rx=\"1\" fill=\"currentColor\"/><rect x=\"3.5\" y=\"16\" width=\"4.5\" height=\"4.5\" rx=\"1\"/><rect x=\"9.75\" y=\"16\" width=\"4.5\" height=\"4.5\" rx=\"1\"/><rect class=\"pb-hm-1\" x=\"16\" y=\"16\" width=\"4.5\" height=\"4.5\" rx=\"1\" fill=\"currentColor\"/>",
+  "cross-exam-trend": "<path d=\"M3 19.5h18\"/><path class=\"pb-tr-seg\" d=\"M7.2 14.4 10.3 12.6\"/><path class=\"pb-tr-seg\" d=\"M13.6 10.3 16.9 7.7\"/><circle class=\"pb-tr-n1\" cx=\"5.5\" cy=\"15.5\" r=\"2\"/><circle class=\"pb-tr-n2\" cx=\"12\" cy=\"11.5\" r=\"2\"/><circle class=\"pb-tr-n3\" cx=\"18.5\" cy=\"6.5\" r=\"2\"/>",
+  "classroom-project": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M12 15v5\"/><path d=\"M8.5 20h7\"/><path class=\"pb-cp-beam\" d=\"M8 9.5h8M10 12h4\"/>",
+  "teaching-brief": "<path d=\"M14.5 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z\"/><path d=\"M14.5 2.5V8H20\"/><path class=\"pb-tbr-1\" d=\"M9 17v-3\"/><path class=\"pb-tbr-2\" d=\"M12 17v-5.5\"/><path class=\"pb-tbr-3\" d=\"M15 17v-4\"/>",
+  "student-report": "<path d=\"M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5L14 2.5Z\"/><path d=\"M14 2.5v6h6\"/><g class=\"pb-sr-user\"><circle cx=\"9.2\" cy=\"9.2\" r=\"1.6\"/><path d=\"M6.8 13.5a2.6 2.6 0 0 1 4.8 0\"/></g><path d=\"M7 17.2h4.2\"/><path class=\"pb-sr-chk\" d=\"m13.5 16.5 1.5 1.5 2.8-3\"/>",
+  "export-csv": "<path d=\"M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5V12\"/><path d=\"M4 5.5v13A2.5 2.5 0 0 0 6.5 21H12\"/><path d=\"M4 9h16M10 3v18\"/><g class=\"pb-csv-arrow\"><path d=\"M17.5 14v6.5\"/><path d=\"m14.8 17.8 2.7 2.7 2.7-2.7\"/></g>",
+  "privacy-curtain": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M8 20h8M12 17v3\"/><line class=\"pb-pc-s1\" x1=\"6.5\" y1=\"8.5\" x2=\"17.5\" y2=\"8.5\"/><line class=\"pb-pc-s2\" x1=\"6.5\" y1=\"12\" x2=\"17.5\" y2=\"12\"/>",
+  "reduced-motion": "<circle class=\"pb-rm-outer\" cx=\"12\" cy=\"12\" r=\"9\" stroke-dasharray=\"4 3\"/><circle class=\"pb-rm-core\" cx=\"12\" cy=\"12\" r=\"4\"/>"
 };
 
 window.PB_ICON_ANIMS = {
@@ -246,7 +260,21 @@ window.PB_ICON_ANIMS = {
   "auto-save-cloud": "pb-anim-pop",
   "eye-toggle": "pb-anim-blink",
   "crop-frame": "pb-anim-pop",
-  "keyboard-shortcut": "pb-anim-pop"
+  "keyboard-shortcut": "pb-anim-pop",
+  "score-histogram": "pb-anim-bounce",
+  "scatter-time-score": "pb-anim-pop",
+  "reliability-alpha": "pb-anim-pop",
+  "distractor-alert": "pb-anim-shake",
+  "psychometric-split": "pb-anim-pop",
+  "topic-blueprint": "pb-anim-pop",
+  "matrix-heatmap": "pb-anim-pop",
+  "cross-exam-trend": "pb-anim-bounce",
+  "classroom-project": "pb-anim-pop",
+  "teaching-brief": "pb-anim-bounce",
+  "student-report": "pb-anim-pop",
+  "export-csv": "pb-anim-dip-down",
+  "privacy-curtain": "pb-anim-pop",
+  "reduced-motion": "pb-anim-pop"
 };
 
 window.PB_ICON_V_ANIMS = {
@@ -269,7 +297,21 @@ window.PB_ICON_V_ANIMS = {
   "auto-save-cloud": "pb-a-check",
   "eye-toggle": "pb-a-eye",
   "crop-frame": "pb-a-pop",
-  "keyboard-shortcut": "pb-a-pop"
+  "keyboard-shortcut": "pb-a-pop",
+  "score-histogram": "pb-a-hist",
+  "scatter-time-score": "pb-a-scatter",
+  "reliability-alpha": "pb-a-alpha",
+  "distractor-alert": "pb-a-distractor",
+  "psychometric-split": "pb-a-psplit",
+  "topic-blueprint": "pb-a-blueprint",
+  "matrix-heatmap": "pb-a-heatmap",
+  "cross-exam-trend": "pb-a-trend",
+  "classroom-project": "pb-a-project",
+  "teaching-brief": "pb-a-tbrief",
+  "student-report": "pb-a-sreport",
+  "export-csv": "pb-a-csv",
+  "privacy-curtain": "pb-a-curtain",
+  "reduced-motion": "pb-a-rmotion"
 };
 
 window.PB_ICON_ALIASES = {

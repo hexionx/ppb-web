@@ -19,7 +19,13 @@
   var FONT_BUCKET = 'private-fonts';
   var ASSET_BUCKET = 'exam-pdf-assets';
   var DEFAULT_LOGO_PATH = 'assets/logo.webp';
-  var DEFAULT_CMA_LOGO_PATH = 'assets/cma-logo.png';
+  var LEGACY_CMA_LOGO_RE = /(?:^|\/)cma-logo\.(?:png|webp)(?:\?.*)?$/i;
+
+  function sanitizeLegacyLogoUrl(rawUrl) {
+    var s = String(rawUrl || '').trim();
+    if (!s || LEGACY_CMA_LOGO_RE.test(s)) return DEFAULT_LOGO_PATH;
+    return s;
+  }
 
   var PRIVATE_FONT_MANIFEST = {
     alevel: {
@@ -116,6 +122,9 @@
   };
 
   function toArabicNumerals(val) {
+    if (global.PBUtils && typeof global.PBUtils.toArabicNumerals === 'function') {
+      return global.PBUtils.toArabicNumerals(val);
+    }
     if (val === undefined || val === null) return '';
     return String(val)
       .replace(/[\u0E50-\u0E59]/g, function (ch) {
@@ -140,7 +149,11 @@
   }
 
   function escHtml(val) {
-    return toArabicNumerals(val === undefined || val === null ? '' : val)
+    var normalized = toArabicNumerals(val === undefined || val === null ? '' : val);
+    if (global.PBUtils && typeof global.PBUtils.escapeHtml === 'function') {
+      return global.PBUtils.escapeHtml(normalized);
+    }
+    return normalized
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -320,7 +333,7 @@
       cmaOmrSheet: true,
       omrLayout: 'alevel',
       // Slot 1: Brand / Logo / Watermark
-      logoUrl: isCmaHint ? DEFAULT_CMA_LOGO_PATH : DEFAULT_LOGO_PATH,
+      logoUrl: DEFAULT_LOGO_PATH,
       bannerOrgName: isCmaHint ? 'ศูนย์ประเมินและรับรองความรู้ความสามารถตามมาตรฐานวิชาชีพเวชกรรมของแพทยสภา (ศรว.)' : schoolName,
       bannerMainTitle: isPosnHint ? 'ข้อสอบวิชาชีววิทยา' : 'Pre-Admission Biology',
       bannerBadgeTop: 'TCAS',
@@ -370,8 +383,9 @@
     merged.cmaCoverHeader = Boolean(merged.cmaCoverHeader);
     merged.cmaOmrSheet = saved.cmaOmrSheet !== undefined ? Boolean(saved.cmaOmrSheet) : true;
     merged.omrLayout = saved.omrLayout === 'standard' ? 'standard' : 'alevel';
-    if (merged.template === 'cma' && (!saved.logoUrl || saved.logoUrl === DEFAULT_LOGO_PATH)) {
-      merged.logoUrl = DEFAULT_CMA_LOGO_PATH;
+    merged.logoUrl = sanitizeLegacyLogoUrl(merged.logoUrl);
+    if (merged.watermarkUrl && LEGACY_CMA_LOGO_RE.test(String(merged.watermarkUrl).trim())) {
+      merged.watermarkUrl = DEFAULT_LOGO_PATH;
     }
     // Normalize any legacy malformed "พฤศ." month abbreviation saved in old pdf_config
     if (merged.bannerRoundText && merged.bannerRoundText.indexOf('พฤศ.') !== -1) {
@@ -606,9 +620,12 @@
     var promises = Array.from(fileIds).map(async function (fid) {
       urlMap[fid] = await resolvePortalFileIdToUrl(fid);
     });
-    var fallbackLogoPath = cfg && cfg.template === 'cma' ? DEFAULT_CMA_LOGO_PATH : DEFAULT_LOGO_PATH;
-    var logoPromise = resolveAssetUrl(cfg.logoUrl || fallbackLogoPath);
-    var wmPromise = resolveAssetUrl(cfg.watermarkUrl || cfg.logoUrl || fallbackLogoPath);
+    var safeLogoUrl = sanitizeLegacyLogoUrl(cfg && cfg.logoUrl);
+    var safeWatermarkUrl = (cfg && cfg.watermarkUrl && LEGACY_CMA_LOGO_RE.test(String(cfg.watermarkUrl).trim()))
+      ? DEFAULT_LOGO_PATH
+      : ((cfg && cfg.watermarkUrl) || safeLogoUrl);
+    var logoPromise = resolveAssetUrl(safeLogoUrl);
+    var wmPromise = resolveAssetUrl(safeWatermarkUrl);
     await Promise.all(promises);
     return {
       fileUrlMap: urlMap,
@@ -2500,7 +2517,7 @@
       enableSetCodeQ0: Boolean(prev.enableSetCodeQ0),
       setCodeChoices: Array.isArray(prev.setCodeChoices) && prev.setCodeChoices.length >= 2 ? prev.setCodeChoices : ['1', '2'],
       expectedSetCode: String(prev.expectedSetCode || ''),
-      logoUrl: getVal('input-pdf-logo-url').trim(),
+      logoUrl: sanitizeLegacyLogoUrl(getVal('input-pdf-logo-url').trim()),
       bannerOrgName: getVal('input-pdf-banner-org').trim(),
       bannerMainTitle: getVal('input-pdf-banner-title').trim(),
       bannerRoundText: getVal('input-pdf-banner-round').trim(),
@@ -2787,7 +2804,7 @@
       if (!state.config) return;
       state.config.template = 'alevel';
       var logoInp = document.getElementById('input-pdf-logo-url');
-      if (logoInp && logoInp.value.trim() === DEFAULT_CMA_LOGO_PATH) {
+      if (logoInp && LEGACY_CMA_LOGO_RE.test(logoInp.value.trim())) {
         logoInp.value = DEFAULT_LOGO_PATH;
       }
       syncTemplateFieldVisibility('alevel');
@@ -2797,7 +2814,7 @@
       if (!state.config) return;
       state.config.template = 'posn';
       var logoInp = document.getElementById('input-pdf-logo-url');
-      if (logoInp && logoInp.value.trim() === DEFAULT_CMA_LOGO_PATH) {
+      if (logoInp && LEGACY_CMA_LOGO_RE.test(logoInp.value.trim())) {
         logoInp.value = DEFAULT_LOGO_PATH;
       }
       syncTemplateFieldVisibility('posn');
@@ -2807,8 +2824,8 @@
       if (!state.config) return;
       state.config.template = 'cma';
       var logoInp = document.getElementById('input-pdf-logo-url');
-      if (logoInp && (!logoInp.value.trim() || logoInp.value.trim() === DEFAULT_LOGO_PATH)) {
-        logoInp.value = DEFAULT_CMA_LOGO_PATH;
+      if (logoInp && (!logoInp.value.trim() || LEGACY_CMA_LOGO_RE.test(logoInp.value.trim()))) {
+        logoInp.value = DEFAULT_LOGO_PATH;
       }
       var covChk = document.getElementById('chk-pdf-cma-cover-header');
       if (covChk && !covChk.dataset.userTouched) covChk.checked = true;
@@ -2844,7 +2861,7 @@
     });
     onClick('btn-pdf-use-cma-logo', function () {
       var inp = document.getElementById('input-pdf-logo-url');
-      if (inp) inp.value = DEFAULT_CMA_LOGO_PATH;
+      if (inp) inp.value = DEFAULT_LOGO_PATH;
       schedulePreviewRefresh();
     });
 
@@ -2984,6 +3001,34 @@
       triggerBtn.textContent = 'Preparing PDF...';
     }
     try {
+      // Phase 5C Security Guard: Enforce student solution/review PDF download restriction even on direct calls
+      var exportCallerRole = '';
+      try {
+        if (global.PBClientCore && typeof global.PBClientCore.getCurrentUserRole === 'function') {
+          exportCallerRole = String(global.PBClientCore.getCurrentUserRole() || '').toUpperCase();
+        } else if (global.PB_PORTAL_APP && typeof global.PB_PORTAL_APP.getCurrentUserRole === 'function') {
+          exportCallerRole = String(global.PB_PORTAL_APP.getCurrentUserRole() || '').toUpperCase();
+        }
+      } catch (_eExpRole) {}
+      var solPol = examDto && examDto.pdfConfig && examDto.pdfConfig.solutionAccessPolicy;
+      var requestedModeCheck = o.exportMode === 'answer_key' || o.exportMode === 'student_review' || o.exportMode === 'clean'
+        ? o.exportMode
+        : 'student_review';
+      if (exportCallerRole !== 'ADMIN') {
+        if (o.canDownloadSolutionPdf === false || (solPol && (solPol.allowSolutionPdfDownload === false || (solPol.enableSolutions === false && requestedModeCheck !== 'clean')))) {
+          if (global.PBNotify && typeof global.PBNotify.toast === 'function') {
+            global.PBNotify.toast('warning', 'PDF Download Restricted', 'Solution / Review PDF download is disabled by the instructor for this exam.');
+          }
+          return;
+        }
+        if (requestedModeCheck === 'clean' && solPol && solPol.allowExamPaperDownload === false) {
+          if (global.PBNotify && typeof global.PBNotify.toast === 'function') {
+            global.PBNotify.toast('warning', 'PDF Download Restricted', 'Raw Exam Paper PDF download is disabled by the instructor for this exam.');
+          }
+          return;
+        }
+      }
+
       state.exam = examDto;
       state.schoolMeta = o.schoolMeta || {};
       state.studentReview = o.studentReview || null;

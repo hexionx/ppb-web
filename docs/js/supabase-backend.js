@@ -208,6 +208,9 @@
   }
 
   function genId(prefix) {
+    if (global.PBUtils && typeof global.PBUtils.genId === 'function') {
+      return global.PBUtils.genId(prefix);
+    }
     var rnd = '';
     try {
       if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
@@ -246,6 +249,9 @@
   }
 
   function toArabicNumerals(val) {
+    if (global.PBUtils && typeof global.PBUtils.toArabicNumerals === 'function') {
+      return global.PBUtils.toArabicNumerals(val);
+    }
     if (val === undefined || val === null) return '';
     return String(val).replace(/[\u0E50-\u0E59]/g, function (ch) {
       return String(ch.charCodeAt(0) - 0x0E50);
@@ -447,6 +453,13 @@
   }
 
   function calculateDekCohorts(opt_bangkokYear, opt_mode, opt_manualBase) {
+    if (global.PBUtils && typeof global.PBUtils.calculateDekCohorts === 'function') {
+      var resolvedYr = Number(opt_bangkokYear);
+      if (!isFinite(resolvedYr) || resolvedYr < 2020 || resolvedYr > 2100) {
+        resolvedYr = parseInt(todayBangkokYmd().slice(0, 4), 10) || 2026;
+      }
+      return global.PBUtils.calculateDekCohorts(resolvedYr, opt_mode, opt_manualBase);
+    }
     var yr = Number(opt_bangkokYear);
     if (!isFinite(yr) || yr < 2020 || yr > 2100) {
       yr = parseInt(todayBangkokYmd().slice(0, 4), 10) || 2026;
@@ -1077,6 +1090,106 @@
     };
   }
 
+  function isOnlySolutionPdfRefForExam(ex, fileId, driveFileId) {
+    var coverId = String((ex && ex.cover_image_file_id) || '').trim();
+    if (coverId && (coverId === fileId || (driveFileId && coverId === driveFileId))) return false;
+    var pdfCfg = (ex && ex.pdf_config && typeof ex.pdf_config === 'object') ? ex.pdf_config : null;
+    if (!pdfCfg) return false;
+    var solKeys = ['solutionPdfFileId', 'answerKeyPdfFileId', 'solutionFileId', 'solution_pdf_file_id'];
+    var matchedSol = false;
+    for (var i = 0; i < solKeys.length; i++) {
+      var v = String(pdfCfg[solKeys[i]] || '').trim();
+      if (v && (v === fileId || (driveFileId && v === driveFileId))) matchedSol = true;
+    }
+    if (!matchedSol) return false;
+    var rest = Object.assign({}, pdfCfg);
+    for (var j = 0; j < solKeys.length; j++) delete rest[solKeys[j]];
+    var restStr = JSON.stringify(rest);
+    if ((fileId && restStr.indexOf(fileId) !== -1) || (driveFileId && restStr.indexOf(driveFileId) !== -1)) {
+      return false;
+    }
+    return true;
+  }
+
+  async function hasExamAssetAccessForStudent(sb, userId, fileId, driveFileId) {
+    var exams = throwIfPgErr(
+      await sb.from('exam_sets')
+        .select('exam_set_id,course_id,assignment_scope,cover_image_file_id,pdf_config')
+        .in('status', ['PUBLISHED', 'CLOSED']),
+      'Check exam asset access'
+    ) || [];
+
+    var matchedExams = exams.filter(function (ex) {
+      var coverId = String((ex && ex.cover_image_file_id) || '').trim();
+      if (coverId && ((fileId && coverId === fileId) || (driveFileId && coverId === driveFileId))) {
+        return true;
+      }
+      if (ex && ex.pdf_config) {
+        var ser = typeof ex.pdf_config === 'string' ? ex.pdf_config : JSON.stringify(ex.pdf_config);
+        if ((fileId && ser.indexOf(fileId) !== -1) || (driveFileId && ser.indexOf(driveFileId) !== -1)) {
+          return true;
+        }
+      }
+      return false;
+    });
+    if (matchedExams.length === 0) return { allowed: false };
+
+    var matchedIds = matchedExams.map(function (ex) { return ex.exam_set_id; }).filter(Boolean);
+    var assignRes = await sb.from('exam_assignments')
+      .select('exam_set_id,target_type,course_id,student_user_id,assignment_status')
+      .in('exam_set_id', matchedIds);
+    var activeEnrRes = await sb.from('enrollments')
+      .select('course_id')
+      .eq('user_id', userId)
+      .eq('status', 'ACTIVE');
+
+    var assignRows = (!assignRes.error && Array.isArray(assignRes.data)) ? assignRes.data : [];
+    var activeEnrRows = (!activeEnrRes.error && Array.isArray(activeEnrRes.data)) ? activeEnrRes.data : [];
+    var activeCourseIds = {};
+    activeEnrRows.forEach(function (r) { if (r && r.course_id) activeCourseIds[r.course_id] = true; });
+
+    var assignsByExam = {};
+    assignRows.forEach(function (a) {
+      if (!a || !a.exam_set_id) return;
+      if (!assignsByExam[a.exam_set_id]) assignsByExam[a.exam_set_id] = [];
+      assignsByExam[a.exam_set_id].push(a);
+    });
+
+    var sawRestrictedSolution = false;
+    for (var i = 0; i < matchedExams.length; i++) {
+      var ex = matchedExams[i];
+      var exCourseId = String(ex.course_id || '').trim();
+      var scope = String(ex.assignment_scope || 'COURSE_ENROLLED').toUpperCase();
+      var exAssigns = assignsByExam[ex.exam_set_id] || [];
+      var stuAsg = null;
+      var crsAsgRevoked = false;
+      for (var j = 0; j < exAssigns.length; j++) {
+        var a = exAssigns[j];
+        var tType = String(a.target_type || '').toUpperCase();
+        if (tType === 'STUDENT' && a.student_user_id === userId) stuAsg = a;
+        if (tType === 'COURSE' && exCourseId && a.course_id === exCourseId && String(a.assignment_status || '').toUpperCase() === 'REVOKED') {
+          crsAsgRevoked = true;
+        }
+      }
+      if (stuAsg && String(stuAsg.assignment_status || '').toUpperCase() === 'REVOKED') continue;
+      var hasStudentAllow = Boolean(stuAsg && String(stuAsg.assignment_status || '').toUpperCase() === 'ASSIGNED');
+      var authorized = scope === 'SELECTED_STUDENTS'
+        ? hasStudentAllow
+        : (hasStudentAllow || (Boolean(exCourseId) && Boolean(activeCourseIds[exCourseId]) && !crsAsgRevoked));
+      if (!authorized) continue;
+
+      if (isOnlySolutionPdfRefForExam(ex, fileId, driveFileId)) {
+        var pol = ex.pdf_config && ex.pdf_config.solutionAccessPolicy;
+        if (pol && (pol.enableSolutions === false || pol.allowSolutionPdfDownload === false)) {
+          sawRestrictedSolution = true;
+          continue;
+        }
+      }
+      return { allowed: true };
+    }
+    return { allowed: false, restrictedSolution: sawRestrictedSolution };
+  }
+
   async function handleFileGetContent(payload, sessionToken) {
     var ses = await requireSession(sessionToken, ['STUDENT', 'ADMIN']);
     var req = payload && typeof payload === 'object' ? payload : {};
@@ -1107,7 +1220,15 @@
           await sb.from('enrollments').select('enrollment_id').eq('user_id', ses.userId).eq('course_id', effectiveCourseId).eq('status', 'ACTIVE').maybeSingle()
         );
         if (!enr) {
-          throw pbError('ERR_FORBIDDEN_RESOURCE', 'Access denied: Active enrollment is required to view files in this course.');
+          var examAccess = await hasExamAssetAccessForStudent(sb, ses.userId, fileRow.file_id, fileRow.drive_file_id || '');
+          if (!examAccess.allowed) {
+            throw pbError(
+              'ERR_FORBIDDEN_RESOURCE',
+              examAccess.restrictedSolution
+                ? 'Solution PDF access is currently restricted for this exam.'
+                : 'Access denied: Active enrollment is required to view files in this course.'
+            );
+          }
         }
       }
     }
@@ -1973,6 +2094,9 @@
       subTag = '03';
     }
     function tlv(tag, val) {
+      if (global.PBUtils && typeof global.PBUtils.tlv === 'function') {
+        return global.PBUtils.tlv(tag, val);
+      }
       var s = String(val || '');
       return tag + String(s.length).padStart(2, '0') + s;
     }

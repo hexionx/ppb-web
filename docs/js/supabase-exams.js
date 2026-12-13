@@ -43,7 +43,12 @@
   function sb() { return B().getSupabase(); }
   function clean(v, max) { return B().cleanSingleLine(v, max); }
   function err(code, msg, fields) { return B().pbError(code, msg, fields); }
-  function genId(prefix) { return B().genId(prefix); }
+  function genId(prefix) {
+    if (global.PBUtils && typeof global.PBUtils.genId === 'function') {
+      return global.PBUtils.genId(prefix);
+    }
+    return B().genId(prefix);
+  }
   function nowIso() { return B().nowUtcIso(); }
   function fmtBkk(ts) { return B().formatBangkokTimestamp(ts); }
   function okPg(res, label) { return B().throwIfPgErr(res, label); }
@@ -1489,6 +1494,7 @@
         attemptsCount: attCntByEx[ex.exam_set_id] || 0,
         validationReport: valRep,
         pdfConfig: asJsonObj(ex.pdf_config, {}),
+        solutionAccessPolicy: normalizeSolutionAccessPolicy(asJsonObj(ex.pdf_config, {}).solutionAccessPolicy, ex),
         updatedAtUtc: ex.updated_at_utc,
         updatedAtBangkok: fmtBkk(ex.updated_at_utc),
         version: Number(ex.version) || 1
@@ -1567,6 +1573,23 @@
       Object.keys(req.pdfConfigPatch).forEach(function (pk) {
         if (req.pdfConfigPatch[pk] !== undefined) mergedPdfCfg[pk] = req.pdfConfigPatch[pk];
       });
+    }
+    var incomingSolPol = (req.solutionAccessPolicy && typeof req.solutionAccessPolicy === 'object')
+      ? req.solutionAccessPolicy
+      : (req.pdfConfigPatch && req.pdfConfigPatch.solutionAccessPolicy && typeof req.pdfConfigPatch.solutionAccessPolicy === 'object'
+        ? req.pdfConfigPatch.solutionAccessPolicy
+        : null);
+    if (incomingSolPol) {
+      var normSolPol = normalizeSolutionAccessPolicy(incomingSolPol, {
+        explanation_release_policy: explanationReleasePolicy,
+        explanation_release_at_utc: expReleaseAtUtc,
+        pass_threshold_pct: passThresholdPct
+      });
+      mergedPdfCfg.solutionAccessPolicy = normSolPol;
+      explanationReleasePolicy = mapSolutionPolicyToLegacyExpPolicy(normSolPol);
+      if (normSolPol.unlockRule === 'SCHEDULED_AT' && normSolPol.scheduledAtUtc) {
+        expReleaseAtUtc = normSolPol.scheduledAtUtc;
+      }
     }
 
     if (isCreate) {
@@ -1786,12 +1809,27 @@
     var now = nowIso();
     var asmId = await syncExamSetToAssessmentsTable(exRow, verRow, admin.userId);
 
+    var pubPdfCfg = Object.assign({}, asJsonObj(exRow.pdf_config, {}));
+    var pubExpPolicy = exRow.explanation_release_policy || 'WITH_SCORE';
+    var pubExpAtUtc = exRow.explanation_release_at_utc || null;
+    if (payload && payload.solutionAccessPolicy && typeof payload.solutionAccessPolicy === 'object') {
+      var normPubPol = normalizeSolutionAccessPolicy(payload.solutionAccessPolicy, exRow);
+      pubPdfCfg.solutionAccessPolicy = normPubPol;
+      pubExpPolicy = mapSolutionPolicyToLegacyExpPolicy(normPubPol);
+      if (normPubPol.unlockRule === 'SCHEDULED_AT' && normPubPol.scheduledAtUtc) {
+        pubExpAtUtc = normPubPol.scheduledAtUtc;
+      }
+    }
+
     okPg(await sb().from('exam_versions').update({ version_state: 'PUBLISHED', published_by_user_id: admin.userId, published_at_utc: now }).eq('exam_version_id', verId));
     okPg(await sb().from('exam_sets').update({
       assessment_id: asmId || exRow.assessment_id || '',
       active_exam_version_id: verId,
       draft_exam_version_id: verId,
       status: 'PUBLISHED',
+      pdf_config: pubPdfCfg,
+      explanation_release_policy: pubExpPolicy,
+      explanation_release_at_utc: pubExpAtUtc,
       updated_at_utc: now,
       version: (Number(exRow.version) || 1) + 1
     }).eq('exam_set_id', examSetId));
@@ -2369,23 +2407,170 @@
 
   // ==================== STUDENT CATALOG, ATTEMPT START & WORKSPACE ====================
 
-  function resolveEffectiveReleaseState(att, exRow, nowMs) {
+  var VALID_UNLOCK_RULES = {
+    IMMEDIATE_WITH_SCORE: true,
+    AFTER_ALL_ATTEMPTS: true,
+    MIN_SCORE_THRESHOLD: true,
+    AFTER_EXAM_CLOSE: true,
+    SCHEDULED_AT: true,
+    MANUAL_ONLY: true
+  };
+
+  function normalizeSolutionAccessPolicy(rawPolicy, exRow) {
+    var ex = exRow && typeof exRow === 'object' ? exRow : {};
+    var p = rawPolicy && typeof rawPolicy === 'object' ? rawPolicy : {};
+    var legacyExp = String(ex.explanation_release_policy || 'WITH_SCORE').toUpperCase();
+    var enableSolutions = p.enableSolutions !== undefined
+      ? Boolean(p.enableSolutions)
+      : (legacyExp !== 'NEVER');
+    var allowSolutionPdfDownload = enableSolutions
+      ? (p.allowSolutionPdfDownload !== undefined ? Boolean(p.allowSolutionPdfDownload) : true)
+      : false;
+    var allowExamPaperDownload = p.allowExamPaperDownload !== undefined
+      ? Boolean(p.allowExamPaperDownload)
+      : true;
+    var rawRule = String(p.unlockRule || '').trim().toUpperCase();
+    if (!VALID_UNLOCK_RULES[rawRule]) {
+      if (legacyExp === 'AFTER_CLOSE') rawRule = 'AFTER_EXAM_CLOSE';
+      else if (legacyExp === 'SCHEDULED') rawRule = 'SCHEDULED_AT';
+      else if (legacyExp === 'MANUAL_ADMIN' || legacyExp === 'MANUAL') rawRule = 'MANUAL_ONLY';
+      else rawRule = 'IMMEDIATE_WITH_SCORE';
+    }
+    var minScorePct = null;
+    if (p.minScorePct !== undefined && p.minScorePct !== null && p.minScorePct !== '') {
+      var numMin = Number(p.minScorePct);
+      if (isFinite(numMin)) minScorePct = Math.max(0, Math.min(100, Math.round(numMin)));
+    }
+    if (rawRule === 'MIN_SCORE_THRESHOLD' && minScorePct === null) {
+      minScorePct = Math.max(0, Math.min(100, Number(ex.pass_threshold_pct) || 60));
+    }
+    var scheduledAtUtc = null;
+    var rawSched = p.scheduledAtUtc || ex.explanation_release_at_utc || '';
+    if (rawSched) {
+      var msSched = Date.parse(String(rawSched));
+      if (isFinite(msSched)) scheduledAtUtc = new Date(msSched).toISOString();
+    }
+    return {
+      enableSolutions: enableSolutions,
+      allowSolutionPdfDownload: allowSolutionPdfDownload,
+      allowExamPaperDownload: allowExamPaperDownload,
+      unlockRule: rawRule,
+      minScorePct: minScorePct,
+      scheduledAtUtc: scheduledAtUtc
+    };
+  }
+
+  function mapSolutionPolicyToLegacyExpPolicy(pol) {
+    if (!pol || pol.enableSolutions === false) return 'NEVER';
+    if (pol.unlockRule === 'IMMEDIATE_WITH_SCORE') return 'WITH_SCORE';
+    if (pol.unlockRule === 'AFTER_EXAM_CLOSE') return 'AFTER_CLOSE';
+    if (pol.unlockRule === 'SCHEDULED_AT') return 'SCHEDULED';
+    return 'MANUAL_ADMIN';
+  }
+
+  function resolveEffectiveReleaseState(att, exRow, nowMs, studentCtx) {
     var curPub = att.publication_status || 'UNPUBLISHED';
     var curExp = att.explanation_status || 'WITHHELD';
     var effPub = curPub;
     var effExp = curExp;
     var tNow = nowMs || Date.now();
+    var ctx = studentCtx && typeof studentCtx === 'object' ? studentCtx : {};
+    var exPdfCfg = asJsonObj(exRow && exRow.pdf_config, {});
+    var pol = normalizeSolutionAccessPolicy(exPdfCfg.solutionAccessPolicy, exRow);
+
     if ((att.grading_status === 'GRADED' || att.grading_status === 'REGRADED') && curPub !== 'WITHHELD' && curPub !== 'PUBLISHED') {
       if (exRow.score_release_policy === 'IMMEDIATE_AUTO') effPub = 'PUBLISHED';
       else if (exRow.score_release_policy === 'SCHEDULED' && exRow.score_release_at_utc && Date.parse(exRow.score_release_at_utc) <= tNow) effPub = 'PUBLISHED';
       else if (exRow.score_release_policy === 'AFTER_CLOSE' && exRow.close_at_utc && Date.parse(exRow.close_at_utc) <= tNow) effPub = 'PUBLISHED';
     }
-    if (effPub === 'PUBLISHED' && curExp !== 'RELEASED') {
-      if (exRow.explanation_release_policy === 'WITH_SCORE') effExp = 'RELEASED';
-      else if (exRow.explanation_release_policy === 'SCHEDULED' && exRow.explanation_release_at_utc && Date.parse(exRow.explanation_release_at_utc) <= tNow) effExp = 'RELEASED';
-      else if (exRow.explanation_release_policy === 'AFTER_CLOSE' && exRow.close_at_utc && Date.parse(exRow.close_at_utc) <= tNow) effExp = 'RELEASED';
+
+    var lockReason = '';
+    if (!pol.enableSolutions) {
+      effExp = 'DISABLED';
+      lockReason = 'Solutions and answer keys are disabled for this examination.';
+    } else if (effPub !== 'PUBLISHED') {
+      effExp = 'WITHHELD';
+      lockReason = 'Solutions will be available once your examination score is published.';
+    } else if (curExp === 'RELEASED') {
+      effExp = 'RELEASED';
+    } else {
+      var rule = pol.unlockRule || 'IMMEDIATE_WITH_SCORE';
+      if (rule === 'IMMEDIATE_WITH_SCORE') {
+        effExp = 'RELEASED';
+      } else if (rule === 'AFTER_ALL_ATTEMPTS') {
+        var maxAtt = ctx.maxAttempts !== undefined ? Number(ctx.maxAttempts) : Number(exRow.max_attempts);
+        if (!isFinite(maxAtt) || maxAtt < 0) maxAtt = 0;
+        var usedAtt = ctx.usedAttemptsCount !== undefined ? Number(ctx.usedAttemptsCount) : (Number(att.attempt_number) || 1);
+        if (!isFinite(usedAtt) || usedAtt < 0) usedAtt = 0;
+        if (maxAtt > 0) {
+          if (usedAtt >= maxAtt) {
+            effExp = 'RELEASED';
+          } else {
+            effExp = 'WITHHELD';
+            lockReason = 'Solutions unlock after completing all ' + maxAtt + ' attempt(s) (' + usedAtt + '/' + maxAtt + ' used).';
+          }
+        } else {
+          if (usedAtt >= 1 || att.grading_status === 'GRADED' || att.grading_status === 'REGRADED') {
+            effExp = 'RELEASED';
+          } else {
+            effExp = 'WITHHELD';
+            lockReason = 'Solutions unlock after completing at least 1 graded submission.';
+          }
+        }
+      } else if (rule === 'MIN_SCORE_THRESHOLD') {
+        var reqPct = pol.minScorePct !== null && isFinite(Number(pol.minScorePct))
+          ? Number(pol.minScorePct)
+          : (Number(exRow.pass_threshold_pct) || 60);
+        var attPct = Math.round((Number(att.percentage_bp) || 0) / 10) / 10;
+        var bestPct = (ctx.bestPublishedScorePct !== undefined && isFinite(Number(ctx.bestPublishedScorePct)))
+          ? Number(ctx.bestPublishedScorePct)
+          : attPct;
+        var achievedPct = Math.max(attPct, bestPct);
+        if (achievedPct >= reqPct) {
+          effExp = 'RELEASED';
+        } else {
+          effExp = 'WITHHELD';
+          lockReason = 'Score at least ' + reqPct + '% to unlock solutions (Your best: ' + achievedPct.toFixed(1) + '%).';
+        }
+      } else if (rule === 'AFTER_EXAM_CLOSE') {
+        var effCloseUtc = ctx.closeAtUtc || exRow.close_at_utc || '';
+        if (effCloseUtc && Date.parse(effCloseUtc) <= tNow) {
+          effExp = 'RELEASED';
+        } else {
+          effExp = 'WITHHELD';
+          lockReason = effCloseUtc
+            ? ('Solutions unlock after the exam closes on ' + fmtBkk(effCloseUtc) + '.')
+            : 'Solutions unlock after the exam closes.';
+        }
+      } else if (rule === 'SCHEDULED_AT') {
+        var schedUtc = pol.scheduledAtUtc || exRow.explanation_release_at_utc || '';
+        if (schedUtc && Date.parse(schedUtc) <= tNow) {
+          effExp = 'RELEASED';
+        } else {
+          effExp = 'WITHHELD';
+          lockReason = schedUtc
+            ? ('Solutions are scheduled to unlock on ' + fmtBkk(schedUtc) + '.')
+            : 'Solutions will unlock at the scheduled release date and time.';
+        }
+      } else {
+        effExp = 'WITHHELD';
+        lockReason = 'Solutions will be released manually by your instructor.';
+      }
     }
-    return { effectivePublicationStatus: effPub, effectiveExplanationStatus: effExp };
+
+    var canViewSolutions = effExp === 'RELEASED';
+    var canDownloadSolutionPdf = canViewSolutions && Boolean(pol.allowSolutionPdfDownload);
+    var canDownloadExamPaper = Boolean(pol.allowExamPaperDownload);
+
+    return {
+      effectivePublicationStatus: effPub,
+      effectiveExplanationStatus: effExp,
+      solutionLockReason: canViewSolutions ? '' : lockReason,
+      canViewSolutions: canViewSolutions,
+      canDownloadSolutionPdf: canDownloadSolutionPdf,
+      canDownloadExamPaper: canDownloadExamPaper,
+      solutionAccessPolicy: pol
+    };
   }
 
   function evaluateStudentExamCatalogEntry(ex, ver, allSecs, allItems, studentUserId, isEnrolled, examAssigns, studentAttempts, crsById, qbById, qvById, isAdminPreview) {
@@ -2422,9 +2607,27 @@
     studentAttempts.forEach(function (a) {
       if (a.attempt_status === 'IN_PROGRESS') inProg = a;
       if (a.attempt_status !== 'INVALIDATED' && !a.invalidation_overturned) attUsed += 1;
+    });
+    var bestPubPctForCtx = 0;
+    studentAttempts.forEach(function (a) {
+      if (a.attempt_status === 'SUBMITTED' || a.attempt_status === 'EXPIRED_SUBMITTED') {
+        var preRel = resolveEffectiveReleaseState(a, ex, nowMs);
+        if (preRel.effectivePublicationStatus === 'PUBLISHED' && (a.grading_status === 'GRADED' || a.grading_status === 'REGRADED')) {
+          var pV = Math.round((Number(a.percentage_bp) || 0) / 10) / 10;
+          if (pV > bestPubPctForCtx) bestPubPctForCtx = pV;
+        }
+      }
+    });
+    var catStudentCtx = {
+      usedAttemptsCount: attUsed,
+      maxAttempts: effMaxAtt,
+      bestPublishedScorePct: bestPubPctForCtx,
+      closeAtUtc: effClose
+    };
+    studentAttempts.forEach(function (a) {
       if (a.attempt_status === 'SUBMITTED' || a.attempt_status === 'EXPIRED_SUBMITTED') {
         submitted.push(a);
-        var rel = resolveEffectiveReleaseState(a, ex, nowMs);
+        var rel = resolveEffectiveReleaseState(a, ex, nowMs, catStudentCtx);
         if (rel.effectivePublicationStatus === 'PUBLISHED' && (a.grading_status === 'GRADED' || a.grading_status === 'REGRADED')) {
           pubScored.push({ att: a, rel: rel });
         }
@@ -2539,6 +2742,11 @@
       primaryActionType: canResume ? 'RESUME_ATTEMPT' : (pubSummary && !canStart ? 'VIEW_RESULT' : 'VIEW_INSTRUCTIONS'),
       primaryActionLabel: canResume ? 'Resume Active Attempt' : (pubSummary && !canStart ? 'View Published Result' : (isUpcoming ? 'Preview Rules (Upcoming)' : 'Open Examination')),
       publishedScoreSummary: pubSummary,
+      canViewSolutions: Boolean(chosen && chosen.rel && chosen.rel.canViewSolutions),
+      canDownloadSolutionPdf: Boolean(chosen && chosen.rel && chosen.rel.canDownloadSolutionPdf),
+      canDownloadExamPaper: Boolean(normalizeSolutionAccessPolicy(asJsonObj(ex.pdf_config, {}).solutionAccessPolicy, ex).allowExamPaperDownload),
+      solutionLockReason: chosen && chosen.rel ? (chosen.rel.solutionLockReason || '') : '',
+      solutionAccessPolicy: normalizeSolutionAccessPolicy(asJsonObj(ex.pdf_config, {}).solutionAccessPolicy, ex),
       sectionsOverview: verStruct.sections,
       questionTypeBreakdown: verStruct.questionTypeBreakdown,
       pdfConfig: (function () {
@@ -4636,7 +4844,30 @@
     var ex = preloadedEx && preloadedEx.exam_set_id === att.exam_set_id
       ? preloadedEx
       : okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', att.exam_set_id).single());
-    var rel = resolveEffectiveReleaseState(att, ex, Date.now());
+    var preHistRows = okPg(await sb().from('exam_attempts').select('*').eq('exam_set_id', ex.exam_set_id).eq('student_user_id', att.student_user_id)) || [];
+    var preStuAsg = okPg(await sb().from('exam_assignments').select('*').eq('exam_set_id', ex.exam_set_id).eq('target_type', 'STUDENT').eq('student_user_id', att.student_user_id).maybeSingle());
+    var usedAttRes = 0;
+    var bestPubPctRes = 0;
+    var nowResMs = Date.now();
+    preHistRows.forEach(function (h) {
+      if (h.attempt_status !== 'INVALIDATED' && !h.invalidation_overturned) usedAttRes += 1;
+      if ((h.attempt_status === 'SUBMITTED' || h.attempt_status === 'EXPIRED_SUBMITTED') && (h.grading_status === 'GRADED' || h.grading_status === 'REGRADED')) {
+        if (resolveEffectiveReleaseState(h, ex, nowResMs).effectivePublicationStatus === 'PUBLISHED') {
+          var hp = Math.round((Number(h.percentage_bp) || 0) / 10) / 10;
+          if (hp > bestPubPctRes) bestPubPctRes = hp;
+        }
+      }
+    });
+    var rawMaxAttRes = Number(ex.max_attempts) || 0;
+    var effMaxAttRes = rawMaxAttRes === 0 ? 0 : rawMaxAttRes + (preStuAsg ? (Number(preStuAsg.extra_attempts_granted) || 0) : 0);
+    var effCloseRes = (preStuAsg && preStuAsg.override_deadline_utc) || ex.close_at_utc || '';
+    var resStudentCtx = {
+      usedAttemptsCount: usedAttRes,
+      maxAttempts: effMaxAttRes,
+      bestPublishedScorePct: bestPubPctRes,
+      closeAtUtc: effCloseRes
+    };
+    var rel = resolveEffectiveReleaseState(att, ex, nowResMs, resStudentCtx);
     var includeExp = rel.effectiveExplanationStatus === 'RELEASED';
 
     var all = await Promise.all([
@@ -4644,7 +4875,7 @@
       sb().from('attempt_items').select('*').eq('attempt_id', att.attempt_id),
       sb().from('attempt_responses').select('*').eq('attempt_id', att.attempt_id),
       sb().from('result_revisions').select('*').eq('attempt_id', att.attempt_id),
-      sb().from('exam_attempts').select('*').eq('exam_set_id', ex.exam_set_id).eq('student_user_id', att.student_user_id),
+      Promise.resolve({ data: preHistRows, error: null }),
       loadQuestionBankBundle(null, token, att.attempt_id, includeExp)
     ]);
     var secs = okPg(all[0]) || [], atiRows = (okPg(all[1]) || []).sort(function (a, b) { return (Number(a.display_number) || 0) - (Number(b.display_number) || 0); });
@@ -4658,9 +4889,17 @@
       if (secMap[ati.exam_section_id]) { secMap[ati.exam_section_id].questionCount += 1; secMap[ati.exam_section_id].maxBp += iMax; secMap[ati.exam_section_id].earnedBp += Math.max(0, iEarn); }
       var rawOpts = qbB.qoByQvId[ati.question_version_id] || [];
       var projQ = qb && qv ? projectQuestionVersionDto(qb, qv, rawOpts, qv.stimulus_id ? qbB.stById[qv.stimulus_id] : null, includeExp) : null;
-      if (projQ && !includeExp) {
+      if (projQ && !includeExp && ses.role !== 'ADMIN') {
         delete projQ.privateGradingData;
-        if (Array.isArray(projQ.options)) projQ.options.forEach(function (o) { delete o.isCorrect; });
+        delete projQ.correctAnswer;
+        delete projQ.correctOptionKeys;
+        delete projQ.explanation;
+        delete projQ.explanationRichText;
+        delete projQ.explanationPlainText;
+        delete projQ.explanationRichtext;
+        if (Array.isArray(projQ.options)) {
+          projQ.options.forEach(function (o) { delete o.isCorrect; });
+        }
       }
       var itDto = {
         attemptItemId: ati.attempt_item_id,
@@ -4703,6 +4942,12 @@
       delete sanitizedPdfCfg.expectedSetCode;
       delete sanitizedPdfCfg.excludedAttemptIds;
       delete sanitizedPdfCfg.excludedUserIds;
+      if (!includeExp || !rel.canDownloadSolutionPdf) {
+        delete sanitizedPdfCfg.solutionPdfFileId;
+        delete sanitizedPdfCfg.answerKeyPdfFileId;
+        delete sanitizedPdfCfg.solutionFileId;
+        delete sanitizedPdfCfg.solution_pdf_file_id;
+      }
     }
 
     // Privacy-safe Class Benchmark (Max / Min / Avg) — strictly anonymized aggregates only
@@ -4835,6 +5080,11 @@
     return {
       scorePublished: rel.effectivePublicationStatus === 'PUBLISHED',
       explanationsReleased: includeExp,
+      canViewSolutions: rel.canViewSolutions,
+      canDownloadSolutionPdf: rel.canDownloadSolutionPdf,
+      canDownloadExamPaper: rel.canDownloadExamPaper,
+      solutionLockReason: rel.solutionLockReason || '',
+      solutionAccessPolicy: rel.solutionAccessPolicy,
       attemptId: att.attempt_id,
       attemptNumber: Number(att.attempt_number) || 1,
       examSetId: ex.exam_set_id,
@@ -4859,28 +5109,97 @@
     };
   }
 
+  async function fetchInChunks(tableName, colName, rawIds, selectExpr, chunkSize) {
+    var uniq = [], seen = {};
+    (Array.isArray(rawIds) ? rawIds : []).forEach(function (id) {
+      var s = String(id || '').trim();
+      if (s && !seen[s]) { seen[s] = true; uniq.push(s); }
+    });
+    if (uniq.length === 0) return [];
+    var size = Math.max(10, Math.min(200, Number(chunkSize) || 100));
+    var out = [];
+    for (var i = 0; i < uniq.length; i += size) {
+      var slice = uniq.slice(i, i + size);
+      var rows = okPg(await sb().from(tableName).select(selectExpr || '*').in(colName, slice), 'Fetch ' + tableName) || [];
+      for (var j = 0; j < rows.length; j++) out.push(rows[j]);
+    }
+    return out;
+  }
+
+  function classifyPerformanceBand(pct) {
+    var v = Number(pct);
+    if (!isFinite(v)) return 'NEEDS_SUPPORT';
+    if (v >= 80) return 'EXCEEDS';
+    if (v >= 65) return 'PROFICIENT';
+    if (v >= 50) return 'DEVELOPING';
+    return 'NEEDS_SUPPORT';
+  }
+
+  function computeNumericMedian(arr) {
+    if (!Array.isArray(arr) || arr.length === 0) return 0;
+    var sorted = arr.slice().sort(function (a, b) { return a - b; });
+    var mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  function computeSampleStdDev(arr, meanVal) {
+    if (!Array.isArray(arr) || arr.length < 2) return 0;
+    var sumSq = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var d = arr[i] - meanVal;
+      sumSq += d * d;
+    }
+    var v = sumSq / arr.length;
+    return v > 0 && isFinite(v) ? Math.sqrt(v) : 0;
+  }
+
+  function computePearsonCorrelation(xs, ys) {
+    if (!Array.isArray(xs) || !Array.isArray(ys) || xs.length !== ys.length || xs.length < 3) return null;
+    var n = xs.length, mx = 0, my = 0;
+    for (var i = 0; i < n; i++) { mx += xs[i]; my += ys[i]; }
+    mx /= n; my /= n;
+    var num = 0, dx2 = 0, dy2 = 0;
+    for (var j = 0; j < n; j++) {
+      var dx = xs[j] - mx, dy = ys[j] - my;
+      num += dx * dy;
+      dx2 += dx * dx;
+      dy2 += dy * dy;
+    }
+    var denom = Math.sqrt(dx2 * dy2);
+    if (!isFinite(denom) || denom <= 1e-12) return null;
+    var r = num / denom;
+    return isFinite(r) ? Math.max(-1, Math.min(1, r)) : null;
+  }
+
   async function handleAdminGetAnalytics(payload, token) {
     await B().requireSession(token, ['ADMIN']);
     var examSetId = clean(payload && payload.examSetId, 64);
     var ex = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', examSetId).single());
-    var all = await Promise.all([
+
+    // Step 1: Fetch exam-scoped attempts, attempt_items, users, global exclusions & course sibling exams
+    var step1 = await Promise.all([
       sb().from('exam_attempts').select('*').eq('exam_set_id', examSetId),
       sb().from('attempt_items').select('*').eq('exam_set_id', examSetId),
-      sb().from('attempt_responses').select('*'),
-      sb().from('question_bank').select('*'),
       sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 500 }),
-      loadGlobalExcludedUserIds()
+      loadGlobalExcludedUserIds(),
+      ex.course_id
+        ? sb().from('exam_sets').select('exam_set_id,exam_code,title,status,updated_at_utc,created_at_utc').eq('course_id', ex.course_id).in('status', ['PUBLISHED', 'CLOSED']).order('created_at_utc', { ascending: true })
+        : Promise.resolve({ data: [], error: null })
     ]);
-    var atts = okPg(all[0]) || [], atis = okPg(all[1]) || [], resps = okPg(all[2]) || [], qbs = okPg(all[3]) || [];
+    var atts = okPg(step1[0]) || [];
+    var atis = okPg(step1[1]) || [];
     var uMap = {};
-    ((B().unwrapRpcResult(all[4]) || {}).users || []).forEach(function (u) { uMap[u.userId] = u; });
-    var globalExclAn = all[5] || { list: [], map: {} };
-    var qbMap = {}; qbs.forEach(function (q) { qbMap[q.question_id] = q; });
+    ((B().unwrapRpcResult(step1[2]) || {}).users || []).forEach(function (u) { uMap[u.userId] = u; });
+    var globalExclAn = step1[3] || { list: [], map: {} };
+    var courseSiblingExams = (!step1[4].error && Array.isArray(step1[4].data)) ? step1[4].data : [];
 
     var lbCalc = computeExamLeaderboardAndClassStats(ex, atts, uMap, {}, globalExclAn.map);
     await persistExamClassStatsSnapshot(examSetId, lbCalc.classStats);
 
-    var validIds = {}, statusCounts = { total: atts.length, submitted: 0, inProgress: 0, invalidated: 0, published: 0, excluded: lbCalc.classStats.excludedCount || 0 };
+    var validIds = {};
+    var eligibleAttemptIds = [];
+    var eligibleAttempts = [];
+    var statusCounts = { total: atts.length, submitted: 0, inProgress: 0, invalidated: 0, published: 0, excluded: lbCalc.classStats.excludedCount || 0 };
     atts.forEach(function (a) {
       if (a.attempt_status === 'IN_PROGRESS') statusCounts.inProgress += 1;
       else if (a.attempt_status === 'INVALIDATED' || a.attempt_status === 'INVALIDATED_COPY_POLICY') statusCounts.invalidated += 1;
@@ -4889,29 +5208,599 @@
       var m = lbCalc.metaById[a.attempt_id];
       if (m && m.isEligible) {
         validIds[a.attempt_id] = true;
+        eligibleAttemptIds.push(a.attempt_id);
+        eligibleAttempts.push({ att: a, meta: m });
       }
     });
-    var respByItem = {}; resps.forEach(function (r) { if (validIds[r.attempt_id]) respByItem[r.attempt_item_id] = r; });
 
+    // Step 2: Derive unique questionIds and questionVersionIds strictly from this exam's attempt_items
+    var validAtis = atis.filter(function (ati) { return Boolean(validIds[ati.attempt_id]); });
+    var uniqueQuestionIds = [];
+    var uniqueQvIds = [];
+    var seenQid = {}, seenQvid = {};
+    validAtis.forEach(function (ati) {
+      if (ati.question_id && !seenQid[ati.question_id]) { seenQid[ati.question_id] = true; uniqueQuestionIds.push(ati.question_id); }
+      if (ati.question_version_id && !seenQvid[ati.question_version_id]) { seenQvid[ati.question_version_id] = true; uniqueQvIds.push(ati.question_version_id); }
+    });
+
+    // Step 3: Filtered chunked queries — ZERO unfiltered full-table scans
+    var step3 = await Promise.all([
+      fetchInChunks('attempt_responses', 'attempt_id', eligibleAttemptIds, '*', 100),
+      fetchInChunks('question_bank', 'question_id', uniqueQuestionIds, 'question_id,question_code,title,question_type,topic_tags_json', 100),
+      fetchInChunks('question_versions', 'question_version_id', uniqueQvIds, 'question_version_id,question_id,question_type,stem_richtext_json,explanation_richtext_json,grading_spec_private_json', 100),
+      fetchInChunks('question_options', 'question_version_id', uniqueQvIds, 'option_id,question_version_id,option_key,content_richtext_json,is_correct_private,sort_order', 100)
+    ]);
+    var resps = step3[0] || [];
+    var qbs = step3[1] || [];
+    var qvs = step3[2] || [];
+    var qos = step3[3] || [];
+
+    var qbMap = {}; qbs.forEach(function (q) { qbMap[q.question_id] = q; });
+    var qvMap = {}; qvs.forEach(function (v) { qvMap[v.question_version_id] = v; });
+    var qoByQvId = {};
+    var qoByOptId = {};
+    qos.forEach(function (o) {
+      if (!qoByQvId[o.question_version_id]) qoByQvId[o.question_version_id] = [];
+      qoByQvId[o.question_version_id].push(o);
+      qoByOptId[o.option_id] = o;
+    });
+    Object.keys(qoByQvId).forEach(function (k) {
+      qoByQvId[k].sort(function (a, b) {
+        var sd = (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0);
+        return sd !== 0 ? sd : String(a.option_key || '').localeCompare(String(b.option_key || ''));
+      });
+    });
+
+    var respByItem = {};
+    resps.forEach(function (r) { if (validIds[r.attempt_id]) respByItem[r.attempt_item_id] = r; });
+
+    // Sort eligible attempts by rank ASC
+    eligibleAttempts.sort(function (a, b) {
+      return (Number(a.meta.rank) || 999999) - (Number(b.meta.rank) || 999999);
+    });
+
+    var nParticipants = eligibleAttempts.length;
+    var passThreshPct = Number(ex.pass_threshold_pct) || 60;
+    var pctArray = [];
+    var timeArray = [];
+    var attemptScoreRatioById = {}; // attemptId -> scorePct (0..100)
+    var attemptRankIdxById = {};    // attemptId -> 0-based rank index
+
+    eligibleAttempts.forEach(function (rec, idx) {
+      var pVal = Math.round((Number(rec.att.percentage_bp) || 0) / 10) / 10;
+      pctArray.push(pVal);
+      if (rec.meta.timeSpentSeconds > 0) timeArray.push(rec.meta.timeSpentSeconds);
+      attemptScoreRatioById[rec.att.attempt_id] = pVal;
+      attemptRankIdxById[rec.att.attempt_id] = idx;
+    });
+
+    var meanPct = nParticipants > 0 ? Math.round((pctArray.reduce(function (s, x) { return s + x; }, 0) / nParticipants) * 10) / 10 : 0;
+    var medianPct = nParticipants > 0 ? Math.round(computeNumericMedian(pctArray) * 10) / 10 : 0;
+    var stdDevPct = nParticipants >= 2 ? Math.round(computeSampleStdDev(pctArray, meanPct) * 10) / 10 : 0;
+    var highestPct = nParticipants > 0 ? Math.max.apply(null, pctArray) : 0;
+    var lowestPct = nParticipants > 0 ? Math.min.apply(null, pctArray) : 0;
+    var passCount = pctArray.filter(function (p) { return p >= passThreshPct; }).length;
+    var passRatePct = nParticipants > 0 ? Math.round((passCount / nParticipants) * 1000) / 10 : 0;
+    var meanTimeSec = timeArray.length > 0 ? Math.round(timeArray.reduce(function (s, x) { return s + x; }, 0) / timeArray.length) : 0;
+    var medianTimeSec = timeArray.length > 0 ? Math.round(computeNumericMedian(timeArray)) : 0;
+
+    // 10-bin histogram (0-10% .. 90-100%) & 5-quintile bins
+    var scoreHistogram = [];
+    for (var b = 0; b < 10; b++) {
+      scoreHistogram.push({
+        binLabel: (b * 10) + '-' + ((b + 1) * 10) + '%',
+        minPct: b * 10,
+        maxPct: (b + 1) * 10,
+        count: 0,
+        studentUserIds: []
+      });
+    }
+    var scoreQuintiles = [];
+    for (var qbIdx = 0; qbIdx < 5; qbIdx++) {
+      scoreQuintiles.push({
+        binLabel: (qbIdx * 20) + '-' + ((qbIdx + 1) * 20) + '%',
+        minPct: qbIdx * 20,
+        maxPct: (qbIdx + 1) * 20,
+        count: 0,
+        studentUserIds: []
+      });
+    }
+
+    var bandDefs = [
+      { key: 'EXCEEDS', label: 'Exceeds (>= 80%)', count: 0, pctOfClass: 0, studentUserIds: [] },
+      { key: 'PROFICIENT', label: 'Proficient (65-79.9%)', count: 0, pctOfClass: 0, studentUserIds: [] },
+      { key: 'DEVELOPING', label: 'Developing (50-64.9%)', count: 0, pctOfClass: 0, studentUserIds: [] },
+      { key: 'NEEDS_SUPPORT', label: 'Needs Support (< 50%)', count: 0, pctOfClass: 0, studentUserIds: [] }
+    ];
+    var bandMap = {};
+    bandDefs.forEach(function (bd) { bandMap[bd.key] = bd; });
+
+    eligibleAttempts.forEach(function (rec) {
+      var pVal = attemptScoreRatioById[rec.att.attempt_id] || 0;
+      var uid = rec.att.student_user_id || rec.att.attempt_id;
+      var binIdx = Math.min(9, Math.max(0, Math.floor(pVal / 10)));
+      scoreHistogram[binIdx].count += 1;
+      scoreHistogram[binIdx].studentUserIds.push(uid);
+      var qBinIdx = Math.min(4, Math.max(0, Math.floor(pVal / 20)));
+      scoreQuintiles[qBinIdx].count += 1;
+      scoreQuintiles[qBinIdx].studentUserIds.push(uid);
+      var bKey = classifyPerformanceBand(pVal);
+      bandMap[bKey].count += 1;
+      bandMap[bKey].studentUserIds.push(uid);
+    });
+    bandDefs.forEach(function (bd) {
+      bd.pctOfClass = nParticipants > 0 ? Math.round((bd.count / nParticipants) * 1000) / 10 : 0;
+    });
+
+    // Group attempt_items by questionId & by attemptId
     var qStats = {};
-    atis.forEach(function (ati) {
-      if (!validIds[ati.attempt_id]) return;
-      var qid = ati.question_id, qb = qbMap[qid];
-      if (!qStats[qid]) qStats[qid] = { questionId: qid, questionCode: qb ? qb.question_code : qid, title: qb ? qb.title : '', questionType: qb ? qb.question_type : '', deliveredCount: 0, answeredCount: 0, correctCount: 0, flaggedCount: 0, totalAwardedBp: 0, maxPointsBp: resolvePointsBp(ati.points_bp, 100) };
+    var atisByAttemptId = {};
+    var studentItemScoreMap = {}; // attemptId -> { qid: normalizedScore(0..1) }
+    var itemTotalScoreByAttempt = {}; // attemptId -> sum of normalizedScores across items
+
+    validAtis.forEach(function (ati) {
+      var aid = ati.attempt_id;
+      if (!atisByAttemptId[aid]) atisByAttemptId[aid] = [];
+      atisByAttemptId[aid].push(ati);
+
+      var qid = ati.question_id;
+      var qb = qbMap[qid] || null;
+      var qv = qvMap[ati.question_version_id] || null;
+      var qType = (qv && qv.question_type) || (qb && qb.question_type) || 'SINGLE_CHOICE';
+      var dispNo = Number(ati.display_number) || 9999;
+
+      if (!qStats[qid]) {
+        var tagsArr = qb ? asJsonArr(qb.topic_tags_json, []).map(toArabic).filter(Boolean) : [];
+        var stemPlain = qv && qv.stem_richtext_json ? toArabic(extractPlainText(asRichDoc(qv.stem_richtext_json))) : '';
+        var expPlain = qv && qv.explanation_richtext_json ? toArabic(extractPlainText(asRichDoc(qv.explanation_richtext_json))) : '';
+        var qOpts = qoByQvId[ati.question_version_id] || [];
+        var optMeta = qOpts.map(function (o, oi) {
+          var lblPlain = o.content_richtext_json ? toArabic(extractPlainText(asRichDoc(o.content_richtext_json))) : '';
+          return {
+            optionId: o.option_id,
+            optionKey: o.option_key || String.fromCharCode(65 + oi),
+            optionLabel: lblPlain.length > 120 ? (lblPlain.slice(0, 117) + '...') : lblPlain,
+            isCorrect: Boolean(o.is_correct_private),
+            count: 0
+          };
+        });
+        qStats[qid] = {
+          questionId: qid,
+          questionCode: qb ? qb.question_code : qid,
+          title: qb ? toArabic(qb.title || '') : '',
+          questionType: qType,
+          displayOrder: dispNo,
+          topicTags: tagsArr,
+          stemPreview: stemPlain.length > 220 ? (stemPlain.slice(0, 217) + '...') : stemPlain,
+          explanationPreview: expPlain.length > 240 ? (expPlain.slice(0, 237) + '...') : expPlain,
+          deliveredCount: 0,
+          answeredCount: 0,
+          correctCount: 0,
+          partialCount: 0,
+          wrongCount: 0,
+          unansweredCount: 0,
+          flaggedCount: 0,
+          flaggedCorrectCount: 0,
+          flaggedWrongCount: 0,
+          totalAwardedBp: 0,
+          maxPointsBp: resolvePointsBp(ati.points_bp, 100),
+          optionMeta: optMeta,
+          optionCountByKey: {},
+          optionCountById: {},
+          shortAnswerCounts: {},
+          attemptScores: [] // [{ attemptId, normScore, isCorrect }]
+        };
+      }
       var st = qStats[qid];
+      if (dispNo < st.displayOrder) st.displayOrder = dispNo;
       st.deliveredCount += 1;
-      if (ati.is_flagged) st.flaggedCount += 1;
-      var r = respByItem[ati.attempt_item_id];
-      if (r) {
-        if (r.is_answered) st.answeredCount += 1;
-        if (r.correctness_state === 'CORRECT') st.correctCount += 1;
-        st.totalAwardedBp += Math.max(0, Number(r.awarded_points_bp) || 0);
+
+      var r = respByItem[ati.attempt_item_id] || null;
+      var iMaxBp = resolvePointsBp(ati.points_bp, st.maxPointsBp || 100);
+      var iAwardBp = r ? Math.max(0, Number(r.awarded_points_bp) || 0) : 0;
+      var cState = r && r.is_answered ? String(r.correctness_state || 'INCORRECT').toUpperCase() : 'UNANSWERED';
+      var isCorr = cState === 'CORRECT';
+      var isPart = cState === 'PARTIAL';
+      var isUnans = !r || !r.is_answered || cState === 'UNANSWERED';
+
+      if (ati.is_flagged) {
+        st.flaggedCount += 1;
+        if (isCorr) st.flaggedCorrectCount += 1;
+        else st.flaggedWrongCount += 1;
+      }
+      if (isUnans) {
+        st.unansweredCount += 1;
+      } else {
+        st.answeredCount += 1;
+        if (isCorr) st.correctCount += 1;
+        else if (isPart) st.partialCount += 1;
+        else st.wrongCount += 1;
+      }
+      st.totalAwardedBp += iAwardBp;
+
+      var normScore = iMaxBp > 0 ? Math.max(0, Math.min(1, iAwardBp / iMaxBp)) : (isCorr ? 1 : 0);
+      st.attemptScores.push({ attemptId: aid, normScore: normScore, isCorrect: isCorr });
+      if (!studentItemScoreMap[aid]) studentItemScoreMap[aid] = {};
+      studentItemScoreMap[aid][qid] = normScore;
+      itemTotalScoreByAttempt[aid] = (itemTotalScoreByAttempt[aid] || 0) + normScore;
+
+      // Tally choice distribution or common short answers
+      if (r && r.is_answered) {
+        var rp = asJsonObj(r.response_payload_json, {});
+        if (qType === 'SINGLE_CHOICE' || qType === 'TRUE_FALSE') {
+          var sid = String(rp.selectedOptionId || '').trim();
+          if (sid) {
+            st.optionCountById[sid] = (st.optionCountById[sid] || 0) + 1;
+            var optObj = qoByOptId[sid];
+            if (optObj && optObj.option_key) {
+              st.optionCountByKey[optObj.option_key] = (st.optionCountByKey[optObj.option_key] || 0) + 1;
+            }
+          }
+        } else if (qType === 'MULTIPLE_SELECT') {
+          var sArr = Array.isArray(rp.selectedOptionIds) ? rp.selectedOptionIds : [];
+          var seenChoice = {};
+          sArr.forEach(function (sid2) {
+            var s2 = String(sid2 || '').trim();
+            if (!s2 || seenChoice[s2]) return;
+            seenChoice[s2] = true;
+            st.optionCountById[s2] = (st.optionCountById[s2] || 0) + 1;
+            var optObj2 = qoByOptId[s2];
+            if (optObj2 && optObj2.option_key) {
+              st.optionCountByKey[optObj2.option_key] = (st.optionCountByKey[optObj2.option_key] || 0) + 1;
+            }
+          });
+        } else if (qType === 'SHORT_ANSWER' || qType === 'NUMERIC_RESPONSE') {
+          var rawAns = qType === 'NUMERIC_RESPONSE' ? String(rp.numericText || '').trim() : String(rp.textResponse || '').trim();
+          if (rawAns) {
+            var normKey = rawAns.replace(/\s+/g, ' ').slice(0, 80);
+            st.shortAnswerCounts[normKey] = (st.shortAnswerCounts[normKey] || 0) + 1;
+          }
+        }
       }
     });
+
+    // Top 27% / Bottom 27% cutoff for Discrimination Index (D)
+    var dGroupSize = nParticipants >= 6 ? Math.max(1, Math.round(nParticipants * 0.27)) : 0;
+    var topGroupIds = {};
+    var botGroupIds = {};
+    if (dGroupSize > 0) {
+      for (var ti = 0; ti < dGroupSize; ti++) topGroupIds[eligibleAttempts[ti].att.attempt_id] = true;
+      for (var bi = nParticipants - dGroupSize; bi < nParticipants; bi++) botGroupIds[eligibleAttempts[bi].att.attempt_id] = true;
+    }
+
+    // Build sorted itemAnalytics with full psychometrics
+    var qIdsSorted = Object.keys(qStats).sort(function (a, b) {
+      var od = (qStats[a].displayOrder || 9999) - (qStats[b].displayOrder || 9999);
+      return od !== 0 ? od : String(qStats[a].questionCode).localeCompare(String(qStats[b].questionCode));
+    });
+
+    var itemVarSum = 0;
+    var kItemsForAlpha = 0;
+
+    var itemAnalytics = qIdsSorted.map(function (qid, qIdx) {
+      var st = qStats[qid];
+      var deliv = st.deliveredCount || 0;
+      var corrRatePct = deliv > 0 ? Math.round((st.correctCount / deliv) * 1000) / 10 : 0;
+      var wrongRatePct = deliv > 0 ? Math.round(((st.wrongCount + st.partialCount) / deliv) * 1000) / 10 : 0;
+      var flagRatePct = deliv > 0 ? Math.round((st.flaggedCount / deliv) * 1000) / 10 : 0;
+      var pVal = deliv > 0 ? Math.round((st.correctCount / deliv) * 1000) / 1000 : 0;
+      var diffBand = pVal < 0.30 ? 'HARD' : (pVal > 0.80 ? 'TOO_EASY' : 'OPTIMAL');
+
+      // Item variance for Cronbach's alpha (only across items delivered to all eligible participants or >= 3)
+      if (nParticipants >= 3 && st.attemptScores.length >= 3) {
+        var scoresOnly = st.attemptScores.map(function (x) { return x.normScore; });
+        var iMean = scoresOnly.reduce(function (s, x) { return s + x; }, 0) / scoresOnly.length;
+        var iVar = scoresOnly.reduce(function (s, x) { var d = x - iMean; return s + d * d; }, 0) / scoresOnly.length;
+        if (isFinite(iVar)) {
+          itemVarSum += iVar;
+          kItemsForAlpha += 1;
+        }
+      }
+
+      // Discrimination Index D = p_top27 - p_bottom27
+      var discD = null;
+      if (dGroupSize > 0) {
+        var topDeliv = 0, topCorr = 0, botDeliv = 0, botCorr = 0;
+        st.attemptScores.forEach(function (as) {
+          if (topGroupIds[as.attemptId]) { topDeliv += 1; if (as.isCorrect) topCorr += 1; }
+          if (botGroupIds[as.attemptId]) { botDeliv += 1; if (as.isCorrect) botCorr += 1; }
+        });
+        if (topDeliv > 0 && botDeliv > 0) {
+          discD = Math.round(((topCorr / topDeliv) - (botCorr / botDeliv)) * 1000) / 1000;
+        }
+      }
+
+      // Corrected Point-Biserial r_pb (item score vs rest-of-test total score)
+      var rPb = null;
+      if (st.attemptScores.length >= 3) {
+        var xs = [], ys = [];
+        st.attemptScores.forEach(function (as) {
+          var restTotal = (itemTotalScoreByAttempt[as.attemptId] || 0) - as.normScore;
+          xs.push(as.normScore);
+          ys.push(restTotal);
+        });
+        var rawR = computePearsonCorrelation(xs, ys);
+        if (rawR !== null) rPb = Math.round(rawR * 1000) / 1000;
+      }
+
+      var qFlag = 'INSUFFICIENT_DATA';
+      if (nParticipants >= 6) {
+        if ((discD !== null && discD < 0) || (rPb !== null && rPb < 0)) qFlag = 'CHECK_KEY';
+        else if ((rPb !== null && rPb < 0.10) || (discD !== null && discD < 0.10)) qFlag = 'LOW_DISCRIMINATION';
+        else if ((rPb !== null && rPb >= 0.20) || (discD !== null && discD >= 0.20)) qFlag = 'GOOD';
+        else qFlag = 'MODERATE';
+      }
+
+      // Choice Distribution for objective options
+      var choiceDistribution = [];
+      if (st.optionMeta.length > 0 && (st.questionType === 'SINGLE_CHOICE' || st.questionType === 'MULTIPLE_SELECT' || st.questionType === 'TRUE_FALSE')) {
+        var maxWrongCnt = 0;
+        var rawChoices = st.optionMeta.map(function (om) {
+          var cnt = st.optionCountById[om.optionId] || st.optionCountByKey[om.optionKey] || 0;
+          var cPct = deliv > 0 ? Math.round((cnt / deliv) * 1000) / 10 : 0;
+          if (!om.isCorrect && cnt > maxWrongCnt) maxWrongCnt = cnt;
+          return {
+            optionKey: om.optionKey,
+            optionLabel: om.optionLabel,
+            isCorrect: om.isCorrect,
+            count: cnt,
+            pct: cPct,
+            isTopMisconception: false
+          };
+        });
+        rawChoices.forEach(function (ch) {
+          if (!ch.isCorrect && ch.count > 0 && ch.count === maxWrongCnt && ch.pct >= 25) {
+            ch.isTopMisconception = true;
+          }
+        });
+        choiceDistribution = rawChoices;
+        if (st.unansweredCount > 0) {
+          choiceDistribution.push({
+            optionKey: 'UNANSWERED',
+            optionLabel: 'Unanswered / Skipped',
+            isCorrect: false,
+            count: st.unansweredCount,
+            pct: deliv > 0 ? Math.round((st.unansweredCount / deliv) * 1000) / 10 : 0,
+            isTopMisconception: false
+          });
+        }
+      }
+
+      // Score Buckets + Common Short Answers for non-MCQ / partial-credit items
+      var scoreBuckets = [
+        { label: 'Full Credit', count: st.correctCount, pct: deliv > 0 ? Math.round((st.correctCount / deliv) * 1000) / 10 : 0 },
+        { label: 'Partial Credit', count: st.partialCount, pct: deliv > 0 ? Math.round((st.partialCount / deliv) * 1000) / 10 : 0 },
+        { label: 'Zero Credit', count: st.wrongCount, pct: deliv > 0 ? Math.round((st.wrongCount / deliv) * 1000) / 10 : 0 },
+        { label: 'Unanswered', count: st.unansweredCount, pct: deliv > 0 ? Math.round((st.unansweredCount / deliv) * 1000) / 10 : 0 }
+      ];
+      var topCommonAnswers = Object.keys(st.shortAnswerCounts)
+        .map(function (ansTxt) { return { text: ansTxt, count: st.shortAnswerCounts[ansTxt] }; })
+        .sort(function (a, b) { return b.count - a.count; })
+        .slice(0, 5);
+
+      return {
+        questionId: st.questionId,
+        questionCode: st.questionCode,
+        title: st.title,
+        questionType: st.questionType,
+        displayOrder: st.displayOrder < 9999 ? st.displayOrder : (qIdx + 1),
+        topicTags: st.topicTags,
+        stemPreview: st.stemPreview,
+        explanationPreview: st.explanationPreview,
+        deliveredCount: deliv,
+        answeredCount: st.answeredCount,
+        correctCount: st.correctCount,
+        partialCount: st.partialCount,
+        wrongCount: st.wrongCount,
+        unansweredCount: st.unansweredCount,
+        flaggedCount: st.flaggedCount,
+        flaggedCorrectCount: st.flaggedCorrectCount,
+        flaggedWrongCount: st.flaggedWrongCount,
+        correctRatePct: corrRatePct,
+        wrongRatePct: wrongRatePct,
+        flaggedRatePct: flagRatePct,
+        correctRateFormatted: corrRatePct.toFixed(1) + '%',
+        flaggedRateFormatted: flagRatePct.toFixed(1) + '%',
+        averagePointsDisplay: formatPointsBp(deliv ? Math.round(st.totalAwardedBp / deliv) : 0) + ' / ' + formatPointsBp(st.maxPointsBp),
+        difficultyIndex: pVal,
+        difficultyBand: diffBand,
+        discriminationIndex: discD,
+        pointBiserial: rPb,
+        qualityFlag: qFlag,
+        choiceDistribution: choiceDistribution,
+        scoreBuckets: scoreBuckets,
+        topCommonAnswers: topCommonAnswers
+      };
+    });
+
+    // Cronbach's Alpha / KR-20
+    var reliabilityAlpha = null;
+    var reliabilityBand = 'INSUFFICIENT_DATA';
+    if (kItemsForAlpha >= 2 && nParticipants >= 3) {
+      var totScoresArr = eligibleAttempts.map(function (rec) { return itemTotalScoreByAttempt[rec.att.attempt_id] || 0; });
+      var totMean = totScoresArr.reduce(function (s, x) { return s + x; }, 0) / totScoresArr.length;
+      var totVar = totScoresArr.reduce(function (s, x) { var d = x - totMean; return s + d * d; }, 0) / totScoresArr.length;
+      if (isFinite(totVar) && totVar > 1e-9) {
+        var rawAlpha = (kItemsForAlpha / (kItemsForAlpha - 1)) * (1 - (itemVarSum / totVar));
+        if (isFinite(rawAlpha)) {
+          reliabilityAlpha = Math.round(Math.max(-1, Math.min(1, rawAlpha)) * 1000) / 1000;
+          if (reliabilityAlpha >= 0.80) reliabilityBand = 'VERY_GOOD';
+          else if (reliabilityAlpha >= 0.70) reliabilityBand = 'GOOD';
+          else if (reliabilityAlpha >= 0.50) reliabilityBand = 'FAIR';
+          else reliabilityBand = 'NEEDS_REVIEW';
+        }
+      }
+    }
+
+    // Topic Analytics (MyTCAS Bio Blueprint / topic_tags_json)
+    var topicMap = {};
+    itemAnalytics.forEach(function (it) {
+      var tags = (Array.isArray(it.topicTags) && it.topicTags.length > 0) ? it.topicTags : ['General / Uncategorized'];
+      tags.forEach(function (tName) {
+        if (!topicMap[tName]) {
+          topicMap[tName] = { topicName: tName, items: [], sumCorrectPct: 0, sumFlaggedPct: 0, studentEarned: {}, studentMax: {} };
+        }
+        topicMap[tName].items.push(it);
+        topicMap[tName].sumCorrectPct += it.correctRatePct;
+        topicMap[tName].sumFlaggedPct += it.flaggedRatePct;
+      });
+    });
+
+    // Build Student Matrix & Time-vs-Score Points
+    var timeVsScorePoints = [];
+    var studentsMatrixList = eligibleAttempts.map(function (rec, idx) {
+      var att = rec.att;
+      var u = uMap[att.student_user_id] || {};
+      var sName = u.fullName || u.username || att.student_user_id || 'Student';
+      var sUser = u.username || '';
+      var pVal = attemptScoreRatioById[att.attempt_id] || 0;
+      var bKey = classifyPerformanceBand(pVal);
+      var stuAtis = atisByAttemptId[att.attempt_id] || [];
+      var cCnt = 0, pCnt = 0, wCnt = 0, uCnt = 0, fCnt = 0;
+      var cellsByQuestionId = {};
+      var stuTopicEarned = {}, stuTopicMax = {};
+
+      stuAtis.forEach(function (ati) {
+        var r = respByItem[ati.attempt_item_id] || null;
+        var iMaxBp = resolvePointsBp(ati.points_bp, 100);
+        var iEarnBp = r ? Math.max(0, Number(r.awarded_points_bp) || 0) : 0;
+        var cSt = r && r.is_answered ? String(r.correctness_state || 'INCORRECT').toUpperCase() : 'UNANSWERED';
+        var cellState = 'WRONG';
+        if (!r || !r.is_answered || cSt === 'UNANSWERED') { uCnt += 1; cellState = 'UNANSWERED'; }
+        else if (cSt === 'CORRECT') { cCnt += 1; cellState = 'CORRECT'; }
+        else if (cSt === 'PARTIAL') { pCnt += 1; cellState = 'PARTIAL'; }
+        else { wCnt += 1; cellState = 'WRONG'; }
+        if (ati.is_flagged) fCnt += 1;
+
+        var selSummary = 'Unanswered';
+        if (r && r.is_answered) {
+          var rp = asJsonObj(r.response_payload_json, {});
+          if (rp.selectedOptionId) {
+            var o1 = qoByOptId[rp.selectedOptionId];
+            selSummary = o1 ? o1.option_key : 'Selected';
+          } else if (Array.isArray(rp.selectedOptionIds) && rp.selectedOptionIds.length > 0) {
+            selSummary = rp.selectedOptionIds.map(function (id) { return (qoByOptId[id] && qoByOptId[id].option_key) || '?'; }).join(', ');
+          } else if (rp.numericText !== undefined && rp.numericText !== '') {
+            selSummary = String(rp.numericText);
+          } else if (rp.textResponse) {
+            selSummary = String(rp.textResponse).slice(0, 60);
+          } else if (rp.statementDecisions && typeof rp.statementDecisions === 'object') {
+            selSummary = Object.keys(rp.statementDecisions).map(function (k) { return rp.statementDecisions[k]; }).join('/');
+          }
+        }
+        cellsByQuestionId[ati.question_id] = {
+          state: cellState,
+          awardedDisplay: formatPointsBp(iEarnBp) + ' / ' + formatPointsBp(iMaxBp),
+          selectedSummary: selSummary,
+          isFlagged: Boolean(ati.is_flagged)
+        };
+
+        // Per-student topic rollup
+        var qbRec = qbMap[ati.question_id];
+        var tList = qbRec ? asJsonArr(qbRec.topic_tags_json, []).map(toArabic).filter(Boolean) : [];
+        if (tList.length === 0) tList = ['General / Uncategorized'];
+        tList.forEach(function (tn) {
+          stuTopicEarned[tn] = (stuTopicEarned[tn] || 0) + iEarnBp;
+          stuTopicMax[tn] = (stuTopicMax[tn] || 0) + iMaxBp;
+        });
+      });
+
+      var topicPctMap = {};
+      Object.keys(stuTopicMax).forEach(function (tn) {
+        var tp = stuTopicMax[tn] > 0 ? Math.round((stuTopicEarned[tn] / stuTopicMax[tn]) * 1000) / 10 : 0;
+        topicPctMap[tn] = tp;
+        if (topicMap[tn]) {
+          topicMap[tn].studentEarned[att.student_user_id] = tp;
+        }
+      });
+
+      var rankNum = Number(rec.meta.rank) || (idx + 1);
+      var pctile = nParticipants > 1
+        ? Math.round(((nParticipants - rankNum) / (nParticipants - 1)) * 1000) / 10
+        : (nParticipants === 1 ? 100 : 0);
+
+      timeVsScorePoints.push({
+        attemptId: att.attempt_id,
+        userId: att.student_user_id,
+        studentName: sName,
+        scorePct: pVal,
+        timeSpentSec: rec.meta.timeSpentSeconds || 0,
+        totalCorrect: cCnt,
+        totalItems: stuAtis.length,
+        flaggedCount: fCnt,
+        bandKey: bKey
+      });
+
+      return {
+        attemptId: att.attempt_id,
+        userId: att.student_user_id,
+        studentName: sName,
+        username: sUser,
+        rank: rankNum,
+        percentile: pctile,
+        scoreDisplay: formatPointsBp(att.total_score_bp || 0) + ' / ' + formatPointsBp(att.max_score_bp || 100),
+        scorePct: pVal,
+        timeSpentSec: rec.meta.timeSpentSeconds || 0,
+        submittedAtBangkok: att.submitted_at_utc ? fmtBkk(att.submitted_at_utc) : '-',
+        correctCount: cCnt,
+        partialCount: pCnt,
+        wrongCount: wCnt,
+        unansweredCount: uCnt,
+        flaggedCount: fCnt,
+        bandKey: bKey,
+        topicPctMap: topicPctMap,
+        cellsByQuestionId: cellsByQuestionId
+      };
+    });
+
+    // Finalize topicAnalytics with Reteach Weight %
+    var rawTopics = Object.keys(topicMap).map(function (tn) {
+      var tm = topicMap[tn];
+      var cnt = tm.items.length || 1;
+      var avgCorr = Math.round((tm.sumCorrectPct / cnt) * 10) / 10;
+      var avgFlag = Math.round((tm.sumFlaggedPct / cnt) * 10) / 10;
+      var hardest = tm.items.slice().sort(function (a, b) { return a.correctRatePct - b.correctRatePct; }).slice(0, 3).map(function (x) { return 'Q' + x.displayOrder + ' (' + x.correctRatePct.toFixed(0) + '%)'; });
+      return {
+        topicName: tn,
+        itemCount: cnt,
+        avgCorrectPct: avgCorr,
+        avgFlaggedPct: avgFlag,
+        bandKey: classifyPerformanceBand(avgCorr),
+        deficitWeight: Math.max(0, 100 - avgCorr) * cnt,
+        suggestedReteachWeightPct: 0,
+        hardestQuestionCodes: hardest,
+        studentScoresByUserId: tm.studentEarned
+      };
+    });
+    var totalDeficit = rawTopics.reduce(function (s, t) { return s + t.deficitWeight; }, 0);
+    var topicAnalytics = rawTopics.map(function (t) {
+      t.suggestedReteachWeightPct = totalDeficit > 0
+        ? Math.round((t.deficitWeight / totalDeficit) * 1000) / 10
+        : (rawTopics.length > 0 ? Math.round((100 / rawTopics.length) * 10) / 10 : 0);
+      delete t.deficitWeight;
+      return t;
+    }).sort(function (a, b) { return a.avgCorrectPct - b.avgCorrectPct; });
+
+    // Teaching Highlights
+    var topMissedItems = itemAnalytics
+      .filter(function (it) { return it.deliveredCount > 0 && it.correctRatePct < 60; })
+      .sort(function (a, b) { return a.correctRatePct - b.correctRatePct; })
+      .slice(0, 3)
+      .map(function (it) { return { questionId: it.questionId, displayOrder: it.displayOrder, questionCode: it.questionCode, correctRatePct: it.correctRatePct }; });
+    var topFlaggedItems = itemAnalytics
+      .filter(function (it) { return it.deliveredCount > 0 && it.flaggedRatePct >= 20; })
+      .sort(function (a, b) { return b.flaggedRatePct - a.flaggedRatePct; })
+      .slice(0, 3)
+      .map(function (it) { return { questionId: it.questionId, displayOrder: it.displayOrder, questionCode: it.questionCode, flaggedRatePct: it.flaggedRatePct }; });
+    var qualityAlertItems = itemAnalytics
+      .filter(function (it) { return it.qualityFlag === 'CHECK_KEY' || it.qualityFlag === 'LOW_DISCRIMINATION'; })
+      .slice(0, 5)
+      .map(function (it) { return { questionId: it.questionId, displayOrder: it.displayOrder, questionCode: it.questionCode, qualityFlag: it.qualityFlag, discriminationIndex: it.discriminationIndex, pointBiserial: it.pointBiserial }; });
 
     var cs = lbCalc.classStats;
     return {
       examSetId: examSetId,
+      courseId: ex.course_id || '',
       examCode: ex.exam_code,
       examTitle: ex.title,
       statusCounts: statusCounts,
@@ -4926,21 +5815,155 @@
         averageScoreDisplay: cs.avgScoreDisplay,
         averageTimeSpentFormatted: cs.avgTimeSpentFormatted
       },
-      itemAnalytics: Object.keys(qStats).map(function (k) {
-        var st = qStats[k];
+      summaryMetrics: {
+        participantCount: nParticipants,
+        meanPct: meanPct,
+        medianPct: medianPct,
+        stdDevPct: stdDevPct,
+        passRatePct: passRatePct,
+        passThresholdPct: passThreshPct,
+        highestPct: highestPct,
+        lowestPct: lowestPct,
+        meanTimeSec: meanTimeSec,
+        medianTimeSec: medianTimeSec,
+        reliabilityAlpha: reliabilityAlpha,
+        reliabilityBand: reliabilityBand,
+        teachingHighlights: {
+          topMissedItems: topMissedItems,
+          topFlaggedItems: topFlaggedItems,
+          qualityAlertItems: qualityAlertItems,
+          weakestTopic: topicAnalytics.length > 0 ? { topicName: topicAnalytics[0].topicName, avgCorrectPct: topicAnalytics[0].avgCorrectPct } : null,
+          strongestTopic: topicAnalytics.length > 0 ? { topicName: topicAnalytics[topicAnalytics.length - 1].topicName, avgCorrectPct: topicAnalytics[topicAnalytics.length - 1].avgCorrectPct } : null
+        }
+      },
+      scoreHistogram: scoreHistogram,
+      scoreQuintiles: scoreQuintiles,
+      performanceBands: bandDefs,
+      timeVsScorePoints: timeVsScorePoints,
+      itemAnalytics: itemAnalytics,
+      topicAnalytics: topicAnalytics,
+      studentMatrix: {
+        students: studentsMatrixList
+      },
+      courseExamsForCompare: courseSiblingExams.map(function (ce) {
         return {
-          questionId: st.questionId,
-          questionCode: st.questionCode,
-          title: st.title,
-          questionType: st.questionType,
-          deliveredCount: st.deliveredCount,
-          answeredCount: st.answeredCount,
-          correctCount: st.correctCount,
-          correctRateFormatted: (st.deliveredCount ? (st.correctCount / st.deliveredCount) * 100 : 0).toFixed(1) + '%',
-          flaggedRateFormatted: (st.deliveredCount ? (st.flaggedCount / st.deliveredCount) * 100 : 0).toFixed(1) + '%',
-          averagePointsDisplay: formatPointsBp(st.deliveredCount ? Math.round(st.totalAwardedBp / st.deliveredCount) : 0) + ' / ' + formatPointsBp(st.maxPointsBp)
+          examSetId: ce.exam_set_id,
+          examCode: ce.exam_code,
+          title: toArabic(ce.title || ''),
+          status: ce.status
         };
       })
+    };
+  }
+
+  async function handleAdminCompareAnalytics(payload, token) {
+    await B().requireSession(token, ['ADMIN']);
+    var req = payload && typeof payload === 'object' ? payload : {};
+    var rawExamIds = Array.isArray(req.examSetIds)
+      ? req.examSetIds.map(function (x) { return clean(x, 64); }).filter(Boolean).slice(0, 6)
+      : [];
+    var courseId = clean(req.courseId, 64);
+
+    var examRows = [];
+    if (rawExamIds.length > 0) {
+      examRows = await fetchInChunks('exam_sets', 'exam_set_id', rawExamIds, '*', 50);
+      // Preserve caller's requested order
+      var orderMap = {};
+      rawExamIds.forEach(function (id, idx) { orderMap[id] = idx; });
+      examRows.sort(function (a, b) { return (orderMap[a.exam_set_id] || 0) - (orderMap[b.exam_set_id] || 0); });
+    } else if (courseId) {
+      examRows = okPg(
+        await sb().from('exam_sets')
+          .select('*')
+          .eq('course_id', courseId)
+          .in('status', ['PUBLISHED', 'CLOSED'])
+          .order('created_at_utc', { ascending: false })
+          .limit(6),
+        'Load course exams for comparison'
+      ) || [];
+      examRows.reverse(); // chronological oldest -> newest
+    }
+    if (examRows.length === 0) {
+      return { exams: [], studentTrends: [] };
+    }
+
+    var targetIds = examRows.map(function (e) { return e.exam_set_id; });
+    var shared = await Promise.all([
+      fetchInChunks('exam_attempts', 'exam_set_id', targetIds, '*', 50),
+      sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 500 }),
+      loadGlobalExcludedUserIds()
+    ]);
+    var allAtts = shared[0] || [];
+    var uMap = {};
+    ((B().unwrapRpcResult(shared[1]) || {}).users || []).forEach(function (u) { uMap[u.userId] = u; });
+    var globalExcl = shared[2] || { list: [], map: {} };
+
+    var attsByExam = {};
+    allAtts.forEach(function (a) {
+      if (!attsByExam[a.exam_set_id]) attsByExam[a.exam_set_id] = [];
+      attsByExam[a.exam_set_id].push(a);
+    });
+
+    var studentSeriesByUser = {};
+    var examsOut = examRows.map(function (exRow) {
+      var exAtts = attsByExam[exRow.exam_set_id] || [];
+      var lb = computeExamLeaderboardAndClassStats(exRow, exAtts, uMap, {}, globalExcl.map);
+      var elig = [];
+      exAtts.forEach(function (a) {
+        var m = lb.metaById[a.attempt_id];
+        if (m && m.isEligible) elig.push({ att: a, meta: m });
+      });
+      var pcts = elig.map(function (r) { return Math.round((Number(r.att.percentage_bp) || 0) / 10) / 10; });
+      var meanP = pcts.length > 0 ? Math.round((pcts.reduce(function (s, x) { return s + x; }, 0) / pcts.length) * 10) / 10 : 0;
+      var medP = pcts.length > 0 ? Math.round(computeNumericMedian(pcts) * 10) / 10 : 0;
+      var passT = Number(exRow.pass_threshold_pct) || 60;
+      var passR = pcts.length > 0 ? Math.round((pcts.filter(function (p) { return p >= passT; }).length / pcts.length) * 1000) / 10 : 0;
+
+      elig.forEach(function (r) {
+        var uid = r.att.student_user_id;
+        if (!uid) return;
+        if (!studentSeriesByUser[uid]) {
+          var u = uMap[uid] || {};
+          studentSeriesByUser[uid] = {
+            userId: uid,
+            studentName: u.fullName || u.username || uid,
+            byExam: {}
+          };
+        }
+        studentSeriesByUser[uid].byExam[exRow.exam_set_id] = {
+          examSetId: exRow.exam_set_id,
+          scorePct: Math.round((Number(r.att.percentage_bp) || 0) / 10) / 10,
+          rank: Number(r.meta.rank) || null
+        };
+      });
+
+      return {
+        examSetId: exRow.exam_set_id,
+        examCode: exRow.exam_code,
+        title: toArabic(exRow.title || ''),
+        dateBkk: fmtBkk(exRow.open_at_utc || exRow.created_at_utc || exRow.updated_at_utc),
+        participantCount: elig.length,
+        meanPct: meanP,
+        medianPct: medP,
+        passRatePct: passR
+      };
+    });
+
+    var studentTrends = Object.keys(studentSeriesByUser).map(function (uid) {
+      var rec = studentSeriesByUser[uid];
+      var series = examsOut.map(function (exItem) {
+        return rec.byExam[exItem.examSetId] || { examSetId: exItem.examSetId, scorePct: null, rank: null };
+      });
+      return {
+        userId: rec.userId,
+        studentName: rec.studentName,
+        series: series
+      };
+    }).sort(function (a, b) { return a.studentName.localeCompare(b.studentName); });
+
+    return {
+      exams: examsOut,
+      studentTrends: studentTrends
     };
   }
 
@@ -5435,7 +6458,7 @@
   async function dispatch(action, payload, token) {
     if (
       action &&
-      !/\.(list|preview|getInstructions|getAttempt|analytics|getPublishedResult|inspect)$/.test(action)
+      !/\.(list|preview|getInstructions|getAttempt|analytics|compareAnalytics|getPublishedResult|inspect)$/.test(action)
     ) {
       invalidateQuestionBankBundleCache();
     }
@@ -5458,6 +6481,7 @@
     if (action === 'admin.exams.assign') return await handleAdminAssignExam(payload, token);
     if (action === 'admin.exams.seedSampleExamSets') return await handleAdminSeedSampleExams(payload, token);
     if (action === 'admin.exams.analytics') return await handleAdminGetAnalytics(payload, token);
+    if (action === 'admin.exams.compareAnalytics') return await handleAdminCompareAnalytics(payload, token);
     if (action === 'admin.exams.setExcludedAttempts') return await handleAdminSetExcludedAttempts(payload, token);
     if (action === 'admin.exams.updateGlobalExcludedUsers') return await handleAdminUpdateGlobalExcludedUsers(payload, token);
     if (action === 'admin.exams.saveExclusionConfig') return await handleAdminSaveExclusionConfig(payload, token);

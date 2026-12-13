@@ -319,12 +319,18 @@
   }
 
   function esc(val) {
+    if (global.PBUtils && typeof global.PBUtils.escapeHtml === 'function') {
+      return global.PBUtils.escapeHtml(val);
+    }
     return String(val == null ? '' : val).replace(/[&<>"']/g, function (c) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
     });
   }
 
   function pad2(n) {
+    if (global.PBUtils && typeof global.PBUtils.pad2 === 'function') {
+      return global.PBUtils.pad2(n);
+    }
     var v = Math.max(0, Math.floor(Number(n) || 0));
     return (v < 10 ? '0' : '') + v;
   }
@@ -449,12 +455,20 @@
       return '<button type="button" class="cma-color-swatch' + (c.hex === st.hlColor ? ' is-selected' : '') + '" data-cma-color-key="' + c.key + '" data-cma-hl-color="' + c.hex + '" style="background:' + c.hex + ';" aria-label="' + esc(tr('hlColorPrefix') + cName) + '" title="' + esc(tr('hlColorPrefix') + cName) + '"></button>';
     }).join('');
 
+    var resolvedSchoolLogo = 'assets/logo.webp';
+    try {
+      var hdrLogo = document.querySelector('#header-brand-logo img, .site-header .brand-logo img, img.brand-logo');
+      if (hdrLogo && hdrLogo.getAttribute('src') && !/cma-logo\.(png|webp)/i.test(hdrLogo.getAttribute('src'))) {
+        resolvedSchoolLogo = hdrLogo.getAttribute('src');
+      }
+    } catch (_eLogo) {}
+
     root.innerHTML =
-      // Row 1: Top Header (CMA Seal + Examinee Identity on Left | Seat No., Current Time & Remaining Time in Top-Right Corner)
+      // Row 1: Top Header (School Logo + Examinee Identity on Left | Seat No., Current Time & Remaining Time in Top-Right Corner)
       '<div class="cma-top-header" id="cma-top-header" role="region" aria-label="' + esc(tr('headerAria')) + '">' +
         '<div class="cma-header-left">' +
           '<div class="cma-brand-group">' +
-            '<img src="assets/cma-logo.png" alt="CMA (ศรว.)" width="44" height="44" decoding="async" class="cma-brand-logo" draggable="false" onerror="this.src=\'assets/logo.webp\'"/>' +
+            '<img src="' + esc(resolvedSchoolLogo) + '" alt="Pattanabhumi Biology" width="44" height="44" decoding="async" class="cma-brand-logo" draggable="false" onerror="this.src=\'assets/logo.webp\'"/>' +
             '<div style="min-width:0;">' +
               '<div class="cma-brand-org" id="cma-hdr-org-title">' + esc(tr('orgTitle')) + '</div>' +
               '<div class="cma-brand-sub" id="cma-hdr-subject">' + esc(tr('defaultSubject')) + '</div>' +
@@ -499,9 +513,23 @@
           '<div class="cma-swatch-group" role="group" aria-label="Highlighter colors">' + hlSwatchesHtml + '</div>' +
           '<span class="cma-tb-sep" aria-hidden="true"></span>' +
           '<button type="button" class="cma-tool-btn pb-anim-pop" id="cma-btn-rule" aria-label="Rule" title="Rule">' + iconSvg('tool-ruler') + '<span id="cma-lbl-rule">' + esc(tr('ruleLabel')) + '</span></button>' +
-          '<button type="button" class="cma-tool-btn pb-anim-blink" id="cma-btn-hide" aria-label="Hide" title="Hide">' + iconSvg('preview') + '<span id="cma-lbl-hide">' + esc(tr('hideLabel')) + '</span></button>' +
+          '<button type="button" class="cma-tool-btn pb-vbtn" id="cma-btn-hide" aria-label="Hide" title="Hide (B)">' + iconSvg('privacy-curtain') + '<span id="cma-lbl-hide">' + esc(tr('hideLabel')) + '</span></button>' +
         '</div>' +
         '<div class="cma-toolbar-right">' +
+          '<div class="cma-shortcuts-wrap">' +
+            '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-vbtn" id="cma-btn-shortcuts" aria-label="Keyboard Shortcuts" aria-expanded="false" aria-controls="cma-shortcuts-popover" title="Keyboard Shortcuts" data-tip="Shortcuts">' + iconSvg('keyboard-shortcut') + '</button>' +
+            '<div class="cma-shortcuts-popover hidden" id="cma-shortcuts-popover" role="dialog" aria-label="Keyboard Shortcuts">' +
+              '<div class="cma-shortcuts-title">Keyboard Shortcuts</div>' +
+              '<div class="cma-shortcuts-grid">' +
+                '<span><kbd>V</kbd> Arrow</span><span><kbd>P</kbd> Pen</span>' +
+                '<span><kbd>H</kbd> Highlight</span><span><kbd>E</kbd> Eraser</span>' +
+                '<span><kbd>+</kbd> / <kbd>-</kbd> Zoom</span><span><kbd>0</kbd> Reset 100%</span>' +
+                '<span><kbd>R</kbd> Exam Rules</span><span><kbd>B</kbd> Privacy Curtain</span>' +
+                '<span><kbd>O</kbd> OMR Sheet</span><span><kbd>L</kbd> Lab Reference</span>' +
+                '<span><kbd>Esc</kbd> Close Overlay</span><span></span>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
           '<button type="button" class="cma-tool-btn is-icon-only pb-icon-only-btn pb-anim-shake" id="cma-btn-clear-notes" aria-label="Clear Notes" title="Clear Notes" data-tip="Clear Notes">' + iconSvg('delete') + '</button>' +
           '<button type="button" class="cma-tool-btn cma-mobile-omr-btn pb-anim-pop pb-vbtn" id="cma-btn-mobile-omr" title="Open OMR Answer Sheet">' +
             iconSvg('omr-sheet') + '<span id="cma-lbl-mobile-omr">OMR 0/0</span>' +
@@ -2012,6 +2040,124 @@
     document.getElementById('cma-btn-curtain-show').addEventListener('click', function () {
       st.isPrivacyHidden = false;
       syncToolButtonsUi();
+    });
+
+    // Keyboard Shortcuts Popover Toggle
+    var shortcutsBtn = document.getElementById('cma-btn-shortcuts');
+    var shortcutsPop = document.getElementById('cma-shortcuts-popover');
+    function setShortcutsPopoverOpen(openNow) {
+      if (!shortcutsPop) return;
+      var next = Boolean(openNow);
+      shortcutsPop.classList.toggle('hidden', !next);
+      if (shortcutsBtn) {
+        shortcutsBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+        shortcutsBtn.classList.toggle('is-active', next);
+      }
+    }
+    if (shortcutsBtn && shortcutsPop) {
+      shortcutsBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        setShortcutsPopoverOpen(shortcutsPop.classList.contains('hidden'));
+      });
+      document.addEventListener('click', function (ev) {
+        if (!st.isOpen || shortcutsPop.classList.contains('hidden')) return;
+        if (ev.target && (shortcutsPop.contains(ev.target) || shortcutsBtn.contains(ev.target))) return;
+        setShortcutsPopoverOpen(false);
+      });
+    }
+
+    // Proctoring-Safe Keyboard Shortcuts for CMA CBT Studio
+    document.addEventListener('keydown', function (ev) {
+      if (!st.isOpen || isIntegrityBlockedNow()) return;
+      if (!ev || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      var dialogBd = document.getElementById('cma-dialog-backdrop');
+      if (dialogBd && !dialogBd.classList.contains('hidden')) return;
+      var ae = document.activeElement;
+      if (ae) {
+        var tag = String(ae.tagName || '').toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ae.isContentEditable) return;
+      }
+      var key = String(ev.key || '');
+      var lower = key.toLowerCase();
+
+      // When Privacy Curtain is active, only Escape or B may reveal the screen
+      if (st.isPrivacyHidden) {
+        if (key === 'Escape' || lower === 'b') {
+          ev.preventDefault();
+          st.isPrivacyHidden = false;
+          syncToolButtonsUi();
+        }
+        return;
+      }
+
+      if (key === 'Escape') {
+        if (shortcutsPop && !shortcutsPop.classList.contains('hidden')) {
+          ev.preventDefault();
+          setShortcutsPopoverOpen(false);
+          return;
+        }
+        if (st.isRuleOpen) {
+          ev.preventDefault();
+          toggleRulePanel(false);
+          return;
+        }
+        var asideEsc = document.getElementById('cma-right-omr');
+        if (asideEsc && asideEsc.classList.contains('is-drawer-open')) {
+          ev.preventDefault();
+          setMobileOmrDrawerOpen(false);
+          return;
+        }
+        return;
+      }
+
+      if (lower === 'v') {
+        ev.preventDefault();
+        st.tool = 'arrow';
+        if (st.isRuleOpen) toggleRulePanel(false);
+        syncToolButtonsUi();
+      } else if (lower === 'p') {
+        ev.preventDefault();
+        st.tool = 'pen';
+        if (st.isRuleOpen) toggleRulePanel(false);
+        syncToolButtonsUi();
+      } else if (lower === 'h') {
+        ev.preventDefault();
+        st.tool = 'highlight';
+        if (st.isRuleOpen) toggleRulePanel(false);
+        syncToolButtonsUi();
+      } else if (lower === 'e') {
+        ev.preventDefault();
+        st.tool = 'eraser';
+        if (st.isRuleOpen) toggleRulePanel(false);
+        syncToolButtonsUi();
+      } else if (key === '+' || key === '=') {
+        ev.preventDefault();
+        applyZoom(st.zoom + 0.1);
+      } else if (key === '-') {
+        ev.preventDefault();
+        applyZoom(st.zoom - 0.1);
+      } else if (key === '0') {
+        ev.preventDefault();
+        applyZoom(1);
+      } else if (lower === 'r') {
+        ev.preventDefault();
+        toggleRulePanel();
+      } else if (lower === 'b') {
+        ev.preventDefault();
+        togglePrivacy();
+      } else if (lower === 'o') {
+        ev.preventDefault();
+        var asideToggle = document.getElementById('cma-right-omr');
+        if (asideToggle) {
+          setMobileOmrDrawerOpen(!asideToggle.classList.contains('is-drawer-open'));
+        }
+      } else if (lower === 'l') {
+        var labBtn = document.getElementById('cma-btn-jump-lab');
+        if (labBtn && labBtn.offsetParent !== null) {
+          ev.preventDefault();
+          labBtn.click();
+        }
+      }
     });
 
     document.getElementById('cma-btn-clear-notes').addEventListener('click', function () {

@@ -242,9 +242,9 @@
     animation: pbDrawCheck 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
-.pb-bell-anim { transform-origin: top center; animation: pbBellRing 2.6s ease-in-out infinite; }
+.pb-bell-anim { transform-origin: top center; animation: pbNotifBellRing 2.6s ease-in-out infinite; }
 .pb-warn-anim { animation: pbWarnPulse 2.2s ease-in-out infinite; }
-.pb-spin { animation: pbSpin360 0.85s linear infinite; }
+.pb-spin { animation: pbNotifSpin360 0.85s linear infinite; }
 
 /* 3. ADAPTIVE 3D STACKING FROSTED TOASTS */
 #pbToastStack {
@@ -291,7 +291,7 @@
   user-select: none;
 }
 .pb-toast-enter { animation: pbToastSlideUp 0.38s cubic-bezier(0.21, 1.02, 0.73, 1); }
-.pb-toast-pulse { animation: pbToastPulseBump 0.28s ease; }
+.pb-toast-pulse { animation: pbNotifToastPulseBump 0.28s ease; }
 .pb-toast-icon {
   width: 32px;
   height: 32px;
@@ -407,12 +407,12 @@
 @keyframes pbPingSoft { 0% { transform: scale(1); opacity: 0.55; } 75%, 100% { transform: scale(2.2); opacity: 0; } }
 @keyframes pbBannerSpringIn { 0% { opacity: 0; transform: translateY(-10px) scale(0.985); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes pbDrawCheck { to { stroke-dashoffset: 0; } }
-@keyframes pbBellRing { 0%, 75%, 100% { transform: rotate(0deg); } 80% { transform: rotate(14deg); } 86% { transform: rotate(-12deg); } 92% { transform: rotate(8deg); } }
+@keyframes pbNotifBellRing { 0%, 75%, 100% { transform: rotate(0deg); } 80% { transform: rotate(14deg); } 86% { transform: rotate(-12deg); } 92% { transform: rotate(8deg); } }
 @keyframes pbWarnPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
-@keyframes pbSpin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes pbNotifSpin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @keyframes pbToastSlideUp { 0% { opacity: 0; transform: translateY(22px) scale(0.94); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes pbToastSlideDown { 0% { opacity: 0; transform: translateY(-20px) scale(0.94); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes pbToastPulseBump { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+@keyframes pbNotifToastPulseBump { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
 @keyframes pbToastCountdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 @media (prefers-reduced-motion: reduce) {

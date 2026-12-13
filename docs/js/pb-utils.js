@@ -1,0 +1,136 @@
+/**
+ * docs/js/pb-utils.js — Shared Lightweight Utility Module for Pattanabhumi Biology LMS (ppb-web)
+ * Exposes window.PBUtils (single source of truth for escaping, numerals, IDs, EMVCo TLV, DEK cohorts).
+ * Hand-maintained (never overwritten by tools/build-from-apps-script.ps1).
+ */
+(function (global) {
+  'use strict';
+
+  var HTML_ESCAPE_MAP = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  };
+
+  function escapeHtml(val) {
+    return String(val === undefined || val === null ? '' : val).replace(/[&<>"']/g, function (c) {
+      return HTML_ESCAPE_MAP[c];
+    });
+  }
+
+  function pad2(n) {
+    var v = Math.max(0, Math.floor(Number(n) || 0));
+    return (v < 10 ? '0' : '') + v;
+  }
+
+  function toArabicNumerals(val) {
+    if (val === undefined || val === null) return '';
+    return String(val)
+      .replace(/[\u0E50-\u0E59]/g, function (ch) {
+        return String(ch.charCodeAt(0) - 0x0E50);
+      })
+      .replace(/[\uFF10-\uFF19]/g, function (ch) {
+        return String(ch.charCodeAt(0) - 0xFF10);
+      });
+  }
+
+  function genId(prefix) {
+    var rnd = '';
+    try {
+      if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
+        var bytes = new Uint8Array(12);
+        global.crypto.getRandomValues(bytes);
+        for (var i = 0; i < bytes.length; i++) {
+          rnd += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+        }
+        return (prefix || 'id_') + rnd;
+      }
+    } catch (e) {}
+    return (prefix || 'id_') + Math.random().toString(16).slice(2, 14) + Date.now().toString(16);
+  }
+
+  function tlv(tag, value) {
+    var s = String(value === undefined || value === null ? '' : value);
+    var lenStr = String(s.length);
+    if (lenStr.length < 2) lenStr = '0' + lenStr;
+    return String(tag) + lenStr + s;
+  }
+
+  function getBangkokYearFromDate(dateObj) {
+    var d = dateObj instanceof Date && !isNaN(dateObj.getTime()) ? dateObj : new Date();
+    try {
+      if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+        var parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'Asia/Bangkok',
+          year: 'numeric'
+        }).formatToParts(d);
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i].type === 'year') {
+            var parsed = parseInt(parts[i].value, 10);
+            if (isFinite(parsed) && parsed >= 2020 && parsed <= 2100) return parsed;
+          }
+        }
+      }
+    } catch (e) {}
+    var bkk = new Date(d.getTime() + 7 * 60 * 60 * 1000);
+    return bkk.getUTCFullYear() || 2026;
+  }
+
+  /**
+   * Unified DEK cohort calculator (single source of truth for app.js & supabase-backend.js).
+   * Note on previously diverged call signatures:
+   *  - app.js called calculateDekCohorts(bangkokYear, { mode, baseDekNumber })
+   *  - supabase-backend.js called calculateDekCohorts(bangkokYear, mode, manualBase)
+   *  - Direct callers may also pass a Date instance as the first argument (nowDate).
+   * Formula is identical across both: 2026 -> DEK70/71/72 (70 + (yr - 2026)), or MANUAL_OVERRIDE in [60..150].
+   */
+  function calculateDekCohorts(yearOrDate, optModeOrOverride, optManualBase) {
+    var yr;
+    if (yearOrDate instanceof Date) {
+      yr = getBangkokYearFromDate(yearOrDate);
+    } else {
+      yr = Number(yearOrDate);
+      if (!isFinite(yr) || yr < 2020 || yr > 2100) {
+        yr = getBangkokYearFromDate(new Date());
+      } else {
+        yr = Math.floor(yr);
+      }
+    }
+    var mode = 'AUTO_YEAR';
+    var manual = NaN;
+    if (optModeOrOverride && typeof optModeOrOverride === 'object') {
+      mode = optModeOrOverride.mode === 'MANUAL_OVERRIDE' ? 'MANUAL_OVERRIDE' : 'AUTO_YEAR';
+      manual = Number(optModeOrOverride.baseDekNumber);
+    } else {
+      mode = optModeOrOverride === 'MANUAL_OVERRIDE' ? 'MANUAL_OVERRIDE' : 'AUTO_YEAR';
+      manual = Number(optManualBase);
+    }
+    var firstDek = mode === 'MANUAL_OVERRIDE' && isFinite(manual) && manual >= 60 && manual <= 150
+      ? Math.floor(manual)
+      : 70 + (yr - 2026);
+    var cohorts = [
+      'DEK' + String(firstDek),
+      'DEK' + String(firstDek + 1),
+      'DEK' + String(firstDek + 2)
+    ];
+    return {
+      bangkokYear: yr,
+      mode: mode,
+      baseDekNumber: firstDek,
+      cohorts: cohorts,
+      staticGreetingText: 'Welcome, ' + cohorts[0] + ', ' + cohorts[1] + ' & ' + cohorts[2],
+      ariaLabelText: 'Welcome, ' + cohorts[0] + ', ' + cohorts[1] + ', and ' + cohorts[2]
+    };
+  }
+
+  global.PBUtils = {
+    escapeHtml: escapeHtml,
+    pad2: pad2,
+    toArabicNumerals: toArabicNumerals,
+    genId: genId,
+    tlv: tlv,
+    calculateDekCohorts: calculateDekCohorts
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

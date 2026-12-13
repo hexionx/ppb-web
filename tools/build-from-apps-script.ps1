@@ -112,6 +112,8 @@ $stylesHash    = Get-ShortAssetHash (Join-Path $docs 'css\styles.min.css')
 $iconsCssHash  = Get-ShortAssetHash (Join-Path $docs 'css\pb_icons_and_animations.min.css')
 $notifyCssHash = Get-ShortAssetHash (Join-Path $docs 'css\pb_notifications.min.css')
 $cmaCssHash    = Get-ShortAssetHash (Join-Path $docs 'css\pb_cma_cbt.min.css')
+$easCssHash    = Get-ShortAssetHash (Join-Path $docs 'css\pb_exam_analytics.min.css')
+$pbUtilsHash   = Get-ShortAssetHash (Join-Path $docs 'js\pb-utils.min.js')
 $iconsJsHash   = Get-ShortAssetHash (Join-Path $docs 'js\icons.min.js')
 $notifyJsHash  = Get-ShortAssetHash (Join-Path $docs 'js\pb_notifications.min.js')
 $configHash    = Get-ShortAssetHash (Join-Path $docs 'js\config.min.js')
@@ -119,6 +121,7 @@ $driveHash     = Get-ShortAssetHash (Join-Path $docs 'js\drive-storage.min.js')
 $sbBackendHash = Get-ShortAssetHash (Join-Path $docs 'js\supabase-backend.min.js')
 $sbExamsHash   = Get-ShortAssetHash (Join-Path $docs 'js\supabase-exams.min.js')
 $examPdfHash   = Get-ShortAssetHash (Join-Path $docs 'js\exam-pdf-export.min.js')
+$easJsHash     = Get-ShortAssetHash (Join-Path $docs 'js\exam-analytics-studio.min.js')
 $cmaJsHash     = Get-ShortAssetHash (Join-Path $docs 'js\cma-exam-module.min.js')
 $tuitionInvHash = Get-ShortAssetHash (Join-Path $docs 'js\tuition-invoice.min.js')
 $apiHash       = Get-ShortAssetHash (Join-Path $docs 'js\api.min.js')
@@ -145,8 +148,9 @@ $index = $index.Replace($tagStyles, (@(
 $index = $index.Replace($tagStatus, $statusView)
 $index = $index.Replace($tagCore, (@(
   '<!-- Core boot scripts (deferred, exact execution order) + on-demand lazy asset manifest -->',
-  "    <script>window.PB_LAZY_ASSETS={pdfExport:`"js/exam-pdf-export.min.js?v=$examPdfHash`",cmaModule:`"js/cma-exam-module.min.js?v=$cmaJsHash`",tuitionInvoice:`"js/tuition-invoice.min.js?v=$tuitionInvHash`",qrCode:`"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js`"};</script>",
+  "    <script>window.PB_LAZY_ASSETS={pdfExport:`"js/exam-pdf-export.min.js?v=$examPdfHash`",cmaModule:`"js/cma-exam-module.min.js?v=$cmaJsHash`",tuitionInvoice:`"js/tuition-invoice.min.js?v=$tuitionInvHash`",examAnalyticsJs:`"js/exam-analytics-studio.min.js?v=$easJsHash`",examAnalyticsCss:`"css/pb_exam_analytics.min.css?v=$easCssHash`",qrCode:`"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js`"};</script>",
   '    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>',
+  "    <script defer src=`"js/pb-utils.min.js?v=$pbUtilsHash`"></script>",
   "    <script defer src=`"js/icons.min.js?v=$iconsJsHash`"></script>",
   "    <script defer src=`"js/pb_notifications.min.js?v=$notifyJsHash`"></script>",
   "    <script defer src=`"js/config.min.js?v=$configHash`"></script>",
@@ -177,10 +181,12 @@ $verSourceFiles = @(
   'css\pb_icons_and_animations.min.css',
   'css\pb_notifications.min.css',
   'css\pb_cma_cbt.min.css',
+  'css\pb_exam_analytics.min.css',
   'fonts\THSarabunPSK-Regular.ttf',
   'fonts\THSarabunPSK-Bold.ttf',
   'fonts\THSarabunPSK-Italic.ttf',
   'fonts\THSarabunPSK-BoldItalic.ttf',
+  'js\pb-utils.min.js',
   'js\icons.min.js',
   'js\pb_notifications.min.js',
   'js\config.min.js',
@@ -189,10 +195,9 @@ $verSourceFiles = @(
   'js\supabase-exams.min.js',
   'js\tuition-invoice.min.js',
   'js\exam-pdf-export.min.js',
+  'js\exam-analytics-studio.min.js',
   'js\cma-exam-module.min.js',
   'assets\logo.webp',
-  'assets\cma-logo.png',
-  'assets\cma-logo.webp',
   'assets\ppb-emblem-bw.png',
   'assets\krungthai-logo.png',
   'js\api.min.js',

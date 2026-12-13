@@ -51,6 +51,234 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
   });
 }
 
+interface ExamAssetAccessResult {
+  isExamAsset: boolean;
+  allowed: boolean;
+  restrictedSolution?: boolean;
+}
+
+function isOnlySolutionPdfRef(
+  exam: Record<string, unknown>,
+  fileId: string,
+  cleanDriveId: string,
+): boolean {
+  const coverId = String(exam?.cover_image_file_id || "").trim();
+  if (coverId && (coverId === fileId || coverId === cleanDriveId)) {
+    return false;
+  }
+  const pdfCfg =
+    exam?.pdf_config && typeof exam.pdf_config === "object"
+      ? (exam.pdf_config as Record<string, unknown>)
+      : null;
+  if (!pdfCfg) return false;
+
+  const solutionKeys = [
+    "solutionPdfFileId",
+    "answerKeyPdfFileId",
+    "solutionFileId",
+    "solution_pdf_file_id",
+  ];
+  let matchedSolution = false;
+  for (const k of solutionKeys) {
+    const v = String(pdfCfg[k] || "").trim();
+    if (v && (v === fileId || v === cleanDriveId)) {
+      matchedSolution = true;
+    }
+  }
+  if (!matchedSolution) return false;
+
+  const clone: Record<string, unknown> = { ...pdfCfg };
+  for (const k of solutionKeys) delete clone[k];
+  const restJson = JSON.stringify(clone);
+  if (
+    (fileId && restJson.includes(fileId)) ||
+    (cleanDriveId && restJson.includes(cleanDriveId))
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function isSolutionPdfRestrictedByPolicy(exam: Record<string, unknown>): boolean {
+  const pdfCfg =
+    exam?.pdf_config && typeof exam.pdf_config === "object"
+      ? (exam.pdf_config as Record<string, unknown>)
+      : null;
+  const pol =
+    pdfCfg?.solutionAccessPolicy &&
+      typeof pdfCfg.solutionAccessPolicy === "object"
+      ? (pdfCfg.solutionAccessPolicy as Record<string, unknown>)
+      : null;
+  if (!pol) return false;
+  if (pol.enableSolutions === false) return true;
+  if (pol.allowSolutionPdfDownload === false) return true;
+  return false;
+}
+
+/**
+ * Mirrors evaluateStudentExamCatalogEntry (docs/js/supabase-exams.js) with 100% revocation parity:
+ * - Never grants access solely from historical exam_attempts rows.
+ * - Explicit STUDENT REVOKED assignment immediately denies access for that exam.
+ * - Honors SELECTED_STUDENTS and COURSE_ENROLLED scopes + active enrollments in exam.course_id.
+ * - Enforces pdf_config.solutionAccessPolicy when the asset is exclusively a Solution PDF.
+ */
+async function hasExamAssetAccess(
+  supabaseUrl: string,
+  serviceRoleKey: string,
+  userId: string,
+  fileId: string,
+  cleanDriveId: string,
+): Promise<ExamAssetAccessResult> {
+  const headers = {
+    apikey: serviceRoleKey,
+    Authorization: `Bearer ${serviceRoleKey}`,
+  };
+  const examsResp = await fetch(
+    `${supabaseUrl}/rest/v1/exam_sets?status=in.(DRAFT,PUBLISHED,CLOSED)&select=exam_set_id,status,course_id,assignment_scope,cover_image_file_id,pdf_config`,
+    { headers },
+  );
+  if (!examsResp.ok) return { isExamAsset: false, allowed: false };
+  const allExams = await examsResp.json().catch(() => []);
+  if (!Array.isArray(allExams) || allExams.length === 0) {
+    return { isExamAsset: false, allowed: false };
+  }
+
+  const matchedExams = allExams.filter((ex: Record<string, unknown>) => {
+    const coverId = String(ex?.cover_image_file_id || "").trim();
+    if (
+      coverId &&
+      ((fileId && coverId === fileId) ||
+        (cleanDriveId && coverId === cleanDriveId))
+    ) {
+      return true;
+    }
+    if (ex?.pdf_config) {
+      const serialized =
+        typeof ex.pdf_config === "string"
+          ? ex.pdf_config
+          : JSON.stringify(ex.pdf_config);
+      if (
+        (fileId && serialized.includes(fileId)) ||
+        (cleanDriveId && serialized.includes(cleanDriveId))
+      ) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  if (matchedExams.length === 0) return { isExamAsset: false, allowed: false };
+
+  const matchedIds = matchedExams
+    .map((ex: Record<string, unknown>) => String(ex.exam_set_id || "").trim())
+    .filter(Boolean);
+  if (matchedIds.length === 0) return { isExamAsset: false, allowed: false };
+
+  const inFilter = matchedIds.map((id) => encodeURIComponent(id)).join(",");
+  const [assignResp, activeEnrResp] = await Promise.all([
+    fetch(
+      `${supabaseUrl}/rest/v1/exam_assignments?exam_set_id=in.(${inFilter})&select=exam_set_id,target_type,course_id,student_user_id,assignment_status`,
+      { headers },
+    ),
+    fetch(
+      `${supabaseUrl}/rest/v1/enrollments?user_id=eq.${encodeURIComponent(userId)}&status=eq.ACTIVE&select=course_id`,
+      { headers },
+    ),
+  ]);
+
+  const assignRows = assignResp.ok ? await assignResp.json().catch(() => []) : [];
+  const activeEnrRows = activeEnrResp.ok
+    ? await activeEnrResp.json().catch(() => [])
+    : [];
+
+  const activeCourseIds = new Set<string>(
+    (Array.isArray(activeEnrRows) ? activeEnrRows : [])
+      .map((r: Record<string, unknown>) => String(r?.course_id || "").trim())
+      .filter(Boolean),
+  );
+
+  const assignsByExam = new Map<string, Array<Record<string, unknown>>>();
+  if (Array.isArray(assignRows)) {
+    for (const a of assignRows) {
+      const eid = String((a as Record<string, unknown>)?.exam_set_id || "").trim();
+      if (!eid) continue;
+      if (!assignsByExam.has(eid)) assignsByExam.set(eid, []);
+      assignsByExam.get(eid)!.push(a as Record<string, unknown>);
+    }
+  }
+
+  let sawRestrictedSolution = false;
+
+  for (const exam of matchedExams as Array<Record<string, unknown>>) {
+    const exStatus = String(exam.status || "").toUpperCase();
+    if (exStatus !== "PUBLISHED" && exStatus !== "CLOSED") {
+      continue;
+    }
+    const eid = String(exam.exam_set_id || "").trim();
+    const exCourseId = String(exam.course_id || "").trim();
+    const scope = String(exam.assignment_scope || "COURSE_ENROLLED").toUpperCase();
+    const exAssigns = assignsByExam.get(eid) || [];
+
+    let stuAsg: Record<string, unknown> | null = null;
+    let crsAsgRevoked = false;
+    for (const a of exAssigns) {
+      const tType = String(a.target_type || "").toUpperCase();
+      if (tType === "STUDENT" && String(a.student_user_id || "") === userId) {
+        stuAsg = a;
+      }
+      if (
+        tType === "COURSE" &&
+        exCourseId &&
+        String(a.course_id || "") === exCourseId &&
+        String(a.assignment_status || "").toUpperCase() === "REVOKED"
+      ) {
+        crsAsgRevoked = true;
+      }
+    }
+
+    if (
+      stuAsg &&
+      String(stuAsg.assignment_status || "").toUpperCase() === "REVOKED"
+    ) {
+      continue;
+    }
+
+    const hasStudentAllow = Boolean(
+      stuAsg &&
+        String(stuAsg.assignment_status || "").toUpperCase() === "ASSIGNED",
+    );
+
+    let authorized = false;
+    if (scope === "SELECTED_STUDENTS") {
+      authorized = hasStudentAllow;
+    } else {
+      authorized =
+        hasStudentAllow ||
+        (Boolean(exCourseId) &&
+          activeCourseIds.has(exCourseId) &&
+          !crsAsgRevoked);
+    }
+
+    if (!authorized) continue;
+
+    if (
+      isOnlySolutionPdfRef(exam, fileId, cleanDriveId) &&
+      isSolutionPdfRestrictedByPolicy(exam)
+    ) {
+      sawRestrictedSolution = true;
+      continue;
+    }
+
+    return { isExamAsset: true, allowed: true };
+  }
+
+  return {
+    isExamAsset: true,
+    allowed: false,
+    restrictedSolution: sawRestrictedSolution,
+  };
+}
+
 function sanitizeSegment(name: string, maxLen = 80): string {
   return String(name || "")
     .replace(/[\\/:*?"<>|\r\n]+/g, "_")
@@ -595,29 +823,53 @@ async function handleProxiedDriveDownload(
       "RICHTEXT_IMAGE",
       "PDF_ATTACHMENT",
     ]);
-    if (courseId && courseBoundPurposes.has(purpose)) {
-      const enrResp = await fetch(
-        `${supabaseUrl}/rest/v1/enrollments?user_id=eq.${encodeURIComponent(auth.userId)}&course_id=eq.${encodeURIComponent(courseId)}&status=eq.ACTIVE&select=enrollment_id&limit=1`,
-        {
-          headers: {
-            "apikey": serviceRoleKey,
-            "Authorization": `Bearer ${serviceRoleKey}`,
-          },
-        },
+    if (courseBoundPurposes.has(purpose)) {
+      const examAccess = await hasExamAssetAccess(
+        supabaseUrl,
+        serviceRoleKey,
+        auth.userId,
+        String(fileRow.file_id || "").trim(),
+        cleanDriveId,
       );
-      const enrRows = enrResp.ok ? await enrResp.json().catch(() => []) : [];
-      if (!Array.isArray(enrRows) || enrRows.length === 0) {
-        return jsonResponse(
+      if (examAccess.isExamAsset) {
+        if (!examAccess.allowed) {
+          return jsonResponse(
+            {
+              ok: false,
+              error: {
+                code: "ERR_FORBIDDEN_RESOURCE",
+                message: examAccess.restrictedSolution
+                  ? "Solution PDF access is currently restricted for this exam."
+                  : "Active enrollment or exam assignment is required to download this exam material.",
+              },
+            },
+            403,
+          );
+        }
+      } else if (courseId) {
+        const enrResp = await fetch(
+          `${supabaseUrl}/rest/v1/enrollments?user_id=eq.${encodeURIComponent(auth.userId)}&course_id=eq.${encodeURIComponent(courseId)}&status=eq.ACTIVE&select=enrollment_id&limit=1`,
           {
-            ok: false,
-            error: {
-              code: "ERR_FORBIDDEN_RESOURCE",
-              message:
-                "Active enrollment is required to download materials in this course.",
+            headers: {
+              "apikey": serviceRoleKey,
+              "Authorization": `Bearer ${serviceRoleKey}`,
             },
           },
-          403,
         );
+        const enrRows = enrResp.ok ? await enrResp.json().catch(() => []) : [];
+        if (!Array.isArray(enrRows) || enrRows.length === 0) {
+          return jsonResponse(
+            {
+              ok: false,
+              error: {
+                code: "ERR_FORBIDDEN_RESOURCE",
+                message:
+                  "Active enrollment is required to download materials in this course.",
+              },
+            },
+            403,
+          );
+        }
       }
     }
   }

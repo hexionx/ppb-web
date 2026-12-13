@@ -20,10 +20,12 @@ const CSS_FILES = [
   'styles.css',
   'pb_icons_and_animations.css',
   'pb_notifications.css',
-  'pb_cma_cbt.css'
+  'pb_cma_cbt.css',
+  'pb_exam_analytics.css'
 ];
 
 const JS_FILES = [
+  'pb-utils.js',
   'icons.js',
   'pb_notifications.js',
   'config.js',
@@ -32,6 +34,7 @@ const JS_FILES = [
   'supabase-exams.js',
   'tuition-invoice.js',
   'exam-pdf-export.js',
+  'exam-analytics-studio.js',
   'cma-exam-module.js',
   'api.js',
   'app.js'
@@ -109,11 +112,50 @@ async function minifyBatch(dir, files, kind) {
   console.log(`Total  ${kind.toUpperCase().padEnd(3)}: ${(totalRaw / 1024).toFixed(1)} KiB -> ${(totalMin / 1024).toFixed(1)} KiB (-${totPct}%)\n`);
 }
 
+function auditCssFiles() {
+  const strictMode = process.argv.includes('--strict');
+  const keyframeMap = new Map();
+  let stylesImportantCount = 0;
+
+  for (const f of CSS_FILES) {
+    const rawPath = path.join(cssDir, f);
+    if (!fs.existsSync(rawPath)) continue;
+    const text = fs.readFileSync(rawPath, 'utf8');
+    if (f === 'styles.css') {
+      stylesImportantCount = (text.match(/!important/gi) || []).length;
+    }
+    const lines = text.split(/\r?\n/);
+    lines.forEach((line, idx) => {
+      const rx = /@keyframes\s+([A-Za-z0-9_-]+)/g;
+      let m;
+      while ((m = rx.exec(line))) {
+        const name = m[1];
+        if (!keyframeMap.has(name)) keyframeMap.set(name, []);
+        keyframeMap.get(name).push(`${f}:${idx + 1}`);
+      }
+    });
+  }
+
+  const duplicates = [...keyframeMap.entries()].filter(([, locs]) => locs.length > 1);
+  console.log(`CSS Audit: styles.css !important count = ${stylesImportantCount} | unique @keyframes = ${keyframeMap.size} | duplicate @keyframes = ${duplicates.length}`);
+  if (duplicates.length > 0) {
+    console.warn('WARNING: Duplicate @keyframes detected across CSS_FILES:');
+    for (const [name, locs] of duplicates) {
+      console.warn(`  - @keyframes ${name}: ${locs.join(', ')}`);
+    }
+    if (strictMode) {
+      process.exitCode = 1;
+      throw new Error(`CSS Audit failed (--strict): ${duplicates.length} duplicate @keyframes found.`);
+    }
+  }
+}
+
 async function main() {
   await Promise.all([
     minifyBatch(cssDir, CSS_FILES, 'css'),
     minifyBatch(jsDir, JS_FILES, 'js')
   ]);
+  auditCssFiles();
 }
 
 main().catch((err) => {

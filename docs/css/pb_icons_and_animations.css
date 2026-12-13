@@ -358,13 +358,81 @@ a.btn:not([class*="pb-anim-"]):hover > .pb-icon,
 .pb-play-all .pb-a-float .pb-crown { animation: pbFloatUp 0.95s ease-in-out infinite; }
 
 @keyframes pbSpinCCW { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
-@keyframes pbFloatUp { 0%,100% { transform: translateY(1px); } 50% { transform: translateY(-2.4px); } }
 @keyframes pbPenWrite { 0%,100% { transform: translate(0,0) rotate(0deg); } 50% { transform: translate(-1.3px,1px) rotate(-6deg); } }
 @keyframes pbBarPulse { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(0.76); } }
 @keyframes pbScanLine { 0%,100% { transform: translateY(-4px); opacity: 0.5; } 50% { transform: translateY(4px); opacity: 1; } }
-@keyframes pbSparkle { 0%,100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.2) rotate(14deg); } }
 @keyframes pbCheckDraw { to { stroke-dashoffset: 0; } }
 @keyframes pbEyeLook { 0%,100% { transform: translateX(0); } 35% { transform: translateX(2px); } 70% { transform: translateX(-2px); } }
+
+/* ============================================================ */
+/* New 14 Analytics, Reporting & CBT Vector Micro-Animations    */
+/* ============================================================ */
+.pb-vbtn:hover .pb-a-hist .pb-nh-b1, .pb-vbtn:focus-visible .pb-a-hist .pb-nh-b1, .is-pb-anim-burst .pb-a-hist .pb-nh-b1, .pb-play-all .pb-a-hist .pb-nh-b1 { transform-origin: 6.5px 19.5px; animation: pbHistBarRise 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.pb-vbtn:hover .pb-a-hist .pb-nh-b2, .pb-vbtn:focus-visible .pb-a-hist .pb-nh-b2, .is-pb-anim-burst .pb-a-hist .pb-nh-b2, .pb-play-all .pb-a-hist .pb-nh-b2 { transform-origin: 10px 19.5px; animation: pbHistBarRise 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s infinite; }
+.pb-vbtn:hover .pb-a-hist .pb-nh-b3, .pb-vbtn:focus-visible .pb-a-hist .pb-nh-b3, .is-pb-anim-burst .pb-a-hist .pb-nh-b3, .pb-play-all .pb-a-hist .pb-nh-b3 { transform-origin: 14px 19.5px; animation: pbHistBarRise 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s infinite; }
+.pb-vbtn:hover .pb-a-hist .pb-nh-b4, .pb-vbtn:focus-visible .pb-a-hist .pb-nh-b4, .is-pb-anim-burst .pb-a-hist .pb-nh-b4, .pb-play-all .pb-a-hist .pb-nh-b4 { transform-origin: 17.5px 19.5px; animation: pbHistBarRise 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s infinite; }
+.pb-vbtn:hover .pb-a-hist .pb-nh-curve, .pb-vbtn:focus-visible .pb-a-hist .pb-nh-curve, .is-pb-anim-burst .pb-a-hist .pb-nh-curve, .pb-play-all .pb-a-hist .pb-nh-curve { stroke-dasharray: 28; animation: pbVecStrokeDraw 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+
+.pb-vbtn:hover .pb-a-scatter .pb-sc-1, .pb-vbtn:focus-visible .pb-a-scatter .pb-sc-1, .is-pb-anim-burst .pb-a-scatter .pb-sc-1, .pb-play-all .pb-a-scatter .pb-sc-1 { transform-box: fill-box; transform-origin: center; animation: pbVecDotPop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.pb-vbtn:hover .pb-a-scatter .pb-sc-2, .pb-vbtn:focus-visible .pb-a-scatter .pb-sc-2, .is-pb-anim-burst .pb-a-scatter .pb-sc-2, .pb-play-all .pb-a-scatter .pb-sc-2 { transform-box: fill-box; transform-origin: center; animation: pbVecDotPop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s infinite; }
+.pb-vbtn:hover .pb-a-scatter .pb-sc-3, .pb-vbtn:focus-visible .pb-a-scatter .pb-sc-3, .is-pb-anim-burst .pb-a-scatter .pb-sc-3, .pb-play-all .pb-a-scatter .pb-sc-3 { transform-box: fill-box; transform-origin: center; animation: pbVecDotPop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.30s infinite; }
+.pb-vbtn:hover .pb-a-scatter .pb-sc-4, .pb-vbtn:focus-visible .pb-a-scatter .pb-sc-4, .is-pb-anim-burst .pb-a-scatter .pb-sc-4, .pb-play-all .pb-a-scatter .pb-sc-4 { transform-box: fill-box; transform-origin: center; animation: pbVecDotPop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.45s infinite; }
+
+.pb-vbtn:hover .pb-a-alpha .pb-al-needle, .pb-vbtn:focus-visible .pb-a-alpha .pb-al-needle, .is-pb-anim-burst .pb-a-alpha .pb-al-needle, .pb-play-all .pb-a-alpha .pb-al-needle { transform-origin: 12px 15px; animation: pbVecNeedleSweep 0.95s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.pb-vbtn:hover .pb-a-alpha .pb-al-arc, .pb-vbtn:focus-visible .pb-a-alpha .pb-al-arc, .is-pb-anim-burst .pb-a-alpha .pb-al-arc, .pb-play-all .pb-a-alpha .pb-al-arc { stroke-dasharray: 28; animation: pbVecStrokeDraw 1.1s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+
+.pb-vbtn:hover .pb-a-distractor .pb-da-bar, .pb-vbtn:focus-visible .pb-a-distractor .pb-da-bar, .is-pb-anim-burst .pb-a-distractor .pb-da-bar, .pb-play-all .pb-a-distractor .pb-da-bar { transform-origin: 4px 12px; animation: pbVecDistractorPulse 0.78s ease-in-out infinite; }
+.pb-vbtn:hover .pb-a-distractor .pb-da-bang, .pb-vbtn:focus-visible .pb-a-distractor .pb-da-bang, .is-pb-anim-burst .pb-a-distractor .pb-da-bang, .pb-play-all .pb-a-distractor .pb-da-bang { transform-box: fill-box; transform-origin: center; animation: pbVecBangWiggle 0.65s ease-in-out infinite; }
+
+.pb-vbtn:hover .pb-a-psplit .pb-ps-left, .pb-vbtn:focus-visible .pb-a-psplit .pb-ps-left, .is-pb-anim-burst .pb-a-psplit .pb-ps-left, .pb-play-all .pb-a-psplit .pb-ps-left { animation: pbVecSplitLeft 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.pb-vbtn:hover .pb-a-psplit .pb-ps-right, .pb-vbtn:focus-visible .pb-a-psplit .pb-ps-right, .is-pb-anim-burst .pb-a-psplit .pb-ps-right, .pb-play-all .pb-a-psplit .pb-ps-right { animation: pbVecSplitRight 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+
+.pb-vbtn:hover .pb-a-blueprint .pb-tb-n1, .pb-vbtn:focus-visible .pb-a-blueprint .pb-tb-n1, .is-pb-anim-burst .pb-a-blueprint .pb-tb-n1, .pb-play-all .pb-a-blueprint .pb-tb-n1 { transform-box: fill-box; transform-origin: center; animation: pbVecNodeGlow 1s ease-in-out infinite; }
+.pb-vbtn:hover .pb-a-blueprint .pb-tb-n2, .pb-vbtn:focus-visible .pb-a-blueprint .pb-tb-n2, .is-pb-anim-burst .pb-a-blueprint .pb-tb-n2, .pb-play-all .pb-a-blueprint .pb-tb-n2 { transform-box: fill-box; transform-origin: center; animation: pbVecNodeGlow 1s ease-in-out 0.2s infinite; }
+.pb-vbtn:hover .pb-a-blueprint .pb-tb-n3, .pb-vbtn:focus-visible .pb-a-blueprint .pb-tb-n3, .is-pb-anim-burst .pb-a-blueprint .pb-tb-n3, .pb-play-all .pb-a-blueprint .pb-tb-n3 { transform-box: fill-box; transform-origin: center; animation: pbVecNodeGlow 1s ease-in-out 0.4s infinite; }
+
+.pb-vbtn:hover .pb-a-heatmap .pb-hm-1, .pb-vbtn:focus-visible .pb-a-heatmap .pb-hm-1, .is-pb-anim-burst .pb-a-heatmap .pb-hm-1, .pb-play-all .pb-a-heatmap .pb-hm-1 { animation: pbVecHeatCell 1.1s ease-in-out infinite; }
+.pb-vbtn:hover .pb-a-heatmap .pb-hm-2, .pb-vbtn:focus-visible .pb-a-heatmap .pb-hm-2, .is-pb-anim-burst .pb-a-heatmap .pb-hm-2, .pb-play-all .pb-a-heatmap .pb-hm-2 { animation: pbVecHeatCell 1.1s ease-in-out 0.25s infinite; }
+.pb-vbtn:hover .pb-a-heatmap .pb-hm-3, .pb-vbtn:focus-visible .pb-a-heatmap .pb-hm-3, .is-pb-anim-burst .pb-a-heatmap .pb-hm-3, .pb-play-all .pb-a-heatmap .pb-hm-3 { animation: pbVecHeatCell 1.1s ease-in-out 0.5s infinite; }
+
+.pb-vbtn:hover .pb-a-trend .pb-tr-n1, .pb-vbtn:focus-visible .pb-a-trend .pb-tr-n1, .is-pb-anim-burst .pb-a-trend .pb-tr-n1, .pb-play-all .pb-a-trend .pb-tr-n1 { transform-box: fill-box; transform-origin: center; animation: pbVecNodeGlow 1.05s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.pb-vbtn:hover .pb-a-trend .pb-tr-n2, .pb-vbtn:focus-visible .pb-a-trend .pb-tr-n2, .is-pb-anim-burst .pb-a-trend .pb-tr-n2, .pb-play-all .pb-a-trend .pb-tr-n2 { transform-box: fill-box; transform-origin: center; animation: pbVecNodeGlow 1.05s cubic-bezier(0.34, 1.56, 0.64, 1) 0.18s infinite; }
+.pb-vbtn:hover .pb-a-trend .pb-tr-n3, .pb-vbtn:focus-visible .pb-a-trend .pb-tr-n3, .is-pb-anim-burst .pb-a-trend .pb-tr-n3, .pb-play-all .pb-a-trend .pb-tr-n3 { transform-box: fill-box; transform-origin: center; animation: pbVecNodeGlow 1.05s cubic-bezier(0.34, 1.56, 0.64, 1) 0.36s infinite; }
+.pb-vbtn:hover .pb-a-trend .pb-tr-seg, .pb-vbtn:focus-visible .pb-a-trend .pb-tr-seg, .is-pb-anim-burst .pb-a-trend .pb-tr-seg, .pb-play-all .pb-a-trend .pb-tr-seg { stroke-dasharray: 12; animation: pbVecStrokeDraw 1.05s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+
+.pb-vbtn:hover .pb-a-project .pb-cp-beam, .pb-vbtn:focus-visible .pb-a-project .pb-cp-beam, .is-pb-anim-burst .pb-a-project .pb-cp-beam, .pb-play-all .pb-a-project .pb-cp-beam { transform-origin: 12px 15px; animation: pbVecBeamExpand 0.9s ease-in-out infinite; }
+
+.pb-vbtn:hover .pb-a-tbrief .pb-tbr-1, .pb-vbtn:focus-visible .pb-a-tbrief .pb-tbr-1, .is-pb-anim-burst .pb-a-tbrief .pb-tbr-1, .pb-play-all .pb-a-tbrief .pb-tbr-1 { transform-origin: 9px 17px; animation: pbHistBarRise 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.pb-vbtn:hover .pb-a-tbrief .pb-tbr-2, .pb-vbtn:focus-visible .pb-a-tbrief .pb-tbr-2, .is-pb-anim-burst .pb-a-tbrief .pb-tbr-2, .pb-play-all .pb-a-tbrief .pb-tbr-2 { transform-origin: 12px 17px; animation: pbHistBarRise 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.14s infinite; }
+.pb-vbtn:hover .pb-a-tbrief .pb-tbr-3, .pb-vbtn:focus-visible .pb-a-tbrief .pb-tbr-3, .is-pb-anim-burst .pb-a-tbrief .pb-tbr-3, .pb-play-all .pb-a-tbrief .pb-tbr-3 { transform-origin: 15px 17px; animation: pbHistBarRise 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.28s infinite; }
+
+.pb-vbtn:hover .pb-a-sreport .pb-sr-user, .pb-vbtn:focus-visible .pb-a-sreport .pb-sr-user, .is-pb-anim-burst .pb-a-sreport .pb-sr-user, .pb-play-all .pb-a-sreport .pb-sr-user { transform-box: fill-box; transform-origin: center bottom; animation: pbVecUserLift 0.95s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.pb-vbtn:hover .pb-a-sreport .pb-sr-chk, .pb-vbtn:focus-visible .pb-a-sreport .pb-sr-chk, .is-pb-anim-burst .pb-a-sreport .pb-sr-chk, .pb-play-all .pb-a-sreport .pb-sr-chk { stroke-dasharray: 14; animation: pbVecStrokeDraw 0.95s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+
+.pb-vbtn:hover .pb-a-csv .pb-csv-arrow, .pb-vbtn:focus-visible .pb-a-csv .pb-csv-arrow, .is-pb-anim-burst .pb-a-csv .pb-csv-arrow, .pb-play-all .pb-a-csv .pb-csv-arrow { animation: pbVecDipExport 0.78s ease-in-out infinite; }
+
+.pb-vbtn:hover .pb-a-curtain .pb-pc-s1, .pb-vbtn:focus-visible .pb-a-curtain .pb-pc-s1, .is-pb-anim-burst .pb-a-curtain .pb-pc-s1, .pb-play-all .pb-a-curtain .pb-pc-s1 { animation: pbVecCurtainDrop 0.95s ease-in-out infinite; }
+.pb-vbtn:hover .pb-a-curtain .pb-pc-s2, .pb-vbtn:focus-visible .pb-a-curtain .pb-pc-s2, .is-pb-anim-burst .pb-a-curtain .pb-pc-s2, .pb-play-all .pb-a-curtain .pb-pc-s2 { animation: pbVecCurtainDrop 0.95s ease-in-out 0.14s infinite; }
+
+.pb-vbtn:hover .pb-a-rmotion .pb-rm-outer, .pb-vbtn:focus-visible .pb-a-rmotion .pb-rm-outer, .is-pb-anim-burst .pb-a-rmotion .pb-rm-outer, .pb-play-all .pb-a-rmotion .pb-rm-outer { transform-box: fill-box; transform-origin: center; animation: pbVecCalmRing 1.2s ease-in-out infinite; }
+.pb-vbtn:hover .pb-a-rmotion .pb-rm-core, .pb-vbtn:focus-visible .pb-a-rmotion .pb-rm-core, .is-pb-anim-burst .pb-a-rmotion .pb-rm-core, .pb-play-all .pb-a-rmotion .pb-rm-core { transform-box: fill-box; transform-origin: center; animation: pbVecCoreStill 1.2s ease-in-out infinite; }
+
+@keyframes pbHistBarRise { 0%,100% { transform: scaleY(1); } 45% { transform: scaleY(0.62); } 75% { transform: scaleY(1.08); } }
+@keyframes pbVecStrokeDraw { 0% { stroke-dashoffset: 28; } 65%,100% { stroke-dashoffset: 0; } }
+@keyframes pbVecDotPop { 0%,100% { transform: scale(1); } 50% { transform: scale(1.42); } }
+@keyframes pbVecNeedleSweep { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(28deg); } }
+@keyframes pbVecDistractorPulse { 0%,100% { transform: scaleX(1); } 50% { transform: scaleX(1.12); } }
+@keyframes pbVecBangWiggle { 0%,100% { transform: rotate(0deg); } 25% { transform: rotate(-12deg); } 65% { transform: rotate(12deg); } }
+@keyframes pbVecSplitLeft { 0%,100% { transform: translateX(0); } 50% { transform: translateX(-2.2px); } }
+@keyframes pbVecSplitRight { 0%,100% { transform: translateX(0); } 50% { transform: translateX(2.2px); } }
+@keyframes pbVecNodeGlow { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.26); opacity: 0.68; } }
+@keyframes pbVecHeatCell { 0%,100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes pbVecBeamExpand { 0%,100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.12); opacity: 1; } }
+@keyframes pbVecUserLift { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-0.9px) scale(1.08); } }
+@keyframes pbVecDipExport { 0%,100% { transform: translateY(0); } 50% { transform: translateY(2.6px); } }
+@keyframes pbVecCurtainDrop { 0%,100% { transform: translateY(0); opacity: 1; } 50% { transform: translateY(2.2px); opacity: 0.5; } }
+@keyframes pbVecCalmRing { 0%,100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(0.86); opacity: 0.35; } }
+@keyframes pbVecCoreStill { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 
 @media (prefers-reduced-motion: reduce) {
   .pb-vbtn, .pb-vbtn svg, .pb-vbtn * { animation: none !important; transition: none !important; }

@@ -65,8 +65,28 @@ window.PB_CONFIG = {
       pdfExport: cfg.pdfExport || 'js/exam-pdf-export.min.js',
       cmaModule: cfg.cmaModule || 'js/cma-exam-module.min.js',
       tuitionInvoice: cfg.tuitionInvoice || 'js/tuition-invoice.min.js',
+      examAnalyticsJs: cfg.examAnalyticsJs || 'js/exam-analytics-studio.min.js',
+      examAnalyticsCss: cfg.examAnalyticsCss || 'css/pb_exam_analytics.min.css',
       qrCode: cfg.qrCode || 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'
     };
+  }
+
+  var inFlightStyles = Object.create(null);
+  function loadStyleOnce(url) {
+    if (!url) return Promise.resolve();
+    if (inFlightStyles[url]) return inFlightStyles[url];
+    var existing = document.querySelector('link[rel="stylesheet"][data-pb-lazy-css="' + url + '"]');
+    if (existing) return Promise.resolve();
+    inFlightStyles[url] = new Promise(function (resolve) {
+      var linkEl = document.createElement('link');
+      linkEl.rel = 'stylesheet';
+      linkEl.href = url;
+      linkEl.setAttribute('data-pb-lazy-css', url);
+      linkEl.onload = function () { resolve(); };
+      linkEl.onerror = function () { resolve(); };
+      (document.head || document.documentElement).appendChild(linkEl);
+    });
+    return inFlightStyles[url];
   }
 
   function loadScriptOnce(url, checkFn) {
@@ -135,11 +155,23 @@ window.PB_CONFIG = {
     });
   }
 
+  function ensureExamAnalytics() {
+    var urls = getLazyUrls();
+    return Promise.all([
+      loadStyleOnce(urls.examAnalyticsCss),
+      loadScriptOnce(urls.examAnalyticsJs, function () {
+        return Boolean(global.PBExamAnalyticsStudio);
+      })
+    ]);
+  }
+
   global.PBModuleLoader = {
     loadScriptOnce: loadScriptOnce,
+    loadStyleOnce: loadStyleOnce,
     ensureQrCode: ensureQrCode,
     ensurePdfExport: ensurePdfExport,
     ensureCmaModule: ensureCmaModule,
-    ensureTuitionInvoice: ensureTuitionInvoice
+    ensureTuitionInvoice: ensureTuitionInvoice,
+    ensureExamAnalytics: ensureExamAnalytics
   };
 })(typeof window !== 'undefined' ? window : this);

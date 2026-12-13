@@ -1,0 +1,1651 @@
+/**
+ * docs/js/exam-analytics-studio.js
+ * Lazy-loaded 4-Tab Admin Exam Analytics Studio for Pattanabhumi Biology LMS (ppb-web)
+ * Pure lightweight SVG/HTML charts (0 external chart dependencies), English UI, Arabic numerals, 0 raw emojis.
+ * Exposes window.PBExamAnalyticsStudio.
+ */
+(function (global) {
+  'use strict';
+
+  function esc(v) {
+    if (global.PBUtils && typeof global.PBUtils.escapeHtml === 'function') {
+      return global.PBUtils.escapeHtml(v);
+    }
+    return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function icon(name, size) {
+    if (typeof global.pbIcon === 'function') {
+      return global.pbIcon(name, { size: size || 16 });
+    }
+    return '';
+  }
+
+  function fmtNum(v, dec) {
+    var n = Number(v);
+    if (!isFinite(n)) return '-';
+    return dec !== undefined ? n.toFixed(dec) : String(n);
+  }
+
+  function fmtDur(sec) {
+    var s = Math.max(0, Math.round(Number(sec) || 0));
+    if (s <= 0) return '-';
+    var m = Math.floor(s / 60);
+    var rem = s % 60;
+    if (m >= 60) {
+      var h = Math.floor(m / 60);
+      var rm = m % 60;
+      return h + 'h ' + rm + 'm';
+    }
+    return m > 0 ? (m + 'm ' + rem + 's') : (rem + 's');
+  }
+
+  function bandColor(bandKey) {
+    if (bandKey === 'EXCEEDS') return '#047857';
+    if (bandKey === 'PROFICIENT') return '#0d9488';
+    if (bandKey === 'DEVELOPING') return '#d97706';
+    return '#be123c';
+  }
+
+  function bandShortLabel(bandKey) {
+    if (bandKey === 'EXCEEDS') return 'Exceeds';
+    if (bandKey === 'PROFICIENT') return 'Proficient';
+    if (bandKey === 'DEVELOPING') return 'Developing';
+    return 'Needs Support';
+  }
+
+  function reliabilityExplain(band) {
+    if (band === 'VERY_GOOD') return 'Very Good (>= 0.80): High internal consistency across exam items.';
+    if (band === 'GOOD') return 'Good (0.70-0.79): Reliable for classroom & summative grading.';
+    if (band === 'FAIR') return 'Fair (0.50-0.69): Acceptable for short quizzes; review low-discrimination items.';
+    if (band === 'NEEDS_REVIEW') return 'Needs Review (< 0.50): Check ambiguous questions, answer keys, or exam length.';
+    return 'Insufficient data (requires at least 3 participants and 2 graded items with score variance).';
+  }
+
+  var state = {
+    rootEl: null,
+    data: null,
+    callbacks: {},
+    activeTab: 'overview', // 'overview' | 'questions' | 'topics' | 'students'
+    histMode: 'decile', // 'decile' | 'quintile'
+    qFilter: 'ALL', // 'ALL' | 'RETEACH' | 'FLAGGED' | 'QUALITY'
+    qSort: 'ORDER', // 'ORDER' | 'MISSED' | 'FLAGGED' | 'DISC'
+    qSearch: '',
+    stuSubTab: 'heatmap', // 'heatmap' | 'compare'
+    stuBandFilter: 'ALL',
+    stuSearch: '',
+    selectedStudentIndex: -1,
+    projectorIndex: -1,
+    projectorRevealAnswer: false,
+    compareExamIds: [],
+    compareData: null,
+    compareLoading: false,
+    compareSelectedUserId: ''
+  };
+
+  var tooltipEl = null;
+  function ensureTooltip() {
+    if (tooltipEl && document.body.contains(tooltipEl)) return tooltipEl;
+    tooltipEl = document.getElementById('pb-eas-global-tooltip');
+    if (!tooltipEl) {
+      tooltipEl = document.createElement('div');
+      tooltipEl.id = 'pb-eas-global-tooltip';
+      tooltipEl.className = 'pb-eas-tooltip hidden';
+      tooltipEl.setAttribute('role', 'tooltip');
+      document.body.appendChild(tooltipEl);
+    }
+    return tooltipEl;
+  }
+
+  function showTip(ev, html) {
+    var tip = ensureTooltip();
+    tip.innerHTML = html;
+    tip.classList.remove('hidden');
+    var x = (ev && ev.clientX ? ev.clientX : 120) + 12;
+    var y = (ev && ev.clientY ? ev.clientY : 120) - 10;
+    if (x + 265 > window.innerWidth) x = Math.max(8, window.innerWidth - 270);
+    if (y + 90 > window.innerHeight) y = Math.max(8, y - 80);
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  }
+
+  function hideTip() {
+    if (tooltipEl) tooltipEl.classList.add('hidden');
+  }
+
+  // ==================== PURE-SVG CHART GENERATORS ====================
+
+  function buildHistogramSvg(bins, summary) {
+    var list = Array.isArray(bins) ? bins : [];
+    var W = 540, H = 220, padL = 36, padR = 16, padT = 26, padB = 34;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+    var maxCnt = 1;
+    for (var i = 0; i < list.length; i++) {
+      if ((list[i].count || 0) > maxCnt) maxCnt = list[i].count;
+    }
+    var n = list.length || 10;
+    var step = plotW / n;
+    var barW = Math.max(12, step - 8);
+
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Score distribution histogram">';
+    // Horizontal gridlines (avoid duplicate integer Y-axis ticks when maxCnt < 4)
+    var ySteps = Math.min(4, Math.max(1, maxCnt));
+    for (var g = 0; g <= ySteps; g++) {
+      var gy = padT + plotH - (plotH * g) / ySteps;
+      var gv = Math.round((maxCnt * g) / ySteps);
+      svg += '<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + gy.toFixed(1) + '" stroke="#e2e8f0" stroke-width="1"/>';
+      svg += '<text x="' + (padL - 6) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end" font-size="10" fill="#64748b">' + gv + '</text>';
+    }
+
+    // Bars
+    list.forEach(function (bin, idx) {
+      var cnt = Number(bin.count) || 0;
+      var h = cnt > 0 ? Math.max(4, (cnt / maxCnt) * plotH) : 0;
+      var x = padL + idx * step + (step - barW) / 2;
+      var y = padT + plotH - h;
+      var midPct = ((bin.minPct || 0) + (bin.maxPct || 0)) / 2;
+      var fill = bandColor(midPct >= 80 ? 'EXCEEDS' : (midPct >= 65 ? 'PROFICIENT' : (midPct >= 50 ? 'DEVELOPING' : 'NEEDS_SUPPORT')));
+      var tip = esc(bin.binLabel + ': ' + cnt + ' student(s)');
+      svg += '<rect class="pb-eas-tip-target" tabindex="0" data-tip="' + tip + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="5" fill="' + fill + '" opacity="0.9"/>';
+      if (cnt > 0) {
+        svg += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + Math.max(12, y - 4).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">' + cnt + '</text>';
+      }
+      var lblShort = String(bin.minPct) + '%';
+      svg += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="9.5" fill="#475569">' + esc(lblShort) + '</text>';
+    });
+
+    // Reference dashed lines: Pass Threshold, Mean, Median
+    function refLine(pctVal, color, label, yOff) {
+      var v = Number(pctVal);
+      if (!isFinite(v) || v < 0 || v > 100) return '';
+      var rx = padL + (v / 100) * plotW;
+      return (
+        '<line x1="' + rx.toFixed(1) + '" y1="' + (padT - 4) + '" x2="' + rx.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="' + color + '" stroke-width="1.6" stroke-dasharray="4 3"/>' +
+        '<text x="' + Math.min(W - padR - 2, Math.max(padL + 2, rx)).toFixed(1) + '" y="' + (12 + (yOff || 0)) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="' + color + '">' + esc(label) + '</text>'
+      );
+    }
+    if (summary && summary.participantCount > 0) {
+      svg += refLine(summary.passThresholdPct, '#b45309', 'Pass ' + fmtNum(summary.passThresholdPct, 0) + '%', 0);
+      svg += refLine(summary.meanPct, '#0369a1', 'Mean ' + fmtNum(summary.meanPct, 1) + '%', 10);
+      if (Math.abs((summary.medianPct || 0) - (summary.meanPct || 0)) >= 4) {
+        svg += refLine(summary.medianPct, '#4338ca', 'Med ' + fmtNum(summary.medianPct, 1) + '%', 0);
+      }
+    }
+    svg += '</svg>';
+    return svg;
+  }
+
+  function buildScatterSvg(points, summary) {
+    var pts = Array.isArray(points) ? points : [];
+    var W = 540, H = 220, padL = 40, padR = 18, padT = 18, padB = 34;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+    var maxMin = 10;
+    pts.forEach(function (p) {
+      var mins = (Number(p.timeSpentSec) || 0) / 60;
+      if (mins > maxMin) maxMin = mins;
+    });
+    maxMin = Math.ceil(maxMin / 5) * 5;
+    if (maxMin < 5) maxMin = 5;
+
+    var passY = padT + plotH - ((Number(summary && summary.passThresholdPct) || 60) / 100) * plotH;
+    var medMins = ((Number(summary && summary.medianTimeSec) || 0) / 60);
+    var medX = medMins > 0 ? (padL + Math.min(1, medMins / maxMin) * plotW) : (padL + plotW / 2);
+
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Time spent versus score scatter plot">';
+    // Grid & Y labels (0, 25, 50, 75, 100%)
+    [0, 25, 50, 75, 100].forEach(function (pct) {
+      var gy = padT + plotH - (pct / 100) * plotH;
+      svg += '<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + gy.toFixed(1) + '" stroke="#e2e8f0" stroke-width="1"/>';
+      svg += '<text x="' + (padL - 6) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end" font-size="9.5" fill="#64748b">' + pct + '%</text>';
+    });
+    // X axis labels
+    for (var t = 0; t <= 4; t++) {
+      var mv = Math.round((maxMin * t) / 4);
+      var gx = padL + (plotW * t) / 4;
+      svg += '<text x="' + gx.toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="9.5" fill="#64748b">' + mv + 'm</text>';
+    }
+
+    // Quadrant guidelines
+    svg += '<line x1="' + padL + '" y1="' + passY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + passY.toFixed(1) + '" stroke="#d97706" stroke-width="1.2" stroke-dasharray="4 3"/>';
+    svg += '<line x1="' + medX.toFixed(1) + '" y1="' + padT + '" x2="' + medX.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/>';
+
+    // Quadrant subtle corner tags
+    svg += '<text x="' + (padL + 6) + '" y="' + (padT + 12) + '" font-size="9" font-weight="700" fill="#047857" opacity="0.75">Fast Mastery</text>';
+    svg += '<text x="' + (W - padR - 6) + '" y="' + (padT + 12) + '" text-anchor="end" font-size="9" font-weight="700" fill="#0369a1" opacity="0.75">Thorough Mastery</text>';
+    svg += '<text x="' + (padL + 6) + '" y="' + (padT + plotH - 5) + '" font-size="9" font-weight="700" fill="#b45309" opacity="0.75">Fast Guesser</text>';
+    svg += '<text x="' + (W - padR - 6) + '" y="' + (padT + plotH - 5) + '" text-anchor="end" font-size="9" font-weight="700" fill="#be123c" opacity="0.75">Needs Support</text>';
+
+    var passT = Number(summary && summary.passThresholdPct) || 60;
+    var medS = Number(summary && summary.medianTimeSec) || 0;
+    pts.forEach(function (p) {
+      var mins = (Number(p.timeSpentSec) || 0) / 60;
+      var cx = padL + Math.max(0, Math.min(1, mins / maxMin)) * plotW;
+      var cy = padT + plotH - (Math.max(0, Math.min(100, Number(p.scorePct) || 0)) / 100) * plotH;
+      var quad = (p.scorePct >= passT)
+        ? ((p.timeSpentSec <= medS || medS === 0) ? 'Fast Mastery' : 'Thorough Mastery')
+        : ((p.timeSpentSec <= medS || medS === 0) ? 'Fast Guesser' : 'Needs Support');
+      var tip = esc(p.studentName + ' • ' + fmtNum(p.scorePct, 1) + '% • ' + fmtDur(p.timeSpentSec) + ' • ' + quad);
+      svg += '<circle class="pb-eas-tip-target" tabindex="0" data-tip="' + tip + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="5.5" fill="' + bandColor(p.bandKey) + '" stroke="#ffffff" stroke-width="1.5"/>';
+    });
+    svg += '</svg>';
+    return svg;
+  }
+
+  function buildTrendSvg(compareData, selectedUserId) {
+    var exams = (compareData && Array.isArray(compareData.exams)) ? compareData.exams : [];
+    var W = 620, H = 220, padL = 40, padR = 24, padT = 20, padB = 38;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+    var n = exams.length;
+    if (n === 0) return '<div class="pb-eas-empty">Select at least 2 exams to plot a cross-exam trend.</div>';
+
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Cross-exam class mean trend chart">';
+    [0, 25, 50, 75, 100].forEach(function (pct) {
+      var gy = padT + plotH - (pct / 100) * plotH;
+      svg += '<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + gy.toFixed(1) + '" stroke="#e2e8f0" stroke-width="1"/>';
+      svg += '<text x="' + (padL - 6) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end" font-size="9.5" fill="#64748b">' + pct + '%</text>';
+    });
+
+    function xFor(i) {
+      return n === 1 ? (padL + plotW / 2) : (padL + (i / (n - 1)) * plotW);
+    }
+    function yFor(pct) {
+      return padT + plotH - (Math.max(0, Math.min(100, Number(pct) || 0)) / 100) * plotH;
+    }
+
+    // Class mean polyline
+    var meanPts = exams.map(function (ex, idx) { return xFor(idx).toFixed(1) + ',' + yFor(ex.meanPct).toFixed(1); }).join(' ');
+    svg += '<polyline fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="' + meanPts + '"/>';
+
+    exams.forEach(function (ex, idx) {
+      var cx = xFor(idx), cy = yFor(ex.meanPct);
+      var tip = esc(ex.examCode + ' (' + ex.title + ') • Mean: ' + fmtNum(ex.meanPct, 1) + '% • Median: ' + fmtNum(ex.medianPct, 1) + '% • Pass: ' + fmtNum(ex.passRatePct, 1) + '% (n=' + ex.participantCount + ')');
+      svg += '<circle class="pb-eas-tip-target" tabindex="0" data-tip="' + tip + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="5" fill="#0f766e" stroke="#ffffff" stroke-width="2"/>';
+      svg += '<text x="' + cx.toFixed(1) + '" y="' + (cy - 9).toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f766e">' + fmtNum(ex.meanPct, 1) + '%</text>';
+      var shortCode = String(ex.examCode || ('E' + (idx + 1))).slice(0, 14);
+      svg += '<text x="' + cx.toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">' + esc(shortCode) + '</text>';
+    });
+
+    // Optional selected student overlay polyline
+    if (selectedUserId && Array.isArray(compareData.studentTrends)) {
+      var stu = compareData.studentTrends.find(function (s) { return s.userId === selectedUserId; });
+      if (stu && Array.isArray(stu.series)) {
+        var validPts = [];
+        stu.series.forEach(function (pt, idx) {
+          if (pt && pt.scorePct !== null && isFinite(Number(pt.scorePct))) {
+            validPts.push({ idx: idx, x: xFor(idx), y: yFor(pt.scorePct), scorePct: Number(pt.scorePct), rank: pt.rank });
+          }
+        });
+        if (validPts.length >= 2) {
+          svg += '<polyline fill="none" stroke="#4338ca" stroke-width="2.2" stroke-dasharray="5 3" points="' + validPts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ') + '"/>';
+        }
+        validPts.forEach(function (p) {
+          var sTip = esc(stu.studentName + ' • ' + fmtNum(p.scorePct, 1) + '%' + (p.rank ? (' (Rank #' + p.rank + ')') : ''));
+          svg += '<circle class="pb-eas-tip-target" tabindex="0" data-tip="' + sTip + '" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="4.5" fill="#4338ca" stroke="#ffffff" stroke-width="1.5"/>';
+        });
+      }
+    }
+    svg += '</svg>';
+    return svg;
+  }
+
+  // ==================== TAB RENDERERS ====================
+
+  function renderHeader(d) {
+    var sm = d.summaryMetrics || {};
+    var nP = Number(sm.participantCount) || 0;
+    return (
+      '<div class="pb-eas-header">' +
+        '<div class="pb-eas-header-id">' +
+          '<div class="pb-eas-header-badges">' +
+            '<span class="pb-eas-code-pill">' + esc(d.examCode || 'EXAM') + '</span>' +
+            '<span class="pb-eas-count-pill">' + icon('admin-users', 13) + ' ' + nP + ' Graded Participant' + (nP === 1 ? '' : 's') + '</span>' +
+          '</div>' +
+          '<h3 class="pb-eas-title">' + esc(d.examTitle || 'Exam Analytics Studio') + '</h3>' +
+        '</div>' +
+        '<div class="pb-eas-header-actions">' +
+          '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="refresh" title="Refresh Analytics">' + icon('refresh-sync', 14) + '<span>Refresh</span></button>' +
+          '<div class="pb-eas-menu-wrap">' +
+            '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="toggle-csv-menu" aria-haspopup="true" aria-expanded="false">' + icon('export-csv', 14) + '<span>Export CSV</span></button>' +
+            '<div class="pb-eas-menu-pop hidden" id="pb-eas-csv-menu" role="menu">' +
+              '<button type="button" class="pb-eas-menu-item" role="menuitem" data-eas-action="csv-matrix">' + icon('export-csv', 14) + '<span>Student Score Matrix CSV</span></button>' +
+              '<button type="button" class="pb-eas-menu-item" role="menuitem" data-eas-action="csv-items">' + icon('export-csv', 14) + '<span>Item Analysis Report CSV</span></button>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="print-brief" title="Print Class Teaching Brief (A4 PDF)">' + icon('teaching-brief', 14) + '<span>Print Teaching Brief PDF</span></button>' +
+          '<button type="button" class="pb-eas-btn pb-eas-btn--indigo pb-vbtn" data-eas-action="open-projector" title="Anonymous Classroom Projection Mode">' + icon('classroom-project', 14) + '<span>Classroom Projection</span></button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderTabsBar(d) {
+    var qCnt = (d.itemAnalytics || []).length;
+    var tCnt = (d.topicAnalytics || []).length;
+    var sCnt = ((d.studentMatrix && d.studentMatrix.students) || []).length;
+    var tabs = [
+      { id: 'overview', label: 'Overview', ic: 'score-histogram', badge: '' },
+      { id: 'questions', label: 'Questions (Item Analysis)', ic: 'distractor-alert', badge: String(qCnt) },
+      { id: 'topics', label: 'Topics (Blueprint)', ic: 'topic-blueprint', badge: String(tCnt) },
+      { id: 'students', label: 'Students & Compare', ic: 'matrix-heatmap', badge: String(sCnt) }
+    ];
+    return (
+      '<div class="pb-eas-tabs" role="tablist" aria-label="Exam Analytics Sections">' +
+        tabs.map(function (t) {
+          var active = state.activeTab === t.id;
+          return (
+            '<button type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" class="pb-eas-tab pb-vbtn' + (active ? ' is-active' : '') + '" data-eas-tab="' + t.id + '">' +
+              icon(t.ic, 15) +
+              '<span>' + esc(t.label) + '</span>' +
+              (t.badge ? '<span class="pb-eas-tab-badge">' + esc(t.badge) + '</span>' : '') +
+            '</button>'
+          );
+        }).join('') +
+      '</div>'
+    );
+  }
+
+  function renderOverviewTab(d) {
+    var sm = d.summaryMetrics || {};
+    var nP = Number(sm.participantCount) || 0;
+    var hl = sm.teachingHighlights || {};
+    var bands = Array.isArray(d.performanceBands) ? d.performanceBands : [];
+
+    var calloutHtml = '';
+    if (nP > 0) {
+      var pills = [];
+      if (Array.isArray(hl.topMissedItems) && hl.topMissedItems.length > 0) {
+        var missedLbl = hl.topMissedItems.map(function (x) { return 'Q' + x.displayOrder + ' (' + fmtNum(x.correctRatePct, 0) + '%)'; }).join(', ');
+        pills.push('<button type="button" class="pb-eas-jump-pill is-alert" data-eas-jump="reteach">' + icon('distractor-alert', 13) + '<span>Priority Reteach: ' + esc(missedLbl) + '</span></button>');
+      }
+      if (Array.isArray(hl.topFlaggedItems) && hl.topFlaggedItems.length > 0) {
+        var flagLbl = hl.topFlaggedItems.map(function (x) { return 'Q' + x.displayOrder + ' (' + fmtNum(x.flaggedRatePct, 0) + '%)'; }).join(', ');
+        pills.push('<button type="button" class="pb-eas-jump-pill" data-eas-jump="flagged">' + icon('flag-review', 13) + '<span>High Uncertainty Flagged: ' + esc(flagLbl) + '</span></button>');
+      }
+      if (Array.isArray(hl.qualityAlertItems) && hl.qualityAlertItems.length > 0) {
+        pills.push('<button type="button" class="pb-eas-jump-pill is-alert" data-eas-jump="quality">' + icon('psychometric-split', 13) + '<span>' + hl.qualityAlertItems.length + ' Psychometric Alert(s)</span></button>');
+      }
+      if (hl.weakestTopic && hl.weakestTopic.topicName) {
+        pills.push('<button type="button" class="pb-eas-jump-pill is-teal" data-eas-jump="topics">' + icon('topic-blueprint', 13) + '<span>Weakest Topic: ' + esc(hl.weakestTopic.topicName) + ' (' + fmtNum(hl.weakestTopic.avgCorrectPct, 1) + '%)</span></button>');
+      }
+      if (pills.length > 0) {
+        calloutHtml =
+          '<div class="pb-eas-callout">' +
+            '<div class="pb-eas-callout-head">' + icon('teaching-brief', 14) + '<span>Smart Teaching Action Callout</span></div>' +
+            '<div class="pb-eas-callout-pills">' + pills.join('') + '</div>' +
+          '</div>';
+      }
+    }
+
+    var alphaVal = sm.reliabilityAlpha !== null && sm.reliabilityAlpha !== undefined ? fmtNum(sm.reliabilityAlpha, 2) : 'N/A';
+    var alphaBandTxt = sm.reliabilityBand ? String(sm.reliabilityBand).replace(/_/g, ' ') : 'Insufficient Data';
+    var alphaTip = esc(reliabilityExplain(sm.reliabilityBand));
+
+    var kpiHtml =
+      '<div class="pb-eas-kpi-grid">' +
+        '<div class="pb-eas-kpi-card">' +
+          '<div class="pb-eas-kpi-lbl"><span>Participants</span></div>' +
+          '<div class="pb-eas-kpi-val">' + nP + '</div>' +
+          '<div class="pb-eas-kpi-sub">' + ((d.statusCounts && d.statusCounts.published) || 0) + ' Published • ' + ((d.statusCounts && d.statusCounts.excluded) || 0) + ' Excluded</div>' +
+        '</div>' +
+        '<div class="pb-eas-kpi-card">' +
+          '<div class="pb-eas-kpi-lbl"><span>Mean / Median</span></div>' +
+          '<div class="pb-eas-kpi-val">' + fmtNum(sm.meanPct, 1) + '% / ' + fmtNum(sm.medianPct, 1) + '%</div>' +
+          '<div class="pb-eas-kpi-sub">SD: ' + fmtNum(sm.stdDevPct, 1) + '%</div>' +
+        '</div>' +
+        '<div class="pb-eas-kpi-card">' +
+          '<div class="pb-eas-kpi-lbl"><span>Pass Rate</span></div>' +
+          '<div class="pb-eas-kpi-val">' + fmtNum(sm.passRatePct, 1) + '%</div>' +
+          '<div class="pb-eas-kpi-sub">Threshold >= ' + fmtNum(sm.passThresholdPct || 60, 0) + '%</div>' +
+        '</div>' +
+        '<div class="pb-eas-kpi-card">' +
+          '<div class="pb-eas-kpi-lbl"><span>High / Low</span></div>' +
+          '<div class="pb-eas-kpi-val">' + fmtNum(sm.highestPct, 1) + '% / ' + fmtNum(sm.lowestPct, 1) + '%</div>' +
+          '<div class="pb-eas-kpi-sub">' + esc((d.scoreDistribution && d.scoreDistribution.highestScoreDisplay) || '-') + ' | ' + esc((d.scoreDistribution && d.scoreDistribution.lowestScoreDisplay) || '-') + '</div>' +
+        '</div>' +
+        '<div class="pb-eas-kpi-card">' +
+          '<div class="pb-eas-kpi-lbl"><span>Avg Time</span></div>' +
+          '<div class="pb-eas-kpi-val">' + esc(fmtDur(sm.meanTimeSec)) + '</div>' +
+          '<div class="pb-eas-kpi-sub">Median: ' + esc(fmtDur(sm.medianTimeSec)) + '</div>' +
+        '</div>' +
+        '<div class="pb-eas-kpi-card pb-eas-tip-target" tabindex="0" data-tip="' + alphaTip + '">' +
+          '<div class="pb-eas-kpi-lbl"><span>Reliability (<span style="text-transform:none;">\u03B1</span>)</span>' + icon('reliability-alpha', 14) + '</div>' +
+          '<div class="pb-eas-kpi-val">' + esc(alphaVal) + '</div>' +
+          '<div class="pb-eas-kpi-sub">' + esc(alphaBandTxt) + '</div>' +
+        '</div>' +
+      '</div>';
+
+    if (nP === 0) {
+      return kpiHtml + '<div class="pb-eas-empty">No eligible graded submissions recorded yet for this examination. Charts and psychometrics will appear automatically once students submit.</div>';
+    }
+
+    var activeBins = state.histMode === 'quintile' ? (d.scoreQuintiles || d.scoreHistogram) : d.scoreHistogram;
+    var histCard =
+      '<div class="pb-eas-card">' +
+        '<div class="pb-eas-card-head">' +
+          '<h4 class="pb-eas-card-title">' + icon('score-histogram', 16) + '<span>Score Distribution</span></h4>' +
+          '<div class="pb-eas-pill-group">' +
+            '<button type="button" class="pb-eas-btn' + (state.histMode === 'decile' ? ' is-active' : '') + '" data-eas-hist-mode="decile">10 Bins</button>' +
+            '<button type="button" class="pb-eas-btn' + (state.histMode === 'quintile' ? ' is-active' : '') + '" data-eas-hist-mode="quintile">5 Quintiles</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="pb-eas-svg-wrap">' + buildHistogramSvg(activeBins, sm) + '</div>' +
+        '<div class="pb-eas-band-bar" aria-label="Performance bands proportional bar">' +
+          bands.map(function (b) {
+            if (!b.pctOfClass) return '';
+            return '<button type="button" class="pb-eas-band-seg pb-eas-tip-target" data-eas-band-jump="' + esc(b.key) + '" data-tip="' + esc(b.label + ': ' + b.count + ' (' + fmtNum(b.pctOfClass, 1) + '%) — Click to filter students') + '" style="width:' + b.pctOfClass + '%;background:' + bandColor(b.key) + ';"></button>';
+          }).join('') +
+        '</div>' +
+        '<div class="pb-eas-band-grid">' +
+          bands.map(function (b) {
+            return (
+              '<button type="button" class="pb-eas-band-pill" data-eas-band-jump="' + esc(b.key) + '">' +
+                '<div style="font-size:0.71rem;font-weight:700;color:#475569;"><span class="pb-eas-band-dot" style="background:' + bandColor(b.key) + ';"></span>' + esc(bandShortLabel(b.key)) + '</div>' +
+                '<div style="font-size:0.96rem;font-weight:800;color:#0f172a;font-variant-numeric:tabular-nums;">' + b.count + ' <span style="font-size:0.72rem;font-weight:600;color:#64748b;">(' + fmtNum(b.pctOfClass, 1) + '%)</span></div>' +
+              '</button>'
+            );
+          }).join('') +
+        '</div>' +
+      '</div>';
+
+    var scatterCard =
+      '<div class="pb-eas-card">' +
+        '<div class="pb-eas-card-head">' +
+          '<h4 class="pb-eas-card-title">' + icon('scatter-time-score', 16) + '<span>Time Spent vs. Score Quadrants</span></h4>' +
+          '<span class="pb-eas-card-sub">Hover or tap any point to inspect student quadrant</span>' +
+        '</div>' +
+        '<div class="pb-eas-svg-wrap">' + buildScatterSvg(d.timeVsScorePoints, sm) + '</div>' +
+      '</div>';
+
+    return calloutHtml + kpiHtml + '<div class="pb-eas-grid-2">' + histCard + scatterCard + '</div>';
+  }
+
+  function renderQuestionsTab(d) {
+    var allItems = Array.isArray(d.itemAnalytics) ? d.itemAnalytics : [];
+    var nP = Number((d.summaryMetrics && d.summaryMetrics.participantCount) || 0);
+    if (allItems.length === 0) {
+      return '<div class="pb-eas-empty">No item-level analytics available yet.</div>';
+    }
+
+    var reteachCnt = allItems.filter(function (x) { return x.correctRatePct < 50; }).length;
+    var flaggedCnt = allItems.filter(function (x) { return x.flaggedRatePct >= 20; }).length;
+    var qualityCnt = allItems.filter(function (x) { return x.qualityFlag === 'CHECK_KEY' || x.qualityFlag === 'LOW_DISCRIMINATION'; }).length;
+
+    var filtered = allItems.filter(function (it) {
+      if (state.qFilter === 'RETEACH' && !(it.correctRatePct < 50)) return false;
+      if (state.qFilter === 'FLAGGED' && !(it.flaggedRatePct >= 20)) return false;
+      if (state.qFilter === 'QUALITY' && !(it.qualityFlag === 'CHECK_KEY' || it.qualityFlag === 'LOW_DISCRIMINATION')) return false;
+      if (state.qSearch) {
+        var hay = ('Q' + it.displayOrder + ' ' + it.questionCode + ' ' + it.title + ' ' + it.stemPreview + ' ' + (it.topicTags || []).join(' ')).toLowerCase();
+        if (hay.indexOf(state.qSearch.toLowerCase()) === -1) return false;
+      }
+      return true;
+    }).slice();
+
+    filtered.sort(function (a, b) {
+      if (state.qSort === 'MISSED') return a.correctRatePct - b.correctRatePct;
+      if (state.qSort === 'FLAGGED') return b.flaggedRatePct - a.flaggedRatePct;
+      if (state.qSort === 'DISC') {
+        var da = a.pointBiserial !== null ? a.pointBiserial : 99;
+        var db = b.pointBiserial !== null ? b.pointBiserial : 99;
+        return da - db;
+      }
+      return (a.displayOrder || 0) - (b.displayOrder || 0);
+    });
+
+    var toolbar =
+      '<div class="pb-eas-toolbar">' +
+        '<div class="pb-eas-pill-group">' +
+          '<button type="button" class="pb-eas-btn' + (state.qFilter === 'ALL' ? ' is-active' : '') + '" data-eas-q-filter="ALL">All Items (' + allItems.length + ')</button>' +
+          '<button type="button" class="pb-eas-btn' + (state.qFilter === 'RETEACH' ? ' is-active' : '') + '" data-eas-q-filter="RETEACH">Needs Reteach &lt; 50% (' + reteachCnt + ')</button>' +
+          '<button type="button" class="pb-eas-btn' + (state.qFilter === 'FLAGGED' ? ' is-active' : '') + '" data-eas-q-filter="FLAGGED">Most Flagged &gt;= 20% (' + flaggedCnt + ')</button>' +
+          '<button type="button" class="pb-eas-btn' + (state.qFilter === 'QUALITY' ? ' is-active' : '') + '" data-eas-q-filter="QUALITY">Quality Alert (' + qualityCnt + ')</button>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+          '<input type="search" id="pb-eas-q-search" class="form-input" value="' + esc(state.qSearch) + '" placeholder="Search question or topic..." style="width:185px;padding:5px 10px;font-size:0.78rem;min-height:32px;"/>' +
+          '<select id="pb-eas-q-sort" class="form-input" style="width:175px;padding:5px 10px;font-size:0.78rem;min-height:32px;">' +
+            '<option value="ORDER"' + (state.qSort === 'ORDER' ? ' selected' : '') + '>Sort: Question Order</option>' +
+            '<option value="MISSED"' + (state.qSort === 'MISSED' ? ' selected' : '') + '>Sort: Most Missed First</option>' +
+            '<option value="FLAGGED"' + (state.qSort === 'FLAGGED' ? ' selected' : '') + '>Sort: Most Flagged First</option>' +
+            '<option value="DISC"' + (state.qSort === 'DISC' ? ' selected' : '') + '>Sort: Lowest Discrimination</option>' +
+          '</select>' +
+        '</div>' +
+      '</div>';
+
+    var cardsHtml = filtered.length === 0
+      ? '<div class="pb-eas-empty">No questions match the current filter.</div>'
+      : '<div class="pb-eas-q-list">' + filtered.map(function (it) {
+          var origIdx = allItems.indexOf(it);
+          var sevCls = it.correctRatePct < 45 ? ' is-hard' : (it.correctRatePct < 65 ? ' is-warn' : '');
+          var diffCls = it.difficultyBand === 'HARD' ? 'is-danger' : (it.difficultyBand === 'TOO_EASY' ? 'is-warn' : 'is-good');
+          var discLabel = nP < 6
+            ? 'Disc: Small N (<6)'
+            : ('D=' + (it.discriminationIndex !== null ? fmtNum(it.discriminationIndex, 2) : 'N/A') + ' | r=' + (it.pointBiserial !== null ? fmtNum(it.pointBiserial, 2) : 'N/A'));
+          var discCls = it.qualityFlag === 'CHECK_KEY'
+            ? 'is-danger'
+            : (it.qualityFlag === 'LOW_DISCRIMINATION' ? 'is-warn' : (it.qualityFlag === 'GOOD' ? 'is-good' : ''));
+          var alertPill = it.qualityFlag === 'CHECK_KEY'
+            ? '<span class="pb-eas-mpill is-danger">' + icon('distractor-alert', 12) + ' Check Key / Ambiguous</span>'
+            : '';
+
+          var bodyBars = '';
+          if (Array.isArray(it.choiceDistribution) && it.choiceDistribution.length > 0) {
+            bodyBars = '<div class="pb-eas-choice-bars">' + it.choiceDistribution.map(function (ch) {
+              var fillCls = ch.optionKey === 'UNANSWERED'
+                ? 'is-unanswered'
+                : (ch.isCorrect ? 'is-correct' : (ch.isTopMisconception ? 'is-misconception' : ''));
+              return (
+                '<div class="pb-eas-choice-row">' +
+                  '<div class="pb-eas-choice-lbl">' +
+                    '<span style="display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 5px;border-radius:6px;background:' + (ch.isCorrect ? '#d1fae5' : '#f1f5f9') + ';color:' + (ch.isCorrect ? '#047857' : '#334155') + ';font-size:0.7rem;font-weight:800;">' + esc(ch.optionKey) + '</span>' +
+                    '<span class="pb-eas-choice-lbl-text" title="' + esc(ch.optionLabel) + '">' + esc(ch.optionLabel || ch.optionKey) + '</span>' +
+                    (ch.isCorrect ? '<span style="color:#047857;font-weight:800;font-size:0.7rem;">(Key)</span>' : '') +
+                    (ch.isTopMisconception ? '<span class="pb-eas-misc-tag">Top Misconception</span>' : '') +
+                  '</div>' +
+                  '<div class="pb-eas-choice-track"><div class="pb-eas-choice-fill ' + fillCls + '" style="width:' + Math.min(100, Math.max(0, Number(ch.pct) || 0)) + '%;"></div></div>' +
+                  '<div class="pb-eas-choice-val">' + fmtNum(ch.pct, 1) + '% (' + (ch.count || 0) + ')</div>' +
+                '</div>'
+              );
+            }).join('') + '</div>';
+          } else {
+            var buckets = Array.isArray(it.scoreBuckets) ? it.scoreBuckets : [];
+            bodyBars = '<div class="pb-eas-choice-bars">' + buckets.map(function (bk) {
+              var fCls = bk.label === 'Full Credit' ? 'is-correct' : (bk.label === 'Zero Credit' ? 'is-misconception' : 'is-unanswered');
+              return (
+                '<div class="pb-eas-choice-row">' +
+                  '<div class="pb-eas-choice-lbl"><span>' + esc(bk.label) + '</span></div>' +
+                  '<div class="pb-eas-choice-track"><div class="pb-eas-choice-fill ' + fCls + '" style="width:' + Math.min(100, Math.max(0, Number(bk.pct) || 0)) + '%;"></div></div>' +
+                  '<div class="pb-eas-choice-val">' + fmtNum(bk.pct, 1) + '% (' + (bk.count || 0) + ')</div>' +
+                '</div>'
+              );
+            }).join('') + '</div>';
+            if (Array.isArray(it.topCommonAnswers) && it.topCommonAnswers.length > 0) {
+              bodyBars += '<div style="font-size:0.74rem;color:#475569;margin-top:4px;"><strong>Top Responses:</strong> ' +
+                it.topCommonAnswers.map(function (ca) { return '<code>' + esc(ca.text) + '</code> (' + ca.count + ')'; }).join(' &middot; ') +
+              '</div>';
+            }
+          }
+
+          return (
+            '<div class="pb-eas-q-card' + sevCls + '">' +
+              '<div class="pb-eas-q-head">' +
+                '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">' +
+                  '<strong style="font-size:0.9rem;color:#0f172a;">Q' + it.displayOrder + ' &middot; ' + esc(it.questionCode) + '</strong>' +
+                  '<span class="pb-eas-mpill">' + esc(it.questionType) + '</span>' +
+                  (it.topicTags || []).map(function (t) { return '<span class="pb-eas-mpill is-indigo">' + esc(t) + '</span>'; }).join('') +
+                '</div>' +
+                '<button type="button" class="pb-eas-btn pb-eas-btn--indigo pb-vbtn" data-eas-project-q="' + origIdx + '">' + icon('classroom-project', 13) + '<span>Project for Class</span></button>' +
+              '</div>' +
+              (it.stemPreview ? '<p class="pb-eas-q-stem">' + esc(it.stemPreview) + '</p>' : '') +
+              '<div class="pb-eas-metric-pills">' +
+                '<span class="pb-eas-mpill ' + diffCls + '">Correct: ' + fmtNum(it.correctRatePct, 1) + '% (p=' + fmtNum(it.difficultyIndex, 2) + ')</span>' +
+                '<span class="pb-eas-mpill ' + discCls + '">' + icon('psychometric-split', 12) + ' ' + esc(discLabel) + '</span>' +
+                '<span class="pb-eas-mpill' + (it.flaggedRatePct >= 20 ? ' is-warn' : '') + '">Flagged: ' + fmtNum(it.flaggedRatePct, 1) + '% (' + (it.flaggedCount || 0) + ')</span>' +
+                '<span class="pb-eas-mpill">Avg: ' + esc(it.averagePointsDisplay || '-') + '</span>' +
+                alertPill +
+              '</div>' +
+              bodyBars +
+            '</div>'
+          );
+        }).join('') + '</div>';
+
+    return toolbar + cardsHtml;
+  }
+
+  function renderTopicsTab(d) {
+    var topics = Array.isArray(d.topicAnalytics) ? d.topicAnalytics : [];
+    var students = (d.studentMatrix && Array.isArray(d.studentMatrix.students)) ? d.studentMatrix.students : [];
+    if (topics.length === 0) {
+      return '<div class="pb-eas-empty">No topic blueprint data available yet.</div>';
+    }
+
+    var barCard =
+      '<div class="pb-eas-card">' +
+        '<div class="pb-eas-card-head">' +
+          '<h4 class="pb-eas-card-title">' + icon('topic-blueprint', 16) + '<span>Topic Mastery Breakdown (Weakest to Strongest)</span></h4>' +
+          '<span class="pb-eas-card-sub">Based on MyTCAS Bio Blueprint topic tags</span>' +
+        '</div>' +
+        '<div class="pb-eas-choice-bars">' +
+          topics.map(function (t) {
+            return (
+              '<div style="display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">' +
+                '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">' +
+                  '<strong style="font-size:0.84rem;color:#0f172a;">' + esc(t.topicName) + ' <span style="font-weight:600;color:#64748b;">(' + t.itemCount + ' item' + (t.itemCount === 1 ? '' : 's') + ')</span></strong>' +
+                  '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
+                    '<span class="pb-eas-mpill is-warn">Suggested Reteach Focus: ' + fmtNum(t.suggestedReteachWeightPct, 1) + '%</span>' +
+                    '<span class="pb-eas-mpill" style="background:' + bandColor(t.bandKey) + ';color:#ffffff;">' + fmtNum(t.avgCorrectPct, 1) + '%</span>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="pb-eas-choice-track" style="height:12px;"><div class="pb-eas-choice-fill" style="width:' + Math.min(100, Math.max(0, Number(t.avgCorrectPct) || 0)) + '%;background:' + bandColor(t.bandKey) + ';"></div></div>' +
+                (t.hardestQuestionCodes && t.hardestQuestionCodes.length > 0
+                  ? '<div style="font-size:0.72rem;color:#64748b;">Hardest items: ' + esc(t.hardestQuestionCodes.join(' • ')) + '</div>'
+                  : '') +
+              '</div>'
+            );
+          }).join('') +
+        '</div>' +
+      '</div>';
+
+    var heatCard = '';
+    if (students.length > 0) {
+      heatCard =
+        '<div class="pb-eas-card">' +
+          '<div class="pb-eas-card-head">' +
+            '<h4 class="pb-eas-card-title">' + icon('matrix-heatmap', 16) + '<span>Student x Topic Mastery Heatmap</span></h4>' +
+            '<span class="pb-eas-card-sub">Click any student name to open their drill-down report</span>' +
+          '</div>' +
+          '<div class="pb-eas-matrix-wrap">' +
+            '<table class="pb-eas-matrix-table">' +
+              '<thead><tr><th class="is-sticky-col">Student</th>' +
+                topics.map(function (t) { return '<th title="' + esc(t.topicName) + '">' + esc(t.topicName.slice(0, 18)) + '</th>'; }).join('') +
+              '</tr></thead>' +
+              '<tbody>' +
+                '<tr class="pb-eas-avg-row"><td class="is-sticky-col">Class Avg %</td>' +
+                  topics.map(function (t) { return '<td>' + fmtNum(t.avgCorrectPct, 0) + '%</td>'; }).join('') +
+                '</tr>' +
+                students.map(function (stu, sIdx) {
+                  return '<tr><td class="is-sticky-col"><button type="button" class="pb-eas-stu-link" data-eas-open-stu="' + sIdx + '">' + esc(stu.studentName) + '</button></td>' +
+                    topics.map(function (t) {
+                      var val = stu.topicPctMap && stu.topicPctMap[t.topicName] !== undefined ? stu.topicPctMap[t.topicName] : null;
+                      if (val === null) return '<td style="color:#94a3b8;">-</td>';
+                      var bg = val >= 80 ? '#d1fae5' : (val >= 65 ? '#ccfbf1' : (val >= 50 ? '#fef3c7' : '#ffe4e6'));
+                      var fg = val >= 80 ? '#065f46' : (val >= 65 ? '#0f766e' : (val >= 50 ? '#92400e' : '#be123c'));
+                      return '<td style="background:' + bg + ';color:' + fg + ';font-weight:700;">' + fmtNum(val, 0) + '%</td>';
+                    }).join('') +
+                  '</tr>';
+                }).join('') +
+              '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>';
+    }
+
+    return barCard + heatCard;
+  }
+
+  function renderStudentsAndCompareTab(d) {
+    var subBar =
+      '<div class="pb-eas-toolbar">' +
+        '<div class="pb-eas-pill-group">' +
+          '<button type="button" class="pb-eas-btn pb-vbtn' + (state.stuSubTab === 'heatmap' ? ' is-active' : '') + '" data-eas-stu-sub="heatmap">' + icon('matrix-heatmap', 14) + '<span>Class Heatmap</span></button>' +
+          '<button type="button" class="pb-eas-btn pb-vbtn' + (state.stuSubTab === 'compare' ? ' is-active' : '') + '" data-eas-stu-sub="compare">' + icon('cross-exam-trend', 14) + '<span>Cross-Exam Trend</span></button>' +
+        '</div>' +
+      '</div>';
+
+    if (state.stuSubTab === 'compare') {
+      return subBar + renderCrossExamCompareSubTab(d);
+    }
+
+    var students = (d.studentMatrix && Array.isArray(d.studentMatrix.students)) ? d.studentMatrix.students : [];
+    var items = Array.isArray(d.itemAnalytics) ? d.itemAnalytics : [];
+    if (students.length === 0) {
+      return subBar + '<div class="pb-eas-empty">No eligible student attempts to display in the class matrix yet.</div>';
+    }
+
+    var filteredStu = students.filter(function (stu) {
+      if (state.stuBandFilter !== 'ALL' && stu.bandKey !== state.stuBandFilter) return false;
+      if (state.stuSearch) {
+        var hay = (stu.studentName + ' ' + stu.username).toLowerCase();
+        if (hay.indexOf(state.stuSearch.toLowerCase()) === -1) return false;
+      }
+      return true;
+    });
+
+    var filterBar =
+      '<div class="pb-eas-toolbar">' +
+        '<div class="pb-eas-pill-group">' +
+          ['ALL', 'EXCEEDS', 'PROFICIENT', 'DEVELOPING', 'NEEDS_SUPPORT'].map(function (bk) {
+            var lbl = bk === 'ALL' ? ('All (' + students.length + ')') : bandShortLabel(bk);
+            return '<button type="button" class="pb-eas-btn' + (state.stuBandFilter === bk ? ' is-active' : '') + '" data-eas-stu-band="' + bk + '">' + esc(lbl) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<input type="search" id="pb-eas-stu-search" class="form-input" value="' + esc(state.stuSearch) + '" placeholder="Search student name..." style="width:190px;padding:5px 10px;font-size:0.78rem;min-height:32px;"/>' +
+      '</div>';
+
+    var matrixHtml =
+      '<div class="pb-eas-matrix-wrap">' +
+        '<table class="pb-eas-matrix-table">' +
+          '<thead><tr>' +
+            '<th class="is-sticky-col">Student (Rank)</th>' +
+            '<th>Score</th>' +
+            '<th>Time</th>' +
+            items.map(function (it) { return '<th title="' + esc(it.questionCode) + '">Q' + it.displayOrder + '</th>'; }).join('') +
+          '</tr></thead>' +
+          '<tbody>' +
+            '<tr class="pb-eas-avg-row">' +
+              '<td class="is-sticky-col">Class Avg %</td>' +
+              '<td>' + fmtNum(d.summaryMetrics && d.summaryMetrics.meanPct, 1) + '%</td>' +
+              '<td>' + esc(fmtDur(d.summaryMetrics && d.summaryMetrics.meanTimeSec)) + '</td>' +
+              items.map(function (it) { return '<td>' + fmtNum(it.correctRatePct, 0) + '%</td>'; }).join('') +
+            '</tr>' +
+            filteredStu.map(function (stu) {
+              var realIdx = students.indexOf(stu);
+              return (
+                '<tr>' +
+                  '<td class="is-sticky-col">' +
+                    '<button type="button" class="pb-eas-stu-link" data-eas-open-stu="' + realIdx + '">#' + stu.rank + ' ' + esc(stu.studentName) + '</button>' +
+                  '</td>' +
+                  '<td style="font-weight:800;color:' + bandColor(stu.bandKey) + ';">' + fmtNum(stu.scorePct, 1) + '%</td>' +
+                  '<td>' + esc(fmtDur(stu.timeSpentSec)) + '</td>' +
+                  items.map(function (it) {
+                    var cell = stu.cellsByQuestionId && stu.cellsByQuestionId[it.questionId];
+                    if (!cell) return '<td style="color:#cbd5e1;">-</td>';
+                    var cls = cell.state === 'CORRECT' ? 'is-correct' : (cell.state === 'PARTIAL' ? 'is-partial' : (cell.state === 'UNANSWERED' ? 'is-unanswered' : 'is-wrong'));
+                    var sym = cell.state === 'CORRECT' ? '\u2713' : (cell.state === 'PARTIAL' ? '~' : (cell.state === 'UNANSWERED' ? '-' : '\u2717'));
+                    var tip = esc(stu.studentName + ' • Q' + it.displayOrder + ': ' + cell.selectedSummary + ' (' + cell.awardedDisplay + ')' + (cell.isFlagged ? ' [Flagged]' : ''));
+                    return '<td><button type="button" class="pb-eas-cell-btn pb-eas-tip-target ' + cls + '" data-tip="' + tip + '" data-eas-open-stu="' + realIdx + '">' + sym + (cell.isFlagged ? '<span class="pb-eas-flag-dot"></span>' : '') + '</button></td>';
+                  }).join('') +
+                '</tr>'
+              );
+            }).join('') +
+          '</tbody>' +
+        '</table>' +
+      '</div>';
+
+    return subBar + filterBar + matrixHtml;
+  }
+
+  function renderCrossExamCompareSubTab(d) {
+    var siblings = Array.isArray(d.courseExamsForCompare) ? d.courseExamsForCompare : [];
+    if (siblings.length < 2) {
+      return '<div class="pb-eas-empty">Cross-Exam Trend requires at least 2 published or closed exams in the same course.</div>';
+    }
+
+    var selectorHtml =
+      '<div class="pb-eas-card">' +
+        '<div class="pb-eas-card-head">' +
+          '<h4 class="pb-eas-card-title">' + icon('cross-exam-trend', 16) + '<span>Select 2-5 Exams to Compare</span></h4>' +
+          '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="run-compare"' + (state.compareLoading ? ' disabled' : '') + '>' + (state.compareLoading ? 'Loading Trend...' : 'Compare Selected Exams') + '</button>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+          siblings.map(function (ce) {
+            var checked = state.compareExamIds.indexOf(ce.examSetId) !== -1;
+            return (
+              '<label style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;border:1px solid ' + (checked ? '#0f766e' : '#cbd5e1') + ';background:' + (checked ? '#f0fdfa' : '#ffffff') + ';font-size:0.78rem;font-weight:700;cursor:pointer;">' +
+                '<input type="checkbox" data-eas-compare-chk="' + esc(ce.examSetId) + '"' + (checked ? ' checked' : '') + ' style="accent-color:#0f766e;"/>' +
+                '<span>' + esc(ce.examCode) + '</span>' +
+              '</label>'
+            );
+          }).join('') +
+        '</div>' +
+      '</div>';
+
+    if (state.compareLoading) {
+      return selectorHtml + '<div class="pb-eas-empty">Computing multi-exam trends...</div>';
+    }
+    if (!state.compareData || !Array.isArray(state.compareData.exams) || state.compareData.exams.length === 0) {
+      return selectorHtml + '<div class="pb-eas-empty">Choose 2-5 exams above and click "Compare Selected Exams" to plot class mean & student growth trends.</div>';
+    }
+
+    var cd = state.compareData;
+    var stuOpts = (cd.studentTrends || []).map(function (st) {
+      return '<option value="' + esc(st.userId) + '"' + (state.compareSelectedUserId === st.userId ? ' selected' : '') + '>' + esc(st.studentName) + '</option>';
+    }).join('');
+
+    var deltaRows = (cd.studentTrends || []).map(function (st) {
+      var validScores = (st.series || []).map(function (p) { return p && p.scorePct !== null ? Number(p.scorePct) : null; }).filter(function (v) { return v !== null; });
+      var delta = validScores.length >= 2 ? (validScores[validScores.length - 1] - validScores[0]) : null;
+      var deltaHtml = delta === null
+        ? '<span style="color:#94a3b8;">-</span>'
+        : '<span style="font-weight:800;color:' + (delta >= 0 ? '#047857' : '#be123c') + ';">' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + '%</span>';
+      return (
+        '<tr>' +
+          '<td class="is-sticky-col" style="font-weight:700;">' + esc(st.studentName) + '</td>' +
+          (st.series || []).map(function (p) {
+            return '<td>' + (p && p.scorePct !== null ? (fmtNum(p.scorePct, 1) + '%') : '-') + '</td>';
+          }).join('') +
+          '<td>' + deltaHtml + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+
+    return (
+      selectorHtml +
+      '<div class="pb-eas-card">' +
+        '<div class="pb-eas-card-head">' +
+          '<h4 class="pb-eas-card-title">' + icon('cross-exam-trend', 16) + '<span>Class Mean &amp; Individual Growth Overlay</span></h4>' +
+          '<select id="pb-eas-compare-stu-select" class="form-input" style="width:210px;padding:5px 10px;font-size:0.78rem;min-height:32px;">' +
+            '<option value="">Overlay Student (Optional)</option>' + stuOpts +
+          '</select>' +
+        '</div>' +
+        '<div class="pb-eas-svg-wrap">' + buildTrendSvg(cd, state.compareSelectedUserId) + '</div>' +
+        '<div class="pb-eas-matrix-wrap" style="max-height:280px;">' +
+          '<table class="pb-eas-matrix-table">' +
+            '<thead><tr><th class="is-sticky-col">Student</th>' +
+              cd.exams.map(function (ex) { return '<th>' + esc(ex.examCode) + '</th>'; }).join('') +
+              '<th>Delta</th></tr></thead>' +
+            '<tbody>' + deltaRows + '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  // ==================== STUDENT DRILL-DOWN DRAWER & PROJECTOR ====================
+
+  function renderStudentDrawer(d) {
+    var students = (d.studentMatrix && Array.isArray(d.studentMatrix.students)) ? d.studentMatrix.students : [];
+    if (state.selectedStudentIndex < 0 || state.selectedStudentIndex >= students.length) {
+      return '<div class="pb-eas-drawer-backdrop hidden" id="pb-eas-student-drawer-bd"></div>';
+    }
+    var stu = students[state.selectedStudentIndex];
+    var sm = d.summaryMetrics || {};
+    var items = Array.isArray(d.itemAnalytics) ? d.itemAnalytics : [];
+    var topics = Array.isArray(d.topicAnalytics) ? d.topicAnalytics : [];
+    var deltaVsClass = (Number(stu.scorePct) || 0) - (Number(sm.meanPct) || 0);
+    var totalQ = Math.max(1, stu.correctCount + stu.partialCount + stu.wrongCount + stu.unansweredCount);
+
+    var topicRows = topics.map(function (t) {
+      var sv = stu.topicPctMap && stu.topicPctMap[t.topicName] !== undefined ? stu.topicPctMap[t.topicName] : 0;
+      return (
+        '<div style="display:flex;flex-direction:column;gap:3px;">' +
+          '<div style="display:flex;justify-content:space-between;font-size:0.76rem;font-weight:700;">' +
+            '<span>' + esc(t.topicName) + '</span>' +
+            '<span style="font-variant-numeric:tabular-nums;">Student ' + fmtNum(sv, 0) + '% vs Class ' + fmtNum(t.avgCorrectPct, 0) + '%</span>' +
+          '</div>' +
+          '<div style="position:relative;height:12px;border-radius:6px;background:#f1f5f9;overflow:visible;">' +
+            '<div style="height:100%;border-radius:6px;width:' + Math.min(100, Math.max(0, sv)) + '%;background:' + bandColor(sv >= 80 ? 'EXCEEDS' : (sv >= 65 ? 'PROFICIENT' : (sv >= 50 ? 'DEVELOPING' : 'NEEDS_SUPPORT'))) + ';"></div>' +
+            '<div title="Class Avg ' + fmtNum(t.avgCorrectPct, 1) + '%" style="position:absolute;top:-2px;bottom:-2px;left:' + Math.min(100, Math.max(0, t.avgCorrectPct)) + '%;width:2px;background:#0f172a;"></div>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    var itemRows = items.map(function (it) {
+      var cell = stu.cellsByQuestionId && stu.cellsByQuestionId[it.questionId];
+      if (!cell) return '';
+      var badgeCls = cell.state === 'CORRECT' ? 'is-good' : (cell.state === 'PARTIAL' ? 'is-warn' : (cell.state === 'WRONG' ? 'is-danger' : ''));
+      return (
+        '<tr>' +
+          '<td style="text-align:left;font-weight:700;">Q' + it.displayOrder + '</td>' +
+          '<td style="text-align:left;">' + esc((it.topicTags && it.topicTags[0]) || 'General') + '</td>' +
+          '<td>' + esc(cell.selectedSummary) + '</td>' +
+          '<td><span class="pb-eas-mpill ' + badgeCls + '">' + esc(cell.state) + '</span></td>' +
+          '<td>' + esc(cell.awardedDisplay) + '</td>' +
+          '<td>' + (cell.isFlagged ? 'Flagged' : '-') + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+
+    return (
+      '<div class="pb-eas-drawer-backdrop" id="pb-eas-student-drawer-bd" role="dialog" aria-modal="true" aria-label="Student Performance Drill-Down">' +
+        '<div class="pb-eas-drawer">' +
+          '<div class="pb-eas-drawer-head">' +
+            '<div style="min-width:0;">' +
+              '<div style="font-size:0.72rem;font-weight:800;color:#0f766e;text-transform:uppercase;">Rank #' + stu.rank + ' &middot; ' + fmtNum(stu.percentile, 0) + 'th Percentile</div>' +
+              '<h3 style="margin:2px 0 0 0;font-size:1.05rem;color:#0f172a;">' + esc(stu.studentName) + '</h3>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;align-items:center;">' +
+              '<button type="button" class="pb-eas-btn" data-eas-stu-nav="-1"' + (state.selectedStudentIndex <= 0 ? ' disabled' : '') + '>Prev</button>' +
+              '<button type="button" class="pb-eas-btn" data-eas-stu-nav="1"' + (state.selectedStudentIndex >= students.length - 1 ? ' disabled' : '') + '>Next</button>' +
+              '<button type="button" class="pb-eas-btn" data-eas-action="close-drawer">Close</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pb-eas-drawer-body">' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+              '<button type="button" class="pb-eas-btn pb-eas-btn--primary pb-vbtn" data-eas-action="print-student-report">' + icon('student-report', 14) + '<span>Print Individual Report (PDF)</span></button>' +
+              '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="inspect-attempt" data-attempt-id="' + esc(stu.attemptId) + '">' + icon('inspect-grade', 14) + '<span>Inspect / Manual Grade</span></button>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">' +
+              '<div class="pb-eas-kpi-card"><div class="pb-eas-kpi-lbl">Score</div><div class="pb-eas-kpi-val" style="color:' + bandColor(stu.bandKey) + ';">' + fmtNum(stu.scorePct, 1) + '%</div><div class="pb-eas-kpi-sub">' + esc(stu.scoreDisplay) + '</div></div>' +
+              '<div class="pb-eas-kpi-card"><div class="pb-eas-kpi-lbl">vs Class Mean</div><div class="pb-eas-kpi-val" style="color:' + (deltaVsClass >= 0 ? '#047857' : '#be123c') + ';">' + (deltaVsClass >= 0 ? '+' : '') + deltaVsClass.toFixed(1) + '%</div><div class="pb-eas-kpi-sub">Class Avg ' + fmtNum(sm.meanPct, 1) + '%</div></div>' +
+              '<div class="pb-eas-kpi-card"><div class="pb-eas-kpi-lbl">Time Spent</div><div class="pb-eas-kpi-val">' + esc(fmtDur(stu.timeSpentSec)) + '</div><div class="pb-eas-kpi-sub">Flagged: ' + stu.flaggedCount + '</div></div>' +
+            '</div>' +
+            '<div>' +
+              '<div style="font-size:0.75rem;font-weight:700;color:#475569;margin-bottom:4px;">Accuracy Breakdown (' + stu.correctCount + ' Correct &middot; ' + stu.partialCount + ' Partial &middot; ' + stu.wrongCount + ' Wrong &middot; ' + stu.unansweredCount + ' Unanswered)</div>' +
+              '<div class="pb-eas-band-bar">' +
+                '<div style="width:' + ((stu.correctCount / totalQ) * 100) + '%;background:#10b981;"></div>' +
+                '<div style="width:' + ((stu.partialCount / totalQ) * 100) + '%;background:#f59e0b;"></div>' +
+                '<div style="width:' + ((stu.wrongCount / totalQ) * 100) + '%;background:#e11d48;"></div>' +
+                '<div style="width:' + ((stu.unansweredCount / totalQ) * 100) + '%;background:#cbd5e1;"></div>' +
+              '</div>' +
+            '</div>' +
+            (topicRows ? '<div class="pb-eas-card"><h4 class="pb-eas-card-title">' + icon('topic-blueprint', 15) + '<span>Topic Comparison (Line = Class Avg)</span></h4><div style="display:flex;flex-direction:column;gap:8px;">' + topicRows + '</div></div>' : '') +
+            '<div class="pb-eas-matrix-wrap" style="max-height:280px;">' +
+              '<table class="pb-eas-matrix-table"><thead><tr><th style="text-align:left;">Q#</th><th style="text-align:left;">Topic</th><th>Response</th><th>Result</th><th>Points</th><th>Flag</th></tr></thead><tbody>' + itemRows + '</tbody></table>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderProjectorOverlay(d) {
+    var items = Array.isArray(d.itemAnalytics) ? d.itemAnalytics : [];
+    if (state.projectorIndex < 0 || state.projectorIndex >= items.length) {
+      return '<div class="pb-eas-projector-overlay hidden" id="pb-eas-projector-overlay"></div>';
+    }
+    var it = items[state.projectorIndex];
+    var barsHtml = (Array.isArray(it.choiceDistribution) && it.choiceDistribution.length > 0)
+      ? '<div class="pb-eas-choice-bars">' + it.choiceDistribution.map(function (ch) {
+          var showKey = state.projectorRevealAnswer && ch.isCorrect;
+          var fillCls = ch.optionKey === 'UNANSWERED' ? 'is-unanswered' : (showKey ? 'is-correct' : (ch.isTopMisconception ? 'is-misconception' : ''));
+          return (
+            '<div class="pb-eas-choice-row" style="font-size:0.95rem;">' +
+              '<div class="pb-eas-choice-lbl"><strong>' + esc(ch.optionKey) + '</strong> <span class="pb-eas-choice-lbl-text">' + esc(ch.optionLabel) + '</span>' + (showKey ? ' <span style="color:#047857;font-weight:800;">(Correct)</span>' : '') + '</div>' +
+              '<div class="pb-eas-choice-track" style="height:26px;"><div class="pb-eas-choice-fill ' + fillCls + '" style="width:' + Math.min(100, Math.max(0, Number(ch.pct) || 0)) + '%;"></div></div>' +
+              '<div class="pb-eas-choice-val" style="font-size:0.92rem;">' + fmtNum(ch.pct, 1) + '%</div>' +
+            '</div>'
+          );
+        }).join('') + '</div>'
+      : '<div style="font-size:0.95rem;color:#334155;">Class Correct Rate: <strong>' + fmtNum(it.correctRatePct, 1) + '%</strong> (' + it.correctCount + '/' + it.deliveredCount + ' responses)</div>';
+
+    return (
+      '<div class="pb-eas-projector-overlay" id="pb-eas-projector-overlay" role="dialog" aria-modal="true" aria-label="Anonymous Classroom Projection Mode">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;max-width:980px;width:100%;margin:0 auto;">' +
+          '<div style="display:flex;align-items:center;gap:10px;">' +
+            '<span class="pb-eas-code-pill">ANONYMOUS CLASSROOM PROJECTION</span>' +
+            '<span style="font-size:0.86rem;color:#cbd5e1;">' + esc(d.examCode) + ' &middot; Zero Student Names Shown</span>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" class="pb-eas-btn" data-eas-proj-nav="-1"' + (state.projectorIndex <= 0 ? ' disabled' : '') + '>Prev Q</button>' +
+            '<button type="button" class="pb-eas-btn" data-eas-proj-nav="1"' + (state.projectorIndex >= items.length - 1 ? ' disabled' : '') + '>Next Q</button>' +
+            '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="proj-toggle-key">' + (state.projectorRevealAnswer ? 'Hide Answer Key' : 'Reveal Answer Key') + '</button>' +
+            '<button type="button" class="pb-eas-btn" data-eas-action="close-projector">Exit Projection</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="pb-eas-projector-card">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">' +
+            '<h2 style="margin:0;font-size:1.35rem;color:#0f172a;">Question ' + it.displayOrder + ' of ' + items.length + ' (' + esc(it.questionCode) + ')</h2>' +
+            '<span class="pb-eas-mpill is-good" style="font-size:0.86rem;padding:5px 12px;">Class Accuracy: ' + fmtNum(it.correctRatePct, 1) + '%</span>' +
+          '</div>' +
+          (it.stemPreview ? '<p style="margin:0;font-size:1.08rem;line-height:1.55;color:#1e293b;">' + esc(it.stemPreview) + '</p>' : '') +
+          barsHtml +
+          (state.projectorRevealAnswer && it.explanationPreview
+            ? '<div style="padding:12px 14px;border-radius:12px;background:#f0fdfa;border:1px solid #99f6e4;font-size:0.92rem;color:#115e59;"><strong>Explanation:</strong> ' + esc(it.explanationPreview) + '</div>'
+            : '') +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  // ==================== MAIN RENDER & EVENT DELEGATION ====================
+
+  function paint() {
+    if (!state.rootEl || !state.data) return;
+    hideTip();
+    var d = state.data;
+    var tabBody = '';
+    if (state.activeTab === 'overview') tabBody = renderOverviewTab(d);
+    else if (state.activeTab === 'questions') tabBody = renderQuestionsTab(d);
+    else if (state.activeTab === 'topics') tabBody = renderTopicsTab(d);
+    else tabBody = renderStudentsAndCompareTab(d);
+
+    state.rootEl.innerHTML =
+      '<div class="pb-eas-root">' +
+        renderHeader(d) +
+        renderTabsBar(d) +
+        '<div class="pb-eas-panel">' + tabBody + '</div>' +
+        renderStudentDrawer(d) +
+        renderProjectorOverlay(d) +
+      '</div>';
+  }
+
+  function bindEventsOnce(rootEl) {
+    if (!rootEl || rootEl.getAttribute('data-pb-eas-bound') === '1') return;
+    rootEl.setAttribute('data-pb-eas-bound', '1');
+
+    rootEl.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || !t.closest) return;
+
+      // Close CSV menu when clicking outside
+      var csvMenu = rootEl.querySelector('#pb-eas-csv-menu');
+      var csvToggle = t.closest('[data-eas-action="toggle-csv-menu"]');
+      if (csvToggle && csvMenu) {
+        var openNow = csvMenu.classList.contains('hidden');
+        csvMenu.classList.toggle('hidden', !openNow);
+        csvToggle.setAttribute('aria-expanded', openNow ? 'true' : 'false');
+        return;
+      }
+      if (csvMenu && !csvMenu.classList.contains('hidden') && !t.closest('#pb-eas-csv-menu')) {
+        csvMenu.classList.add('hidden');
+      }
+
+      // Tabs
+      var tabBtn = t.closest('[data-eas-tab]');
+      if (tabBtn) {
+        state.activeTab = tabBtn.getAttribute('data-eas-tab') || 'overview';
+        paint();
+        return;
+      }
+
+      // Histogram mode toggle
+      var histBtn = t.closest('[data-eas-hist-mode]');
+      if (histBtn) {
+        state.histMode = histBtn.getAttribute('data-eas-hist-mode') || 'decile';
+        paint();
+        return;
+      }
+
+      // Smart jump pills
+      var jumpBtn = t.closest('[data-eas-jump]');
+      if (jumpBtn) {
+        var j = jumpBtn.getAttribute('data-eas-jump');
+        if (j === 'reteach') { state.activeTab = 'questions'; state.qFilter = 'RETEACH'; state.qSort = 'MISSED'; }
+        else if (j === 'flagged') { state.activeTab = 'questions'; state.qFilter = 'FLAGGED'; state.qSort = 'FLAGGED'; }
+        else if (j === 'quality') { state.activeTab = 'questions'; state.qFilter = 'QUALITY'; state.qSort = 'DISC'; }
+        else if (j === 'topics') { state.activeTab = 'topics'; }
+        paint();
+        return;
+      }
+
+      // Performance Band click -> filter Student Matrix
+      var bandBtn = t.closest('[data-eas-band-jump]');
+      if (bandBtn) {
+        state.activeTab = 'students';
+        state.stuSubTab = 'heatmap';
+        state.stuBandFilter = bandBtn.getAttribute('data-eas-band-jump') || 'ALL';
+        paint();
+        return;
+      }
+
+      // Question filters
+      var qfBtn = t.closest('[data-eas-q-filter]');
+      if (qfBtn) {
+        state.qFilter = qfBtn.getAttribute('data-eas-q-filter') || 'ALL';
+        paint();
+        return;
+      }
+
+      // Student sub-tabs & band filter
+      var stuSubBtn = t.closest('[data-eas-stu-sub]');
+      if (stuSubBtn) {
+        state.stuSubTab = stuSubBtn.getAttribute('data-eas-stu-sub') || 'heatmap';
+        if (state.stuSubTab === 'compare' && !state.compareData && state.compareExamIds.length >= 2) {
+          triggerCompare();
+          return;
+        }
+        paint();
+        return;
+      }
+      var stuBandBtn = t.closest('[data-eas-stu-band]');
+      if (stuBandBtn) {
+        state.stuBandFilter = stuBandBtn.getAttribute('data-eas-stu-band') || 'ALL';
+        paint();
+        return;
+      }
+
+      // Open Student Drill-Down Drawer
+      var openStuBtn = t.closest('[data-eas-open-stu]');
+      if (openStuBtn) {
+        state.selectedStudentIndex = parseInt(openStuBtn.getAttribute('data-eas-open-stu'), 10);
+        paint();
+        return;
+      }
+      var stuNavBtn = t.closest('[data-eas-stu-nav]');
+      if (stuNavBtn) {
+        var delta = parseInt(stuNavBtn.getAttribute('data-eas-stu-nav'), 10) || 0;
+        var stus = (state.data && state.data.studentMatrix && state.data.studentMatrix.students) || [];
+        state.selectedStudentIndex = Math.max(0, Math.min(stus.length - 1, state.selectedStudentIndex + delta));
+        paint();
+        return;
+      }
+      if (t.id === 'pb-eas-student-drawer-bd' || t.closest('[data-eas-action="close-drawer"]')) {
+        state.selectedStudentIndex = -1;
+        paint();
+        return;
+      }
+
+      // Classroom Projection Mode
+      var projQBtn = t.closest('[data-eas-project-q]');
+      if (projQBtn) {
+        state.projectorIndex = parseInt(projQBtn.getAttribute('data-eas-project-q'), 10) || 0;
+        state.projectorRevealAnswer = false;
+        paint();
+        return;
+      }
+      var projNavBtn = t.closest('[data-eas-proj-nav]');
+      if (projNavBtn) {
+        var pDelta = parseInt(projNavBtn.getAttribute('data-eas-proj-nav'), 10) || 0;
+        var its = (state.data && state.data.itemAnalytics) || [];
+        state.projectorIndex = Math.max(0, Math.min(its.length - 1, state.projectorIndex + pDelta));
+        state.projectorRevealAnswer = false;
+        paint();
+        return;
+      }
+
+      // Action buttons
+      var actBtn = t.closest('[data-eas-action]');
+      if (actBtn) {
+        var act = actBtn.getAttribute('data-eas-action');
+        if (act === 'refresh' && typeof state.callbacks.onRefresh === 'function') {
+          state.callbacks.onRefresh();
+        } else if (act === 'open-projector') {
+          var itemsLen = ((state.data && state.data.itemAnalytics) || []).length;
+          if (itemsLen > 0) {
+            state.projectorIndex = 0;
+            state.projectorRevealAnswer = false;
+            paint();
+          } else if (global.PBNotify) {
+            global.PBNotify.toast('info', 'No Questions to Project', 'No item analytics are available for projection yet.');
+          }
+        } else if (act === 'proj-toggle-key') {
+          state.projectorRevealAnswer = !state.projectorRevealAnswer;
+          paint();
+        } else if (act === 'close-projector') {
+          state.projectorIndex = -1;
+          paint();
+        } else if (act === 'run-compare') {
+          triggerCompare();
+        } else if (act === 'inspect-attempt') {
+          var aid = actBtn.getAttribute('data-attempt-id') || '';
+          state.selectedStudentIndex = -1;
+          paint();
+          if (aid && typeof state.callbacks.onInspectAttempt === 'function') {
+            state.callbacks.onInspectAttempt(aid);
+          }
+        } else if (act === 'csv-matrix') {
+          if (csvMenu) csvMenu.classList.add('hidden');
+          exportStudentMatrixCsv(state.data);
+        } else if (act === 'csv-items') {
+          if (csvMenu) csvMenu.classList.add('hidden');
+          exportItemAnalysisCsv(state.data);
+        } else if (act === 'print-brief') {
+          printTeachingBriefPdf(state.data);
+        } else if (act === 'print-student-report') {
+          var stuList = (state.data && state.data.studentMatrix && state.data.studentMatrix.students) || [];
+          var activeStu = stuList[state.selectedStudentIndex];
+          if (activeStu) printStudentReportPdf(state.data, activeStu);
+        }
+      }
+    });
+
+    rootEl.addEventListener('change', function (ev) {
+      var t = ev.target;
+      if (!t) return;
+      if (t.id === 'pb-eas-q-sort') {
+        state.qSort = t.value || 'ORDER';
+        paint();
+        return;
+      }
+      if (t.id === 'pb-eas-compare-stu-select') {
+        state.compareSelectedUserId = t.value || '';
+        paint();
+        return;
+      }
+      var cmpId = t.getAttribute && t.getAttribute('data-eas-compare-chk');
+      if (cmpId) {
+        var idx = state.compareExamIds.indexOf(cmpId);
+        if (t.checked && idx === -1) {
+          if (state.compareExamIds.length >= 5) {
+            t.checked = false;
+            if (global.PBNotify) global.PBNotify.toast('warning', 'Maximum 5 Exams', 'Select up to 5 exams for comparison.');
+            return;
+          }
+          state.compareExamIds.push(cmpId);
+        } else if (!t.checked && idx !== -1) {
+          state.compareExamIds.splice(idx, 1);
+        }
+        paint();
+      }
+    });
+
+    rootEl.addEventListener('input', function (ev) {
+      var t = ev.target;
+      if (!t) return;
+      if (t.id === 'pb-eas-q-search') {
+        state.qSearch = t.value || '';
+        var pos = t.selectionStart;
+        paint();
+        var ref = rootEl.querySelector('#pb-eas-q-search');
+        if (ref) { ref.focus(); try { ref.setSelectionRange(pos, pos); } catch (_e) {} }
+      } else if (t.id === 'pb-eas-stu-search') {
+        state.stuSearch = t.value || '';
+        var pos2 = t.selectionStart;
+        paint();
+        var ref2 = rootEl.querySelector('#pb-eas-stu-search');
+        if (ref2) { ref2.focus(); try { ref2.setSelectionRange(pos2, pos2); } catch (_e) {} }
+      }
+    });
+
+    // Tooltip delegation (mouse & keyboard focus)
+    rootEl.addEventListener('pointerover', function (ev) {
+      var tgt = ev.target && ev.target.closest ? ev.target.closest('.pb-eas-tip-target') : null;
+      if (tgt && tgt.getAttribute('data-tip')) {
+        showTip(ev, tgt.getAttribute('data-tip'));
+      }
+    });
+    rootEl.addEventListener('pointermove', function (ev) {
+      var tgt = ev.target && ev.target.closest ? ev.target.closest('.pb-eas-tip-target') : null;
+      if (tgt && tgt.getAttribute('data-tip')) {
+        showTip(ev, tgt.getAttribute('data-tip'));
+      }
+    });
+    rootEl.addEventListener('pointerout', function (ev) {
+      var tgt = ev.target && ev.target.closest ? ev.target.closest('.pb-eas-tip-target') : null;
+      if (tgt) hideTip();
+    });
+    rootEl.addEventListener('focusin', function (ev) {
+      var tgt = ev.target && ev.target.closest ? ev.target.closest('.pb-eas-tip-target') : null;
+      if (tgt && tgt.getAttribute('data-tip')) {
+        var r = tgt.getBoundingClientRect();
+        showTip({ clientX: r.left + r.width / 2, clientY: r.top }, tgt.getAttribute('data-tip'));
+      }
+    });
+    rootEl.addEventListener('focusout', function () { hideTip(); });
+  }
+
+  function triggerCompare() {
+    if (typeof state.callbacks.onCompare !== 'function') return;
+    if (state.compareExamIds.length < 2) {
+      if (global.PBNotify) global.PBNotify.toast('info', 'Select Exams', 'Select at least 2 exams to plot a trend.');
+      return;
+    }
+    state.compareLoading = true;
+    paint();
+    Promise.resolve(state.callbacks.onCompare(state.compareExamIds.slice()))
+      .then(function (cmpData) {
+        state.compareData = cmpData || { exams: [], studentTrends: [] };
+        state.compareLoading = false;
+        paint();
+      })
+      .catch(function (err) {
+        state.compareLoading = false;
+        paint();
+        if (global.PBNotify) global.PBNotify.toast('danger', 'Comparison Failed', (err && err.message) || 'Could not load cross-exam comparison.');
+      });
+  }
+
+  // ==================== PHASE 6C: UTF-8 BOM INJECTION-SAFE CSV EXPORTS ====================
+
+  function sanitizeCsvCell(val) {
+    var s = String(val === undefined || val === null ? '' : val).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    // CSV Formula Injection Neutralization (=, +, -, @, tab, CR)
+    if (/^[=+\-@\t\r]/.test(s)) {
+      s = "'" + s;
+    }
+    if (/[",\n\r]/.test(s) || s.charAt(0) === "'") {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+
+  function buildCsvContent(headers, rows) {
+    var lines = [headers.map(sanitizeCsvCell).join(',')];
+    for (var i = 0; i < rows.length; i++) {
+      lines.push(rows[i].map(sanitizeCsvCell).join(','));
+    }
+    return lines.join('\r\n');
+  }
+
+  function downloadUtf8BomCsv(filename, headers, rows) {
+    var csvBody = buildCsvContent(headers, rows);
+    var blob = new Blob(['\uFEFF' + csvBody], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      try { document.body.removeChild(a); } catch (_e1) {}
+      try { URL.revokeObjectURL(url); } catch (_e2) {}
+    }, 1000);
+    if (global.PBNotify) {
+      global.PBNotify.toast('success', 'CSV Exported', 'Downloaded ' + filename);
+    }
+  }
+
+  function safeFilenamePart(raw) {
+    return String(raw || 'EXAM').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 48) || 'EXAM';
+  }
+
+  function exportStudentMatrixCsv(d) {
+    if (!d) return;
+    var students = (d.studentMatrix && Array.isArray(d.studentMatrix.students)) ? d.studentMatrix.students : [];
+    var items = Array.isArray(d.itemAnalytics) ? d.itemAnalytics : [];
+    var headers = [
+      'Rank', 'Percentile', 'Student Name', 'Username', 'Score Display', 'Score (%)',
+      'Performance Band', 'Time Spent', 'Correct', 'Partial', 'Wrong', 'Unanswered', 'Flagged'
+    ];
+    items.forEach(function (it) {
+      headers.push('Q' + it.displayOrder + ' (' + it.questionCode + ')');
+    });
+    var rows = students.map(function (stu) {
+      var r = [
+        stu.rank,
+        fmtNum(stu.percentile, 1),
+        stu.studentName,
+        stu.username,
+        stu.scoreDisplay,
+        fmtNum(stu.scorePct, 1),
+        bandShortLabel(stu.bandKey),
+        fmtDur(stu.timeSpentSec),
+        stu.correctCount,
+        stu.partialCount,
+        stu.wrongCount,
+        stu.unansweredCount,
+        stu.flaggedCount
+      ];
+      items.forEach(function (it) {
+        var cell = stu.cellsByQuestionId && stu.cellsByQuestionId[it.questionId];
+        r.push(cell ? (cell.state + ' [' + cell.selectedSummary + ']') : '');
+      });
+      return r;
+    });
+    downloadUtf8BomCsv(safeFilenamePart(d.examCode) + '_Student_Score_Matrix.csv', headers, rows);
+  }
+
+  function exportItemAnalysisCsv(d) {
+    if (!d) return;
+    var items = Array.isArray(d.itemAnalytics) ? d.itemAnalytics : [];
+    var headers = [
+      'Q#', 'Question Code', 'Question Type', 'Topics', 'Delivered', 'Answered',
+      'Correct', 'Partial', 'Wrong', 'Unanswered', 'Correct (%)', 'Difficulty (p)',
+      'Difficulty Band', 'Discrimination (D)', 'Point-Biserial (r_pb)', 'Quality Flag',
+      'Flagged (%)', 'Average Score', 'Top Misconception'
+    ];
+    var rows = items.map(function (it) {
+      var topMisc = '';
+      if (Array.isArray(it.choiceDistribution)) {
+        var hit = it.choiceDistribution.find(function (c) { return c.isTopMisconception; });
+        if (hit) topMisc = hit.optionKey + ' (' + fmtNum(hit.pct, 1) + '%)';
+      }
+      return [
+        'Q' + it.displayOrder,
+        it.questionCode,
+        it.questionType,
+        (it.topicTags || []).join('; ') || 'General / Uncategorized',
+        it.deliveredCount,
+        it.answeredCount,
+        it.correctCount,
+        it.partialCount,
+        it.wrongCount,
+        it.unansweredCount,
+        fmtNum(it.correctRatePct, 1),
+        fmtNum(it.difficultyIndex, 3),
+        it.difficultyBand,
+        it.discriminationIndex !== null ? fmtNum(it.discriminationIndex, 3) : 'N/A',
+        it.pointBiserial !== null ? fmtNum(it.pointBiserial, 3) : 'N/A',
+        it.qualityFlag,
+        fmtNum(it.flaggedRatePct, 1),
+        it.averagePointsDisplay,
+        topMisc || '-'
+      ];
+    });
+    downloadUtf8BomCsv(safeFilenamePart(d.examCode) + '_Item_Analysis_Report.csv', headers, rows);
+  }
+
+  // ==================== PHASE 6C: SCOPED NATIVE A4 PRINTABLE PDF REPORTS ====================
+
+  function formatNowBkkLabel() {
+    try {
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Bangkok',
+        year: 'numeric', month: 'short', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      }).format(new Date()) + ' ICT';
+    } catch (_e) {
+      return new Date().toISOString();
+    }
+  }
+
+  function ensurePrintRoot() {
+    var el = document.getElementById('pb-eas-print-root');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'pb-eas-print-root';
+      el.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function invokeScopedNativePrint(bodyClassName, docTitle, htmlContent) {
+    var root = ensurePrintRoot();
+    root.innerHTML = htmlContent;
+    var prevTitle = document.title;
+    var cleaned = false;
+    var fallbackTimer = null;
+
+    function cleanup() {
+      if (cleaned) return;
+      cleaned = true;
+      if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+      document.body.classList.remove('pb-print-analytics-brief', 'pb-print-student-report');
+      document.title = prevTitle;
+      window.removeEventListener('afterprint', cleanup);
+      window.removeEventListener('focus', onFocusCleanup);
+    }
+    function onFocusCleanup() {
+      setTimeout(cleanup, 250);
+    }
+
+    document.body.classList.remove('pb-print-analytics-brief', 'pb-print-student-report');
+    document.body.classList.add(bodyClassName);
+    if (docTitle) document.title = docTitle;
+    window.addEventListener('afterprint', cleanup);
+    window.addEventListener('focus', onFocusCleanup);
+    fallbackTimer = setTimeout(cleanup, 60000);
+
+    setTimeout(function () {
+      try {
+        window.print();
+      } catch (_ePrint) {
+        cleanup();
+      }
+    }, 60);
+  }
+
+  function buildStudentTopicComparisonSvg(topics, stu) {
+    var list = Array.isArray(topics) ? topics : [];
+    if (list.length === 0) return '';
+    var rowH = 26;
+    var padL = 165, padR = 54, padT = 18, padB = 18;
+    var W = 620;
+    var H = padT + padB + list.length * rowH;
+    var plotW = W - padL - padR;
+
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Student versus class topic mastery chart" style="width:100%;height:auto;display:block;">';
+    [0, 25, 50, 75, 100].forEach(function (g) {
+      var gx = padL + (g / 100) * plotW;
+      svg += '<line x1="' + gx.toFixed(1) + '" y1="' + (padT - 4) + '" x2="' + gx.toFixed(1) + '" y2="' + (H - padB) + '" stroke="#e2e8f0" stroke-width="1"/>';
+      svg += '<text x="' + gx.toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle" font-size="9" fill="#64748b">' + g + '%</text>';
+    });
+    list.forEach(function (t, idx) {
+      var y = padT + idx * rowH;
+      var sVal = stu.topicPctMap && stu.topicPctMap[t.topicName] !== undefined ? Number(stu.topicPctMap[t.topicName]) : 0;
+      var cVal = Number(t.avgCorrectPct) || 0;
+      var fill = sVal >= 80 ? '#047857' : (sVal >= 65 ? '#0d9488' : (sVal >= 50 ? '#d97706' : '#be123c'));
+      var barW = (Math.max(0, Math.min(100, sVal)) / 100) * plotW;
+      var classX = padL + (Math.max(0, Math.min(100, cVal)) / 100) * plotW;
+      var labelTrim = t.topicName.length > 26 ? (t.topicName.slice(0, 24) + '..') : t.topicName;
+      svg += '<text x="' + (padL - 8) + '" y="' + (y + 13) + '" text-anchor="end" font-size="10" font-weight="700" fill="#1e293b">' + esc(labelTrim) + '</text>';
+      svg += '<rect x="' + padL + '" y="' + (y + 3) + '" width="' + plotW + '" height="14" rx="4" fill="#f1f5f9"/>';
+      svg += '<rect x="' + padL + '" y="' + (y + 3) + '" width="' + barW.toFixed(1) + '" height="14" rx="4" fill="' + fill + '"/>';
+      svg += '<line x1="' + classX.toFixed(1) + '" y1="' + (y + 1) + '" x2="' + classX.toFixed(1) + '" y2="' + (y + 19) + '" stroke="#0f172a" stroke-width="2"/>';
+      svg += '<text x="' + (padL + plotW + 6) + '" y="' + (y + 13) + '" font-size="10" font-weight="800" fill="' + fill + '">' + fmtNum(sVal, 0) + '%</text>';
+    });
+    svg += '</svg>';
+    return svg;
+  }
+
+  function printTeachingBriefPdf(d) {
+    if (!d) return;
+    var sm = d.summaryMetrics || {};
+    var items = Array.isArray(d.itemAnalytics) ? d.itemAnalytics : [];
+    var topics = Array.isArray(d.topicAnalytics) ? d.topicAnalytics : [];
+    var bands = Array.isArray(d.performanceBands) ? d.performanceBands : [];
+    var reteachItems = items.slice().sort(function (a, b) { return a.correctRatePct - b.correctRatePct; }).slice(0, 6);
+
+    var html =
+      '<div class="pb-eas-print-page">' +
+        '<div class="pb-eas-print-header">' +
+          '<div class="pb-eas-print-brand">' +
+            '<img src="assets/logo.webp" alt="Pattanabhumi Biology" class="pb-eas-print-logo"/>' +
+            '<div>' +
+              '<div class="pb-eas-print-kicker">Pattanabhumi Biology LMS &middot; Class Teaching Brief</div>' +
+              '<h1 class="pb-eas-print-h1">[' + esc(d.examCode || 'EXAM') + '] ' + esc(d.examTitle || 'Examination Analytics') + '</h1>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pb-eas-print-meta">Generated: ' + esc(formatNowBkkLabel()) + '<br/>Participants: <strong>' + (sm.participantCount || 0) + '</strong></div>' +
+        '</div>' +
+        '<div class="pb-eas-print-kpi-grid">' +
+          '<div class="pb-eas-print-kpi"><div class="k-lbl">Mean / Median</div><div class="k-val">' + fmtNum(sm.meanPct, 1) + '% / ' + fmtNum(sm.medianPct, 1) + '%</div><div class="k-sub">SD ' + fmtNum(sm.stdDevPct, 1) + '%</div></div>' +
+          '<div class="pb-eas-print-kpi"><div class="k-lbl">Pass Rate</div><div class="k-val">' + fmtNum(sm.passRatePct, 1) + '%</div><div class="k-sub">Threshold ' + fmtNum(sm.passThresholdPct || 60, 0) + '%</div></div>' +
+          '<div class="pb-eas-print-kpi"><div class="k-lbl">High / Low</div><div class="k-val">' + fmtNum(sm.highestPct, 1) + '% / ' + fmtNum(sm.lowestPct, 1) + '%</div><div class="k-sub">Avg Time ' + esc(fmtDur(sm.meanTimeSec)) + '</div></div>' +
+          '<div class="pb-eas-print-kpi"><div class="k-lbl">Reliability (<span style="text-transform:none;">\u03B1</span>)</div><div class="k-val">' + (sm.reliabilityAlpha !== null && sm.reliabilityAlpha !== undefined ? fmtNum(sm.reliabilityAlpha, 2) : 'N/A') + '</div><div class="k-sub">' + esc(String(sm.reliabilityBand || 'INSUFFICIENT_DATA').replace(/_/g, ' ')) + '</div></div>' +
+        '</div>' +
+        '<div class="pb-eas-print-section">' +
+          '<h2 class="pb-eas-print-h2">Score Distribution &amp; Mastery Bands</h2>' +
+          buildHistogramSvg(d.scoreHistogram, sm) +
+          '<div class="pb-eas-print-bands">' +
+            bands.map(function (b) {
+              return '<span class="pb-eas-print-band-chip" style="border-color:' + bandColor(b.key) + ';color:' + bandColor(b.key) + ';">' + esc(b.label) + ': <strong>' + b.count + ' (' + fmtNum(b.pctOfClass, 1) + '%)</strong></span>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+        '<div class="pb-eas-print-section">' +
+          '<h2 class="pb-eas-print-h2">Priority Reteach Questions &amp; Top Misconceptions</h2>' +
+          '<table class="pb-eas-print-table"><thead><tr><th>Q#</th><th>Code / Topic</th><th>Correct %</th><th>Flagged %</th><th>Disc (D / r)</th><th>Top Misconception</th></tr></thead><tbody>' +
+            reteachItems.map(function (it) {
+              var misc = '-';
+              if (Array.isArray(it.choiceDistribution)) {
+                var hit = it.choiceDistribution.find(function (c) { return c.isTopMisconception; });
+                if (hit) misc = hit.optionKey + ' (' + fmtNum(hit.pct, 1) + '%)';
+              }
+              return '<tr><td><strong>Q' + it.displayOrder + '</strong></td><td>' + esc(it.questionCode) + ' &middot; ' + esc((it.topicTags || [])[0] || 'General') + '</td><td>' + fmtNum(it.correctRatePct, 1) + '%</td><td>' + fmtNum(it.flaggedRatePct, 1) + '%</td><td>' + (it.discriminationIndex !== null ? fmtNum(it.discriminationIndex, 2) : 'N/A') + ' / ' + (it.pointBiserial !== null ? fmtNum(it.pointBiserial, 2) : 'N/A') + '</td><td>' + esc(misc) + '</td></tr>';
+            }).join('') +
+          '</tbody></table>' +
+        '</div>' +
+        '<div class="pb-eas-print-section">' +
+          '<h2 class="pb-eas-print-h2">Weakest Topics &amp; Suggested Reteach Allocation</h2>' +
+          '<table class="pb-eas-print-table"><thead><tr><th>Topic</th><th>Items</th><th>Class Mastery</th><th>Suggested Reteach %</th><th>Hardest Questions</th></tr></thead><tbody>' +
+            topics.slice(0, 8).map(function (t) {
+              return '<tr><td><strong>' + esc(t.topicName) + '</strong></td><td>' + t.itemCount + '</td><td>' + fmtNum(t.avgCorrectPct, 1) + '%</td><td>' + fmtNum(t.suggestedReteachWeightPct, 1) + '%</td><td>' + esc((t.hardestQuestionCodes || []).join(', ') || '-') + '</td></tr>';
+            }).join('') +
+          '</tbody></table>' +
+        '</div>' +
+      '</div>';
+
+    invokeScopedNativePrint('pb-print-analytics-brief', safeFilenamePart(d.examCode) + '_Teaching_Brief', html);
+  }
+
+  function printStudentReportPdf(d, stu) {
+    if (!d || !stu) return;
+    var sm = d.summaryMetrics || {};
+    var items = Array.isArray(d.itemAnalytics) ? d.itemAnalytics : [];
+    var topics = Array.isArray(d.topicAnalytics) ? d.topicAnalytics : [];
+    var deltaMean = (Number(stu.scorePct) || 0) - (Number(sm.meanPct) || 0);
+    var totalQ = Math.max(1, stu.correctCount + stu.partialCount + stu.wrongCount + stu.unansweredCount);
+
+    // Strictly private student study focus (zero other students' names/scores exposed)
+    var sortedTopics = topics.map(function (t) {
+      var sv = stu.topicPctMap && stu.topicPctMap[t.topicName] !== undefined ? Number(stu.topicPctMap[t.topicName]) : 0;
+      return { topicName: t.topicName, studentPct: sv, classPct: Number(t.avgCorrectPct) || 0 };
+    }).sort(function (a, b) { return a.studentPct - b.studentPct; });
+    var priorityTopics = sortedTopics.filter(function (t) { return t.studentPct < 70; }).slice(0, 3);
+    var strongTopics = sortedTopics.slice().reverse().filter(function (t) { return t.studentPct >= 75; }).slice(0, 3);
+    var missedCodes = [];
+    items.forEach(function (it) {
+      var cell = stu.cellsByQuestionId && stu.cellsByQuestionId[it.questionId];
+      if (cell && (cell.state === 'WRONG' || cell.state === 'UNANSWERED' || cell.isFlagged)) {
+        missedCodes.push('Q' + it.displayOrder + (cell.isFlagged ? ' (Flagged)' : ''));
+      }
+    });
+
+    var studyGuidance = [];
+    if (priorityTopics.length > 0) {
+      studyGuidance.push('Priority review topics: ' + priorityTopics.map(function (t) { return t.topicName + ' (' + fmtNum(t.studentPct, 0) + '%)'; }).join(', ') + '.');
+    } else {
+      studyGuidance.push('Strong overall mastery across all assessed topics. Maintain accuracy under timed exam pacing.');
+    }
+    if (strongTopics.length > 0) {
+      studyGuidance.push('Strongest areas: ' + strongTopics.map(function (t) { return t.topicName + ' (' + fmtNum(t.studentPct, 0) + '%)'; }).join(', ') + '.');
+    }
+    if (missedCodes.length > 0) {
+      studyGuidance.push('Recommended questions to revisit first: ' + missedCodes.slice(0, 10).join(', ') + (missedCodes.length > 10 ? ' (+' + (missedCodes.length - 10) + ' more)' : '') + '.');
+    }
+
+    var html =
+      '<div class="pb-eas-print-page">' +
+        '<div class="pb-eas-print-header">' +
+          '<div class="pb-eas-print-brand">' +
+            '<img src="assets/logo.webp" alt="Pattanabhumi Biology" class="pb-eas-print-logo"/>' +
+            '<div>' +
+              '<div class="pb-eas-print-kicker">Pattanabhumi Biology &middot; Individual Examination Performance Report</div>' +
+              '<h1 class="pb-eas-print-h1">' + esc(stu.studentName) + (stu.username ? ' (' + esc(stu.username) + ')' : '') + '</h1>' +
+              '<div class="pb-eas-print-sub">[' + esc(d.examCode || 'EXAM') + '] ' + esc(d.examTitle || '') + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pb-eas-print-meta">Attempt Date: ' + esc(stu.submittedAtBangkok || '-') + '<br/>Generated: ' + esc(formatNowBkkLabel()) + '</div>' +
+        '</div>' +
+
+        '<div class="pb-eas-print-kpi-grid">' +
+          '<div class="pb-eas-print-kpi"><div class="k-lbl">Student Score</div><div class="k-val" style="color:' + bandColor(stu.bandKey) + ';">' + fmtNum(stu.scorePct, 1) + '%</div><div class="k-sub">' + esc(stu.scoreDisplay) + ' &middot; ' + esc(bandShortLabel(stu.bandKey)) + '</div></div>' +
+          '<div class="pb-eas-print-kpi"><div class="k-lbl">vs Class Avg / Med</div><div class="k-val" style="color:' + (deltaMean >= 0 ? '#047857' : '#be123c') + ';">' + (deltaMean >= 0 ? '+' : '') + deltaMean.toFixed(1) + '%</div><div class="k-sub">Avg ' + fmtNum(sm.meanPct, 1) + '% &middot; Med ' + fmtNum(sm.medianPct, 1) + '%</div></div>' +
+          '<div class="pb-eas-print-kpi"><div class="k-lbl">Rank &amp; Percentile</div><div class="k-val">#' + stu.rank + ' / ' + (sm.participantCount || 1) + '</div><div class="k-sub">' + fmtNum(stu.percentile, 0) + 'th Percentile</div></div>' +
+          '<div class="pb-eas-print-kpi"><div class="k-lbl">Time &amp; Flagged</div><div class="k-val">' + esc(fmtDur(stu.timeSpentSec)) + '</div><div class="k-sub">Class Avg ' + esc(fmtDur(sm.meanTimeSec)) + ' &middot; ' + stu.flaggedCount + ' Flagged</div></div>' +
+        '</div>' +
+
+        '<div class="pb-eas-print-section">' +
+          '<div style="font-size:10px;font-weight:700;color:#475569;margin-bottom:4px;">Accuracy Breakdown: ' + stu.correctCount + ' Correct &middot; ' + stu.partialCount + ' Partial &middot; ' + stu.wrongCount + ' Wrong &middot; ' + stu.unansweredCount + ' Unanswered</div>' +
+          '<div class="pb-eas-print-acc-bar">' +
+            '<span style="width:' + ((stu.correctCount / totalQ) * 100).toFixed(2) + '%;background:#10b981;"></span>' +
+            '<span style="width:' + ((stu.partialCount / totalQ) * 100).toFixed(2) + '%;background:#f59e0b;"></span>' +
+            '<span style="width:' + ((stu.wrongCount / totalQ) * 100).toFixed(2) + '%;background:#e11d48;"></span>' +
+            '<span style="width:' + ((stu.unansweredCount / totalQ) * 100).toFixed(2) + '%;background:#cbd5e1;"></span>' +
+          '</div>' +
+        '</div>' +
+
+        (topics.length > 0
+          ? '<div class="pb-eas-print-section">' +
+              '<h2 class="pb-eas-print-h2">Topic Mastery Comparison (Bar = Student % &middot; Vertical Line = Class Avg %)</h2>' +
+              buildStudentTopicComparisonSvg(topics, stu) +
+            '</div>'
+          : '') +
+
+        '<div class="pb-eas-print-focus-box">' +
+          '<div style="font-size:10.5px;font-weight:800;text-transform:uppercase;color:#0f766e;margin-bottom:4px;">Personalized Study Focus</div>' +
+          '<div style="font-size:10.5px;line-height:1.45;color:#0f172a;">' + studyGuidance.map(esc).join(' ') + '</div>' +
+        '</div>' +
+
+        '<div class="pb-eas-print-section">' +
+          '<h2 class="pb-eas-print-h2">Per-Question Response Summary</h2>' +
+          '<table class="pb-eas-print-table"><thead><tr><th>Q#</th><th>Topic</th><th>Result</th><th>Earned / Max</th><th>Flagged</th></tr></thead><tbody>' +
+            items.map(function (it) {
+              var cell = stu.cellsByQuestionId && stu.cellsByQuestionId[it.questionId];
+              if (!cell) return '';
+              return '<tr><td><strong>Q' + it.displayOrder + '</strong></td><td>' + esc((it.topicTags || [])[0] || 'General') + '</td><td>' + esc(cell.state) + '</td><td>' + esc(cell.awardedDisplay) + '</td><td>' + (cell.isFlagged ? 'Yes' : '-') + '</td></tr>';
+            }).join('') +
+          '</tbody></table>' +
+        '</div>' +
+      '</div>';
+
+    invokeScopedNativePrint(
+      'pb-print-student-report',
+      safeFilenamePart(d.examCode) + '_' + safeFilenamePart(stu.studentName) + '_Report',
+      html
+    );
+  }
+
+  function render(containerEl, analyticsData, callbacks) {
+    if (!containerEl) return;
+    state.rootEl = containerEl;
+    state.data = analyticsData || {};
+    state.callbacks = callbacks && typeof callbacks === 'object' ? callbacks : {};
+    state.selectedStudentIndex = -1;
+    state.projectorIndex = -1;
+    state.projectorRevealAnswer = false;
+    state.compareData = null;
+    state.compareLoading = false;
+    state.compareSelectedUserId = '';
+    var siblings = Array.isArray(state.data.courseExamsForCompare) ? state.data.courseExamsForCompare : [];
+    state.compareExamIds = siblings.slice(-4).map(function (x) { return x.examSetId; });
+    bindEventsOnce(containerEl);
+    paint();
+  }
+
+  global.PBExamAnalyticsStudio = {
+    render: render,
+    exportStudentMatrixCsv: function () { return exportStudentMatrixCsv(state.data); },
+    exportItemAnalysisCsv: function () { return exportItemAnalysisCsv(state.data); },
+    printTeachingBriefPdf: function () { return printTeachingBriefPdf(state.data); },
+    printStudentReportPdf: function (stu) { return printStudentReportPdf(state.data, stu); }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

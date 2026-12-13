@@ -2037,6 +2037,13 @@
        * - 2028 -> ["DEK72", "DEK73", "DEK74"]
        */
       function calculateDekCohorts(bangkokYear, opt_override) {
+        if (window.PBUtils && typeof window.PBUtils.calculateDekCohorts === 'function') {
+          var resolvedYr = Number(bangkokYear);
+          if (!resolvedYr || isNaN(resolvedYr) || resolvedYr < 2020 || resolvedYr > 2100) {
+            resolvedYr = getCurrentBangkokYear();
+          }
+          return window.PBUtils.calculateDekCohorts(resolvedYr, opt_override);
+        }
         var yr = Number(bangkokYear);
         if (!yr || isNaN(yr) || yr < 2020 || yr > 2100) {
           yr = getCurrentBangkokYear();
@@ -2050,22 +2057,14 @@
           mode === 'MANUAL_OVERRIDE' && !isNaN(manualBase) && manualBase >= 60 && manualBase <= 150
             ? Math.floor(manualBase)
             : 70 + (yr - 2026);
-
-        var cohorts = [
-          'DEK' + String(firstDek),
-          'DEK' + String(firstDek + 1),
-          'DEK' + String(firstDek + 2)
-        ];
-
+        var cohorts = ['DEK' + String(firstDek), 'DEK' + String(firstDek + 1), 'DEK' + String(firstDek + 2)];
         return {
           bangkokYear: yr,
           mode: mode,
           baseDekNumber: firstDek,
           cohorts: cohorts,
-          staticGreetingText:
-            'Welcome, ' + cohorts[0] + ', ' + cohorts[1] + ' & ' + cohorts[2],
-          ariaLabelText:
-            'Welcome, ' + cohorts[0] + ', ' + cohorts[1] + ', and ' + cohorts[2]
+          staticGreetingText: 'Welcome, ' + cohorts[0] + ', ' + cohorts[1] + ' & ' + cohorts[2],
+          ariaLabelText: 'Welcome, ' + cohorts[0] + ', ' + cohorts[1] + ', and ' + cohorts[2]
         };
       }
 
@@ -3379,6 +3378,9 @@
         if (typeof closeModalDialog === 'function') {
           closeModalDialog(modalIdsToClose[m]);
         }
+      }
+      if (typeof stopFormsBuilderAutoSaveTimer === 'function') {
+        stopFormsBuilderAutoSaveTimer();
       }
       if (typeof closeFormsExamBuilderToCatalog === 'function') {
         closeFormsExamBuilderToCatalog();
@@ -14603,18 +14605,20 @@
         });
         row.appendChild(openPaperBtn);
 
-        var dlPaperBtn = document.createElement('button');
-        dlPaperBtn.type = 'button';
-        dlPaperBtn.className = 'btn btn-outline btn-sm';
-        dlPaperBtn.textContent = 'Download Exam Paper';
-        dlPaperBtn.addEventListener('click', function () {
-          openOrDownloadExamPdfWithNotice(dlPaperBtn, paper.fileId, courseId, false, 'Download Exam Paper');
-        });
-        row.appendChild(dlPaperBtn);
+        if (c.isAdminPreview || c.canDownloadExamPaper !== false) {
+          var dlPaperBtn = document.createElement('button');
+          dlPaperBtn.type = 'button';
+          dlPaperBtn.className = 'btn btn-outline btn-sm';
+          dlPaperBtn.textContent = 'Download Exam Paper';
+          dlPaperBtn.addEventListener('click', function () {
+            openOrDownloadExamPdfWithNotice(dlPaperBtn, paper.fileId, courseId, false, 'Download Exam Paper');
+          });
+          row.appendChild(dlPaperBtn);
+        }
       }
 
       if (ans && ans.fileId) {
-        if (canStudentViewExamAnswerSheetPdf(ans, c)) {
+        if (canStudentViewExamAnswerSheetPdf(ans, c) && (c.isAdminPreview || c.canDownloadSolutionPdf !== false)) {
           var openAnsBtn = document.createElement('button');
           openAnsBtn.type = 'button';
           openAnsBtn.className = 'btn btn-secondary btn-sm';
@@ -31748,18 +31752,36 @@ var qrcode = (function() {
             ex.status === 'PUBLISHED' ? 'Republish exam set' : 'Publish exam set'
           );
           pubBtn.addEventListener('click', function () {
-            runButtonWithLoadingState(pubBtn, 'Publishing...', function () {
-              setText('admin-exams-status-banner', 'Validating and publishing ' + ex.examCode + '...');
-              return rpcCallEnvelope('admin.exams.publish', { examSetId: ex.examSetId })
-                .then(function (env) {
-                  renderAdminExamsTablePhase3(env.data);
-                  setText('admin-exams-status-banner', 'Published ' + ex.examCode + ' successfully.');
-                  PBNotify.toast('success', 'Examination Published', ex.title + ' is now live for assigned students.');
+            openAdminPublishConfirmModal({
+              examCode: ex.examCode,
+              title: ex.title,
+              courseLabel: (ex.courseCode ? '[' + ex.courseCode + '] ' : '') + (ex.courseTitle || ex.courseId || 'Unassigned Course'),
+              assignmentScope: ex.assignmentScope || 'COURSE_ENROLLED',
+              selectedStudentsCount: Array.isArray(ex.assignments)
+                ? ex.assignments.filter(function (a) { return a && a.targetType === 'STUDENT' && a.assignmentStatus === 'ASSIGNED'; }).length
+                : 0,
+              maxAttempts: Number(ex.maxAttempts) || 0,
+              passThresholdPct: Number(ex.passThresholdPct) || 60,
+              solutionAccessPolicy: ex.solutionAccessPolicy || (ex.pdfConfig && ex.pdfConfig.solutionAccessPolicy) || null,
+              explanationReleasePolicy: ex.explanationReleasePolicy || 'WITH_SCORE',
+              explanationReleaseAtUtc: ex.explanationReleaseAtUtc || ''
+            }, function (solPolicy) {
+              return runButtonWithLoadingState(pubBtn, 'Publishing...', function () {
+                setText('admin-exams-status-banner', 'Validating and publishing ' + ex.examCode + '...');
+                return rpcCallEnvelope('admin.exams.publish', {
+                  examSetId: ex.examSetId,
+                  solutionAccessPolicy: solPolicy
                 })
-                .catch(function (err) {
-                  setText('admin-exams-status-banner', 'Publish blocked: ' + ((err && err.message) || 'Validation failed'));
-                  PBNotify.toast('danger', 'Publication Blocked', (err && err.message) || 'Validation failed.');
-                });
+                  .then(function (env) {
+                    renderAdminExamsTablePhase3(env.data);
+                    setText('admin-exams-status-banner', 'Published ' + ex.examCode + ' successfully.');
+                    PBNotify.toast('success', 'Examination Published', ex.title + ' is now live for assigned students.');
+                  })
+                  .catch(function (err) {
+                    setText('admin-exams-status-banner', 'Publish blocked: ' + ((err && err.message) || 'Validation failed'));
+                    PBNotify.toast('danger', 'Publication Blocked', (err && err.message) || 'Validation failed.');
+                  });
+              });
             });
           });
           btnWrap.appendChild(pubBtn);
@@ -33060,8 +33082,12 @@ var qrcode = (function() {
             courseId: ex.courseId,
             isAdminPreview: effectiveAdminPrev,
             hasSubmittedAttempt: (ex.attemptsUsed || 0) > 0 && !ex.canResumeAttempt,
+            canDownloadExamPaper: ex.canDownloadExamPaper !== false,
+            canDownloadSolutionPdf: ex.canDownloadSolutionPdf !== false,
             explanationsReleased:
-              Boolean(ex.canViewPublishedResult) || Boolean(ex.publishedScoreSummary)
+              ex.canViewSolutions !== undefined
+                ? Boolean(ex.canViewSolutions)
+                : (Boolean(ex.canViewPublishedResult) || Boolean(ex.publishedScoreSummary))
           }
         );
 
@@ -37423,6 +37449,9 @@ var qrcode = (function() {
       );
       if (scEl) scEl.value = examDto.scoreReleasePolicy || 'IMMEDIATE_AUTO';
       if (exEl) exEl.value = examDto.explanationReleasePolicy || 'WITH_SCORE';
+      if (typeof populateFormsSolutionAccessControls === 'function') {
+        populateFormsSolutionAccessControls(examDto);
+      }
       if (openEl) openEl.value = examDto.openAtUtc || '';
       if (closeEl) closeEl.value = examDto.closeAtUtc || '';
       if (typeof PBDateTimePicker === 'object' && PBDateTimePicker) PBDateTimePicker.syncAll();
@@ -38029,6 +38058,7 @@ var qrcode = (function() {
               pdfQuestionStartPage: effPdfStartPage,
               studentModePolicy: polRaw,
               uiMode: effUi,
+              solutionAccessPolicy: typeof readFormsSolutionAccessPolicy === 'function' ? readFormsSolutionAccessPolicy() : undefined,
               cmaLanguage: ((document.getElementById('select-forms-cma-lang') || {}).value === 'th') ? 'th' : 'en',
               template: (document.getElementById('select-forms-paper-template') || {}).value || 'alevel',
               touchOffScreenLimit: effTouchLim,
@@ -38182,63 +38212,313 @@ var qrcode = (function() {
       return runFormsSaveDraftCore({ isAutoSave: false, triggerBtn: triggerBtn });
     }
 
-    function handleFormsPublishExamNow(triggerBtn) {
-      var priorInFlight = formsBuilderSaveInFlightPromise
-        ? formsBuilderSaveInFlightPromise.catch(function () {})
-        : Promise.resolve();
-      var pubPromise = runButtonWithLoadingState(triggerBtn, 'Publishing Exam...', function () {
-        return priorInFlight
-          .then(function () {
-            return saveAllFormsQuestionsAndBuildExamPayload();
-          })
-          .then(function (examPayload) {
-            setFormsBuilderProgressBanner('info', 'Validating & Publishing...', 'Saving exam structure and publishing live version...');
-            return rpcCallEnvelope('admin.exams.saveDraft', examPayload);
-          })
-          .then(function (draftEnv) {
-            var savedExam = draftEnv.data && draftEnv.data.exam;
-            if (!savedExam || !savedExam.examSetId) {
-              throw new Error('Could not resolve saved examSetId.');
-            }
-            return rpcCallEnvelope('admin.exams.publish', { examSetId: savedExam.examSetId });
-          })
-          .then(function (pubEnv) {
-            renderAdminExamsTablePhase3(pubEnv.data);
-            var pubExam = pubEnv.data && pubEnv.data.exam;
-            if (pubExam) {
-              var idEl = document.getElementById('input-forms-exam-id');
-              var verEl = document.getElementById('input-forms-exam-version');
-              if (idEl) idEl.value = pubExam.examSetId || '';
-              if (verEl) verEl.value = String(pubExam.version || 1);
-              setText('pb-forms-status-badge', 'PUBLISHED LIVE: ' + (pubExam.examCode || ''));
-            }
-            renderFormsBuilderQuestionCards();
-            formsBuilderLastSavedSeq = formsBuilderDirtySeq;
-            formsBuilderLastSavedSignature = computeFormsBuilderStateSignature();
-            setFormsAutoSaveStatusBadge('Published at ' + formatFormsAutoSaveTimeHHMMSS(), 'saved');
-            setFormsBuilderProgressBanner(
-              'success',
-              'Exam Published Live!',
-              'Students enrolled in the assigned course can now take this exam.'
-            );
-            PBNotify.toast('success', 'Exam Published!', 'Your exam is now live for students.');
-          })
-          .catch(function (err) {
-            var msg = formatFormsSaveErrorFriendly(err);
-            setFormsBuilderProgressBanner('danger', 'Publication Blocked', msg);
-            PBNotify.toast('danger', 'Publication Blocked', msg);
-          });
+    // Phase 5C: Granular Solution & PDF Download Access Controls Helpers (Forms Builder + Pre-Publish Pop-up)
+    function resolveInitialSolAccessPolicy(meta) {
+      var m = meta && typeof meta === 'object' ? meta : {};
+      var p = m.solutionAccessPolicy && typeof m.solutionAccessPolicy === 'object' ? m.solutionAccessPolicy : {};
+      var legacyExp = String(m.explanationReleasePolicy || 'WITH_SCORE').toUpperCase();
+      var enableSolutions = p.enableSolutions !== undefined ? Boolean(p.enableSolutions) : (legacyExp !== 'NEVER');
+      var allowSolutionPdfDownload = enableSolutions
+        ? (p.allowSolutionPdfDownload !== undefined ? Boolean(p.allowSolutionPdfDownload) : true)
+        : false;
+      var allowExamPaperDownload = p.allowExamPaperDownload !== undefined ? Boolean(p.allowExamPaperDownload) : true;
+      var unlockRule = String(p.unlockRule || '').toUpperCase();
+      if (['IMMEDIATE_WITH_SCORE', 'AFTER_ALL_ATTEMPTS', 'MIN_SCORE_THRESHOLD', 'AFTER_EXAM_CLOSE', 'SCHEDULED_AT', 'MANUAL_ONLY'].indexOf(unlockRule) === -1) {
+        if (legacyExp === 'AFTER_CLOSE') unlockRule = 'AFTER_EXAM_CLOSE';
+        else if (legacyExp === 'SCHEDULED') unlockRule = 'SCHEDULED_AT';
+        else if (legacyExp === 'MANUAL_ADMIN' || legacyExp === 'MANUAL') unlockRule = 'MANUAL_ONLY';
+        else unlockRule = 'IMMEDIATE_WITH_SCORE';
+      }
+      var minScorePct = p.minScorePct !== undefined && p.minScorePct !== null && p.minScorePct !== ''
+        ? Math.max(0, Math.min(100, Number(p.minScorePct) || 0))
+        : (Number(m.passThresholdPct) || 60);
+      var scheduledAtUtc = p.scheduledAtUtc || m.explanationReleaseAtUtc || '';
+      return {
+        enableSolutions: enableSolutions,
+        allowSolutionPdfDownload: allowSolutionPdfDownload,
+        allowExamPaperDownload: allowExamPaperDownload,
+        unlockRule: unlockRule,
+        minScorePct: minScorePct,
+        scheduledAtUtc: scheduledAtUtc || null
+      };
+    }
+
+    function syncFormsSolutionAccessUi() {
+      var enChk = document.getElementById('chk-forms-enable-solutions');
+      var solPdfChk = document.getElementById('chk-forms-allow-sol-pdf');
+      var ruleWrap = document.getElementById('wrap-forms-sol-unlock-rule');
+      var ruleSel = document.getElementById('select-forms-sol-unlock-rule');
+      var minWrap = document.getElementById('wrap-forms-sol-min-score');
+      var schWrap = document.getElementById('wrap-forms-sol-scheduled-at');
+      var unlWarn = document.getElementById('forms-sol-unlimited-warn');
+      var enabled = enChk ? Boolean(enChk.checked) : true;
+      if (solPdfChk) {
+        solPdfChk.disabled = !enabled;
+        if (!enabled) solPdfChk.checked = false;
+      }
+      if (ruleWrap) ruleWrap.classList.toggle('hidden', !enabled);
+      var ruleVal = ruleSel ? String(ruleSel.value || 'IMMEDIATE_WITH_SCORE') : 'IMMEDIATE_WITH_SCORE';
+      if (minWrap) minWrap.classList.toggle('hidden', !enabled || ruleVal !== 'MIN_SCORE_THRESHOLD');
+      if (schWrap) schWrap.classList.toggle('hidden', !enabled || ruleVal !== 'SCHEDULED_AT');
+      if (unlWarn) {
+        var attCount = readExamAttemptPolicyCountValue(
+          'select-forms-exam-attempt-policy',
+          'input-forms-exam-attempts',
+          (document.getElementById('select-forms-exam-mode') || {}).value || 'MOCK_EXAM'
+        );
+        unlWarn.classList.toggle('hidden', !(enabled && ruleVal === 'AFTER_ALL_ATTEMPTS' && Number(attCount) === 0));
+      }
+      var legacySel = document.getElementById('select-forms-explanation-policy');
+      if (legacySel) {
+        legacySel.value = !enabled
+          ? 'NEVER'
+          : (ruleVal === 'IMMEDIATE_WITH_SCORE'
+              ? 'WITH_SCORE'
+              : (ruleVal === 'AFTER_EXAM_CLOSE' ? 'AFTER_CLOSE' : 'MANUAL_ADMIN'));
+      }
+    }
+
+    function bindFormsSolutionAccessControlsOnce() {
+      var panel = document.getElementById('pb-forms-solution-access-panel');
+      if (!panel || panel.getAttribute('data-pb-sol-bound') === '1') return;
+      panel.setAttribute('data-pb-sol-bound', '1');
+      var enChk = document.getElementById('chk-forms-enable-solutions');
+      var ruleSel = document.getElementById('select-forms-sol-unlock-rule');
+      if (enChk) enChk.addEventListener('change', syncFormsSolutionAccessUi);
+      if (ruleSel) ruleSel.addEventListener('change', syncFormsSolutionAccessUi);
+    }
+
+    function populateFormsSolutionAccessControls(examDto) {
+      bindFormsSolutionAccessControlsOnce();
+      var pol = resolveInitialSolAccessPolicy({
+        solutionAccessPolicy: examDto && (examDto.solutionAccessPolicy || (examDto.pdfConfig && examDto.pdfConfig.solutionAccessPolicy)),
+        explanationReleasePolicy: examDto && examDto.explanationReleasePolicy,
+        explanationReleaseAtUtc: examDto && examDto.explanationReleaseAtUtc,
+        passThresholdPct: examDto && examDto.passThresholdPct
       });
-      formsBuilderSaveInFlightPromise = pubPromise;
-      pubPromise.then(
-        function () {
-          if (formsBuilderSaveInFlightPromise === pubPromise) formsBuilderSaveInFlightPromise = null;
-        },
-        function () {
-          if (formsBuilderSaveInFlightPromise === pubPromise) formsBuilderSaveInFlightPromise = null;
+      var enChk = document.getElementById('chk-forms-enable-solutions');
+      var solPdfChk = document.getElementById('chk-forms-allow-sol-pdf');
+      var paperPdfChk = document.getElementById('chk-forms-allow-paper-pdf');
+      var ruleSel = document.getElementById('select-forms-sol-unlock-rule');
+      var minInp = document.getElementById('input-forms-sol-min-score-pct');
+      var schInp = document.getElementById('input-forms-sol-scheduled-at');
+      if (enChk) enChk.checked = pol.enableSolutions;
+      if (solPdfChk) solPdfChk.checked = pol.allowSolutionPdfDownload;
+      if (paperPdfChk) paperPdfChk.checked = pol.allowExamPaperDownload;
+      if (ruleSel) ruleSel.value = pol.unlockRule;
+      if (minInp) minInp.value = String(pol.minScorePct != null ? pol.minScorePct : 60);
+      if (schInp) schInp.value = pol.scheduledAtUtc || '';
+      syncFormsSolutionAccessUi();
+      if (typeof PBDateTimePicker === 'object' && PBDateTimePicker) PBDateTimePicker.syncAll();
+    }
+
+    function readFormsSolutionAccessPolicy() {
+      bindFormsSolutionAccessControlsOnce();
+      var enChk = document.getElementById('chk-forms-enable-solutions');
+      var solPdfChk = document.getElementById('chk-forms-allow-sol-pdf');
+      var paperPdfChk = document.getElementById('chk-forms-allow-paper-pdf');
+      var ruleSel = document.getElementById('select-forms-sol-unlock-rule');
+      var minInp = document.getElementById('input-forms-sol-min-score-pct');
+      var schInp = document.getElementById('input-forms-sol-scheduled-at');
+      var enabled = enChk ? Boolean(enChk.checked) : true;
+      var ruleVal = ruleSel ? String(ruleSel.value || 'IMMEDIATE_WITH_SCORE') : 'IMMEDIATE_WITH_SCORE';
+      var minNum = minInp && minInp.value !== '' ? Math.max(0, Math.min(100, Number(minInp.value) || 0)) : null;
+      var schedRaw = schInp ? String(schInp.value || '').trim() : '';
+      return {
+        enableSolutions: enabled,
+        allowSolutionPdfDownload: enabled && Boolean(solPdfChk ? solPdfChk.checked : true),
+        allowExamPaperDownload: Boolean(paperPdfChk ? paperPdfChk.checked : true),
+        unlockRule: ruleVal,
+        minScorePct: ruleVal === 'MIN_SCORE_THRESHOLD' ? (minNum !== null ? minNum : 60) : null,
+        scheduledAtUtc: ruleVal === 'SCHEDULED_AT' && schedRaw ? schedRaw : null
+      };
+    }
+
+    var activePublishConfirmHandler = null;
+    function openAdminPublishConfirmModal(examMeta, onConfirmWithPolicy) {
+      var modal = document.getElementById('admin-exam-publish-confirm-modal');
+      if (!modal) {
+        if (typeof onConfirmWithPolicy === 'function') {
+          onConfirmWithPolicy(resolveInitialSolAccessPolicy(examMeta));
         }
+        return;
+      }
+      var m = examMeta && typeof examMeta === 'object' ? examMeta : {};
+      var pol = resolveInitialSolAccessPolicy(m);
+
+      setText('pub-confirm-exam-label', (m.examCode ? '[' + m.examCode + '] ' : '') + (m.title || 'Untitled Exam'));
+      setText('pub-confirm-course-label', m.courseLabel || 'Not linked to a course');
+      var scopeTxt = m.assignmentScope === 'SELECTED_STUDENTS'
+        ? ('Selected Students (' + (Number(m.selectedStudentsCount) || 0) + ')')
+        : 'Course Enrolled Students';
+      setText('pub-confirm-scope-label', scopeTxt);
+
+      var enChk = document.getElementById('chk-pub-enable-solutions');
+      var solPdfChk = document.getElementById('chk-pub-allow-sol-pdf');
+      var solPdfLbl = document.getElementById('lbl-pub-allow-sol-pdf');
+      var paperPdfChk = document.getElementById('chk-pub-allow-paper-pdf');
+      var ruleWrap = document.getElementById('wrap-pub-unlock-rule-section');
+      var ruleSel = document.getElementById('select-pub-unlock-rule');
+      var minWrap = document.getElementById('wrap-pub-min-score');
+      var minInp = document.getElementById('input-pub-min-score-pct');
+      var schWrap = document.getElementById('wrap-pub-scheduled-at');
+      var schInp = document.getElementById('input-pub-scheduled-at');
+      var unlWarn = document.getElementById('pub-confirm-unlimited-warn');
+      var maxAtt = Number(m.maxAttempts) || 0;
+
+      if (enChk) enChk.checked = pol.enableSolutions;
+      if (solPdfChk) solPdfChk.checked = pol.allowSolutionPdfDownload;
+      if (paperPdfChk) paperPdfChk.checked = pol.allowExamPaperDownload;
+      if (ruleSel) ruleSel.value = pol.unlockRule;
+      if (minInp) minInp.value = String(pol.minScorePct != null ? pol.minScorePct : (Number(m.passThresholdPct) || 60));
+      if (schInp) schInp.value = pol.scheduledAtUtc || '';
+
+      var syncPubModalUi = function () {
+        var enabled = enChk ? Boolean(enChk.checked) : true;
+        if (solPdfChk) {
+          solPdfChk.disabled = !enabled;
+          if (!enabled) solPdfChk.checked = false;
+        }
+        if (solPdfLbl) solPdfLbl.style.opacity = enabled ? '1' : '0.55';
+        if (ruleWrap) ruleWrap.classList.toggle('hidden', !enabled);
+        var rv = ruleSel ? String(ruleSel.value || 'IMMEDIATE_WITH_SCORE') : 'IMMEDIATE_WITH_SCORE';
+        if (minWrap) minWrap.classList.toggle('hidden', !enabled || rv !== 'MIN_SCORE_THRESHOLD');
+        if (schWrap) schWrap.classList.toggle('hidden', !enabled || rv !== 'SCHEDULED_AT');
+        if (unlWarn) unlWarn.classList.toggle('hidden', !(enabled && rv === 'AFTER_ALL_ATTEMPTS' && maxAtt === 0));
+      };
+      syncPubModalUi();
+
+      if (modal.getAttribute('data-pb-pub-bound') !== '1') {
+        modal.setAttribute('data-pb-pub-bound', '1');
+        var closeFn = function () {
+          activePublishConfirmHandler = null;
+          closeModalDialog('admin-exam-publish-confirm-modal');
+        };
+        var closeBtn = document.getElementById('btn-pub-confirm-close');
+        var cancelBtn = document.getElementById('btn-pub-confirm-cancel');
+        if (closeBtn) closeBtn.addEventListener('click', closeFn);
+        if (cancelBtn) cancelBtn.addEventListener('click', closeFn);
+        modal.addEventListener('click', function (ev) {
+          if (ev.target === modal) closeFn();
+        });
+      }
+      if (enChk) enChk.onchange = syncPubModalUi;
+      if (ruleSel) ruleSel.onchange = syncPubModalUi;
+
+      var confirmBtn = document.getElementById('btn-pub-confirm-publish');
+      activePublishConfirmHandler = onConfirmWithPolicy;
+      if (confirmBtn) {
+        confirmBtn.onclick = function () {
+          var enabledNow = enChk ? Boolean(enChk.checked) : true;
+          var ruleNow = ruleSel ? String(ruleSel.value || 'IMMEDIATE_WITH_SCORE') : 'IMMEDIATE_WITH_SCORE';
+          var minNow = minInp && minInp.value !== '' ? Math.max(0, Math.min(100, Number(minInp.value) || 0)) : 60;
+          var schedNow = schInp ? String(schInp.value || '').trim() : '';
+          if (enabledNow && ruleNow === 'SCHEDULED_AT' && !schedNow) {
+            PBNotify.toast('warning', 'Schedule Required', 'Please pick a scheduled unlock date & time or choose another unlock rule.');
+            return;
+          }
+          var chosenPolicy = {
+            enableSolutions: enabledNow,
+            allowSolutionPdfDownload: enabledNow && Boolean(solPdfChk ? solPdfChk.checked : true),
+            allowExamPaperDownload: Boolean(paperPdfChk ? paperPdfChk.checked : true),
+            unlockRule: ruleNow,
+            minScorePct: ruleNow === 'MIN_SCORE_THRESHOLD' ? minNow : null,
+            scheduledAtUtc: ruleNow === 'SCHEDULED_AT' && schedNow ? schedNow : null
+          };
+          var fn = activePublishConfirmHandler;
+          activePublishConfirmHandler = null;
+          closeModalDialog('admin-exam-publish-confirm-modal');
+          if (typeof fn === 'function') fn(chosenPolicy);
+        };
+      }
+
+      openModalDialog('admin-exam-publish-confirm-modal');
+      if (typeof PBDateTimePicker === 'object' && PBDateTimePicker) PBDateTimePicker.syncAll();
+    }
+
+    function handleFormsPublishExamNow(triggerBtn) {
+      var cSel = document.getElementById('select-forms-exam-course');
+      var cLbl = cSel && cSel.selectedIndex >= 0 ? cSel.options[cSel.selectedIndex].textContent : 'Course';
+      var curMaxAtt = readExamAttemptPolicyCountValue(
+        'select-forms-exam-attempt-policy',
+        'input-forms-exam-attempts',
+        (document.getElementById('select-forms-exam-mode') || {}).value || 'MOCK_EXAM'
       );
-      return pubPromise;
+      openAdminPublishConfirmModal({
+        examCode: (document.getElementById('input-forms-exam-code') || {}).value || 'AUTO',
+        title: (document.getElementById('input-forms-exam-title') || {}).value || 'Untitled Exam',
+        courseLabel: cLbl,
+        assignmentScope: 'COURSE_ENROLLED',
+        maxAttempts: Number(curMaxAtt) || 0,
+        passThresholdPct: Number((document.getElementById('input-forms-exam-pass-pct') || {}).value || 60),
+        solutionAccessPolicy: readFormsSolutionAccessPolicy(),
+        explanationReleasePolicy: (document.getElementById('select-forms-explanation-policy') || {}).value || 'WITH_SCORE'
+      }, function (confirmedPolicy) {
+        // Sync confirmed policy back into Forms Builder UI
+        populateFormsSolutionAccessControls({ solutionAccessPolicy: confirmedPolicy });
+        var priorInFlight = formsBuilderSaveInFlightPromise
+          ? formsBuilderSaveInFlightPromise.catch(function () {})
+          : Promise.resolve();
+        var pubPromise = runButtonWithLoadingState(triggerBtn, 'Publishing Exam...', function () {
+          return priorInFlight
+            .then(function () {
+              return saveAllFormsQuestionsAndBuildExamPayload();
+            })
+            .then(function (examPayload) {
+              examPayload.solutionAccessPolicy = confirmedPolicy;
+              if (examPayload.pdfConfigPatch && typeof examPayload.pdfConfigPatch === 'object') {
+                examPayload.pdfConfigPatch.solutionAccessPolicy = confirmedPolicy;
+              }
+              setFormsBuilderProgressBanner('info', 'Validating & Publishing...', 'Saving exam structure and publishing live version...');
+              return rpcCallEnvelope('admin.exams.saveDraft', examPayload);
+            })
+            .then(function (draftEnv) {
+              var savedExam = draftEnv.data && draftEnv.data.exam;
+              if (!savedExam || !savedExam.examSetId) {
+                throw new Error('Could not resolve saved examSetId.');
+              }
+              return rpcCallEnvelope('admin.exams.publish', {
+                examSetId: savedExam.examSetId,
+                solutionAccessPolicy: confirmedPolicy
+              });
+            })
+            .then(function (pubEnv) {
+              renderAdminExamsTablePhase3(pubEnv.data);
+              var pubExam = pubEnv.data && pubEnv.data.exam;
+              if (pubExam) {
+                var idEl = document.getElementById('input-forms-exam-id');
+                var verEl = document.getElementById('input-forms-exam-version');
+                if (idEl) idEl.value = pubExam.examSetId || '';
+                if (verEl) verEl.value = String(pubExam.version || 1);
+                setText('pb-forms-status-badge', 'PUBLISHED LIVE: ' + (pubExam.examCode || ''));
+              }
+              renderFormsBuilderQuestionCards();
+              formsBuilderLastSavedSeq = formsBuilderDirtySeq;
+              formsBuilderLastSavedSignature = computeFormsBuilderStateSignature();
+              setFormsAutoSaveStatusBadge('Published at ' + formatFormsAutoSaveTimeHHMMSS(), 'saved');
+              setFormsBuilderProgressBanner(
+                'success',
+                'Exam Published Live!',
+                'Students enrolled in the assigned course can now take this exam.'
+              );
+              PBNotify.toast('success', 'Exam Published!', 'Your exam is now live for students.');
+            })
+            .catch(function (err) {
+              var msg = formatFormsSaveErrorFriendly(err);
+              setFormsBuilderProgressBanner('danger', 'Publication Blocked', msg);
+              PBNotify.toast('danger', 'Publication Blocked', msg);
+            });
+        });
+        formsBuilderSaveInFlightPromise = pubPromise;
+        pubPromise.then(
+          function () {
+            if (formsBuilderSaveInFlightPromise === pubPromise) formsBuilderSaveInFlightPromise = null;
+          },
+          function () {
+            if (formsBuilderSaveInFlightPromise === pubPromise) formsBuilderSaveInFlightPromise = null;
+          }
+        );
+      });
     }
 
     var dupExamModalState = { examDto: null, bound: false };
@@ -39373,26 +39653,42 @@ var qrcode = (function() {
       var publishNowBtn = document.getElementById('btn-exam-editor-publish-now');
       if (publishNowBtn) {
         publishNowBtn.addEventListener('click', function () {
-          runButtonWithLoadingState(publishNowBtn, 'Validating & Publishing...', function () {
-            var payload = collectExamEditorFormPayloadPhase3();
-            setText('exam-editor-status-text', 'Saving draft and running pre-publication validator...');
-            return rpcCallEnvelope('admin.exams.saveDraft', payload)
-            .then(function (draftEnv) {
-              var savedExam = draftEnv.data && draftEnv.data.exam;
-              if (!savedExam || !savedExam.examSetId) {
-                throw new Error('Could not resolve saved examSetId.');
-              }
-              return rpcCallEnvelope('admin.exams.publish', { examSetId: savedExam.examSetId });
-            })
-            .then(function (pubEnv) {
-              renderAdminExamsTablePhase3(pubEnv.data);
-              if (typeof PBAdminActionModal === 'object' && PBAdminActionModal) {
-                PBAdminActionModal.close();
-              }
-              PBNotify.toast('success', 'Examination Published', 'Immutable ExamVersion is now live.');
-            })
-            .catch(function (err) {
-              setText('exam-editor-status-text', 'Publication blocked: ' + ((err && err.message) || 'Validation error'));
+          var payload = collectExamEditorFormPayloadPhase3();
+          var edCourseSel = document.getElementById('select-exam-editor-course');
+          var edCourseLbl = edCourseSel && edCourseSel.selectedIndex >= 0 ? edCourseSel.options[edCourseSel.selectedIndex].textContent : (payload.courseId || 'Course');
+          openAdminPublishConfirmModal({
+            examCode: payload.examCode,
+            title: payload.title,
+            courseLabel: edCourseLbl,
+            assignmentScope: payload.assignmentScope || 'COURSE_ENROLLED',
+            maxAttempts: Number(payload.maxAttempts) || 0,
+            passThresholdPct: Number(payload.passThresholdPct) || 60,
+            explanationReleasePolicy: payload.explanationReleasePolicy || 'WITH_SCORE'
+          }, function (confirmedPolicy) {
+            runButtonWithLoadingState(publishNowBtn, 'Validating & Publishing...', function () {
+              payload.solutionAccessPolicy = confirmedPolicy;
+              setText('exam-editor-status-text', 'Saving draft and running pre-publication validator...');
+              return rpcCallEnvelope('admin.exams.saveDraft', payload)
+              .then(function (draftEnv) {
+                var savedExam = draftEnv.data && draftEnv.data.exam;
+                if (!savedExam || !savedExam.examSetId) {
+                  throw new Error('Could not resolve saved examSetId.');
+                }
+                return rpcCallEnvelope('admin.exams.publish', {
+                  examSetId: savedExam.examSetId,
+                  solutionAccessPolicy: confirmedPolicy
+                });
+              })
+              .then(function (pubEnv) {
+                renderAdminExamsTablePhase3(pubEnv.data);
+                if (typeof PBAdminActionModal === 'object' && PBAdminActionModal) {
+                  PBAdminActionModal.close();
+                }
+                PBNotify.toast('success', 'Examination Published', 'Immutable ExamVersion is now live.');
+              })
+              .catch(function (err) {
+                setText('exam-editor-status-text', 'Publication blocked: ' + ((err && err.message) || 'Validation error'));
+              });
             });
           });
         });
@@ -42774,6 +43070,8 @@ var qrcode = (function() {
               courseId: resCourseId,
               isAdminPreview: isCurrentSessionAdminUser(),
               hasSubmittedAttempt: true,
+              canDownloadExamPaper: d.canDownloadExamPaper !== false,
+              canDownloadSolutionPdf: d.canDownloadSolutionPdf !== false,
               explanationsReleased: Boolean(d.explanationsReleased)
             }
           );
@@ -42875,8 +43173,20 @@ var qrcode = (function() {
           );
           setText(
             'exam-result-explanation-badge',
-            d.explanationsReleased ? 'Explanations Released' : 'Explanations Withheld'
+            d.explanationsReleased ? 'Explanations Released' : (d.explanationStatus === 'DISABLED' ? 'Solutions Disabled' : 'Explanations Withheld')
           );
+          var solLockCallout = document.getElementById('exam-result-solution-lock-callout');
+          var solLockText = document.getElementById('exam-result-solution-lock-text');
+          var canViewSolRes = d.canViewSolutions !== undefined ? Boolean(d.canViewSolutions) : Boolean(d.explanationsReleased);
+          if (solLockCallout && solLockText) {
+            if (!canViewSolRes && d.solutionLockReason) {
+              solLockText.textContent = d.solutionLockReason;
+              solLockCallout.classList.remove('hidden');
+            } else {
+              solLockText.textContent = '';
+              solLockCallout.classList.add('hidden');
+            }
+          }
 
           var secTbody = document.getElementById('exam-result-sections-tbody');
           if (secTbody) {
@@ -43055,7 +43365,25 @@ var qrcode = (function() {
 
           var expRevPdfBtn = document.getElementById('btn-exam-result-export-pdf');
           var expKeyPdfBtn = document.getElementById('btn-exam-result-download-key-pdf');
-          var canExportReview = Boolean((window.PBExamPdfExport || window.PBModuleLoader) && Array.isArray(d.items) && d.items.length > 0);
+          var restrictedPdfBadge = document.getElementById('exam-result-pdf-restricted-badge');
+          var isAdminResultViewer = isCurrentSessionAdminUser();
+          var allowSolPdfForUser = isAdminResultViewer || d.canDownloadSolutionPdf !== false;
+          var canExportReview = Boolean(
+            (window.PBExamPdfExport || window.PBModuleLoader) &&
+            Array.isArray(d.items) &&
+            d.items.length > 0 &&
+            allowSolPdfForUser
+          );
+          if (restrictedPdfBadge) {
+            var showRestrictedBadge = Boolean(
+              !isAdminResultViewer &&
+              Array.isArray(d.items) &&
+              d.items.length > 0 &&
+              d.canDownloadSolutionPdf === false &&
+              (d.canViewSolutions !== false || d.explanationsReleased)
+            );
+            restrictedPdfBadge.classList.toggle('hidden', !showRestrictedBadge);
+          }
           if (canExportReview && !window.PBExamPdfExport && window.PBModuleLoader && typeof window.PBModuleLoader.ensurePdfExport === 'function') {
             window.PBModuleLoader.ensurePdfExport().catch(function () {});
           }
@@ -43236,12 +43564,26 @@ var qrcode = (function() {
       }
 
       renderTableSkeletonRows('admin-exam-analytics-tbody', 6, 3);
+      var studioMountEl = document.getElementById('pb-exam-analytics-studio-root');
+      if (studioMountEl) {
+        studioMountEl.innerHTML = '<div style="padding:24px;text-align:center;color:#475569;font-size:0.86rem;border-radius:14px;background:#f8fafc;border:1px dashed #cbd5e1;">Loading Exam Analytics Studio...</div>';
+      }
       if (typeof PBAdminActionModal === 'object' && PBAdminActionModal) {
-        PBAdminActionModal.open('admin-exam-regrade-analytics-modal-card', 'Score Publication, Audited Regrade & Item Analytics');
+        PBAdminActionModal.open('admin-exam-regrade-analytics-modal-card', 'Exam Analytics Studio, Publication & Audited Regrade');
       }
 
-      return rpcCallEnvelope('admin.exams.analytics', { examSetId: examDto.examSetId })
-        .then(function (env) {
+      var ensureStudio = (window.PBExamAnalyticsStudio && typeof window.PBExamAnalyticsStudio.render === 'function')
+        ? Promise.resolve()
+        : (window.PBModuleLoader && typeof window.PBModuleLoader.ensureExamAnalytics === 'function'
+            ? window.PBModuleLoader.ensureExamAnalytics().catch(function () {})
+            : Promise.resolve());
+
+      return Promise.all([
+        rpcCallEnvelope('admin.exams.analytics', { examSetId: examDto.examSetId }),
+        ensureStudio
+      ])
+        .then(function (results) {
+          var env = results[0] || {};
           var d = env.data || {};
           var dist = d.scoreDistribution || {};
           var st = d.statusCounts || {};
@@ -43258,6 +43600,24 @@ var qrcode = (function() {
             'analytics-kpi-high-low',
             (dist.highestScoreDisplay || '-') + ' | ' + (dist.lowestScoreDisplay || '-')
           );
+
+          // Render 4-Tab Interactive Analytics Studio
+          if (studioMountEl && window.PBExamAnalyticsStudio && typeof window.PBExamAnalyticsStudio.render === 'function') {
+            window.PBExamAnalyticsStudio.render(studioMountEl, d, {
+              onRefresh: function () {
+                openAdminRegradeAndAnalyticsModalPhase7(examDto);
+              },
+              onCompare: function (examSetIds) {
+                return rpcCallEnvelope('admin.exams.compareAnalytics', { examSetIds: examSetIds })
+                  .then(function (cEnv) { return (cEnv && cEnv.data) || { exams: [], studentTrends: [] }; });
+              },
+              onInspectAttempt: function (attemptId) {
+                if (typeof openAdminManualGradingModalPhase6 === 'function') {
+                  openAdminManualGradingModalPhase6(attemptId);
+                }
+              }
+            });
+          }
 
           var tbody = document.getElementById('admin-exam-analytics-tbody');
           if (!tbody) return;
@@ -43301,7 +43661,11 @@ var qrcode = (function() {
             tbody.appendChild(tr);
           }
         })
-        .catch(function () {});
+        .catch(function (err) {
+          if (studioMountEl) {
+            studioMountEl.innerHTML = '<div style="padding:18px;border-radius:12px;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;font-size:0.84rem;">Could not load analytics: ' + ((err && err.message) || 'Unknown error') + '</div>';
+          }
+        });
     }
 
     function initExamPhase7PublicationAndRegradeBindings() {
@@ -53033,6 +53397,9 @@ var qrcode = (function() {
       var globalBound = false;
 
       function pad2(n) {
+        if (window.PBUtils && typeof window.PBUtils.pad2 === 'function') {
+          return window.PBUtils.pad2(n);
+        }
         var v = Math.floor(Number(n) || 0);
         return v < 10 ? '0' + v : String(v);
       }
