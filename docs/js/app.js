@@ -1585,11 +1585,70 @@
           paths = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>';
         } else if (kind === 'image') {
           paths = '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline>';
+        } else if (kind === 'crop-frame') {
+          paths = (typeof window !== 'undefined' && window.PB_ICONS && window.PB_ICONS['crop-frame']) ||
+            '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>';
         } else {
           paths = '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline>';
         }
         svg.innerHTML = paths;
         return svg;
+      }
+
+      function isGifFile(fileObj) {
+        if (!fileObj) return false;
+        var mime = String(fileObj.type || '').toLowerCase();
+        var name = String(fileObj.name || '').toLowerCase();
+        return mime === 'image/gif' || /\.gif$/i.test(name);
+      }
+
+      function isCroppableStaticImage(fileObj) {
+        if (!fileObj || isGifFile(fileObj)) return false;
+        var mime = String(fileObj.type || '').toLowerCase();
+        var name = String(fileObj.name || '').toLowerCase();
+        if (mime === 'image/svg+xml' || /\.svg$/i.test(name)) return false;
+        return /^image\/(png|jpeg|jpg|webp)$/i.test(mime) || /\.(png|jpe?g|webp)$/i.test(name);
+      }
+
+      function resolveCropConfig(slot) {
+        if (!slot || !slot.cropConfig) return null;
+        if (typeof slot.cropConfig === 'function') {
+          try { return slot.cropConfig(slot); } catch (_ccErr) { return null; }
+        }
+        return slot.cropConfig;
+      }
+
+      function probeItemImageDimensions(slot, item) {
+        if (!item || !item.isImage || !item.objectUrl) return;
+        var probe = new Image();
+        var expectedUrl = item.objectUrl;
+        probe.onload = function () {
+          if (item.objectUrl !== expectedUrl) return;
+          item.naturalWidth = Number(probe.naturalWidth) || 0;
+          item.naturalHeight = Number(probe.naturalHeight) || 0;
+          renderSlot(slot);
+        };
+        probe.src = expectedUrl;
+      }
+
+      function isImageMismatchingFrame(item, cropCfg) {
+        if (!item || !cropCfg || item.wasCropped) return false;
+        var nw = Number(item.naturalWidth) || 0;
+        var nh = Number(item.naturalHeight) || 0;
+        if (nw <= 0 || nh <= 0) return false;
+        var targetW = Number(cropCfg.targetWidth) || 0;
+        var targetH = Number(cropCfg.targetHeight) || 0;
+        var targetRatio = Number(cropCfg.aspectRatio) || (targetW && targetH ? targetW / targetH : 0);
+        if (targetW > 0 && targetH > 0 && (nw > targetW * 1.15 || nh > targetH * 1.15)) {
+          return true;
+        }
+        if (targetRatio > 0) {
+          var imgRatio = nw / nh;
+          if (Math.abs(imgRatio - targetRatio) / targetRatio > 0.08) {
+            return true;
+          }
+        }
+        return false;
       }
 
       function isImageFile(fileObj) {
@@ -1705,7 +1764,16 @@
       function openLocalImagePreview(item) {
         if (!item || !item.objectUrl) return;
         if (typeof openInAppImageZoomModal === 'function' && document.getElementById('modal-pb-image-zoom')) {
-          openInAppImageZoomModal(item.objectUrl, item.name || 'Selected Image');
+          openInAppImageZoomModal(
+            {
+              objectUrl: item.objectUrl,
+              originalFilename: item.name || 'Selected Image',
+              mimeType: (item.file && item.file.type) || 'image/*',
+              sizeBytes: item.sizeBytes || 0
+            },
+            '',
+            item.name || 'Selected Image'
+          );
           return;
         }
         try {
@@ -1753,19 +1821,60 @@
 
         var badgeEl = document.createElement('span');
         badgeEl.className = 'pb-staged-upload-badge' + (item.isPdf ? ' is-pdf' : '');
-        badgeEl.textContent = item.isPdf ? 'PDF Staged' : (item.isImage ? 'Image Staged' : 'Staged');
+        badgeEl.textContent = slot.badgeLabel || (item.isPdf ? 'PDF Staged' : (item.wasCropped ? 'Cropped & Staged' : (item.isImage ? 'Image Staged' : 'Staged')));
 
         var sizeEl = document.createElement('span');
         sizeEl.textContent = formatBytes(item.sizeBytes);
 
         subEl.appendChild(badgeEl);
         subEl.appendChild(sizeEl);
+
+        if (item.isImage && item.naturalWidth > 0 && item.naturalHeight > 0) {
+          var dimEl = document.createElement('span');
+          dimEl.textContent = String(item.naturalWidth) + ' × ' + String(item.naturalHeight) + ' px';
+          subEl.appendChild(dimEl);
+        }
+
+        var cropCfg = resolveCropConfig(slot);
+        if (cropCfg && item.isGif) {
+          var gifNote = document.createElement('span');
+          gifNote.className = 'pb-staged-upload-gif-note';
+          gifNote.textContent = 'Animated GIF — uploaded directly to preserve animation';
+          subEl.appendChild(gifNote);
+        } else if (cropCfg && item.isCroppable && isImageMismatchingFrame(item, cropCfg)) {
+          var hintEl = document.createElement('span');
+          hintEl.className = 'pb-staged-upload-hint';
+          hintEl.textContent = 'Larger than frame — Crop to fit';
+          subEl.appendChild(hintEl);
+        }
+
         meta.appendChild(nameEl);
         meta.appendChild(subEl);
         card.appendChild(meta);
 
         var actions = document.createElement('div');
         actions.className = 'pb-staged-upload-actions';
+
+        if (cropCfg && item.isCroppable && !item.isGif && typeof window.PBImageCropperModal === 'object' && window.PBImageCropperModal) {
+          var cropBtn = document.createElement('button');
+          cropBtn.type = 'button';
+          cropBtn.className = 'pb-staged-upload-btn is-crop';
+          cropBtn.setAttribute('data-pb-staging-action', 'crop');
+          cropBtn.disabled = Boolean(slot.uploading);
+          cropBtn.appendChild(createSvgIcon('crop-frame', 14));
+          var cLbl = document.createElement('span');
+          cLbl.textContent = 'Crop Image';
+          cropBtn.appendChild(cLbl);
+          cropBtn.addEventListener('click', function () {
+            var latestCfg = resolveCropConfig(slot) || cropCfg;
+            window.PBImageCropperModal.open(item.file, latestCfg, function (croppedFile) {
+              if (croppedFile) {
+                replaceItemFile(slot.key, item.id, croppedFile);
+              }
+            });
+          });
+          actions.appendChild(cropBtn);
+        }
 
         if (item.isPdf && item.objectUrl) {
           var previewBtn = document.createElement('button');
@@ -1954,22 +2063,75 @@
             objUrl = URL.createObjectURL(f);
           } catch (_urlErr) {}
           seqCounter += 1;
-          slot.items.push({
+          var newItem = {
             id: 'stg_' + seqCounter,
             file: f,
             objectUrl: objUrl,
             isImage: isImageFile(f),
+            isGif: isGifFile(f),
+            isCroppable: isCroppableStaticImage(f),
             isPdf: isPdfFile(f),
             name: String(f.name || 'selected_file'),
-            sizeBytes: Number(f.size) || 0
-          });
+            sizeBytes: Number(f.size) || 0,
+            naturalWidth: 0,
+            naturalHeight: 0,
+            wasCropped: false
+          };
+          slot.items.push(newItem);
+          if (newItem.isImage) {
+            probeItemImageDimensions(slot, newItem);
+          }
         }
         syncNativeInput(slot);
         renderSlot(slot);
         if (typeof slot.onChange === 'function') {
-          try { slot.onChange(getFiles(slotKey)); } catch (_chgErr) {}
+          try { slot.onChange(getFiles(slotKey), getItems(slotKey)); } catch (_chgErr) {}
         }
         return getFiles(slotKey);
+      }
+
+      function replaceItemFile(slotKey, itemId, newFile) {
+        var slot = slotsByKey[slotKey];
+        if (!slot || !newFile) return null;
+        var target = null;
+        for (var i = 0; i < slot.items.length; i++) {
+          if (slot.items[i].id === itemId) {
+            target = slot.items[i];
+            break;
+          }
+        }
+        if (!target) return null;
+        if (target.objectUrl) {
+          try { URL.revokeObjectURL(target.objectUrl); } catch (_revOldErr) {}
+        }
+        var nextUrl = '';
+        try { nextUrl = URL.createObjectURL(newFile); } catch (_newUrlErr) {}
+        target.file = newFile;
+        target.objectUrl = nextUrl;
+        target.isImage = isImageFile(newFile);
+        target.isGif = isGifFile(newFile);
+        target.isCroppable = isCroppableStaticImage(newFile);
+        target.isPdf = isPdfFile(newFile);
+        target.name = String(newFile.name || target.name || 'cropped_image.jpg');
+        target.sizeBytes = Number(newFile.size) || 0;
+        target.naturalWidth = 0;
+        target.naturalHeight = 0;
+        target.wasCropped = true;
+        if (target.isImage) {
+          probeItemImageDimensions(slot, target);
+        }
+        syncNativeInput(slot);
+        renderSlot(slot);
+        if (typeof slot.onChange === 'function') {
+          try { slot.onChange(getFiles(slotKey), getItems(slotKey)); } catch (_repChgErr) {}
+        }
+        return target;
+      }
+
+      function getItems(slotKey) {
+        var slot = slotsByKey[slotKey];
+        if (!slot || !Array.isArray(slot.items)) return [];
+        return slot.items.slice();
       }
 
       function removeItem(slotKey, itemId) {
@@ -2035,6 +2197,8 @@
           if (typeof cfg.onUpload === 'function') existing.onUpload = cfg.onUpload;
           if (typeof cfg.onChange === 'function') existing.onChange = cfg.onChange;
           if (typeof cfg.onRemove === 'function') existing.onRemove = cfg.onRemove;
+          if (cfg.cropConfig !== undefined) existing.cropConfig = cfg.cropConfig;
+          if (cfg.badgeLabel !== undefined) existing.badgeLabel = cfg.badgeLabel;
           if (typeof cfg.keepUploadBtnEnabledFn === 'function') existing.keepUploadBtnEnabledFn = cfg.keepUploadBtnEnabledFn;
           syncUploadButtonState(existing);
           return existing;
@@ -2052,6 +2216,8 @@
           multiple: cfg.multiple !== undefined ? Boolean(cfg.multiple) : Boolean(inputEl && inputEl.multiple),
           showInlineUploadBtn: Boolean(cfg.showInlineUploadBtn),
           uploadLabel: cfg.uploadLabel || 'Upload to Drive',
+          badgeLabel: cfg.badgeLabel || '',
+          cropConfig: cfg.cropConfig || null,
           clearOnSuccess: cfg.clearOnSuccess !== false,
           onUpload: cfg.onUpload || null,
           onChange: cfg.onChange || null,
@@ -2111,10 +2277,12 @@
       var api = Object.freeze({
         attach: attach,
         stageFiles: stageFiles,
+        replaceItemFile: replaceItemFile,
         removeItem: removeItem,
         clearSlot: clearSlot,
         getFiles: getFiles,
         getFirstFile: getFirstFile,
+        getItems: getItems,
         syncButton: syncButton,
         revokeAllIn: revokeAllIn,
         revokeAll: revokeAll,
@@ -2122,6 +2290,418 @@
       });
       if (typeof window !== 'undefined') {
         window.PBFileUploadStaging = api;
+      }
+      return api;
+    })();
+
+    /* ======================================================================
+     * CLIENT-SIDE IMAGE CROPPER MODAL (PBImageCropperModal)
+     * Zero-dependency HTML5 Canvas + Pointer Events (Desktop mouse + iPad touch/Pencil)
+     * ====================================================================== */
+    var PBImageCropperModal = (function () {
+      var bound = false;
+      var active = null;
+      var dragging = false;
+      var dragStartX = 0;
+      var dragStartY = 0;
+      var dragOriginOffsetX = 0;
+      var dragOriginOffsetY = 0;
+      var activePointerId = null;
+
+      function getEls() {
+        return {
+          modal: document.getElementById('modal-pb-image-cropper'),
+          title: document.getElementById('pb-cropper-title'),
+          subtitle: document.getElementById('pb-cropper-subtitle'),
+          badge: document.getElementById('pb-cropper-frame-badge'),
+          ratioBar: document.getElementById('pb-cropper-ratio-bar'),
+          stageWrap: document.getElementById('pb-cropper-stage-wrap'),
+          canvas: document.getElementById('canvas-pb-image-cropper'),
+          zoomSlider: document.getElementById('input-pb-cropper-zoom'),
+          zoomVal: document.getElementById('pb-cropper-zoom-val'),
+          zoomOut: document.getElementById('btn-pb-cropper-zoom-out'),
+          zoomIn: document.getElementById('btn-pb-cropper-zoom-in'),
+          dimsBadge: document.getElementById('pb-cropper-dims-badge'),
+          resetBtn: document.getElementById('btn-pb-cropper-reset'),
+          cancelBtn: document.getElementById('btn-pb-cropper-cancel'),
+          closeBtn: document.getElementById('btn-pb-cropper-close'),
+          applyBtn: document.getElementById('btn-pb-cropper-apply')
+        };
+      }
+
+      function computeOutputSize(aspectRatio, cfg) {
+        var r = Math.max(0.25, Math.min(4, Number(aspectRatio) || 1));
+        var baseW = Number(cfg && cfg.targetWidth) || 1200;
+        var outW = Math.round(baseW);
+        var outH = Math.max(64, Math.round(outW / r));
+        if (outH > 1400) {
+          outH = 1400;
+          outW = Math.max(64, Math.round(outH * r));
+        }
+        return { width: outW, height: outH };
+      }
+
+      function resizeCanvasToAspect() {
+        if (!active) return;
+        var els = getEls();
+        if (!els.canvas || !els.stageWrap) return;
+        var r = Math.max(0.25, Math.min(4, Number(active.aspectRatio) || 1));
+        var wrapRect = els.stageWrap.getBoundingClientRect();
+        var maxW = Math.max(220, Math.min(620, (wrapRect.width || 560) - 24));
+        var maxH = Math.max(180, Math.min(380, Math.floor(window.innerHeight * 0.44)));
+        var cssW = maxW;
+        var cssH = cssW / r;
+        if (cssH > maxH) {
+          cssH = maxH;
+          cssW = cssH * r;
+        }
+        cssW = Math.max(160, Math.round(cssW));
+        cssH = Math.max(120, Math.round(cssH));
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        active.cssW = cssW;
+        active.cssH = cssH;
+        els.canvas.style.width = cssW + 'px';
+        els.canvas.style.height = cssH + 'px';
+        els.canvas.width = Math.round(cssW * dpr);
+        els.canvas.height = Math.round(cssH * dpr);
+        active.dpr = dpr;
+      }
+
+      function computeDrawMetrics() {
+        if (!active || !active.img) return null;
+        var nw = active.img.naturalWidth || 1;
+        var nh = active.img.naturalHeight || 1;
+        var cw = active.cssW || 400;
+        var ch = active.cssH || 300;
+        var baseScale = Math.max(cw / nw, ch / nh);
+        var scale = baseScale * (active.zoom || 1);
+        var drawW = nw * scale;
+        var drawH = nh * scale;
+        var maxOffX = Math.max(0, (drawW - cw) / 2);
+        var maxOffY = Math.max(0, (drawH - ch) / 2);
+        active.offsetX = Math.max(-maxOffX, Math.min(maxOffX, active.offsetX || 0));
+        active.offsetY = Math.max(-maxOffY, Math.min(maxOffY, active.offsetY || 0));
+        return {
+          nw: nw,
+          nh: nh,
+          cw: cw,
+          ch: ch,
+          scale: scale,
+          drawW: drawW,
+          drawH: drawH,
+          drawX: (cw - drawW) / 2 + active.offsetX,
+          drawY: (ch - drawH) / 2 + active.offsetY
+        };
+      }
+
+      function paint() {
+        if (!active || !active.img) return;
+        var els = getEls();
+        if (!els.canvas) return;
+        var ctx = els.canvas.getContext('2d');
+        if (!ctx) return;
+        var m = computeDrawMetrics();
+        if (!m) return;
+        var dpr = active.dpr || 1;
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, m.cw, m.ch);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, m.cw, m.ch);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(active.img, m.drawX, m.drawY, m.drawW, m.drawH);
+
+        // Subtle rule-of-thirds guides
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(m.cw / 3, 0);
+        ctx.lineTo(m.cw / 3, m.ch);
+        ctx.moveTo((m.cw * 2) / 3, 0);
+        ctx.lineTo((m.cw * 2) / 3, m.ch);
+        ctx.moveTo(0, m.ch / 3);
+        ctx.lineTo(m.cw, m.ch / 3);
+        ctx.moveTo(0, (m.ch * 2) / 3);
+        ctx.lineTo(m.cw, (m.ch * 2) / 3);
+        ctx.stroke();
+
+        // Crisp outer frame border
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, m.cw - 2, m.ch - 2);
+        ctx.restore();
+
+        var outSz = computeOutputSize(active.aspectRatio, active.cfg);
+        if (els.dimsBadge) {
+          els.dimsBadge.textContent =
+            'Source: ' + m.nw + ' × ' + m.nh + ' px → Output: ' + outSz.width + ' × ' + outSz.height + ' px';
+        }
+        if (els.zoomSlider) {
+          els.zoomSlider.value = String(Math.round((active.zoom || 1) * 100));
+        }
+        if (els.zoomVal) {
+          els.zoomVal.textContent = String(Math.round((active.zoom || 1) * 100)) + '%';
+        }
+      }
+
+      function setZoomPct(pct) {
+        if (!active) return;
+        var clamped = Math.max(100, Math.min(300, Math.round(Number(pct) || 100)));
+        active.zoom = clamped / 100;
+        paint();
+      }
+
+      function resetView() {
+        if (!active) return;
+        active.zoom = 1;
+        active.offsetX = 0;
+        active.offsetY = 0;
+        paint();
+      }
+
+      function renderRatioBar() {
+        var els = getEls();
+        if (!els.ratioBar || !active) return;
+        while (els.ratioBar.firstChild) els.ratioBar.removeChild(els.ratioBar.firstChild);
+        var presets = active.cfg && Array.isArray(active.cfg.presets) ? active.cfg.presets : [];
+        if (!active.cfg || !active.cfg.allowRatioToggle || presets.length === 0) {
+          els.ratioBar.classList.add('hidden');
+          return;
+        }
+        els.ratioBar.classList.remove('hidden');
+        for (var i = 0; i < presets.length; i++) {
+          (function (preset, idx) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'pb-cropper-ratio-pill' + (active.activePresetIdx === idx ? ' is-active' : '');
+            btn.textContent = preset.label;
+            btn.addEventListener('click', function () {
+              if (!active) return;
+              active.activePresetIdx = idx;
+              active.aspectRatio = preset.ratio;
+              active.offsetX = 0;
+              active.offsetY = 0;
+              active.zoom = 1;
+              resizeCanvasToAspect();
+              renderRatioBar();
+              paint();
+            });
+            els.ratioBar.appendChild(btn);
+          })(presets[i], i);
+        }
+      }
+
+      function close() {
+        if (active && active.tempUrl) {
+          try { URL.revokeObjectURL(active.tempUrl); } catch (_cRevErr) {}
+        }
+        active = null;
+        dragging = false;
+        activePointerId = null;
+        var els = getEls();
+        if (els.canvas) els.canvas.classList.remove('is-dragging');
+        closeModalDialog('modal-pb-image-cropper');
+      }
+
+      function applyCrop() {
+        if (!active || !active.img) return;
+        var els = getEls();
+        var m = computeDrawMetrics();
+        if (!m) return;
+        var outSz = computeOutputSize(active.aspectRatio, active.cfg);
+        var srcX = Math.max(0, (-m.drawX) / m.scale);
+        var srcY = Math.max(0, (-m.drawY) / m.scale);
+        var srcW = Math.min(m.nw - srcX, m.cw / m.scale);
+        var srcH = Math.min(m.nh - srcY, m.ch / m.scale);
+
+        var off = document.createElement('canvas');
+        off.width = outSz.width;
+        off.height = outSz.height;
+        var octx = off.getContext('2d');
+        if (!octx) return;
+        var origMime = String((active.file && active.file.type) || 'image/jpeg').toLowerCase();
+        var outMime = origMime === 'image/png' ? 'image/png' : (origMime === 'image/webp' ? 'image/webp' : 'image/jpeg');
+        if (outMime === 'image/jpeg') {
+          octx.fillStyle = '#ffffff';
+          octx.fillRect(0, 0, off.width, off.height);
+        }
+        octx.imageSmoothingEnabled = true;
+        octx.imageSmoothingQuality = 'high';
+        octx.drawImage(active.img, srcX, srcY, srcW, srcH, 0, 0, off.width, off.height);
+
+        var origName = String((active.file && active.file.name) || 'cropped.jpg');
+        var ext = outMime === 'image/png' ? '.png' : (outMime === 'image/webp' ? '.webp' : '.jpg');
+        var cleanBase = origName.replace(/\.[^.]+$/, '');
+        var outName = cleanBase + (cleanBase.indexOf('_cropped') === -1 ? '_cropped' : '') + ext;
+        var onApplyCb = active.onApply;
+
+        if (els.applyBtn) {
+          els.applyBtn.disabled = true;
+          els.applyBtn.textContent = 'Applying...';
+        }
+        off.toBlob(
+          function (blob) {
+            if (els.applyBtn) {
+              els.applyBtn.disabled = false;
+              els.applyBtn.textContent = 'Apply Crop';
+            }
+            if (!blob) {
+              PBNotify.toast('danger', 'Crop Failed', 'Could not export cropped image blob.');
+              return;
+            }
+            var croppedFile;
+            try {
+              croppedFile = new File([blob], outName, { type: outMime, lastModified: Date.now() });
+            } catch (_fileCtorErr) {
+              blob.name = outName;
+              croppedFile = blob;
+            }
+            close();
+            if (typeof onApplyCb === 'function') {
+              onApplyCb(croppedFile);
+            }
+            PBNotify.toast('success', 'Crop Applied Locally', 'Preview updated (' + outSz.width + ' × ' + outSz.height + ' px). Click Upload to save to Drive.');
+          },
+          outMime,
+          0.92
+        );
+      }
+
+      function bindOnce() {
+        if (bound) return;
+        bound = true;
+        var els = getEls();
+        if (els.closeBtn) els.closeBtn.addEventListener('click', close);
+        if (els.cancelBtn) els.cancelBtn.addEventListener('click', close);
+        if (els.resetBtn) els.resetBtn.addEventListener('click', resetView);
+        if (els.applyBtn) els.applyBtn.addEventListener('click', applyCrop);
+        if (els.zoomSlider) {
+          els.zoomSlider.addEventListener('input', function () {
+            setZoomPct(els.zoomSlider.value);
+          });
+        }
+        if (els.zoomOut) {
+          els.zoomOut.addEventListener('click', function () {
+            if (active) setZoomPct(Math.round(active.zoom * 100) - 15);
+          });
+        }
+        if (els.zoomIn) {
+          els.zoomIn.addEventListener('click', function () {
+            if (active) setZoomPct(Math.round(active.zoom * 100) + 15);
+          });
+        }
+        if (els.modal) {
+          els.modal.addEventListener('click', function (ev) {
+            if (ev && ev.target === els.modal) close();
+          });
+        }
+        if (els.canvas) {
+          els.canvas.addEventListener('pointerdown', function (ev) {
+            if (!active) return;
+            dragging = true;
+            activePointerId = ev.pointerId;
+            dragStartX = ev.clientX;
+            dragStartY = ev.clientY;
+            dragOriginOffsetX = active.offsetX || 0;
+            dragOriginOffsetY = active.offsetY || 0;
+            els.canvas.classList.add('is-dragging');
+            try { els.canvas.setPointerCapture(ev.pointerId); } catch (_pcErr) {}
+          });
+          els.canvas.addEventListener('pointermove', function (ev) {
+            if (!dragging || !active || (activePointerId !== null && ev.pointerId !== activePointerId)) return;
+            active.offsetX = dragOriginOffsetX + (ev.clientX - dragStartX);
+            active.offsetY = dragOriginOffsetY + (ev.clientY - dragStartY);
+            paint();
+          });
+          var endDrag = function (ev) {
+            if (!dragging) return;
+            dragging = false;
+            els.canvas.classList.remove('is-dragging');
+            if (activePointerId !== null) {
+              try { els.canvas.releasePointerCapture(activePointerId); } catch (_prErr) {}
+              activePointerId = null;
+            }
+          };
+          els.canvas.addEventListener('pointerup', endDrag);
+          els.canvas.addEventListener('pointercancel', endDrag);
+          els.canvas.addEventListener('wheel', function (ev) {
+            if (!active) return;
+            ev.preventDefault();
+            var delta = ev.deltaY < 0 ? 10 : -10;
+            setZoomPct(Math.round(active.zoom * 100) + delta);
+          }, { passive: false });
+        }
+        window.addEventListener('resize', function () {
+          if (!active) return;
+          resizeCanvasToAspect();
+          paint();
+        });
+      }
+
+      function open(fileObj, cropCfg, onApply) {
+        if (!fileObj) return;
+        var mime = String(fileObj.type || '').toLowerCase();
+        if (mime === 'image/gif' || /\.gif$/i.test(fileObj.name || '')) {
+          PBNotify.toast('info', 'Animated GIF', 'Animated GIFs are uploaded directly to preserve animation.');
+          return;
+        }
+        bindOnce();
+        var els = getEls();
+        if (!els.modal || !els.canvas) return;
+        if (active && active.tempUrl) {
+          try { URL.revokeObjectURL(active.tempUrl); } catch (_oldErr) {}
+        }
+        var cfg = cropCfg && typeof cropCfg === 'object' ? cropCfg : {};
+        var aspectRatio = Number(cfg.aspectRatio) || (16 / 9);
+        var tempUrl = URL.createObjectURL(fileObj);
+        var img = new Image();
+        img.onload = function () {
+          active = {
+            file: fileObj,
+            cfg: cfg,
+            img: img,
+            tempUrl: tempUrl,
+            aspectRatio: aspectRatio,
+            activePresetIdx: 0,
+            zoom: 1,
+            offsetX: 0,
+            offsetY: 0,
+            cssW: 400,
+            cssH: 300,
+            dpr: 1,
+            onApply: onApply
+          };
+          if (els.badge) els.badge.textContent = cfg.label || 'Frame Cropper';
+          if (els.title) els.title.textContent = 'Crop & Fit Image';
+          if (els.subtitle) {
+            els.subtitle.textContent =
+              (cfg.label ? cfg.label + ' • ' : '') +
+              'Drag to reposition or use Zoom (100%–300%). Applying crop updates local preview only.';
+          }
+          if (activeModalId && activeModalId !== 'modal-pb-image-cropper') {
+            pbPdfViewerReturnModalId = activeModalId;
+          }
+          openModalDialog('modal-pb-image-cropper', 'btn-pb-cropper-apply');
+          requestAnimationFrame(function () {
+            resizeCanvasToAspect();
+            renderRatioBar();
+            paint();
+          });
+        };
+        img.onerror = function () {
+          try { URL.revokeObjectURL(tempUrl); } catch (_errUrl) {}
+          PBNotify.toast('danger', 'Cannot Crop Image', 'Could not decode selected image file.');
+        };
+        img.src = tempUrl;
+      }
+
+      var api = Object.freeze({
+        open: open,
+        close: close
+      });
+      if (typeof window !== 'undefined') {
+        window.PBImageCropperModal = api;
       }
       return api;
     })();
@@ -4264,6 +4844,7 @@
       return (
         modalId === 'modal-pb-pdf-viewer' ||
         modalId === 'modal-pb-image-zoom' ||
+        modalId === 'modal-pb-image-cropper' ||
         modalId === 'modal-pb-table-editor'
       );
     }
@@ -10320,6 +10901,14 @@
         'Default Mitochondrion Illustration'
       ];
       var customHeroCount = 0;
+      if (typeof window !== 'undefined') {
+        window.__pbAdminHeroLiveCardsBySlot = window.__pbAdminHeroLiveCardsBySlot || {};
+      }
+      var defaultHeroSvgs = [
+        'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#CCFBF1"/><stop offset="100%" stop-color="#E0F2FE"/></linearGradient></defs><rect width="320" height="240" rx="14" fill="url(#g1)"/><circle cx="160" cy="108" r="52" fill="#99F6E4" stroke="#0D9488" stroke-width="3.5"/><circle cx="160" cy="108" r="32" fill="#F0FDFA" stroke="#14B8A6" stroke-width="2" stroke-dasharray="5 4"/><circle cx="146" cy="98" r="6" fill="#0F766E"/><circle cx="174" cy="114" r="5" fill="#0284C7"/><circle cx="156" cy="120" r="4" fill="#10B981"/><text x="160" y="198" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#0F766E">Default Vesicle Illustration</text></svg>'),
+        'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#E0F2FE"/><stop offset="100%" stop-color="#DCFCE7"/></linearGradient></defs><rect width="320" height="240" rx="14" fill="url(#g2)"/><path d="M88 72 C135 72, 135 142, 182 142 C212 142, 212 72, 238 72" fill="none" stroke="#0D9488" stroke-width="4" stroke-linecap="round"/><path d="M88 142 C135 142, 135 72, 182 72 C212 72, 212 142, 238 142" fill="none" stroke="#0284C7" stroke-width="4" stroke-linecap="round"/><line x1="112" y1="80" x2="112" y2="134" stroke="#14B8A6" stroke-width="2.5"/><line x1="160" y1="80" x2="160" y2="134" stroke="#14B8A6" stroke-width="2.5"/><line x1="208" y1="80" x2="208" y2="134" stroke="#14B8A6" stroke-width="2.5"/><text x="160" y="198" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#0F766E">Default DNA Helix Illustration</text></svg>'),
+        'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#DCFCE7"/><stop offset="100%" stop-color="#CCFBF1"/></linearGradient></defs><rect width="320" height="240" rx="14" fill="url(#g3)"/><ellipse cx="160" cy="108" rx="72" ry="42" fill="#99F6E4" stroke="#0D9488" stroke-width="3.5"/><path d="M104 108 Q120 82 134 108 T160 108 T186 108 T216 108" fill="none" stroke="#0F766E" stroke-width="3" stroke-linecap="round"/><text x="160" y="198" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#0F766E">Default Mitochondrion Illustration</text></svg>')
+      ];
       for (var hcSlot = 1; hcSlot <= 3; hcSlot++) {
         var cardItem = null;
         for (var hci = 0; hci < heroCardsArr.length; hci++) {
@@ -10339,61 +10928,83 @@
         var hcImg = document.getElementById('admin-hero-card-thumb-img-' + String(hcSlot));
         var hcFb = document.getElementById('admin-hero-card-thumb-fallback-' + String(hcSlot));
         var hcSrc = resolvePublicDriveImgSrcPhase3(cardItem);
-        if (hcSrc && hcImg && hcFb) {
+        var defaultSvgUrl = defaultHeroSvgs[hcSlot - 1] || defaultHeroSvgs[0];
+        if (typeof window !== 'undefined') {
+          window.__pbAdminHeroLiveCardsBySlot[String(hcSlot)] = {
+            slot: String(hcSlot),
+            fileId: hcFileId,
+            src: hcSrc || defaultSvgUrl,
+            isCustom: Boolean(hcSrc),
+            itemRef: cardItem || null,
+            fallbackLabel: defaultFallbacks[hcSlot - 1] || 'Default Illustration',
+            defaultSvgUrl: defaultSvgUrl
+          };
+        }
+        var slotHasStaged = Boolean(
+          typeof PBFileUploadStaging === 'object' &&
+          PBFileUploadStaging &&
+          PBFileUploadStaging.getFiles('hero_card_slot_' + String(hcSlot)).length > 0
+        );
+        if (hcSrc) {
           customHeroCount++;
-          hcImg.referrerPolicy = 'no-referrer';
-          (function (slotIdx, itemRef, imgNode, fbNode) {
-            var hcTried = false;
-            imgNode.onerror = function () {
-              if (
-                !hcTried &&
-                itemRef &&
-                itemRef.driveFileId &&
-                window.PB_DRIVE &&
-                typeof window.PB_DRIVE.downloadDriveFileBlobAuthorized === 'function'
-              ) {
-                hcTried = true;
-                window.PB_DRIVE.downloadDriveFileBlobAuthorized(itemRef.driveFileId)
-                  .then(function (dl) {
-                    if (dl && dl.blob && dl.blob.size > 0) {
-                      imgNode.src = URL.createObjectURL(dl.blob);
-                      return;
-                    }
-                    imgNode.classList.add('hidden');
-                    fbNode.classList.remove('hidden');
-                  })
-                  .catch(function () {
-                    imgNode.classList.add('hidden');
-                    fbNode.classList.remove('hidden');
-                  });
-                return;
-              }
-              imgNode.classList.add('hidden');
-              fbNode.classList.remove('hidden');
-            };
-            imgNode.onload = function () {
-              imgNode.classList.remove('hidden');
-              fbNode.classList.add('hidden');
-            };
-          })(hcSlot, cardItem, hcImg, hcFb);
-          hcImg.setAttribute('src', hcSrc);
-          hcImg.classList.remove('hidden');
-          hcFb.classList.add('hidden');
-        } else {
-          var defaultHeroSvgs = [
-            'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#CCFBF1"/><stop offset="100%" stop-color="#E0F2FE"/></linearGradient></defs><rect width="320" height="200" rx="14" fill="url(#g1)"/><circle cx="160" cy="92" r="46" fill="#99F6E4" stroke="#0D9488" stroke-width="3.5"/><circle cx="160" cy="92" r="28" fill="#F0FDFA" stroke="#14B8A6" stroke-width="2" stroke-dasharray="5 4"/><circle cx="148" cy="84" r="6" fill="#0F766E"/><circle cx="172" cy="98" r="5" fill="#0284C7"/><circle cx="156" cy="104" r="4" fill="#10B981"/><text x="160" y="168" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#0F766E">Default Vesicle Illustration</text></svg>'),
-            'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#E0F2FE"/><stop offset="100%" stop-color="#DCFCE7"/></linearGradient></defs><rect width="320" height="200" rx="14" fill="url(#g2)"/><path d="M90 60 C135 60, 135 124, 180 124 C210 124, 210 60, 235 60" fill="none" stroke="#0D9488" stroke-width="4" stroke-linecap="round"/><path d="M90 124 C135 124, 135 60, 180 60 C210 60, 210 124, 235 124" fill="none" stroke="#0284C7" stroke-width="4" stroke-linecap="round"/><line x1="112" y1="68" x2="112" y2="116" stroke="#14B8A6" stroke-width="2.5"/><line x1="160" y1="68" x2="160" y2="116" stroke="#14B8A6" stroke-width="2.5"/><line x1="206" y1="68" x2="206" y2="116" stroke="#14B8A6" stroke-width="2.5"/><text x="160" y="168" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#0F766E">Default DNA Helix Illustration</text></svg>'),
-            'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#DCFCE7"/><stop offset="100%" stop-color="#CCFBF1"/></linearGradient></defs><rect width="320" height="200" rx="14" fill="url(#g3)"/><ellipse cx="160" cy="92" rx="68" ry="38" fill="#99F6E4" stroke="#0D9488" stroke-width="3.5"/><path d="M106 92 Q122 68 134 92 T160 92 T186 92 T214 92" fill="none" stroke="#0F766E" stroke-width="3" stroke-linecap="round"/><text x="160" y="168" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#0F766E">Default Mitochondrion Illustration</text></svg>')
-          ];
-          if (hcImg) {
-            hcImg.setAttribute('src', defaultHeroSvgs[hcSlot - 1] || defaultHeroSvgs[0]);
+        }
+        if (!slotHasStaged) {
+          if (hcSrc && hcImg && hcFb) {
+            hcImg.referrerPolicy = 'no-referrer';
+            (function (slotIdx, itemRef, imgNode, fbNode, fbSvg) {
+              var hcTried = false;
+              imgNode.onerror = function () {
+                if (
+                  !hcTried &&
+                  itemRef &&
+                  itemRef.driveFileId &&
+                  window.PB_DRIVE &&
+                  typeof window.PB_DRIVE.downloadDriveFileBlobAuthorized === 'function'
+                ) {
+                  hcTried = true;
+                  window.PB_DRIVE.downloadDriveFileBlobAuthorized(itemRef.driveFileId)
+                    .then(function (dl) {
+                      if (dl && dl.blob && dl.blob.size > 0) {
+                        var blobUrl = URL.createObjectURL(dl.blob);
+                        if (window.__pbAdminHeroLiveCardsBySlot && window.__pbAdminHeroLiveCardsBySlot[String(slotIdx)]) {
+                          window.__pbAdminHeroLiveCardsBySlot[String(slotIdx)].src = blobUrl;
+                        }
+                        imgNode.src = blobUrl;
+                        return;
+                      }
+                      imgNode.classList.add('hidden');
+                      fbNode.classList.remove('hidden');
+                    })
+                    .catch(function () {
+                      imgNode.classList.add('hidden');
+                      fbNode.classList.remove('hidden');
+                    });
+                  return;
+                }
+                imgNode.setAttribute('src', fbSvg);
+              };
+              imgNode.onload = function () {
+                imgNode.classList.remove('hidden');
+                fbNode.classList.add('hidden');
+              };
+            })(hcSlot, cardItem, hcImg, hcFb, defaultSvgUrl);
+            hcImg.setAttribute('src', hcSrc);
             hcImg.classList.remove('hidden');
-          }
-          if (hcFb) {
             hcFb.classList.add('hidden');
-            hcFb.textContent = defaultFallbacks[hcSlot - 1] || 'Default Illustration';
+          } else {
+            if (hcImg) {
+              hcImg.setAttribute('src', defaultSvgUrl);
+              hcImg.classList.remove('hidden');
+            }
+            if (hcFb) {
+              hcFb.classList.add('hidden');
+              hcFb.textContent = defaultFallbacks[hcSlot - 1] || 'Default Illustration';
+            }
           }
         }
+      }
+      if (typeof window !== 'undefined' && typeof window.__pbSyncAdminHeroActiveSlotUi === 'function') {
+        window.__pbSyncAdminHeroActiveSlotUi();
       }
       var heroBadgeEl = document.getElementById('admin-hero-cards-status-badge');
       if (heroBadgeEl) {
@@ -13879,6 +14490,18 @@
       }
       var fid = String(entryOrFileId || '').trim();
       if (!fid) return;
+      if (/^(blob:|data:image\/|https?:\/\/|assets\/|\.?\/)/i.test(fid)) {
+        var directTitle =
+          opt_altOrTitle ||
+          (opt_courseId && !/^crs_/i.test(String(opt_courseId)) ? String(opt_courseId) : '') ||
+          'Image Preview';
+        applyEntryToZoomModal({
+          objectUrl: fid,
+          originalFilename: directTitle,
+          mimeType: /^data:(image\/[^;,]+)/i.test(fid) ? fid.match(/^data:(image\/[^;,]+)/i)[1] : 'image/*'
+        });
+        return;
+      }
       if (currentQBankLocalImagePreviewDataUrlByIdPhase2 && currentQBankLocalImagePreviewDataUrlByIdPhase2[fid]) {
         applyEntryToZoomModal({
           objectUrl: currentQBankLocalImagePreviewDataUrlByIdPhase2[fid],
@@ -46576,6 +47199,13 @@ var qrcode = (function() {
           } else if (activeModalId === 'modal-pb-image-zoom') {
             evt.preventDefault();
             closeInAppImageZoomModal();
+          } else if (activeModalId === 'modal-pb-image-cropper') {
+            evt.preventDefault();
+            if (typeof PBImageCropperModal === 'object' && PBImageCropperModal) {
+              PBImageCropperModal.close();
+            } else {
+              closeModalDialog('modal-pb-image-cropper');
+            }
           } else if (activeModalId === 'modal-pb-table-editor') {
             evt.preventDefault();
             closeModalDialog('modal-pb-table-editor');
@@ -48014,60 +48644,246 @@ var qrcode = (function() {
           });
       });
 
-      /* Hero Shuffle Card Slot Selection, Upload (PNG/JPEG/WebP/GIF) & Reset Bindings */
+      /* Hero Shuffle Card Per-Slot Selection, Independent Staging, Cropper & Reset Bindings */
+      var HERO_SLOT_LABELS = {
+        '1': 'Card 1 (Front)',
+        '2': 'Card 2 (Middle)',
+        '3': 'Card 3 (Back)'
+      };
+      var activeHeroCardSlotNum = '1';
+
+      function getLiveHeroCardAspectRatio() {
+        var liveCard = document.querySelector('#landing-hero-card-deck .pb-hero-shuffle-card');
+        if (liveCard) {
+          var rect = liveCard.getBoundingClientRect();
+          if (rect && rect.width > 80 && rect.height > 80) {
+            return Math.max(0.75, Math.min(2.0, rect.width / rect.height));
+          }
+        }
+        return 4 / 3;
+      }
+
+      function syncHeroCardFrameForSlot(slotNum) {
+        var s = String(slotNum || '1');
+        var stagedItems =
+          typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
+            ? PBFileUploadStaging.getItems('hero_card_slot_' + s)
+            : [];
+        var stagedItem = stagedItems.length > 0 ? stagedItems[0] : null;
+        var thumbImg = document.getElementById('admin-hero-card-thumb-img-' + s);
+        var thumbFb = document.getElementById('admin-hero-card-thumb-fallback-' + s);
+        var stagedPill = document.getElementById('admin-hero-card-staged-pill-' + s);
+        var liveRec =
+          (typeof window !== 'undefined' &&
+            window.__pbAdminHeroLiveCardsBySlot &&
+            window.__pbAdminHeroLiveCardsBySlot[s]) ||
+          null;
+
+        if (stagedItem && stagedItem.objectUrl) {
+          if (thumbImg) {
+            thumbImg.src = stagedItem.objectUrl;
+            thumbImg.classList.remove('hidden');
+          }
+          if (thumbFb) thumbFb.classList.add('hidden');
+          if (stagedPill) stagedPill.classList.remove('hidden');
+        } else {
+          if (stagedPill) stagedPill.classList.add('hidden');
+          if (liveRec && liveRec.src && thumbImg) {
+            thumbImg.src = liveRec.src;
+            thumbImg.classList.remove('hidden');
+            if (thumbFb) thumbFb.classList.add('hidden');
+          }
+        }
+      }
+
+      function syncAdminHeroActiveSlotUi() {
+        var s = String(activeHeroCardSlotNum || '1');
+        var slotSel = document.getElementById('select-admin-hero-card-slot');
+        if (slotSel && slotSel.value !== s) {
+          slotSel.value = s;
+        }
+        var heroSlotBoxes = document.querySelectorAll('[data-hero-slot-select]');
+        for (var k = 0; k < heroSlotBoxes.length; k++) {
+          var isSel = heroSlotBoxes[k].getAttribute('data-hero-slot-select') === s;
+          heroSlotBoxes[k].classList.toggle('is-selected', isSel);
+          heroSlotBoxes[k].setAttribute('aria-pressed', isSel ? 'true' : 'false');
+        }
+        var dotIdx = Math.max(0, Math.min(2, Number(s) - 1));
+        var aCounter = document.getElementById('admin-hero-ig-counter');
+        if (aCounter) aCounter.textContent = String(dotIdx + 1) + ' / 3';
+        var aDots = document.querySelectorAll('[data-admin-hero-ig-dot]');
+        for (var d = 0; d < aDots.length; d++) {
+          aDots[d].classList.toggle('is-active', Number(aDots[d].getAttribute('data-admin-hero-ig-dot') || 0) === dotIdx);
+        }
+
+        // Show only the active slot's staging tray while preserving all 3 slots' staged files!
+        for (var tSlot = 1; tSlot <= 3; tSlot++) {
+          var tKey = String(tSlot);
+          var trayEl = document.getElementById('admin-hero-slot-staged-tray-' + tKey);
+          var hasItems = Boolean(
+            typeof PBFileUploadStaging === 'object' &&
+            PBFileUploadStaging &&
+            PBFileUploadStaging.getItems('hero_card_slot_' + tKey).length > 0
+          );
+          if (trayEl) {
+            trayEl.classList.toggle('hidden', tKey !== s || !hasItems);
+          }
+          syncHeroCardFrameForSlot(tKey);
+        }
+
+        var activeStaged =
+          typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
+            ? PBFileUploadStaging.getItems('hero_card_slot_' + s)
+            : [];
+        var activeItem = activeStaged.length > 0 ? activeStaged[0] : null;
+        var liveRec =
+          (typeof window !== 'undefined' &&
+            window.__pbAdminHeroLiveCardsBySlot &&
+            window.__pbAdminHeroLiveCardsBySlot[s]) ||
+          null;
+
+        setText('admin-hero-active-slot-badge', HERO_SLOT_LABELS[s] || ('Card ' + s));
+        var statusEl = document.getElementById('admin-hero-active-slot-status');
+        if (statusEl) {
+          if (activeItem) {
+            statusEl.textContent = 'Staged Preview ready — click Crop Image, Remove, or Upload & Apply';
+          } else if (liveRec && liveRec.isCustom && liveRec.fileId) {
+            statusEl.textContent = 'Live Custom Image Active (' + liveRec.fileId + ')';
+          } else {
+            statusEl.textContent = 'Default SVG Illustration Active';
+          }
+        }
+        var upBtn = document.getElementById('btn-admin-upload-hero-card');
+        if (upBtn && !(upBtn.dataset && upBtn.dataset.pbLoading === '1')) {
+          upBtn.disabled = !activeItem;
+        }
+      }
+      if (typeof window !== 'undefined') {
+        window.__pbSyncAdminHeroActiveSlotUi = syncAdminHeroActiveSlotUi;
+      }
+
+      function selectAdminHeroCardSlot(slotNum) {
+        var clean = String(slotNum || '1');
+        if (clean !== '1' && clean !== '2' && clean !== '3') clean = '1';
+        activeHeroCardSlotNum = clean;
+        var heroFileInp = document.getElementById('input-admin-hero-card-file');
+        if (heroFileInp) {
+          try { heroFileInp.value = ''; } catch (_clrHeroInp) {}
+        }
+        syncAdminHeroActiveSlotUi();
+      }
+
+      if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+        ['1', '2', '3'].forEach(function (slotKeyNum) {
+          PBFileUploadStaging.attach({
+            slotKey: 'hero_card_slot_' + slotKeyNum,
+            trayHostEl: 'admin-hero-slot-staged-tray-' + slotKeyNum,
+            badgeLabel: 'Staged Preview',
+            showInlineUploadBtn: false,
+            cropConfig: function () {
+              return {
+                label: (HERO_SLOT_LABELS[slotKeyNum] || ('Hero Card ' + slotKeyNum)) + ' (Locked Frame Ratio)',
+                aspectRatio: getLiveHeroCardAspectRatio(),
+                locked: true,
+                allowRatioToggle: false,
+                targetWidth: 1200,
+                targetHeight: 900
+              };
+            },
+            onChange: function () {
+              syncHeroCardFrameForSlot(slotKeyNum);
+              syncAdminHeroActiveSlotUi();
+            },
+            onRemove: function () {
+              syncHeroCardFrameForSlot(slotKeyNum);
+              syncAdminHeroActiveSlotUi();
+            }
+          });
+        });
+      }
+
       var heroSlotBoxes = document.querySelectorAll('[data-hero-slot-select]');
       for (var hsIdx = 0; hsIdx < heroSlotBoxes.length; hsIdx++) {
-        heroSlotBoxes[hsIdx].addEventListener('click', function () {
-          var chosenSlot = this.getAttribute('data-hero-slot-select') || '1';
-          var slotSel = document.getElementById('select-admin-hero-card-slot');
-          if (slotSel) {
-            slotSel.value = chosenSlot;
-          }
-          for (var k = 0; k < heroSlotBoxes.length; k++) {
-            heroSlotBoxes[k].classList.toggle(
-              'is-selected',
-              heroSlotBoxes[k].getAttribute('data-hero-slot-select') === chosenSlot
-            );
-          }
+        (function (boxEl) {
+          boxEl.addEventListener('click', function () {
+            selectAdminHeroCardSlot(boxEl.getAttribute('data-hero-slot-select') || '1');
+          });
+          boxEl.addEventListener('keydown', function (ev) {
+            if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+              ev.preventDefault();
+              selectAdminHeroCardSlot(boxEl.getAttribute('data-hero-slot-select') || '1');
+            }
+          });
+        })(heroSlotBoxes[hsIdx]);
+      }
+
+      var heroSlotSelEl = document.getElementById('select-admin-hero-card-slot');
+      if (heroSlotSelEl && !(heroSlotSelEl.dataset && heroSlotSelEl.dataset.boundHeroSlotSync)) {
+        if (heroSlotSelEl.dataset) heroSlotSelEl.dataset.boundHeroSlotSync = '1';
+        heroSlotSelEl.addEventListener('change', function () {
+          selectAdminHeroCardSlot(heroSlotSelEl.value || '1');
         });
       }
 
       var heroCardFileInp = document.getElementById('input-admin-hero-card-file');
-      if (heroCardFileInp) {
+      if (heroCardFileInp && !(heroCardFileInp.dataset && heroCardFileInp.dataset.boundPerSlotHero)) {
+        if (heroCardFileInp.dataset) heroCardFileInp.dataset.boundPerSlotHero = '1';
         heroCardFileInp.addEventListener('change', function () {
           var fObj = heroCardFileInp.files && heroCardFileInp.files[0];
-          if (!fObj || !/^image\/(png|jpeg|webp|gif)$/i.test(fObj.type || '')) return;
-          var slotSel = document.getElementById('select-admin-hero-card-slot');
-          var slotVal = (slotSel && slotSel.value) || '1';
-          var thumbImg = document.getElementById('admin-hero-card-thumb-img-' + slotVal);
-          var thumbFb = document.getElementById('admin-hero-card-thumb-fallback-' + slotVal);
-          if (typeof FileReader !== 'function' || !thumbImg) return;
-          try {
-            var rdr = new FileReader();
-            rdr.onload = function (ev) {
-              var dUrl = ev && ev.target ? String(ev.target.result || '') : '';
-              if (!dUrl) return;
-              thumbImg.classList.add('pb-blur-up-img');
-              thumbImg.classList.remove('is-sharp', 'hidden');
-              if (thumbFb) thumbFb.classList.add('hidden');
-              thumbImg.src = dUrl;
-              setTimeout(function () {
-                thumbImg.classList.add('is-sharp');
-              }, 90);
-            };
-            rdr.readAsDataURL(fObj);
-          } catch (ignoreHeroPreviewErr) {}
+          if (!fObj) return;
+          var slotVal = String(activeHeroCardSlotNum || ((heroSlotSelEl && heroSlotSelEl.value) || '1'));
+          if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+            PBFileUploadStaging.stageFiles('hero_card_slot_' + slotVal, [fObj]);
+          }
+          try { heroCardFileInp.value = ''; } catch (_rstHeroInp) {}
         });
       }
 
+      var heroZoomBtn = document.getElementById('btn-admin-hero-active-slot-zoom');
+      if (heroZoomBtn && !(heroZoomBtn.dataset && heroZoomBtn.dataset.boundHeroZoom)) {
+        if (heroZoomBtn.dataset) heroZoomBtn.dataset.boundHeroZoom = '1';
+        heroZoomBtn.addEventListener('click', function () {
+          var s = String(activeHeroCardSlotNum || '1');
+          var stagedItems =
+            typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
+              ? PBFileUploadStaging.getItems('hero_card_slot_' + s)
+              : [];
+          var stagedItem = stagedItems.length > 0 ? stagedItems[0] : null;
+          if (stagedItem && stagedItem.objectUrl) {
+            openInAppImageZoomModal(
+              {
+                objectUrl: stagedItem.objectUrl,
+                originalFilename: (HERO_SLOT_LABELS[s] || ('Card ' + s)) + ' — ' + stagedItem.name,
+                mimeType: (stagedItem.file && stagedItem.file.type) || 'image/*',
+                sizeBytes: stagedItem.sizeBytes || 0
+              },
+              '',
+              (HERO_SLOT_LABELS[s] || ('Card ' + s)) + ' (Staged Preview)'
+            );
+            return;
+          }
+          var thumbImg = document.getElementById('admin-hero-card-thumb-img-' + s);
+          var srcUrl = (thumbImg && thumbImg.getAttribute('src')) || '';
+          if (srcUrl) {
+            openInAppImageZoomModal(srcUrl, '', (HERO_SLOT_LABELS[s] || ('Card ' + s)) + ' Preview');
+          }
+        });
+      }
+      syncAdminHeroActiveSlotUi();
+
       bindActionButton('btn-admin-upload-hero-card', function () {
+        var slotSel = document.getElementById('select-admin-hero-card-slot');
+        var slotNum = String((slotSel && slotSel.value) || activeHeroCardSlotNum || '1');
+        var slotKey = 'hero_card_slot_' + slotNum;
         var fileInp = document.getElementById('input-admin-hero-card-file');
         var fileObj =
           (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging
-            ? PBFileUploadStaging.getFirstFile('input-admin-hero-card-file')
+            ? PBFileUploadStaging.getFirstFile(slotKey)
             : null) || (fileInp && fileInp.files && fileInp.files[0]);
-        var slotSel = document.getElementById('select-admin-hero-card-slot');
-        var slotNum = (slotSel && slotSel.value) || '1';
+        if (!fileObj) {
+          PBNotify.toast('warning', 'No Image Staged', 'Select an image or GIF for ' + (HERO_SLOT_LABELS[slotNum] || ('Card ' + slotNum)) + ' before uploading.');
+          return Promise.resolve();
+        }
         var targetType = 'HERO_CARD_' + String(slotNum);
         var progHost = document.getElementById('admin-hero-card-upload-progress');
         PBUploadProgress.render(
@@ -48093,7 +48909,7 @@ var qrcode = (function() {
           })
           .then(function (env) {
             if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
-              PBFileUploadStaging.clearSlot('input-admin-hero-card-file');
+              PBFileUploadStaging.clearSlot(slotKey);
             }
             var d = env.data || {};
             var uploaded = d.file || {};
@@ -48123,9 +48939,12 @@ var qrcode = (function() {
 
       bindActionButton('btn-admin-remove-hero-card', function () {
         var slotSel = document.getElementById('select-admin-hero-card-slot');
-        var slotNum = (slotSel && slotSel.value) || '1';
+        var slotNum = String((slotSel && slotSel.value) || activeHeroCardSlotNum || '1');
         var targetType = 'HERO_CARD_' + String(slotNum);
         var progHost = document.getElementById('admin-hero-card-upload-progress');
+        if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+          PBFileUploadStaging.clearSlot('hero_card_slot_' + slotNum);
+        }
         PBUploadProgress.render(
           progHost,
           'STAGE_2_UPLOADING',
@@ -51818,18 +52637,51 @@ var qrcode = (function() {
         });
       }
 
-      /* Unified Staged File Preview & Remove Binding for All Static Drive Upload Controls */
+      /* Unified Staged File Preview, Crop & Remove Binding for All Static Drive Upload Controls */
       if (typeof PBFileUploadStaging === 'object' && PBFileUploadStaging) {
+        var FRAMED_16_9_PRESETS = [
+          { label: 'Frame Fit', ratio: 16 / 9 },
+          { label: '16:9', ratio: 16 / 9 },
+          { label: '4:3', ratio: 4 / 3 },
+          { label: '1:1', ratio: 1 }
+        ];
         [
           { inputId: 'input-payment-receipt-file', uploadBtnId: 'btn-payment-upload-receipt' },
           { inputId: 'input-admin-logo-upload-file', uploadBtnId: 'btn-admin-upload-logo-file' },
-          { inputId: 'input-admin-instructor-portrait-file', uploadBtnId: 'btn-admin-upload-instructor-portrait' },
-          { inputId: 'input-admin-hero-card-file', uploadBtnId: 'btn-admin-upload-hero-card' },
+          {
+            inputId: 'input-admin-instructor-portrait-file',
+            uploadBtnId: 'btn-admin-upload-instructor-portrait',
+            cropConfig: {
+              label: 'Instructor Portrait (1:1)',
+              aspectRatio: 1,
+              locked: true,
+              allowRatioToggle: false,
+              targetWidth: 800,
+              targetHeight: 800
+            }
+          },
           {
             inputId: 'input-course-editor-cover-file',
             uploadBtnId: 'btn-course-editor-upload-cover',
+            cropConfig: {
+              label: 'Course Cover Frame (16:9)',
+              aspectRatio: 16 / 9,
+              locked: false,
+              allowRatioToggle: true,
+              presets: FRAMED_16_9_PRESETS,
+              targetWidth: 1600,
+              targetHeight: 900
+            },
             keepUploadBtnEnabledFn: function () {
               return Boolean(typeof PBCourseBannerCropper === 'object' && PBCourseBannerCropper && PBCourseBannerCropper.isActive());
+            },
+            onChange: function (_files, items) {
+              var first = items && items[0];
+              if (first && first.wasCropped && typeof PBCourseBannerCropper === 'object' && PBCourseBannerCropper) {
+                PBCourseBannerCropper.close(false);
+                var autoCropChk = document.getElementById('chk-course-editor-autocrop-banner');
+                if (autoCropChk) autoCropChk.checked = false;
+              }
             },
             onRemove: function (remaining) {
               if ((!remaining || remaining.length === 0) && typeof PBCourseBannerCropper === 'object' && PBCourseBannerCropper) {
@@ -51837,14 +52689,28 @@ var qrcode = (function() {
               }
             }
           },
-          { inputId: 'input-card-editor-image-file', uploadBtnId: 'btn-card-editor-upload-image' },
+          {
+            inputId: 'input-card-editor-image-file',
+            uploadBtnId: 'btn-card-editor-upload-image',
+            cropConfig: {
+              label: 'Course Card Image (16:9)',
+              aspectRatio: 16 / 9,
+              locked: false,
+              allowRatioToggle: true,
+              presets: FRAMED_16_9_PRESETS,
+              targetWidth: 1280,
+              targetHeight: 720
+            }
+          },
           { inputId: 'input-assessment-editor-pdf-file', uploadBtnId: 'btn-assessment-editor-upload-pdf' }
         ].forEach(function (cfg) {
           PBFileUploadStaging.attach({
             slotKey: cfg.inputId,
             inputId: cfg.inputId,
             uploadBtnId: cfg.uploadBtnId,
+            cropConfig: cfg.cropConfig || null,
             keepUploadBtnEnabledFn: cfg.keepUploadBtnEnabledFn || null,
+            onChange: cfg.onChange || null,
             onRemove: cfg.onRemove || null,
             showInlineUploadBtn: false
           });

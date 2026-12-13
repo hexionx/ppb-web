@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="584a513f" />
+    <meta name="pb-build-version" content="fa48a05e" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -52,7 +52,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=0f0b4b3e" />
+    <link rel="stylesheet" href="css/styles.min.css?v=9ea93312" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=6db28c0f" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=8f6aff2c" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=8f6aff2c" media="print" onload="this.media='all'" />
@@ -6174,36 +6174,60 @@
           </p>
 
           <div class="pb-admin-hero-cards-preview-grid" id="admin-hero-cards-preview-grid">
-            <div class="pb-admin-hero-card-slot-box" data-hero-slot-select="1">
+            <div
+              class="pb-admin-hero-card-slot-box is-selected"
+              data-hero-slot-select="1"
+              role="button"
+              tabindex="0"
+              aria-pressed="true"
+              aria-label="Select Hero Shuffle Card 1 (Front)"
+            >
               <div class="pb-admin-hero-card-slot-header">
                 <span class="badge badge-ok">Card 1 (Front)</span>
                 <code id="admin-hero-card-file-id-1" style="font-size: 0.75rem;">Default SVG</code>
               </div>
               <div class="pb-admin-hero-card-thumb-stage">
-                <img id="admin-hero-card-thumb-img-1" class="pb-admin-hero-card-thumb-img hidden" width="140" height="100" loading="lazy" decoding="async" alt="Hero Card 1 preview" />
+                <img id="admin-hero-card-thumb-img-1" class="pb-admin-hero-card-thumb-img hidden" width="160" height="120" loading="lazy" decoding="async" alt="Hero Card 1 preview" />
                 <span id="admin-hero-card-thumb-fallback-1" class="pb-admin-hero-card-thumb-fallback">Default Vesicle Illustration</span>
+                <span id="admin-hero-card-staged-pill-1" class="pb-hero-slot-staged-pill hidden">Staged Preview</span>
               </div>
             </div>
 
-            <div class="pb-admin-hero-card-slot-box" data-hero-slot-select="2">
+            <div
+              class="pb-admin-hero-card-slot-box"
+              data-hero-slot-select="2"
+              role="button"
+              tabindex="0"
+              aria-pressed="false"
+              aria-label="Select Hero Shuffle Card 2 (Middle)"
+            >
               <div class="pb-admin-hero-card-slot-header">
                 <span class="badge badge-ok">Card 2 (Middle)</span>
                 <code id="admin-hero-card-file-id-2" style="font-size: 0.75rem;">Default SVG</code>
               </div>
               <div class="pb-admin-hero-card-thumb-stage">
-                <img id="admin-hero-card-thumb-img-2" class="pb-admin-hero-card-thumb-img hidden" width="140" height="100" loading="lazy" decoding="async" alt="Hero Card 2 preview" />
+                <img id="admin-hero-card-thumb-img-2" class="pb-admin-hero-card-thumb-img hidden" width="160" height="120" loading="lazy" decoding="async" alt="Hero Card 2 preview" />
                 <span id="admin-hero-card-thumb-fallback-2" class="pb-admin-hero-card-thumb-fallback">Default DNA Helix Illustration</span>
+                <span id="admin-hero-card-staged-pill-2" class="pb-hero-slot-staged-pill hidden">Staged Preview</span>
               </div>
             </div>
 
-            <div class="pb-admin-hero-card-slot-box" data-hero-slot-select="3">
+            <div
+              class="pb-admin-hero-card-slot-box"
+              data-hero-slot-select="3"
+              role="button"
+              tabindex="0"
+              aria-pressed="false"
+              aria-label="Select Hero Shuffle Card 3 (Back)"
+            >
               <div class="pb-admin-hero-card-slot-header">
                 <span class="badge badge-ok">Card 3 (Back)</span>
                 <code id="admin-hero-card-file-id-3" style="font-size: 0.75rem;">Default SVG</code>
               </div>
               <div class="pb-admin-hero-card-thumb-stage">
-                <img id="admin-hero-card-thumb-img-3" class="pb-admin-hero-card-thumb-img hidden" width="140" height="100" loading="lazy" decoding="async" alt="Hero Card 3 preview" />
+                <img id="admin-hero-card-thumb-img-3" class="pb-admin-hero-card-thumb-img hidden" width="160" height="120" loading="lazy" decoding="async" alt="Hero Card 3 preview" />
                 <span id="admin-hero-card-thumb-fallback-3" class="pb-admin-hero-card-thumb-fallback">Default Mitochondrion Illustration</span>
+                <span id="admin-hero-card-staged-pill-3" class="pb-hero-slot-staged-pill hidden">Staged Preview</span>
               </div>
             </div>
           </div>
@@ -6243,6 +6267,27 @@
             </div>
           </div>
 
+          <!-- Per-Slot Active Preview & Independent Staging Panel (Slots 1, 2 & 3) -->
+          <div id="admin-hero-active-slot-panel" class="pb-hero-active-slot-panel" aria-live="polite">
+            <div class="pb-hero-active-slot-head">
+              <div class="pb-hero-active-slot-title-wrap">
+                <span class="badge badge-ok" id="admin-hero-active-slot-badge">Card 1 (Front)</span>
+                <span id="admin-hero-active-slot-status" class="pb-hero-active-slot-status">Default SVG Illustration Active</span>
+              </div>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                id="btn-admin-hero-active-slot-zoom"
+                title="Inspect full-size preview of this card"
+              >
+                Zoom Preview
+              </button>
+            </div>
+            <div id="admin-hero-slot-staged-tray-1" class="pb-staged-upload-tray hidden" data-hero-slot-tray="1"></div>
+            <div id="admin-hero-slot-staged-tray-2" class="pb-staged-upload-tray hidden" data-hero-slot-tray="2"></div>
+            <div id="admin-hero-slot-staged-tray-3" class="pb-staged-upload-tray hidden" data-hero-slot-tray="3"></div>
+          </div>
+
           <div class="pb-file-upload-bar" style="margin-top: 10px;">
             <button
               type="button"
@@ -6254,7 +6299,7 @@
             </button>
             <button
               type="button"
-              class="btn btn-outline btn-sm"
+              class="btn btn-outline btn-sm pb-btn-danger-outline"
               id="btn-admin-remove-hero-card"
             >
               Reset Selected Card to Default
@@ -13587,6 +13632,71 @@
   </div>
 </div>
 
+<!-- Client-Side Image Cropper Modal (Pure HTML5 Canvas + Pointer Events, Zero Dependencies) -->
+<div
+  id="modal-pb-image-cropper"
+  class="modal-backdrop pb-modal-backdrop pb-pdf-viewer-backdrop hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="pb-cropper-title"
+  aria-hidden="true"
+>
+  <div class="pb-modal-dialog pb-image-cropper-dialog">
+    <div class="pb-modal-header pb-pdf-viewer-header">
+      <div class="pb-pdf-viewer-title-wrap">
+        <span class="badge badge-ok" id="pb-cropper-frame-badge">Frame Cropper</span>
+        <h2 id="pb-cropper-title" class="pb-pdf-viewer-title">Crop &amp; Fit Image</h2>
+        <p id="pb-cropper-subtitle" class="pb-pdf-viewer-meta">Drag to reposition and adjust zoom before uploading.</p>
+      </div>
+      <div class="pb-pdf-viewer-header-actions">
+        <button
+          type="button"
+          class="pb-icon-only-btn modal-close-btn"
+          id="btn-pb-cropper-close"
+          aria-label="Close image cropper"
+          title="Close"
+        >
+          <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="pb-cropper-body">
+      <div id="pb-cropper-ratio-bar" class="pb-cropper-ratio-bar hidden" role="group" aria-label="Aspect ratio presets"></div>
+
+      <div class="pb-cropper-stage-wrap" id="pb-cropper-stage-wrap">
+        <canvas id="canvas-pb-image-cropper" class="pb-cropper-canvas" aria-label="Interactive image crop preview"></canvas>
+      </div>
+
+      <div class="pb-cropper-controls-row">
+        <label for="input-pb-cropper-zoom" class="pb-cropper-zoom-label">Zoom</label>
+        <button type="button" class="btn btn-outline btn-sm pb-cropper-step-btn" id="btn-pb-cropper-zoom-out" aria-label="Zoom out">&minus;</button>
+        <input
+          type="range"
+          id="input-pb-cropper-zoom"
+          class="pb-cropper-zoom-slider"
+          min="100"
+          max="300"
+          step="1"
+          value="100"
+          aria-label="Crop zoom percentage"
+        />
+        <button type="button" class="btn btn-outline btn-sm pb-cropper-step-btn" id="btn-pb-cropper-zoom-in" aria-label="Zoom in">+</button>
+        <span id="pb-cropper-zoom-val" class="badge badge-ok pb-cropper-zoom-val">100%</span>
+      </div>
+
+      <div class="pb-cropper-footer">
+        <span id="pb-cropper-dims-badge" class="pb-cropper-dims-text">Source &rarr; Output</span>
+        <div class="pb-cropper-footer-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-pb-cropper-reset">Reset View</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-pb-cropper-cancel">Cancel</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-pb-cropper-apply">Apply Crop</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Question Table Builder & .xlsx / .gsheet / .csv Auto-Converter Modal -->
 <div
   id="modal-pb-table-editor"
@@ -14700,6 +14810,6 @@
     <script defer src="js/supabase-backend.min.js?v=02aca3be"></script>
     <script defer src="js/supabase-exams.min.js?v=3a16ab8c"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=6cd5ee5d"></script>
+    <script defer src="js/app.min.js?v=11e74db9"></script>
   </body>
 </html>
