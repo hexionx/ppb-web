@@ -10131,7 +10131,8 @@
   }
 
   #view-admin .pb-admin-modal-target.is-modal-open,
-  #view-payments .pb-admin-modal-target.is-modal-open {
+  #view-payments .pb-admin-modal-target.is-modal-open,
+  body > .pb-admin-modal-target.is-modal-open {
     display: block !important;
     position: fixed !important;
     top: 50% !important;
@@ -10298,7 +10299,9 @@
 
     /* Modal cards on mobile: sleek bottom/center sheet */
     #view-admin .pb-admin-modal-target.is-modal-open,
-    #view-payments .pb-admin-modal-target.is-modal-open {
+    #view-payments .pb-admin-modal-target.is-modal-open,
+    body > .pb-admin-modal-target.is-modal-open,
+    body > .pb-admin-modal-card.is-modal-open {
       width: calc(100vw - 16px) !important;
       max-height: 88dvh;
       padding: 0 16px 20px 16px !important;
@@ -10901,7 +10904,8 @@
     display: none !important;
   }
 
-  #view-admin #admin-factory-reset-card.is-modal-open {
+  #view-admin #admin-factory-reset-card.is-modal-open,
+  body > #admin-factory-reset-card.is-modal-open {
     display: block !important;
     position: fixed !important;
     top: 50% !important;
@@ -12782,7 +12786,8 @@
   }
 
   #view-admin .pb-admin-modal-card.is-modal-open,
-  #view-payments .pb-admin-modal-card.is-modal-open {
+  #view-payments .pb-admin-modal-card.is-modal-open,
+  body > .pb-admin-modal-card.is-modal-open {
     display: block !important;
     position: fixed !important;
     top: 50% !important;
@@ -12799,6 +12804,13 @@
     border-radius: 22px !important;
     box-shadow: 0 28px 72px rgba(4, 34, 46, 0.34), 0 4px 16px rgba(6, 182, 212, 0.14) !important;
     animation: pbAdminModalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @media (min-width: 768px) {
+    #view-admin #admin-exam-regrade-analytics-modal-card.is-modal-open,
+    body > #admin-exam-regrade-analytics-modal-card.is-modal-open {
+      width: min(95vw, 960px) !important;
+    }
   }
 
 
@@ -24136,7 +24148,8 @@
 
   /* Wide modal & unclipped numeric inputs for Assign Student Tuition Invoice (#form-admin-create-invoice) */
   #view-admin #form-admin-create-invoice.is-modal-open,
-  #view-payments #form-admin-create-invoice.is-modal-open {
+  #view-payments #form-admin-create-invoice.is-modal-open,
+  body > #form-admin-create-invoice.is-modal-open {
     width: min(96vw, 960px) !important;
   }
 

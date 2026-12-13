@@ -7,6 +7,25 @@
 #admin-exam-regrade-analytics-modal-card.is-analytics-studio-mounted .pb-regrade-legacy-header {
   display: none !important;
 }
+#admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-open {
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  transform: none !important;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border-radius: 0 !important;
+  border: none !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  z-index: 12300 !important;
+}
+#admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-open > .pb-admin-modal-sticky-bar {
+  display: none !important;
+}
 
 .pb-eas-root {
   font-family: var(--pb-font-sans, 'Sarabun', system-ui, sans-serif);
@@ -24,86 +43,82 @@
   box-sizing: border-box;
 }
 
-/* Persistent Studio Header Strip */
+/* Persistent Studio Header Strip — Balanced 2-Row Stack */
 .pb-eas-header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 12px;
-  padding: 12px 16px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px 18px;
   border-radius: 16px;
   background: linear-gradient(135deg, #f0fdfa 0%, #ffffff 55%, #ecfdf5 100%);
   border: 1px solid #99f6e4;
 }
 .pb-eas-header-id {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  width: 100%;
   min-width: 0;
-  flex: 1 1 240px;
 }
 .pb-eas-header-badges {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+  flex-shrink: 0;
 }
 .pb-eas-code-pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
+  padding: 3px 10px;
   border-radius: 9999px;
   background: #0f766e;
   color: #ffffff;
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 800;
   letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .pb-eas-count-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 9px;
+  padding: 3px 10px;
   border-radius: 9999px;
   background: #ffffff;
   border: 1px solid #cbd5e1;
   color: #334155;
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .pb-eas-title {
   margin: 0;
-  font-size: 1.02rem;
+  font-size: 1.05rem;
   font-weight: 800;
   color: #0f172a;
-  line-height: 1.28;
-  word-break: break-word;
+  line-height: 1.32;
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .pb-eas-header-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
+  width: 100%;
+  padding-top: 2px;
 }
-@media (min-width: 1024px) {
-  .pb-eas-header {
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-  }
-  .pb-eas-header-id {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .pb-eas-header-actions {
-    flex-wrap: nowrap;
-    flex-shrink: 0;
-    gap: 6px;
-  }
+.pb-eas-header-actions .pb-eas-btn {
+  min-height: 34px;
+  height: 34px;
+  padding: 0 12px;
 }
 .pb-eas-btn {
   display: inline-flex;
@@ -498,6 +513,46 @@
   flex-wrap: wrap;
   gap: 8px 10px;
 }
+.pb-eas-q-toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  margin-bottom: 12px;
+}
+.pb-eas-q-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.pb-eas-q-search-input {
+  flex: 1 1 200px !important;
+  min-width: 200px !important;
+  width: auto !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 6px 12px !important;
+  font-size: 0.82rem !important;
+}
+.pb-eas-q-sort-select {
+  flex: 0 0 auto !important;
+  min-width: 210px !important;
+  width: auto !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 6px 12px !important;
+  font-size: 0.82rem !important;
+}
+@media (max-width: 520px) {
+  .pb-eas-q-search-input,
+  .pb-eas-q-sort-select {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+}
 .pb-eas-pill-group {
   display: flex;
   flex-wrap: wrap;
@@ -555,71 +610,155 @@
 .pb-eas-mpill.is-danger { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
 .pb-eas-mpill.is-indigo { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; }
 
-/* Choice / Distractor Horizontal Bars */
+/* Choice / Distractor Stacked Bars (Google Forms / Wayground 2-Line Layout) */
 .pb-eas-choice-bars {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-}
-.pb-eas-choice-row {
-  display: grid;
-  grid-template-columns: minmax(90px, 190px) minmax(0, 1fr) 76px;
-  align-items: center;
   gap: 10px;
-  font-size: 0.78rem;
 }
-@media (max-width: 560px) {
-  .pb-eas-choice-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 3px;
-  }
+.pb-eas-choice-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.pb-eas-choice-item.is-correct-choice {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.pb-eas-choice-item.is-misconception-choice {
+  background: #fff1f2;
+  border-color: #fecdd3;
+}
+.pb-eas-choice-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
 }
 .pb-eas-choice-lbl {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 600;
   color: #1e293b;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  flex: 1 1 auto;
   min-width: 0;
 }
+.pb-eas-choice-key-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.72rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.pb-eas-choice-key-badge.is-correct {
+  background: #10b981;
+  color: #ffffff;
+}
 .pb-eas-choice-lbl-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pb-eas-choice-badges-inline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.pb-eas-key-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  background: #d1fae5;
+  color: #065f46;
+  font-size: 0.68rem;
+  font-weight: 800;
   white-space: nowrap;
 }
 .pb-eas-choice-track {
   position: relative;
-  height: 20px;
-  border-radius: 8px;
-  background: #f1f5f9;
+  width: 100%;
+  height: 10px;
+  border-radius: 9999px;
+  background: #e2e8f0;
   overflow: hidden;
 }
 .pb-eas-choice-fill {
   height: 100%;
-  border-radius: 8px;
-  background: #94a3b8;
+  border-radius: 9999px;
+  background: #64748b;
   transition: width 0.25s ease;
 }
 .pb-eas-choice-fill.is-correct { background: #10b981; }
 .pb-eas-choice-fill.is-misconception { background: #e11d48; }
-.pb-eas-choice-fill.is-unanswered { background: #cbd5e1; }
+.pb-eas-choice-fill.is-unanswered { background: #94a3b8; }
 .pb-eas-choice-val {
   text-align: right;
-  font-weight: 700;
-  color: #334155;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #0f172a;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  flex-shrink: 0;
+  padding-top: 1px;
 }
 .pb-eas-misc-tag {
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
+  padding: 1px 7px;
   border-radius: 9999px;
   background: #ffe4e6;
   color: #be123c;
-  font-size: 0.66rem;
+  font-size: 0.68rem;
   font-weight: 800;
   white-space: nowrap;
+}
+
+/* Classroom Projection Stacked Choice Sizing */
+.pb-eas-choice-bars.is-projector {
+  gap: 12px;
+}
+.pb-eas-choice-bars.is-projector .pb-eas-choice-item {
+  padding: 12px 14px;
+  gap: 8px;
+  border-radius: 12px;
+}
+.pb-eas-choice-bars.is-projector .pb-eas-choice-lbl {
+  font-size: clamp(1rem, 1.35vw, 1.1rem);
+  line-height: 1.48;
+}
+.pb-eas-choice-bars.is-projector .pb-eas-choice-key-badge {
+  min-width: 28px;
+  height: 26px;
+  font-size: 0.82rem;
+}
+.pb-eas-choice-bars.is-projector .pb-eas-choice-val {
+  font-size: clamp(0.95rem, 1.2vw, 1.05rem);
+}
+.pb-eas-choice-bars.is-projector .pb-eas-choice-track {
+  height: 14px;
 }
 
 /* Tab 3 & Tab 4 Matrix Heatmap Tables */
@@ -769,21 +908,56 @@
   position: fixed;
   inset: 0;
   z-index: 12300;
-  background: #0f172a;
+  background: rgba(15, 23, 42, 0.96);
   color: #f8fafc;
   display: flex;
   flex-direction: column;
-  padding: 20px clamp(16px, 4vw, 48px);
+  align-items: center;
+  justify-content: safe center;
+  padding: 20px clamp(16px, 4vw, 44px);
   overflow-y: auto;
 }
 .pb-eas-projector-overlay.hidden {
   display: none;
 }
-.pb-eas-projector-card {
+.pb-eas-projector-stage {
   max-width: 980px;
   width: 100%;
-  margin: 18px auto;
-  padding: 26px 30px;
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pb-eas-projector-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  width: 100%;
+}
+.pb-eas-projector-brand {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.pb-eas-projector-controls {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pb-eas-projector-controls .pb-eas-btn {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 13px;
+  font-size: 0.82rem;
+}
+.pb-eas-projector-card {
+  width: 100%;
+  margin: 0;
+  padding: 26px 28px;
   border-radius: 20px;
   background: #ffffff;
   color: #0f172a;
@@ -791,6 +965,23 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+.pb-eas-projector-stem {
+  margin: 0;
+  font-size: clamp(1.18rem, 1.75vw, 1.35rem);
+  font-weight: 600;
+  line-height: 1.52;
+  color: #0f172a;
+  overflow-wrap: break-word;
+}
+@media (max-width: 640px) {
+  .pb-eas-projector-overlay {
+    padding: 14px 12px;
+  }
+  .pb-eas-projector-card {
+    padding: 18px 16px;
+    gap: 14px;
+  }
 }
 
 /* Empty State */

@@ -3637,6 +3637,13 @@
       if (!activeModalId && document.activeElement) {
         lastFocusedBeforeModal = document.activeElement;
       }
+      if (!activeModalId) {
+        try {
+          lastScrollYBeforeModal = window.scrollY || window.pageYOffset || 0;
+        } catch (_scrollErr) {
+          lastScrollYBeforeModal = null;
+        }
+      }
       activeModalId = modalId;
       modalEl.classList.remove('hidden');
       modalEl.setAttribute('aria-hidden', 'false');
@@ -3724,9 +3731,20 @@
         typeof lastFocusedBeforeModal.focus === 'function'
       ) {
         try {
-          lastFocusedBeforeModal.focus();
-        } catch (ignoreFocusErr) {}
+          lastFocusedBeforeModal.focus({ preventScroll: true });
+        } catch (ignoreFocusErr) {
+          try { lastFocusedBeforeModal.focus(); } catch (_e2) {}
+        }
         lastFocusedBeforeModal = null;
+      }
+      if (!activeModalId && lastScrollYBeforeModal !== null) {
+        var restoreY = lastScrollYBeforeModal;
+        lastScrollYBeforeModal = null;
+        try {
+          if (Math.abs((window.scrollY || window.pageYOffset || 0) - restoreY) > 2) {
+            window.scrollTo(0, restoreY);
+          }
+        } catch (_restoreScrollErr) {}
       }
     }
 
@@ -3747,8 +3765,35 @@
      * cards on demand so administrators never have to scroll through long
      * vertically stacked forms.
      * ======================================================================== */
+    var lastScrollYBeforeModal = null;
+
     var PBAdminActionModal = (function () {
       var activeModalId = '';
+      var portalSlotById = {};
+      var originState = null;
+
+      function restorePortaledCard(cardId) {
+        if (!cardId) return;
+        var slot = portalSlotById[cardId];
+        delete portalSlotById[cardId];
+        var el = document.getElementById(cardId);
+        if (slot && slot.parentNode && el) {
+          try {
+            slot.parentNode.insertBefore(el, slot);
+            slot.parentNode.removeChild(slot);
+          } catch (_restoreErr) {}
+        }
+      }
+
+      function portalCardToBody(cardId, el) {
+        if (!cardId || !el || !el.parentNode || el.parentNode === document.body) return;
+        if (!portalSlotById[cardId]) {
+          var marker = document.createComment('pb-admin-modal-slot:' + cardId);
+          el.parentNode.insertBefore(marker, el);
+          portalSlotById[cardId] = marker;
+        }
+        document.body.appendChild(el);
+      }
 
       function ensureModalHeader(cardEl, titleText) {
         if (!cardEl) return;
@@ -3807,33 +3852,29 @@
         if (!targetId) return false;
         var el = document.getElementById(targetId);
         if (!el) return false;
+        if (!activeModalId) {
+          var savedY = 0;
+          try { savedY = window.scrollY || window.pageYOffset || 0; } catch (_syErr) {}
+          originState = {
+            view: typeof currentActiveViewName !== 'undefined' ? currentActiveViewName : '',
+            scrollY: savedY,
+            focusedEl: document.activeElement || null
+          };
+        }
         if (activeModalId && activeModalId !== targetId) {
-          var prev = document.getElementById(activeModalId);
+          var prevId = activeModalId;
+          var prev = document.getElementById(prevId);
           if (prev) {
             prev.classList.remove('is-modal-open');
+            prev.removeAttribute('role');
+            prev.removeAttribute('aria-modal');
           }
+          restorePortaledCard(prevId);
         }
-        /* Ensure parent admin tabpanel is visible so fixed modal child is never hidden by a display:none tabpanel */
-        var parentNode = el.parentNode;
-        while (parentNode && parentNode !== document.body) {
-          if (
-            parentNode.getAttribute &&
-            parentNode.getAttribute('role') === 'tabpanel' &&
-            parentNode.id &&
-            parentNode.id.indexOf('admin-panel-') === 0 &&
-            parentNode.classList &&
-            parentNode.classList.contains('hidden')
-          ) {
-            var tabKey = parentNode.id.replace('admin-panel-', '');
-            if (typeof switchAdminSubTab === 'function') {
-              switchAdminSubTab(tabKey, false, false);
-            } else {
-              parentNode.classList.remove('hidden');
-            }
-            break;
-          }
-          parentNode = parentNode.parentNode;
-        }
+        /* Portal modal card temporarily to document.body so opening a modal from any
+         * view/tab (e.g., Exam Builder -> Analytics) NEVER switches or mutates the
+         * background admin tab or scroll position. */
+        portalCardToBody(targetId, el);
         if (targetId === 'admin-factory-reset-card') {
           var resetEmailInp = document.getElementById('input-admin-factory-reset-email');
           if (resetEmailInp) {
@@ -3885,6 +3926,8 @@
 
       function close() {
         var closingModalId = activeModalId;
+        var savedOrigin = originState;
+        originState = null;
         if (activeModalId) {
           var el = document.getElementById(activeModalId);
           if (el) {
@@ -3894,12 +3937,14 @@
               unloadEmbeddedPdfFramesInElement(el);
             }
             el.classList.remove('is-modal-open');
+            el.classList.remove('has-eas-projector-open');
             el.removeAttribute('role');
             el.removeAttribute('aria-modal');
             if (activeModalId === 'admin-unavail-detail-drawer') {
               el.classList.add('hidden');
             }
           }
+          restorePortaledCard(closingModalId);
           activeModalId = '';
         }
         var backdrop = document.getElementById('pb-admin-action-modal-backdrop');
@@ -3909,6 +3954,21 @@
         }
         if (document.body && document.body.classList) {
           document.body.classList.remove('pb-admin-modal-lock');
+        }
+        if (savedOrigin) {
+          if (savedOrigin.focusedEl && typeof savedOrigin.focusedEl.focus === 'function' && document.body.contains(savedOrigin.focusedEl)) {
+            try {
+              savedOrigin.focusedEl.focus({ preventScroll: true });
+            } catch (_focErr) {}
+          }
+          if (typeof savedOrigin.scrollY === 'number' && isFinite(savedOrigin.scrollY)) {
+            try {
+              var curY = window.scrollY || window.pageYOffset || 0;
+              if (Math.abs(curY - savedOrigin.scrollY) > 2) {
+                window.scrollTo(0, savedOrigin.scrollY);
+              }
+            } catch (_scErr) {}
+          }
         }
         if (closingModalId === 'admin-manual-grading-modal-card' && typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.notifyActivityTransition === 'function') {
           PBSessionWatcher.notifyActivityTransition();
@@ -45708,6 +45768,15 @@ var qrcode = (function() {
           ) {
             evt.preventDefault();
             closeModalDialog('modal-admin-delete-user');
+          } else if (activeModalId === 'modal-exam-pdf-export') {
+            evt.preventDefault();
+            closeModalDialog('modal-exam-pdf-export');
+          } else if (
+            activeModalId === 'admin-exam-publish-confirm-modal' ||
+            (document.getElementById('admin-exam-publish-confirm-modal') && !document.getElementById('admin-exam-publish-confirm-modal').classList.contains('hidden'))
+          ) {
+            evt.preventDefault();
+            closeModalDialog('admin-exam-publish-confirm-modal');
           } else if (activeModalId === 'modal-release-notes') {
             evt.preventDefault();
             if (typeof PBReleaseNotesManager === 'object' && PBReleaseNotesManager && typeof PBReleaseNotesManager.dismissModal === 'function') {
@@ -45727,6 +45796,21 @@ var qrcode = (function() {
             );
             if (declineBtn) {
               declineBtn.focus();
+            }
+          } else if (typeof PBAdminActionModal === 'object' && PBAdminActionModal && PBAdminActionModal.getActiveId()) {
+            var projOv = document.getElementById('pb-eas-projector-overlay');
+            var stuDr = document.getElementById('pb-eas-student-drawer-bd');
+            if (projOv && !projOv.classList.contains('hidden')) {
+              evt.preventDefault();
+              var exitProjBtn = projOv.querySelector('[data-eas-action="close-projector"]');
+              if (exitProjBtn) exitProjBtn.click();
+            } else if (stuDr && !stuDr.classList.contains('hidden')) {
+              evt.preventDefault();
+              var closeDrBtn = stuDr.querySelector('[data-eas-action="close-drawer"]');
+              if (closeDrBtn) closeDrBtn.click();
+            } else {
+              evt.preventDefault();
+              PBAdminActionModal.close();
             }
           }
           return;

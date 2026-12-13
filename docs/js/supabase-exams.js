@@ -5359,7 +5359,7 @@
           return {
             optionId: o.option_id,
             optionKey: o.option_key || String.fromCharCode(65 + oi),
-            optionLabel: lblPlain.length > 120 ? (lblPlain.slice(0, 117) + '...') : lblPlain,
+            optionLabel: lblPlain.length > 450 ? (lblPlain.slice(0, 447) + '...') : lblPlain,
             isCorrect: Boolean(o.is_correct_private),
             count: 0
           };
@@ -5371,8 +5371,8 @@
           questionType: qType,
           displayOrder: dispNo,
           topicTags: tagsArr,
-          stemPreview: stemPlain.length > 220 ? (stemPlain.slice(0, 217) + '...') : stemPlain,
-          explanationPreview: expPlain.length > 240 ? (expPlain.slice(0, 237) + '...') : expPlain,
+          stemPreview: stemPlain.length > 600 ? (stemPlain.slice(0, 597) + '...') : stemPlain,
+          explanationPreview: expPlain.length > 600 ? (expPlain.slice(0, 597) + '...') : expPlain,
           deliveredCount: 0,
           answeredCount: 0,
           correctCount: 0,

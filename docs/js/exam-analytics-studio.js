@@ -501,16 +501,16 @@
     });
 
     var toolbar =
-      '<div class="pb-eas-toolbar">' +
+      '<div class="pb-eas-q-toolbar">' +
         '<div class="pb-eas-pill-group">' +
           '<button type="button" class="pb-eas-btn' + (state.qFilter === 'ALL' ? ' is-active' : '') + '" data-eas-q-filter="ALL">All Items (' + allItems.length + ')</button>' +
           '<button type="button" class="pb-eas-btn' + (state.qFilter === 'RETEACH' ? ' is-active' : '') + '" data-eas-q-filter="RETEACH">Needs Reteach &lt; 50% (' + reteachCnt + ')</button>' +
           '<button type="button" class="pb-eas-btn' + (state.qFilter === 'FLAGGED' ? ' is-active' : '') + '" data-eas-q-filter="FLAGGED">Most Flagged &gt;= 20% (' + flaggedCnt + ')</button>' +
           '<button type="button" class="pb-eas-btn' + (state.qFilter === 'QUALITY' ? ' is-active' : '') + '" data-eas-q-filter="QUALITY">Quality Alert (' + qualityCnt + ')</button>' +
         '</div>' +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
-          '<input type="search" id="pb-eas-q-search" class="form-input" value="' + esc(state.qSearch) + '" placeholder="Search question or topic..." style="width:185px;padding:5px 10px;font-size:0.78rem;min-height:32px;"/>' +
-          '<select id="pb-eas-q-sort" class="form-input" style="width:175px;padding:5px 10px;font-size:0.78rem;min-height:32px;">' +
+        '<div class="pb-eas-q-controls-row">' +
+          '<input type="search" id="pb-eas-q-search" class="form-input pb-eas-q-search-input" value="' + esc(state.qSearch) + '" placeholder="Search question or topic..."/>' +
+          '<select id="pb-eas-q-sort" class="form-input pb-eas-q-sort-select" aria-label="Sort questions">' +
             '<option value="ORDER"' + (state.qSort === 'ORDER' ? ' selected' : '') + '>Sort: Question Order</option>' +
             '<option value="MISSED"' + (state.qSort === 'MISSED' ? ' selected' : '') + '>Sort: Most Missed First</option>' +
             '<option value="FLAGGED"' + (state.qSort === 'FLAGGED' ? ' selected' : '') + '>Sort: Most Flagged First</option>' +
@@ -523,8 +523,9 @@
       ? '<div class="pb-eas-empty">No questions match the current filter.</div>'
       : '<div class="pb-eas-q-list">' + filtered.map(function (it) {
           var origIdx = allItems.indexOf(it);
-          var sevCls = it.correctRatePct < 45 ? ' is-hard' : (it.correctRatePct < 65 ? ' is-warn' : '');
-          var diffCls = it.difficultyBand === 'HARD' ? 'is-danger' : (it.difficultyBand === 'TOO_EASY' ? 'is-warn' : 'is-good');
+          var accPct = Number(it.correctRatePct) || 0;
+          var sevCls = accPct < 50 ? ' is-hard' : (accPct < 80 ? ' is-warn' : '');
+          var diffCls = accPct >= 80 ? 'is-good' : (accPct >= 50 ? 'is-warn' : 'is-danger');
           var discLabel = nP < 6
             ? 'Disc: Small N (<6)'
             : ('D=' + (it.discriminationIndex !== null ? fmtNum(it.discriminationIndex, 2) : 'N/A') + ' | r=' + (it.pointBiserial !== null ? fmtNum(it.pointBiserial, 2) : 'N/A'));
@@ -541,16 +542,23 @@
               var fillCls = ch.optionKey === 'UNANSWERED'
                 ? 'is-unanswered'
                 : (ch.isCorrect ? 'is-correct' : (ch.isTopMisconception ? 'is-misconception' : ''));
-              return (
-                '<div class="pb-eas-choice-row">' +
-                  '<div class="pb-eas-choice-lbl">' +
-                    '<span style="display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 5px;border-radius:6px;background:' + (ch.isCorrect ? '#d1fae5' : '#f1f5f9') + ';color:' + (ch.isCorrect ? '#047857' : '#334155') + ';font-size:0.7rem;font-weight:800;">' + esc(ch.optionKey) + '</span>' +
-                    '<span class="pb-eas-choice-lbl-text" title="' + esc(ch.optionLabel) + '">' + esc(ch.optionLabel || ch.optionKey) + '</span>' +
-                    (ch.isCorrect ? '<span style="color:#047857;font-weight:800;font-size:0.7rem;">(Key)</span>' : '') +
+              var itemToneCls = ch.isCorrect ? ' is-correct-choice' : (ch.isTopMisconception ? ' is-misconception-choice' : '');
+              var inlineTags = (ch.isCorrect || ch.isTopMisconception)
+                ? '<span class="pb-eas-choice-badges-inline">' +
+                    (ch.isCorrect ? '<span class="pb-eas-key-tag">Key</span>' : '') +
                     (ch.isTopMisconception ? '<span class="pb-eas-misc-tag">Top Misconception</span>' : '') +
+                  '</span>'
+                : '';
+              return (
+                '<div class="pb-eas-choice-item' + itemToneCls + '">' +
+                  '<div class="pb-eas-choice-top">' +
+                    '<div class="pb-eas-choice-lbl">' +
+                      '<span class="pb-eas-choice-key-badge' + (ch.isCorrect ? ' is-correct' : '') + '">' + esc(ch.optionKey) + '</span>' +
+                      '<span class="pb-eas-choice-lbl-text">' + esc(ch.optionLabel || ch.optionKey) + inlineTags + '</span>' +
+                    '</div>' +
+                    '<div class="pb-eas-choice-val">' + fmtNum(ch.pct, 1) + '% (' + (ch.count || 0) + ')</div>' +
                   '</div>' +
                   '<div class="pb-eas-choice-track"><div class="pb-eas-choice-fill ' + fillCls + '" style="width:' + Math.min(100, Math.max(0, Number(ch.pct) || 0)) + '%;"></div></div>' +
-                  '<div class="pb-eas-choice-val">' + fmtNum(ch.pct, 1) + '% (' + (ch.count || 0) + ')</div>' +
                 '</div>'
               );
             }).join('') + '</div>';
@@ -559,10 +567,12 @@
             bodyBars = '<div class="pb-eas-choice-bars">' + buckets.map(function (bk) {
               var fCls = bk.label === 'Full Credit' ? 'is-correct' : (bk.label === 'Zero Credit' ? 'is-misconception' : 'is-unanswered');
               return (
-                '<div class="pb-eas-choice-row">' +
-                  '<div class="pb-eas-choice-lbl"><span>' + esc(bk.label) + '</span></div>' +
+                '<div class="pb-eas-choice-item">' +
+                  '<div class="pb-eas-choice-top">' +
+                    '<div class="pb-eas-choice-lbl"><span class="pb-eas-choice-lbl-text">' + esc(bk.label) + '</span></div>' +
+                    '<div class="pb-eas-choice-val">' + fmtNum(bk.pct, 1) + '% (' + (bk.count || 0) + ')</div>' +
+                  '</div>' +
                   '<div class="pb-eas-choice-track"><div class="pb-eas-choice-fill ' + fCls + '" style="width:' + Math.min(100, Math.max(0, Number(bk.pct) || 0)) + '%;"></div></div>' +
-                  '<div class="pb-eas-choice-val">' + fmtNum(bk.pct, 1) + '% (' + (bk.count || 0) + ')</div>' +
                 '</div>'
               );
             }).join('') + '</div>';
@@ -923,44 +933,60 @@
       return '<div class="pb-eas-projector-overlay hidden" id="pb-eas-projector-overlay"></div>';
     }
     var it = items[state.projectorIndex];
+    var pAcc = Number(it.correctRatePct) || 0;
+    var pAccCls = pAcc >= 80 ? 'is-good' : (pAcc >= 50 ? 'is-warn' : 'is-danger');
     var barsHtml = (Array.isArray(it.choiceDistribution) && it.choiceDistribution.length > 0)
-      ? '<div class="pb-eas-choice-bars">' + it.choiceDistribution.map(function (ch) {
+      ? '<div class="pb-eas-choice-bars is-projector">' + it.choiceDistribution.map(function (ch) {
           var showKey = state.projectorRevealAnswer && ch.isCorrect;
           var fillCls = ch.optionKey === 'UNANSWERED' ? 'is-unanswered' : (showKey ? 'is-correct' : (ch.isTopMisconception ? 'is-misconception' : ''));
+          var itemToneCls = showKey ? ' is-correct-choice' : (ch.isTopMisconception ? ' is-misconception-choice' : '');
+          var inlineTags = (showKey || ch.isTopMisconception)
+            ? '<span class="pb-eas-choice-badges-inline">' +
+                (showKey ? '<span class="pb-eas-key-tag">Correct Key</span>' : '') +
+                (ch.isTopMisconception ? '<span class="pb-eas-misc-tag">Top Misconception</span>' : '') +
+              '</span>'
+            : '';
           return (
-            '<div class="pb-eas-choice-row" style="font-size:0.95rem;">' +
-              '<div class="pb-eas-choice-lbl"><strong>' + esc(ch.optionKey) + '</strong> <span class="pb-eas-choice-lbl-text">' + esc(ch.optionLabel) + '</span>' + (showKey ? ' <span style="color:#047857;font-weight:800;">(Correct)</span>' : '') + '</div>' +
-              '<div class="pb-eas-choice-track" style="height:26px;"><div class="pb-eas-choice-fill ' + fillCls + '" style="width:' + Math.min(100, Math.max(0, Number(ch.pct) || 0)) + '%;"></div></div>' +
-              '<div class="pb-eas-choice-val" style="font-size:0.92rem;">' + fmtNum(ch.pct, 1) + '%</div>' +
+            '<div class="pb-eas-choice-item' + itemToneCls + '">' +
+              '<div class="pb-eas-choice-top">' +
+                '<div class="pb-eas-choice-lbl">' +
+                  '<span class="pb-eas-choice-key-badge' + (showKey ? ' is-correct' : '') + '">' + esc(ch.optionKey) + '</span>' +
+                  '<span class="pb-eas-choice-lbl-text">' + esc(ch.optionLabel || ch.optionKey) + inlineTags + '</span>' +
+                '</div>' +
+                '<div class="pb-eas-choice-val">' + fmtNum(ch.pct, 1) + '% (' + (ch.count || 0) + ')</div>' +
+              '</div>' +
+              '<div class="pb-eas-choice-track"><div class="pb-eas-choice-fill ' + fillCls + '" style="width:' + Math.min(100, Math.max(0, Number(ch.pct) || 0)) + '%;"></div></div>' +
             '</div>'
           );
         }).join('') + '</div>'
-      : '<div style="font-size:0.95rem;color:#334155;">Class Correct Rate: <strong>' + fmtNum(it.correctRatePct, 1) + '%</strong> (' + it.correctCount + '/' + it.deliveredCount + ' responses)</div>';
+      : '<div style="font-size:1.05rem;color:#334155;">Class Correct Rate: <strong>' + fmtNum(it.correctRatePct, 1) + '%</strong> (' + it.correctCount + '/' + it.deliveredCount + ' responses)</div>';
 
     return (
       '<div class="pb-eas-projector-overlay" id="pb-eas-projector-overlay" role="dialog" aria-modal="true" aria-label="Anonymous Classroom Projection Mode">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;max-width:980px;width:100%;margin:0 auto;">' +
-          '<div style="display:flex;align-items:center;gap:10px;">' +
-            '<span class="pb-eas-code-pill">ANONYMOUS CLASSROOM PROJECTION</span>' +
-            '<span style="font-size:0.86rem;color:#cbd5e1;">' + esc(d.examCode) + ' &middot; Zero Student Names Shown</span>' +
+        '<div class="pb-eas-projector-stage">' +
+          '<div class="pb-eas-projector-topbar">' +
+            '<div class="pb-eas-projector-brand">' +
+              '<span class="pb-eas-code-pill">ANONYMOUS CLASSROOM PROJECTION</span>' +
+              '<span style="font-size:0.88rem;color:#cbd5e1;font-weight:600;">' + esc(d.examCode) + ' &middot; Zero Student Names Shown</span>' +
+            '</div>' +
+            '<div class="pb-eas-projector-controls">' +
+              '<button type="button" class="pb-eas-btn" data-eas-proj-nav="-1"' + (state.projectorIndex <= 0 ? ' disabled' : '') + '>Prev Q</button>' +
+              '<button type="button" class="pb-eas-btn" data-eas-proj-nav="1"' + (state.projectorIndex >= items.length - 1 ? ' disabled' : '') + '>Next Q</button>' +
+              '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="proj-toggle-key">' + (state.projectorRevealAnswer ? 'Hide Answer Key' : 'Reveal Answer Key') + '</button>' +
+              '<button type="button" class="pb-eas-btn" data-eas-action="close-projector">Exit Projection</button>' +
+            '</div>' +
           '</div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-            '<button type="button" class="pb-eas-btn" data-eas-proj-nav="-1"' + (state.projectorIndex <= 0 ? ' disabled' : '') + '>Prev Q</button>' +
-            '<button type="button" class="pb-eas-btn" data-eas-proj-nav="1"' + (state.projectorIndex >= items.length - 1 ? ' disabled' : '') + '>Next Q</button>' +
-            '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="proj-toggle-key">' + (state.projectorRevealAnswer ? 'Hide Answer Key' : 'Reveal Answer Key') + '</button>' +
-            '<button type="button" class="pb-eas-btn" data-eas-action="close-projector">Exit Projection</button>' +
+          '<div class="pb-eas-projector-card">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">' +
+              '<h2 style="margin:0;font-size:1.38rem;color:#0f172a;">Question ' + it.displayOrder + ' of ' + items.length + ' (' + esc(it.questionCode) + ')</h2>' +
+              '<span class="pb-eas-mpill ' + pAccCls + '" style="font-size:0.88rem;padding:5px 13px;">Class Accuracy: ' + fmtNum(it.correctRatePct, 1) + '%</span>' +
+            '</div>' +
+            (it.stemPreview ? '<p class="pb-eas-projector-stem">' + esc(it.stemPreview) + '</p>' : '') +
+            barsHtml +
+            (state.projectorRevealAnswer && it.explanationPreview
+              ? '<div style="padding:14px 16px;border-radius:12px;background:#f0fdfa;border:1px solid #99f6e4;font-size:0.98rem;line-height:1.5;color:#115e59;"><strong>Explanation:</strong> ' + esc(it.explanationPreview) + '</div>'
+              : '') +
           '</div>' +
-        '</div>' +
-        '<div class="pb-eas-projector-card">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">' +
-            '<h2 style="margin:0;font-size:1.35rem;color:#0f172a;">Question ' + it.displayOrder + ' of ' + items.length + ' (' + esc(it.questionCode) + ')</h2>' +
-            '<span class="pb-eas-mpill is-good" style="font-size:0.86rem;padding:5px 12px;">Class Accuracy: ' + fmtNum(it.correctRatePct, 1) + '%</span>' +
-          '</div>' +
-          (it.stemPreview ? '<p style="margin:0;font-size:1.08rem;line-height:1.55;color:#1e293b;">' + esc(it.stemPreview) + '</p>' : '') +
-          barsHtml +
-          (state.projectorRevealAnswer && it.explanationPreview
-            ? '<div style="padding:12px 14px;border-radius:12px;background:#f0fdfa;border:1px solid #99f6e4;font-size:0.92rem;color:#115e59;"><strong>Explanation:</strong> ' + esc(it.explanationPreview) + '</div>'
-            : '') +
         '</div>' +
       '</div>'
     );
@@ -971,6 +997,10 @@
   function paint() {
     if (!state.rootEl || !state.data) return;
     hideTip();
+    var modalCard = state.rootEl.closest ? state.rootEl.closest('#admin-exam-regrade-analytics-modal-card') : null;
+    if (modalCard) {
+      modalCard.classList.toggle('has-eas-projector-open', state.projectorIndex >= 0);
+    }
     var d = state.data;
     var tabBody = '';
     if (state.activeTab === 'overview') tabBody = renderOverviewTab(d);
