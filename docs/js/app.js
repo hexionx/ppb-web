@@ -43564,6 +43564,10 @@ var qrcode = (function() {
       }
 
       renderTableSkeletonRows('admin-exam-analytics-tbody', 6, 3);
+      var modalCardEl = document.getElementById('admin-exam-regrade-analytics-modal-card');
+      if (modalCardEl) {
+        modalCardEl.classList.remove('is-analytics-studio-mounted');
+      }
       var studioMountEl = document.getElementById('pb-exam-analytics-studio-root');
       if (studioMountEl) {
         studioMountEl.innerHTML = '<div style="padding:24px;text-align:center;color:#475569;font-size:0.86rem;border-radius:14px;background:#f8fafc;border:1px dashed #cbd5e1;">Loading Exam Analytics Studio...</div>';
@@ -43603,6 +43607,9 @@ var qrcode = (function() {
 
           // Render 4-Tab Interactive Analytics Studio
           if (studioMountEl && window.PBExamAnalyticsStudio && typeof window.PBExamAnalyticsStudio.render === 'function') {
+            if (modalCardEl) {
+              modalCardEl.classList.add('is-analytics-studio-mounted');
+            }
             window.PBExamAnalyticsStudio.render(studioMountEl, d, {
               onRefresh: function () {
                 openAdminRegradeAndAnalyticsModalPhase7(examDto);

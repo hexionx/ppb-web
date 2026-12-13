@@ -119,7 +119,7 @@
 
   function buildHistogramSvg(bins, summary) {
     var list = Array.isArray(bins) ? bins : [];
-    var W = 540, H = 220, padL = 36, padR = 16, padT = 26, padB = 34;
+    var W = 540, H = 234, padL = 36, padR = 16, padT = 44, padB = 34;
     var plotW = W - padL - padR;
     var plotH = H - padT - padB;
     var maxCnt = 1;
@@ -151,27 +151,29 @@
       var tip = esc(bin.binLabel + ': ' + cnt + ' student(s)');
       svg += '<rect class="pb-eas-tip-target" tabindex="0" data-tip="' + tip + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="5" fill="' + fill + '" opacity="0.9"/>';
       if (cnt > 0) {
-        svg += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + Math.max(12, y - 4).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">' + cnt + '</text>';
+        svg += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (y - 5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="3">' + cnt + '</text>';
       }
       var lblShort = String(bin.minPct) + '%';
       svg += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="9.5" fill="#475569">' + esc(lblShort) + '</text>';
     });
 
-    // Reference dashed lines: Pass Threshold, Mean, Median
-    function refLine(pctVal, color, label, yOff) {
+    // Reference dashed lines: Pass Threshold, Mean, Median (stacked cleanly above bar counts)
+    function refLine(pctVal, color, label, labelY) {
       var v = Number(pctVal);
       if (!isFinite(v) || v < 0 || v > 100) return '';
       var rx = padL + (v / 100) * plotW;
+      var tx = Math.min(W - padR - 28, Math.max(padL + 28, rx));
       return (
-        '<line x1="' + rx.toFixed(1) + '" y1="' + (padT - 4) + '" x2="' + rx.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="' + color + '" stroke-width="1.6" stroke-dasharray="4 3"/>' +
-        '<text x="' + Math.min(W - padR - 2, Math.max(padL + 2, rx)).toFixed(1) + '" y="' + (12 + (yOff || 0)) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="' + color + '">' + esc(label) + '</text>'
+        '<line x1="' + rx.toFixed(1) + '" y1="' + (padT - 14) + '" x2="' + rx.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="' + color + '" stroke-width="1.6" stroke-dasharray="4 3"/>' +
+        '<text x="' + tx.toFixed(1) + '" y="' + labelY + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="' + color + '" paint-order="stroke" stroke="#ffffff" stroke-width="3">' + esc(label) + '</text>'
       );
     }
     if (summary && summary.participantCount > 0) {
-      svg += refLine(summary.passThresholdPct, '#b45309', 'Pass ' + fmtNum(summary.passThresholdPct, 0) + '%', 0);
-      svg += refLine(summary.meanPct, '#0369a1', 'Mean ' + fmtNum(summary.meanPct, 1) + '%', 10);
+      svg += refLine(summary.passThresholdPct, '#b45309', 'Pass ' + fmtNum(summary.passThresholdPct, 0) + '%', 11);
+      svg += refLine(summary.meanPct, '#0369a1', 'Mean ' + fmtNum(summary.meanPct, 1) + '%', 23);
       if (Math.abs((summary.medianPct || 0) - (summary.meanPct || 0)) >= 4) {
-        svg += refLine(summary.medianPct, '#4338ca', 'Med ' + fmtNum(summary.medianPct, 1) + '%', 0);
+        var medY = Math.abs((summary.medianPct || 0) - (summary.passThresholdPct || 0)) < 14 ? 23 : 11;
+        svg += refLine(summary.medianPct, '#4338ca', 'Med ' + fmtNum(summary.medianPct, 1) + '%', medY);
       }
     }
     svg += '</svg>';
@@ -180,20 +182,19 @@
 
   function buildScatterSvg(points, summary) {
     var pts = Array.isArray(points) ? points : [];
-    var W = 540, H = 220, padL = 40, padR = 18, padT = 18, padB = 34;
+    var W = 540, H = 234, padL = 40, padR = 18, padT = 26, padB = 34;
     var plotW = W - padL - padR;
     var plotH = H - padT - padB;
-    var maxMin = 10;
+    var maxDataMin = 0;
     pts.forEach(function (p) {
       var mins = (Number(p.timeSpentSec) || 0) / 60;
-      if (mins > maxMin) maxMin = mins;
+      if (mins > maxDataMin) maxDataMin = mins;
     });
-    maxMin = Math.ceil(maxMin / 5) * 5;
-    if (maxMin < 5) maxMin = 5;
+    var maxMin = Math.max(10, Math.ceil(((maxDataMin || 8) * 1.25) / 5) * 5);
 
     var passY = padT + plotH - ((Number(summary && summary.passThresholdPct) || 60) / 100) * plotH;
     var medMins = ((Number(summary && summary.medianTimeSec) || 0) / 60);
-    var medX = medMins > 0 ? (padL + Math.min(1, medMins / maxMin) * plotW) : (padL + plotW / 2);
+    var medX = medMins > 0 ? (padL + Math.min(0.88, Math.max(0.12, medMins / maxMin)) * plotW) : (padL + plotW / 2);
 
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Time spent versus score scatter plot">';
     // Grid & Y labels (0, 25, 50, 75, 100%)
@@ -213,11 +214,13 @@
     svg += '<line x1="' + padL + '" y1="' + passY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + passY.toFixed(1) + '" stroke="#d97706" stroke-width="1.2" stroke-dasharray="4 3"/>';
     svg += '<line x1="' + medX.toFixed(1) + '" y1="' + padT + '" x2="' + medX.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/>';
 
-    // Quadrant subtle corner tags
-    svg += '<text x="' + (padL + 6) + '" y="' + (padT + 12) + '" font-size="9" font-weight="700" fill="#047857" opacity="0.75">Fast Mastery</text>';
-    svg += '<text x="' + (W - padR - 6) + '" y="' + (padT + 12) + '" text-anchor="end" font-size="9" font-weight="700" fill="#0369a1" opacity="0.75">Thorough Mastery</text>';
-    svg += '<text x="' + (padL + 6) + '" y="' + (padT + plotH - 5) + '" font-size="9" font-weight="700" fill="#b45309" opacity="0.75">Fast Guesser</text>';
-    svg += '<text x="' + (W - padR - 6) + '" y="' + (padT + plotH - 5) + '" text-anchor="end" font-size="9" font-weight="700" fill="#be123c" opacity="0.75">Needs Support</text>';
+    // Quadrant corner tags positioned cleanly away from the vertical dashed median line
+    var rightQuadW = (W - padR) - medX;
+    var topRightLabelY = rightQuadW < 96 ? (padT - 7) : (padT + 12);
+    svg += '<text x="' + (padL + 6) + '" y="' + (padT + 12) + '" font-size="9" font-weight="700" fill="#047857" opacity="0.85" paint-order="stroke" stroke="#ffffff" stroke-width="3">Fast Mastery</text>';
+    svg += '<text x="' + (W - padR - 4) + '" y="' + topRightLabelY + '" text-anchor="end" font-size="9" font-weight="700" fill="#0369a1" opacity="0.85" paint-order="stroke" stroke="#ffffff" stroke-width="3">Thorough Mastery</text>';
+    svg += '<text x="' + (padL + 6) + '" y="' + (padT + plotH - 5) + '" font-size="9" font-weight="700" fill="#b45309" opacity="0.85" paint-order="stroke" stroke="#ffffff" stroke-width="3">Fast Guesser</text>';
+    svg += '<text x="' + (W - padR - 4) + '" y="' + (padT + plotH - 5) + '" text-anchor="end" font-size="9" font-weight="700" fill="#be123c" opacity="0.85" paint-order="stroke" stroke="#ffffff" stroke-width="3">Needs Support</text>';
 
     var passT = Number(summary && summary.passThresholdPct) || 60;
     var medS = Number(summary && summary.medianTimeSec) || 0;
@@ -316,7 +319,7 @@
               '<button type="button" class="pb-eas-menu-item" role="menuitem" data-eas-action="csv-items">' + icon('export-csv', 14) + '<span>Item Analysis Report CSV</span></button>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="print-brief" title="Print Class Teaching Brief (A4 PDF)">' + icon('teaching-brief', 14) + '<span>Print Teaching Brief PDF</span></button>' +
+          '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="print-brief" title="Print Class Teaching Brief (A4 PDF)">' + icon('teaching-brief', 14) + '<span>Teaching Brief PDF</span></button>' +
           '<button type="button" class="pb-eas-btn pb-eas-btn--indigo pb-vbtn" data-eas-action="open-projector" title="Anonymous Classroom Projection Mode">' + icon('classroom-project', 14) + '<span>Classroom Projection</span></button>' +
         '</div>' +
       '</div>'
@@ -1626,6 +1629,8 @@
 
   function render(containerEl, analyticsData, callbacks) {
     if (!containerEl) return;
+    var modalCard = containerEl.closest ? containerEl.closest('#admin-exam-regrade-analytics-modal-card') : null;
+    if (modalCard) modalCard.classList.add('is-analytics-studio-mounted');
     state.rootEl = containerEl;
     state.data = analyticsData || {};
     state.callbacks = callbacks && typeof callbacks === 'object' ? callbacks : {};
