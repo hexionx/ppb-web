@@ -8113,7 +8113,7 @@
   .pb-auth-ref-corner-emblem {
     width: auto;
     min-width: 72px;
-    max-width: 118px;
+    max-width: 122px;
     height: 38px;
     min-height: 38px;
     border-radius: 9999px;
@@ -8124,7 +8124,7 @@
     border: 1.5px solid #CCFBF1;
     color: #0F172A;
     box-shadow: 0 6px 16px -4px rgba(6, 182, 212, 0.18);
-    padding: 5px 10px;
+    padding: 5px 11px;
     overflow: hidden;
     flex-shrink: 0;
   }
@@ -8137,13 +8137,14 @@
     transform: translateY(-1px);
   }
 
-  .pb-auth-ref-corner-emblem .modal-logo-img {
-    width: auto;
-    max-width: 96px;
-    height: 24px;
-    object-fit: contain;
-    border-radius: 0;
-    display: block;
+  #modal-login .pb-auth-ref-corner-emblem .modal-logo-img {
+    width: auto !important;
+    max-width: 96px !important;
+    height: 24px !important;
+    max-height: 24px !important;
+    object-fit: contain !important;
+    border-radius: 0 !important;
+    display: block !important;
     filter: none !important;
   }
 
@@ -20130,17 +20131,17 @@
       padding-left: 10px;
       padding-right: 10px;
     }
-    .pb-pdf-modal-header-actions #btn-pdf-export-close {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      width: 34px;
-      height: 34px;
-      min-width: 34px;
-      min-height: 34px;
-      padding: 0;
-      margin: 0;
-      z-index: 2;
+    #modal-exam-pdf-export .pb-pdf-modal-header-actions #btn-pdf-export-close {
+      position: absolute !important;
+      top: 10px !important;
+      right: 10px !important;
+      width: 36px !important;
+      height: 36px !important;
+      min-width: 36px !important;
+      min-height: 36px !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      z-index: 3 !important;
     }
   }
   .pb-pdf-modal-body {
