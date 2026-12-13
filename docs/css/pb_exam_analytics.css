@@ -7,7 +7,9 @@
 #admin-exam-regrade-analytics-modal-card.is-analytics-studio-mounted .pb-regrade-legacy-header {
   display: none !important;
 }
-#admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-open {
+#admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-open,
+body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-open,
+#view-admin #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-open {
   top: 0 !important;
   left: 0 !important;
   right: 0 !important;
@@ -23,7 +25,8 @@
   overflow: hidden !important;
   z-index: 12300 !important;
 }
-#admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-open > .pb-admin-modal-sticky-bar {
+#admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-open > .pb-admin-modal-sticky-bar,
+body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-open > .pb-admin-modal-sticky-bar {
   display: none !important;
 }
 
@@ -63,11 +66,13 @@
   min-width: 0;
 }
 .pb-eas-header-badges {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
 }
 .pb-eas-code-pill {
   display: inline-flex;
@@ -536,10 +541,14 @@
   padding: 6px 12px !important;
   font-size: 0.82rem !important;
 }
-.pb-eas-q-sort-select {
-  flex: 0 0 auto !important;
+.pb-eas-q-sort-select,
+.pb-eas-q-controls-row > .pb-es-wrap {
+  flex: 0 0 220px !important;
   min-width: 210px !important;
-  width: auto !important;
+  width: 220px !important;
+}
+.pb-eas-q-sort-select,
+.pb-eas-q-controls-row > .pb-es-wrap > .pb-es-trigger {
   min-height: 36px !important;
   height: 36px !important;
   padding: 6px 12px !important;
@@ -547,7 +556,8 @@
 }
 @media (max-width: 520px) {
   .pb-eas-q-search-input,
-  .pb-eas-q-sort-select {
+  .pb-eas-q-sort-select,
+  .pb-eas-q-controls-row > .pb-es-wrap {
     flex: 1 1 100% !important;
     min-width: 0 !important;
     width: 100% !important;

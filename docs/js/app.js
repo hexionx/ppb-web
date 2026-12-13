@@ -32360,7 +32360,11 @@ var qrcode = (function() {
           (rawExams.length === 1 ? ' Assessment' : ' Assessments') +
           (pracCount > 0 ? ' (' + pracCount + ' Practice)' : '')
       );
-      setText('student-course-stat-exams', String(rawExams.length));
+      var mSelStat = document.getElementById('select-student-exam-mode-filter');
+      var sInpStat = document.getElementById('input-student-exam-search');
+      if ((!mSelStat || mSelStat.value === 'ALL') && (!sInpStat || !String(sInpStat.value || '').trim())) {
+        setText('student-course-stat-exams', String(rawExams.length));
+      }
       setText('stu-exam-filter-count-all', String(rawExams.length));
       setText('stu-exam-filter-count-todo', String(todoCount));
       setText('stu-exam-filter-count-completed', String(completedTierCount));
@@ -32791,6 +32795,9 @@ var qrcode = (function() {
 
       return rpcCallEnvelope('exams.list', payload)
         .then(function (env) {
+          if (currentStudentCourseId && currentStudentCourseId !== targetCourseId) {
+            return null;
+          }
           renderStudentCourseExamCatalogCardsPhase3(env.data);
           return env.data;
         })
@@ -45768,9 +45775,17 @@ var qrcode = (function() {
           ) {
             evt.preventDefault();
             closeModalDialog('modal-admin-delete-user');
-          } else if (activeModalId === 'modal-exam-pdf-export') {
+          } else if (
+            activeModalId === 'modal-exam-pdf-export' ||
+            (document.getElementById('modal-exam-pdf-export') && !document.getElementById('modal-exam-pdf-export').classList.contains('hidden'))
+          ) {
             evt.preventDefault();
-            closeModalDialog('modal-exam-pdf-export');
+            var pdfCloseBtn = document.getElementById('btn-pdf-export-close');
+            if (pdfCloseBtn) {
+              pdfCloseBtn.click();
+            } else {
+              closeModalDialog('modal-exam-pdf-export');
+            }
           } else if (
             activeModalId === 'admin-exam-publish-confirm-modal' ||
             (document.getElementById('admin-exam-publish-confirm-modal') && !document.getElementById('admin-exam-publish-confirm-modal').classList.contains('hidden'))

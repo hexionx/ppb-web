@@ -27644,6 +27644,11 @@
     letter-spacing: 0.02em;
     white-space: nowrap;
     box-shadow: 0 3px 10px -3px rgba(15, 23, 42, 0.16);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .site-header.is-scrolled .pb-seasonal-header-badge {
+    opacity: 0;
+    transform: translateY(-6px);
   }
   html[data-pb-season="christmas"] .pb-seasonal-header-badge {
     color: #065F46;
