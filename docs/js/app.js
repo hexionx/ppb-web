@@ -50983,7 +50983,7 @@ var qrcode = (function() {
     })();
 
     var PBReleaseNotesManager = (function () {
-      var LOCAL_KEY_PREFIX = 'pb_release_seen_v3_gala_';
+      var LOCAL_KEY_PREFIX = 'pb_release_seen_v4_';
       var CELEBRATION_EDITION_KEY = 'pb_release_seen_v3_gala_';
       var IS_CELEBRATION_EDITION = LOCAL_KEY_PREFIX === CELEBRATION_EDITION_KEY;
       var manifestMeta = null;
@@ -51487,96 +51487,96 @@ var qrcode = (function() {
           {
             kind: 'overview',
             heroType: 'student-overview',
-            title: "What's New",
-            subtitle: 'Ultra-fast portal loading (PageSpeed 97/100/100/100), razor-sharp Retina PDF Exam Booklets with 1-tap OMR Question Jump, smoother iPad PDF printing, and cleaner Streaming Theater playback.',
+            title: "What's New in Pattanabhumi Biology",
+            subtitle: 'Smarter session protection during exams and payments, proctoring-safe CMA CBT keyboard shortcuts, and smoother exam PDFs across PC, iPad, and Mobile.',
             rows: [
               {
-                icon: 'mode-cma',
+                icon: 'security',
                 tone: 'emerald',
-                title: 'Ultra-Fast Portal Loading (PageSpeed 97/100/100/100)',
-                desc: 'Minified assets, instant startup rendering, and zero layout shift deliver near-instant page loads across Desktop, iPad, and Mobile.'
+                title: 'Smart Session Guard',
+                desc: 'Active exams and tuition checkouts stay uninterrupted, with real-time Allow/Block device verification for everyday sign-ins.'
               },
               {
-                icon: 'omr-sheet',
+                icon: 'keyboard-shortcut',
                 tone: 'teal',
-                title: 'Razor-Sharp Retina PDF Booklets & 1-Tap OMR Jump',
-                desc: 'HiDPI Retina rendering keeps biology diagrams crisp on iPad & PC, while a single tap on any OMR question number jumps straight to that item.'
+                title: 'CMA CBT Shortcuts & Comfort',
+                desc: 'Proctoring-safe keyboard shortcuts (V/P/H/E tools, +/-/0 zoom, R rules, B privacy curtain, O OMR drawer, Esc), full reduced-motion support, and unified school branding.'
               },
               {
-                icon: 'class-benchmark',
+                icon: 'open-exam-paper',
                 tone: 'amber',
-                title: 'Smoother iPad PDF Printing, Theater Video & Flagged Filter',
-                desc: 'Cleaner native Exam Review & Answer Key PDF exports on iPad, clutter-free Streaming Theater video lessons, and accurate Flagged result filtering.'
+                title: 'Reliable Exam PDFs & Clear Solution Status',
+                desc: 'Cross-course exam PDFs load smoothly, clear unlock messages show exactly when solutions open, and layouts are polished across PC, iPad, and Mobile.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'student-exam',
-            eyebrow: 'SHARPER EXAMS & 1-TAP OMR',
+            eyebrow: 'SMART SESSION GUARD',
             eyebrowTone: 'emerald',
-            title: 'Retina PDF Booklets & 1-Tap OMR Question Jump',
-            desc: 'Read exam papers and biology diagrams at sharper Retina resolution on iPad and Desktop, jump to any question with a single tap on its OMR number, and click Lab Reference or Back to Questions smoothly even while Pen or Highlighter is active.',
-            howToIcon: 'omr-sheet',
-            howTo: 'Tap or click any **Item #** button on the Answer Sheet once to jump straight to that question—no double-click needed.'
+            title: 'Protected Exams & Real-Time Device Verification',
+            desc: 'While you are inside an active examination or tuition payment step, your session stays locked against accidental sign-outs from another device. For everyday sign-ins on a second device, an instant Allow or Block verification prompt puts you in full control.',
+            howToIcon: 'security',
+            howTo: 'When a new device requests sign-in, click **Allow** to hand off your session or **Block** to keep your active session protected.'
           },
           {
             kind: 'spotlight',
             heroType: 'student-pdf-scores',
-            eyebrow: 'SPEED, IPAD PRINTING & RESULTS',
+            eyebrow: 'CMA CBT STUDIO & COMFORT',
             eyebrowTone: 'sky',
-            title: 'Ultra-Fast Portal, iPad PDF Export & Flagged Review',
-            desc: 'Enjoy ultra-fast loading (PageSpeed 97/100/100/100), smoother native iPad printing for Exam Review & Answer Key PDFs, cleaner Streaming Theater video lessons with private handouts, and working Flagged filtering inside Exam Results.',
-            howToIcon: 'class-benchmark',
-            howTo: 'Open **View Past Result** and tap **Flagged** to review every question you marked during your attempt.'
+            title: 'Faster, More Accessible CMA CBT Studio',
+            desc: 'Navigate split-screen exams effortlessly with proctoring-safe keyboard shortcuts: switch tools (V Arrow, P Pen, H Highlighter, E Eraser), zoom (+, -, 0), view Rules (R), toggle the Privacy Curtain (B), open the OMR Drawer (O), or press Esc to close panels—paired with system reduced-motion comfort and reliable cross-course exam PDFs.',
+            howToIcon: 'keyboard-shortcut',
+            howTo: 'Press `V`, `P`, `H`, or `E` during a CMA CBT exam to switch annotation tools, or press `B` anytime to toggle the Privacy Curtain.'
           }
         ],
         ADMIN: [
           {
             kind: 'overview',
             heroType: 'admin-overview',
-            title: 'Introducing the Redesigned Exam & Quiz Studio',
-            subtitle: 'A calm, ultra-fast authoring workspace with a clean 2-tab layout, single-line sticky command bar, on-demand Blueprint drawer, and Drag & Drop PDF support.',
+            title: "What's New for Administrators",
+            subtitle: 'A 4-tab pure-SVG Exam Analytics Studio, granular Pre-Publish & Solution unlock controls, and hardened 3-tier Smart Session Guard security.',
             rows: [
               {
-                icon: 'omr-sheet',
+                icon: 'score-histogram',
                 tone: 'emerald',
-                title: 'Clean 2-Tab Questions | Settings Studio & Sticky Bar',
-                desc: 'Author immediately in a focused single-column workspace with a slim single-line sticky command bar, 7-type + Add picker, and compact overflow menu.'
+                title: '4-Tab Exam Analytics Studio',
+                desc: 'Pure-SVG Score Histogram, Time-vs-Score Quadrants, Choice/Distractor Misconception Bars, Psychometrics (Difficulty, Discrimination, Reliability \u03B1), Topic Blueprint Mastery, Class Heatmap, Cross-Exam Trends, Classroom Projection, UTF-8 CSV exports, and A4 PDF reports.'
               },
               {
-                icon: 'leaderboard',
+                icon: 'modal-locked',
                 tone: 'teal',
-                title: 'On-Demand Outline & MyTCAS Bio Blueprint Drawer',
-                desc: 'Open the slide-over drawer anytime to jump to any item number, filter questions by biology topic, or add new items directly into a topic.'
+                title: 'Pre-Publish & Solution Access Controls',
+                desc: 'Review target course and assignment scope right before publishing, toggle student Solutions, Solution PDF downloads, and Raw Exam Paper downloads independently, and pick from 6 unlock rules.'
               },
               {
-                icon: 'pdf-annotate',
+                icon: 'security',
                 tone: 'amber',
-                title: 'Drag & Drop PDF Attachments & Live Inline Previews',
-                desc: 'Drop Exam Booklet or Answer Sheet PDFs up to 50 MB directly onto upload zones and toggle live inline PDF previews without leaving the builder.'
+                title: 'Hardened Security & Architecture Upgrade',
+                desc: '3-tier Smart Session Guard protecting exam editing and grading, revocation-safe cross-course exam PDF access (mint-drive-token), unified school logo everywhere, 136 animated vector icons, and CSS @layer refactoring.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'admin-tools',
-            eyebrow: 'NEW AUTHORING EXPERIENCE',
+            eyebrow: 'EXAM ANALYTICS STUDIO',
             eyebrowTone: 'emerald',
-            title: 'Distraction-Free Question Authoring & 7 Question Types',
-            desc: 'Format stems and equations from a compact 1-row sticky Word & Math dock with a collapsible Greek & biology symbol drawer, adjust marks with the tactile Points Stepper, toggle inline embedded PDF previews, and switch instantly between Typed Question Cards and PDF Booklet + Quick OMR.',
-            howToIcon: 'omr-sheet',
-            howTo: 'Click **+ Add** in the top bar to pick any of the **7 question types**, or toggle the segmented switcher to author in **PDF Booklet + Quick OMR** mode.'
+            title: '4-Tab Psychometrics, Projection & Printable A4 Reports',
+            desc: 'Analyze score histograms, Time-vs-Score quadrants, difficulty, discrimination, Reliability \u03B1, distractor misconceptions, MyTCAS topic mastery, student heatmaps, and cross-exam trends from one workspace—with Anonymous Classroom Projection Mode, UTF-8 CSV exports, and native A4 Teaching Brief & Individual Student PDF reports.',
+            howToIcon: 'teaching-brief',
+            howTo: 'Open any exam card and click **Analytics & Regrade** to inspect all 4 tabs, launch **Classroom Projection**, or print a **Teaching Brief PDF**.'
           },
           {
             kind: 'spotlight',
             heroType: 'admin-results',
-            eyebrow: 'PROCTORING & RELIABLE UPLOADS',
+            eyebrow: 'PRE-PUBLISH & UNLOCK RULES',
             eyebrowTone: 'sky',
-            title: 'Grouped Settings & PC/iPad Proctoring Controls',
-            desc: 'Configure courses, timers, CMA CBT modes, release policies, and Drag & Drop PDFs across 4 organized Settings cards—now exposing PC / Desktop Off-Screen Limit right alongside iPad / Mobile Off-Screen Limit, backed by 50 MB Resumable Drive PDF uploads.',
-            howToIcon: 'mode-lockdown',
-            howTo: 'Open the **Settings** tab to tune both **iPad / Mobile** and **PC / Desktop Off-Screen Limits** independently before publishing.'
+            title: 'Pre-Publish Pop-up & 6 Solution Unlock Rules',
+            desc: 'Verify the target course and student assignment scope in a dedicated Pre-Publish confirmation modal before going live. Independently toggle student Solutions, Solution PDF downloads, and Raw Exam Paper downloads with 6 unlock rules: With Score, After All Attempts, Minimum Score, After Close, Scheduled, or Manual.',
+            howToIcon: 'modal-locked',
+            howTo: 'Click **Publish** in the Exam Builder to verify target course scope, set PDF download toggles, and pick from **6 Solution Unlock Rules**.'
           }
         ]
       };
@@ -51616,12 +51616,12 @@ var qrcode = (function() {
           var stuCelebCls = IS_CELEBRATION_EDITION ? ' is-celebration-entrance' : '';
           return (
             '<div class="pb-wn-illus-cluster' + stuCelebCls + '">' +
-              '<span class="pb-wn-glass-tile is-teal">' + ic('omr-sheet', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-teal">' + ic('security', 24) + '</span>' +
               '<span class="pb-wn-glass-tile is-main">' +
                 '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
               '</span>' +
-              '<span class="pb-wn-glass-tile is-sky">' + ic('q0-set-code', 24) + '</span>' +
-              '<span class="pb-wn-glass-tile is-amber">' + ic('class-benchmark', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-sky">' + ic('keyboard-shortcut', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-amber">' + ic('open-exam-paper', 24) + '</span>' +
             '</div>'
           );
         }
@@ -51629,12 +51629,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-teal">' + ic('q0-set-code', 15) + '<span>Q0: 1 / 2</span></span>' +
-                '<span class="pb-wn-chip">' + ic('mode-cma', 15) + '<span>1 (Yes) &bull; 2 (No)</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('security', 15) + '<span>Exam &amp; Payment Lock</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('verifying', 15) + '<span>Live Verify</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-bar">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('omr-sheet', 15) + '<span>Answer Sheet (12/40)</span></span>' +
-                '<span class="pb-wn-chip">' + ic('submit-exam', 15) + '<span>Submit</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('apply', 15) + '<span>Allow Device</span></span>' +
+                '<span class="pb-wn-chip">' + ic('modal-locked', 15) + '<span>Block</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -51642,15 +51642,13 @@ var qrcode = (function() {
         if (heroType === 'student-pdf-scores') {
           return (
             '<div class="pb-wn-mock-stack">' +
-              '<div class="pb-wn-stat-strip">' +
-                '<span class="pb-wn-squircle is-amber" style="width:32px;height:32px;border-radius:9px;">' + ic('class-benchmark', 17) + '</span>' +
-                '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Best</span><span class="pb-wn-stat-val is-best">92%</span></div>' +
-                '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Max</span><span class="pb-wn-stat-val">96%</span></div>' +
-                '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Avg</span><span class="pb-wn-stat-val">78%</span></div>' +
-                '<div class="pb-wn-stat-cell"><span class="pb-wn-stat-lbl">Min</span><span class="pb-wn-stat-val">54%</span></div>' +
+              '<div class="pb-wn-mock-row">' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('keyboard-shortcut', 15) + '<span>V / P / H / E Tools</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('zoom-fit', 15) + '<span>+ / &minus; / 0</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-sky">' + ic('pdf-annotate', 15) + '<span>1-Tap OMR Jump &bull; Retina PDF</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('privacy-curtain', 15) + '<span>B Curtain &bull; O OMR</span></span>' +
+                '<span class="pb-wn-chip is-amber">' + ic('reduced-motion', 15) + '<span>Reduced Motion</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -51659,12 +51657,12 @@ var qrcode = (function() {
           var celebCls = IS_CELEBRATION_EDITION ? ' is-celebration-entrance' : '';
           return (
             '<div class="pb-wn-illus-cluster' + celebCls + '">' +
-              '<span class="pb-wn-glass-tile is-teal">' + ic('omr-sheet', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-teal">' + ic('score-histogram', 24) + '</span>' +
               '<span class="pb-wn-glass-tile is-main">' +
                 '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
               '</span>' +
-              '<span class="pb-wn-glass-tile is-sky">' + ic('pdf-annotate', 24) + '</span>' +
-              '<span class="pb-wn-glass-tile is-amber">' + ic('mode-lockdown', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-sky">' + ic('modal-locked', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-amber">' + ic('security', 24) + '</span>' +
             '</div>'
           );
         }
@@ -51672,12 +51670,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-teal">' + ic('mode-lockdown', 15) + '<span>iPad Limit: 5</span></span>' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('mode-lockdown', 15) + '<span>PC Limit: 3</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('modal-locked', 15) + '<span>6 Unlock Rules</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('open-exam-paper', 15) + '<span>Exam &amp; Solution PDF</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-sky">' + ic('pdf-annotate', 15) + '<span>50 MB Resumable PDF</span></span>' +
-                '<span class="pb-wn-chip is-amber">' + ic('omr-sheet', 15) + '<span>4 Settings Cards</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('assign', 15) + '<span>Course &amp; Scope Check</span></span>' +
+                '<span class="pb-wn-chip is-amber">' + ic('apply', 15) + '<span>Pre-Publish Pop-up</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -51685,12 +51683,12 @@ var qrcode = (function() {
         return (
           '<div class="pb-wn-mock-stack">' +
             '<div class="pb-wn-mock-row">' +
-              '<span class="pb-wn-chip is-emerald-solid">' + ic('omr-sheet', 15) + '<span>Typed Cards &bull; PDF + OMR</span></span>' +
-              '<span class="pb-wn-chip">' + ic('q0-set-code', 15) + '<span>7 Types</span></span>' +
+              '<span class="pb-wn-chip is-emerald-solid">' + ic('score-histogram', 15) + '<span>4-Tab Analytics</span></span>' +
+              '<span class="pb-wn-chip is-teal">' + ic('reliability-alpha', 15) + '<span>Reliability &alpha;</span></span>' +
             '</div>' +
             '<div class="pb-wn-mock-row">' +
-              '<span class="pb-wn-chip is-teal"><span>&alpha; &beta; &#8652; Symbols</span></span>' +
-              '<span class="pb-wn-chip is-sky"><span>&minus; 2.4 + pts</span></span>' +
+              '<span class="pb-wn-chip is-sky">' + ic('classroom-project', 15) + '<span>Projection Mode</span></span>' +
+              '<span class="pb-wn-chip is-amber">' + ic('teaching-brief', 15) + '<span>A4 Brief &amp; CSV</span></span>' +
             '</div>' +
           '</div>'
         );
