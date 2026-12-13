@@ -526,41 +526,33 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   margin-bottom: 12px;
 }
 .pb-eas-q-controls-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
   width: 100%;
 }
-.pb-eas-q-search-input {
-  flex: 1 1 200px !important;
-  min-width: 200px !important;
-  width: auto !important;
-  min-height: 36px !important;
-  height: 36px !important;
-  padding: 6px 12px !important;
-  font-size: 0.82rem !important;
+.pb-eas-q-controls-row > * {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
 }
-.pb-eas-q-sort-select,
-.pb-eas-q-controls-row > .pb-es-wrap {
-  flex: 0 0 220px !important;
-  min-width: 210px !important;
-  width: 220px !important;
+.pb-eas-q-search-input {
+  min-height: 38px;
+  height: 38px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
 }
 .pb-eas-q-sort-select,
 .pb-eas-q-controls-row > .pb-es-wrap > .pb-es-trigger {
-  min-height: 36px !important;
-  height: 36px !important;
-  padding: 6px 12px !important;
-  font-size: 0.82rem !important;
+  min-height: 38px;
+  height: 38px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
 }
 @media (max-width: 520px) {
-  .pb-eas-q-search-input,
-  .pb-eas-q-sort-select,
-  .pb-eas-q-controls-row > .pb-es-wrap {
-    flex: 1 1 100% !important;
-    min-width: 0 !important;
-    width: 100% !important;
+  .pb-eas-q-controls-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .pb-eas-pill-group {
