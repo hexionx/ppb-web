@@ -8112,10 +8112,10 @@
 
   .pb-auth-ref-corner-emblem {
     width: auto;
-    min-width: 72px;
-    max-width: 122px;
-    height: 38px;
-    min-height: 38px;
+    min-width: 84px;
+    max-width: 156px;
+    height: 40px;
+    min-height: 40px;
     border-radius: 9999px;
     display: inline-flex;
     align-items: center;
@@ -8124,7 +8124,7 @@
     border: 1.5px solid #CCFBF1;
     color: #0F172A;
     box-shadow: 0 6px 16px -4px rgba(6, 182, 212, 0.18);
-    padding: 5px 11px;
+    padding: 5px 14px;
     overflow: hidden;
     flex-shrink: 0;
   }
@@ -8139,9 +8139,9 @@
 
   #modal-login .pb-auth-ref-corner-emblem .modal-logo-img {
     width: auto !important;
-    max-width: 96px !important;
-    height: 24px !important;
-    max-height: 24px !important;
+    max-width: 126px !important;
+    height: 28px !important;
+    max-height: 28px !important;
     object-fit: contain !important;
     border-radius: 0 !important;
     display: block !important;
@@ -22219,18 +22219,11 @@
     width: 100% !important;
   }
 
-  #modal-login .pb-auth-ref-brand-pill {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: calc(100% - 104px);
-    width: auto;
-  }
-
   #modal-login .pb-auth-ref-topbar {
     display: flex !important;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 10px;
     width: 100%;
     box-sizing: border-box;
   }

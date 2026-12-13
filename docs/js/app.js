@@ -2835,7 +2835,7 @@
         badgeId: 'login-modal-logo-badge',
         className: 'modal-logo-img',
         inlineStyle:
-          'max-height:24px;max-width:96px;width:auto;height:24px;object-fit:contain;background:transparent;flex-shrink:0;display:block;'
+          'max-height:28px;max-width:126px;width:auto;height:28px;object-fit:contain;background:transparent;flex-shrink:0;display:block;'
       },
       {
         imgId: 'profile-header-logo-img',
