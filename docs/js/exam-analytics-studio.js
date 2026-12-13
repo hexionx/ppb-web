@@ -79,11 +79,166 @@
     selectedStudentIndex: -1,
     projectorIndex: -1,
     projectorRevealAnswer: false,
+    isNativeFullscreen: false,
+    zoomImage: null, // { src, alt, caption }
     compareExamIds: [],
     compareData: null,
     compareLoading: false,
     compareSelectedUserId: ''
   };
+
+  var resolvedImageCache = {};
+  var globalListenersBound = false;
+
+  function isDocumentFullscreen() {
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function exitDocumentFullscreenSafe() {
+    if (!isDocumentFullscreen()) return;
+    try {
+      if (document.exitFullscreen) {
+        var p = document.exitFullscreen();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } else if (document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+    } catch (_fsExitErr) {}
+  }
+
+  function toggleProjectorFullscreen() {
+    if (isDocumentFullscreen()) {
+      exitDocumentFullscreenSafe();
+      return;
+    }
+    var target = document.getElementById('pb-eas-projector-overlay') || document.documentElement;
+    var reqFn = target && (target.requestFullscreen || target.webkitRequestFullscreen);
+    if (typeof reqFn === 'function') {
+      try {
+        var res = reqFn.call(target);
+        if (res && typeof res.catch === 'function') {
+          res.catch(function () {
+            if (global.PBNotify) {
+              global.PBNotify.toast('info', 'Full-Viewport Projection', 'Your browser restricts native fullscreen; Projection is expanded to fill the full screen.');
+            }
+          });
+        }
+      } catch (_fsErr) {
+        if (global.PBNotify) {
+          global.PBNotify.toast('info', 'Full-Viewport Projection', 'Your browser restricts native fullscreen; Projection is expanded to fill the full screen.');
+        }
+      }
+    } else if (global.PBNotify) {
+      global.PBNotify.toast('info', 'Full-Viewport Projection', 'Native Fullscreen is not supported on this device; Projection fills the entire viewport.');
+    }
+  }
+
+  function ensureGlobalProjectorListeners() {
+    if (globalListenersBound) return;
+    globalListenersBound = true;
+    function onFsChange() {
+      var nowFs = isDocumentFullscreen();
+      if (state.isNativeFullscreen !== nowFs) {
+        state.isNativeFullscreen = nowFs;
+        if (state.projectorIndex >= 0 && state.rootEl) {
+          var fsBtn = state.rootEl.querySelector('[data-eas-action="proj-toggle-fullscreen"]');
+          if (fsBtn) {
+            fsBtn.setAttribute('aria-pressed', nowFs ? 'true' : 'false');
+            fsBtn.innerHTML = icon('zoom-fit', 14) + '<span>' + (nowFs ? 'Exit Fullscreen' : 'Fullscreen') + '</span>';
+          }
+        }
+      }
+    }
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+
+    document.addEventListener('keydown', function (ev) {
+      if (state.projectorIndex < 0) return;
+      var tag = String((ev.target && ev.target.tagName) || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ev.target && ev.target.isContentEditable)) return;
+      if (ev.key === 'Escape' && state.zoomImage) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        state.zoomImage = null;
+        paint();
+        return;
+      }
+      if ((ev.key === 'f' || ev.key === 'F') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        ev.preventDefault();
+        toggleProjectorFullscreen();
+      } else if (ev.key === 'ArrowLeft' && !state.zoomImage) {
+        var itsL = (state.data && state.data.itemAnalytics) || [];
+        if (state.projectorIndex > 0 && itsL.length > 0) {
+          ev.preventDefault();
+          state.projectorIndex -= 1;
+          state.projectorRevealAnswer = false;
+          paint();
+        }
+      } else if (ev.key === 'ArrowRight' && !state.zoomImage) {
+        var itsR = (state.data && state.data.itemAnalytics) || [];
+        if (state.projectorIndex < itsR.length - 1) {
+          ev.preventDefault();
+          state.projectorIndex += 1;
+          state.projectorRevealAnswer = false;
+          paint();
+        }
+      }
+    }, true);
+  }
+
+  function hydrateAnalyticsImages(rootEl) {
+    if (!rootEl) return;
+    var imgs = rootEl.querySelectorAll('img[data-eas-file-id]');
+    if (!imgs || imgs.length === 0) return;
+    var mgr = global.PBObjectUrlManager;
+    for (var i = 0; i < imgs.length; i++) {
+      (function (imgEl) {
+        var fid = imgEl.getAttribute('data-eas-file-id') || '';
+        var cid = imgEl.getAttribute('data-eas-course-id') || '';
+        if (!fid) return;
+        if (resolvedImageCache[fid]) {
+          imgEl.src = resolvedImageCache[fid];
+          imgEl.classList.add('is-loaded');
+          return;
+        }
+        if (mgr && typeof mgr.fetchAndCreateObjectUrl === 'function') {
+          mgr.fetchAndCreateObjectUrl(fid, cid, { skipRevokeCheck: true })
+            .then(function (entry) {
+              var url = (entry && entry.objectUrl) || (typeof entry === 'string' ? entry : '');
+              if (url) {
+                resolvedImageCache[fid] = url;
+                if (document.body.contains(imgEl)) {
+                  imgEl.src = url;
+                  imgEl.classList.add('is-loaded');
+                  if (typeof mgr.attachDriveImageFallback === 'function' && entry && typeof entry === 'object') {
+                    mgr.attachDriveImageFallback(imgEl, entry);
+                  }
+                }
+              }
+            })
+            .catch(function () {
+              if (document.body.contains(imgEl)) {
+                imgEl.alt = 'Diagram unavailable';
+                imgEl.classList.add('is-error');
+              }
+            });
+        }
+      })(imgs[i]);
+    }
+  }
+
+  function renderImageMarkup(imgObj, courseId, clsName) {
+    if (!imgObj || (!imgObj.fileId && !imgObj.url)) return '';
+    var altTxt = imgObj.alt || imgObj.caption || 'Biology diagram';
+    var cached = imgObj.fileId ? (resolvedImageCache[imgObj.fileId] || '') : (imgObj.url || '');
+    var srcAttr = cached ? (' src="' + esc(cached) + '"') : '';
+    var fidAttr = imgObj.fileId ? (' data-eas-file-id="' + esc(imgObj.fileId) + '" data-eas-course-id="' + esc(courseId || '') + '"') : '';
+    return (
+      '<button type="button" class="pb-eas-img-trigger" data-eas-zoom-trigger="1" data-zoom-alt="' + esc(altTxt) + '" data-zoom-caption="' + esc(imgObj.caption || '') + '" title="Click to zoom diagram">' +
+        '<img class="' + esc(clsName) + (cached ? ' is-loaded' : '') + '"' + srcAttr + fidAttr + ' alt="' + esc(altTxt) + '" loading="lazy" />' +
+      '</button>'
+    );
+  }
 
   var tooltipEl = null;
   function ensureTooltip() {
@@ -549,12 +704,15 @@
                     (ch.isTopMisconception ? '<span class="pb-eas-misc-tag">Top Misconception</span>' : '') +
                   '</span>'
                 : '';
+              var optThumbsHtml = (Array.isArray(ch.optionImages) && ch.optionImages.length > 0)
+                ? '<div class="pb-eas-choice-thumbs">' + ch.optionImages.map(function (im) { return renderImageMarkup(im, d.courseId, 'pb-eas-choice-thumb'); }).join('') + '</div>'
+                : '';
               return (
                 '<div class="pb-eas-choice-item' + itemToneCls + '">' +
                   '<div class="pb-eas-choice-top">' +
                     '<div class="pb-eas-choice-lbl">' +
                       '<span class="pb-eas-choice-key-badge' + (ch.isCorrect ? ' is-correct' : '') + '">' + esc(ch.optionKey) + '</span>' +
-                      '<span class="pb-eas-choice-lbl-text">' + esc(ch.optionLabel || ch.optionKey) + inlineTags + '</span>' +
+                      '<span class="pb-eas-choice-lbl-text">' + esc(ch.optionLabel || ch.optionKey) + inlineTags + optThumbsHtml + '</span>' +
                     '</div>' +
                     '<div class="pb-eas-choice-val">' + fmtNum(ch.pct, 1) + '% (' + (ch.count || 0) + ')</div>' +
                   '</div>' +
@@ -935,6 +1093,16 @@
     var it = items[state.projectorIndex];
     var pAcc = Number(it.correctRatePct) || 0;
     var pAccCls = pAcc >= 80 ? 'is-good' : (pAcc >= 50 ? 'is-warn' : 'is-danger');
+    var isFs = isDocumentFullscreen();
+    state.isNativeFullscreen = isFs;
+
+    var stemImgsHtml = (Array.isArray(it.stemImages) && it.stemImages.length > 0)
+      ? '<div class="pb-eas-proj-media-strip">' +
+          it.stemImages.map(function (im) { return renderImageMarkup(im, d.courseId, 'pb-eas-proj-img'); }).join('') +
+          '<div class="pb-eas-proj-media-hint">Click or tap diagram to zoom full screen</div>' +
+        '</div>'
+      : '';
+
     var barsHtml = (Array.isArray(it.choiceDistribution) && it.choiceDistribution.length > 0)
       ? '<div class="pb-eas-choice-bars is-projector">' + it.choiceDistribution.map(function (ch) {
           var showKey = state.projectorRevealAnswer && ch.isCorrect;
@@ -946,12 +1114,15 @@
                 (ch.isTopMisconception ? '<span class="pb-eas-misc-tag">Top Misconception</span>' : '') +
               '</span>'
             : '';
+          var chThumbsHtml = (Array.isArray(ch.optionImages) && ch.optionImages.length > 0)
+            ? '<div class="pb-eas-choice-thumbs is-projector">' + ch.optionImages.map(function (im) { return renderImageMarkup(im, d.courseId, 'pb-eas-choice-thumb is-projector'); }).join('') + '</div>'
+            : '';
           return (
             '<div class="pb-eas-choice-item' + itemToneCls + '">' +
               '<div class="pb-eas-choice-top">' +
                 '<div class="pb-eas-choice-lbl">' +
                   '<span class="pb-eas-choice-key-badge' + (showKey ? ' is-correct' : '') + '">' + esc(ch.optionKey) + '</span>' +
-                  '<span class="pb-eas-choice-lbl-text">' + esc(ch.optionLabel || ch.optionKey) + inlineTags + '</span>' +
+                  '<span class="pb-eas-choice-lbl-text">' + esc(ch.optionLabel || ch.optionKey) + inlineTags + chThumbsHtml + '</span>' +
                 '</div>' +
                 '<div class="pb-eas-choice-val">' + fmtNum(ch.pct, 1) + '% (' + (ch.count || 0) + ')</div>' +
               '</div>' +
@@ -960,6 +1131,18 @@
           );
         }).join('') + '</div>'
       : '<div style="font-size:1.05rem;color:#334155;">Class Correct Rate: <strong>' + fmtNum(it.correctRatePct, 1) + '%</strong> (' + it.correctCount + '/' + it.deliveredCount + ' responses)</div>';
+
+    var zoomLightboxHtml = state.zoomImage
+      ? '<div class="pb-eas-img-zoom-backdrop" id="pb-eas-img-zoom-overlay" role="dialog" aria-modal="true" aria-label="Zoomed Biology Diagram">' +
+          '<div class="pb-eas-img-zoom-dialog">' +
+            '<div class="pb-eas-img-zoom-bar">' +
+              '<span class="pb-eas-img-zoom-caption">' + esc(state.zoomImage.caption || state.zoomImage.alt || 'Question Diagram') + '</span>' +
+              '<button type="button" class="pb-eas-btn" data-eas-action="close-img-zoom">Close Zoom (Esc)</button>' +
+            '</div>' +
+            '<img class="pb-eas-img-zoom-full" src="' + esc(state.zoomImage.src) + '" alt="' + esc(state.zoomImage.alt || 'Zoomed diagram') + '" />' +
+          '</div>' +
+        '</div>'
+      : '';
 
     return (
       '<div class="pb-eas-projector-overlay" id="pb-eas-projector-overlay" role="dialog" aria-modal="true" aria-label="Anonymous Classroom Projection Mode">' +
@@ -973,6 +1156,7 @@
               '<button type="button" class="pb-eas-btn" data-eas-proj-nav="-1"' + (state.projectorIndex <= 0 ? ' disabled' : '') + '>Prev Q</button>' +
               '<button type="button" class="pb-eas-btn" data-eas-proj-nav="1"' + (state.projectorIndex >= items.length - 1 ? ' disabled' : '') + '>Next Q</button>' +
               '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="proj-toggle-key">' + (state.projectorRevealAnswer ? 'Hide Answer Key' : 'Reveal Answer Key') + '</button>' +
+              '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="proj-toggle-fullscreen" aria-pressed="' + (isFs ? 'true' : 'false') + '" title="Toggle Fullscreen (Shortcut: F)">' + icon('zoom-fit', 14) + '<span>' + (isFs ? 'Exit Fullscreen' : 'Fullscreen') + '</span></button>' +
               '<button type="button" class="pb-eas-btn" data-eas-action="close-projector">Exit Projection</button>' +
             '</div>' +
           '</div>' +
@@ -982,12 +1166,14 @@
               '<span class="pb-eas-mpill ' + pAccCls + '" style="font-size:0.88rem;padding:5px 13px;">Class Accuracy: ' + fmtNum(it.correctRatePct, 1) + '%</span>' +
             '</div>' +
             (it.stemPreview ? '<p class="pb-eas-projector-stem">' + esc(it.stemPreview) + '</p>' : '') +
+            stemImgsHtml +
             barsHtml +
             (state.projectorRevealAnswer && it.explanationPreview
               ? '<div style="padding:14px 16px;border-radius:12px;background:#f0fdfa;border:1px solid #99f6e4;font-size:0.98rem;line-height:1.5;color:#115e59;"><strong>Explanation:</strong> ' + esc(it.explanationPreview) + '</div>'
               : '') +
           '</div>' +
         '</div>' +
+        zoomLightboxHtml +
       '</div>'
     );
   }
@@ -1016,6 +1202,7 @@
         renderStudentDrawer(d) +
         renderProjectorOverlay(d) +
       '</div>';
+    hydrateAnalyticsImages(state.rootEl);
   }
 
   function bindEventsOnce(rootEl) {
@@ -1124,11 +1311,33 @@
         return;
       }
 
+      // Zoom diagram trigger & lightbox backdrop close
+      if (t.id === 'pb-eas-img-zoom-overlay' || t.closest('[data-eas-action="close-img-zoom"]')) {
+        state.zoomImage = null;
+        paint();
+        return;
+      }
+      var zoomBtn = t.closest('[data-eas-zoom-trigger]');
+      if (zoomBtn) {
+        var zImg = zoomBtn.querySelector('img');
+        var zSrc = (zImg && zImg.getAttribute('src')) || '';
+        if (zSrc) {
+          state.zoomImage = {
+            src: zSrc,
+            alt: zoomBtn.getAttribute('data-zoom-alt') || 'Biology diagram',
+            caption: zoomBtn.getAttribute('data-zoom-caption') || ''
+          };
+          paint();
+        }
+        return;
+      }
+
       // Classroom Projection Mode
       var projQBtn = t.closest('[data-eas-project-q]');
       if (projQBtn) {
         state.projectorIndex = parseInt(projQBtn.getAttribute('data-eas-project-q'), 10) || 0;
         state.projectorRevealAnswer = false;
+        state.zoomImage = null;
         paint();
         return;
       }
@@ -1138,6 +1347,7 @@
         var its = (state.data && state.data.itemAnalytics) || [];
         state.projectorIndex = Math.max(0, Math.min(its.length - 1, state.projectorIndex + pDelta));
         state.projectorRevealAnswer = false;
+        state.zoomImage = null;
         paint();
         return;
       }
@@ -1153,6 +1363,7 @@
           if (itemsLen > 0) {
             state.projectorIndex = 0;
             state.projectorRevealAnswer = false;
+            state.zoomImage = null;
             paint();
           } else if (global.PBNotify) {
             global.PBNotify.toast('info', 'No Questions to Project', 'No item analytics are available for projection yet.');
@@ -1160,7 +1371,11 @@
         } else if (act === 'proj-toggle-key') {
           state.projectorRevealAnswer = !state.projectorRevealAnswer;
           paint();
+        } else if (act === 'proj-toggle-fullscreen') {
+          toggleProjectorFullscreen();
         } else if (act === 'close-projector') {
+          exitDocumentFullscreenSafe();
+          state.zoomImage = null;
           state.projectorIndex = -1;
           paint();
         } else if (act === 'run-compare') {
@@ -1456,21 +1671,44 @@
     window.addEventListener('focus', onFocusCleanup);
     fallbackTimer = setTimeout(cleanup, 60000);
 
-    setTimeout(function () {
+    var printed = false;
+    function firePrint() {
+      if (printed || cleaned) return;
+      printed = true;
       try {
         window.print();
       } catch (_ePrint) {
         cleanup();
       }
-    }, 60);
+    }
+
+    var waitPromises = [];
+    if (document.fonts && document.fonts.ready) {
+      waitPromises.push(document.fonts.ready.catch(function () {}));
+    }
+    var pImgs = root.querySelectorAll('img');
+    for (var ii = 0; ii < pImgs.length; ii++) {
+      if (!pImgs[ii].complete) {
+        waitPromises.push(new Promise(function (res) {
+          var im = pImgs[ii];
+          im.addEventListener('load', res, { once: true });
+          im.addEventListener('error', res, { once: true });
+        }));
+      }
+    }
+    var safetyCap = setTimeout(firePrint, 350);
+    Promise.all(waitPromises).then(function () {
+      clearTimeout(safetyCap);
+      setTimeout(firePrint, 40);
+    });
   }
 
   function buildStudentTopicComparisonSvg(topics, stu) {
     var list = Array.isArray(topics) ? topics : [];
     if (list.length === 0) return '';
     var rowH = 26;
-    var padL = 165, padR = 54, padT = 18, padB = 18;
-    var W = 620;
+    var padL = 205, padR = 54, padT = 18, padB = 18;
+    var W = 640;
     var H = padT + padB + list.length * rowH;
     var plotW = W - padL - padR;
 
@@ -1487,7 +1725,7 @@
       var fill = sVal >= 80 ? '#047857' : (sVal >= 65 ? '#0d9488' : (sVal >= 50 ? '#d97706' : '#be123c'));
       var barW = (Math.max(0, Math.min(100, sVal)) / 100) * plotW;
       var classX = padL + (Math.max(0, Math.min(100, cVal)) / 100) * plotW;
-      var labelTrim = t.topicName.length > 26 ? (t.topicName.slice(0, 24) + '..') : t.topicName;
+      var labelTrim = t.topicName.length > 34 ? (t.topicName.slice(0, 32) + '..') : t.topicName;
       svg += '<text x="' + (padL - 8) + '" y="' + (y + 13) + '" text-anchor="end" font-size="10" font-weight="700" fill="#1e293b">' + esc(labelTrim) + '</text>';
       svg += '<rect x="' + padL + '" y="' + (y + 3) + '" width="' + plotW + '" height="14" rx="4" fill="#f1f5f9"/>';
       svg += '<rect x="' + padL + '" y="' + (y + 3) + '" width="' + barW.toFixed(1) + '" height="14" rx="4" fill="' + fill + '"/>';
@@ -1667,11 +1905,13 @@
     state.selectedStudentIndex = -1;
     state.projectorIndex = -1;
     state.projectorRevealAnswer = false;
+    state.zoomImage = null;
     state.compareData = null;
     state.compareLoading = false;
     state.compareSelectedUserId = '';
     var siblings = Array.isArray(state.data.courseExamsForCompare) ? state.data.courseExamsForCompare : [];
     state.compareExamIds = siblings.slice(-4).map(function (x) { return x.examSetId; });
+    ensureGlobalProjectorListeners();
     bindEventsOnce(containerEl);
     paint();
   }

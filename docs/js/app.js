@@ -34761,17 +34761,25 @@ var qrcode = (function() {
         activeFormsTopicFilterId = '';
       }
       var srcSel = document.getElementById('select-forms-content-source');
-      if (srcSel && srcSel.value === 'pdf') {
-        formsPdfShowRawCards = true;
-        syncFormsContentSourceModeUi();
-      }
+      var isPdfModeNow = Boolean(srcSel && srcSel.value === 'pdf');
       switchFormsBuilderTab('questions');
       markFormsBuilderDirty();
-      renderFormsBuilderQuestionCards({
-        focusCardId: newCard.localId,
-        focusStem: true,
-        animateEnterCardId: newCard.localId
-      });
+      if (isPdfModeNow) {
+        formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
+        renderPdfStructureBlocksEditor();
+        renderFormsPdfQuickKeyGrid();
+        var addedIdx = formsBuilderQuestionCards.length - 1;
+        var addedKeyCard = document.querySelector('#forms-pdfkey-grid-host .pb-pdfkey-item[data-idx="' + addedIdx + '"]');
+        if (addedKeyCard && typeof addedKeyCard.scrollIntoView === 'function') {
+          try { addedKeyCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_scNewErr) {}
+        }
+      } else {
+        renderFormsBuilderQuestionCards({
+          focusCardId: newCard.localId,
+          focusStem: true,
+          animateEnterCardId: newCard.localId
+        });
+      }
       closeAllFormsBuilderPopovers();
       return newCard;
     }
@@ -36528,6 +36536,7 @@ var qrcode = (function() {
       var qListHost = document.getElementById('pb-forms-questions-container');
       var wordDock = document.getElementById('pb-forms-word-toolbar-dock');
       var toggleRawBtn = document.getElementById('btn-forms-toggle-raw-cards');
+      var addQBottomBtn = document.getElementById('btn-forms-add-question-bottom');
       var modeQBtn = document.getElementById('btn-forms-mode-questions');
       var modePdfBtn = document.getElementById('btn-forms-mode-pdf');
       if (modeQBtn) {
@@ -36539,13 +36548,12 @@ var qrcode = (function() {
         modePdfBtn.setAttribute('aria-selected', isPdfMode ? 'true' : 'false');
       }
       if (pdfKeyCard) pdfKeyCard.classList.toggle('hidden', !isPdfMode);
-      if (qListHost) qListHost.classList.toggle('hidden', isPdfMode && !formsPdfShowRawCards);
-      if (wordDock) wordDock.classList.toggle('hidden', isPdfMode && !formsPdfShowRawCards);
-      if (toggleRawBtn) {
-        toggleRawBtn.textContent = formsPdfShowRawCards
-          ? 'Hide Individual Question Cards'
-          : 'Show Individual Question Cards';
-      }
+      /* In PDF Booklet / CMA mode, keep the workspace compact by hiding full Individual Question Cards
+       * and the bottom individual-card Add Question button; cards[] state stays 100% intact. */
+      if (qListHost) qListHost.classList.toggle('hidden', isPdfMode);
+      if (wordDock) wordDock.classList.toggle('hidden', isPdfMode);
+      if (toggleRawBtn) toggleRawBtn.classList.add('hidden');
+      if (addQBottomBtn) addQBottomBtn.classList.toggle('hidden', isPdfMode);
       updateFormsGlanceableSummaryStrip();
       syncFormsModeThumb();
       syncFormsStickyToolbarOffset();
@@ -36791,7 +36799,7 @@ var qrcode = (function() {
             if (existingCard.options[pi] && existingCard.options[pi].isCorrect) { selIdx = Math.min(pi, nCh - 1); break; }
           }
         }
-        return buildFormsPdfMcqCard(itemNum, nCh, pts, selIdx, existingCard, blueprintSec || 'PART_1');
+        return buildFormsPdfMcqCard(itemNum, nCh, pts, selIdx, existingCard, blueprintSec || (existingCard && existingCard.blueprintSection) || 'PART_1');
       }
 
       if (qt === 'MULTIPLE_SELECT') {
@@ -36829,7 +36837,7 @@ var qrcode = (function() {
             prevBools.push(existingCard.options[ci] ? Boolean(existingCard.options[ci].isCorrect) : (ci % 2 === 0));
           }
         }
-        return buildFormsPdfComplexCard(itemNum, pts, prevBools.length >= 3 ? prevBools : null, existingCard, blueprintSec || 'PART_5', subCnt);
+        return buildFormsPdfComplexCard(itemNum, pts, prevBools.length >= 3 ? prevBools : null, existingCard, blueprintSec || (existingCard && existingCard.blueprintSection) || 'PART_5', subCnt);
       }
 
       if (qt === 'TRUE_FALSE') {
@@ -37019,13 +37027,27 @@ var qrcode = (function() {
             '</span>';
         }
 
+        var curPartId = c.blueprintSection || 'PART_1';
+        var curPartObj = getBlueprintSectionById(curPartId);
+        var curPartTitle = (curPartObj && curPartObj.title) || 'Part 1: Biodiversity & Environment';
+        var partOptsHtml = (PB_ALEVEL_66_BIO_BLUEPRINT && Array.isArray(PB_ALEVEL_66_BIO_BLUEPRINT.sections) ? PB_ALEVEL_66_BIO_BLUEPRINT.sections : [])
+          .map(function (bSec) {
+            return '<option value="' + escapeHtmlClient(bSec.id) + '"' + (bSec.id === curPartId ? ' selected' : '') + '>' + escapeHtmlClient(bSec.title) + '</option>';
+          }).join('');
+        var partRowHtml =
+          '<div class="pb-pdfkey-part-row">' +
+            '<select class="pb-pdfkey-part-select" data-pdfkey-action="change-part" data-pdfkey-change="part" data-idx="' + idx + '" title="' + escapeHtmlClient(curPartTitle) + '" aria-label="Question ' + qNum + ' Part or Section">' +
+              partOptsHtml +
+            '</select>' +
+          '</div>';
+
         var controlsRowHtml =
           '<div class="pb-pdfkey-item-controls">' +
             (stepperHtml || '<span style="font-size:0.69rem;color:#64748b;font-weight:600;">' + escapeHtmlClient(meta.label) + '</span>') +
             '<button type="button" class="pb-pdfkey-type-btn' + (isFree ? ' is-free' : '') + '" data-pdfkey-action="toggle-free" data-idx="' + idx + '" title="Toggle Free Question (give full points / 0 pts)">' +
               (isFree ? 'Free (0p)' : 'Free') +
             '</button>' +
-          '</div>';
+          '</div>' + partRowHtml;
 
         var bodyHtml = '';
         if (qt === 'COMPLEX_MULTIPLE_CHOICE') {
@@ -37078,7 +37100,7 @@ var qrcode = (function() {
           bodyHtml = '<div class="pb-pdfkey-bubbles">' + bBtns.join('') + '</div>';
         }
 
-        html.push('<div class="pb-pdfkey-item' + cardToneClass + '">' + topHtml + controlsRowHtml + bodyHtml + '</div>');
+        html.push('<div class="pb-pdfkey-item' + cardToneClass + '" data-idx="' + idx + '">' + topHtml + controlsRowHtml + bodyHtml + '</div>');
       }
 
       html.push(
@@ -40089,7 +40111,12 @@ var qrcode = (function() {
             var nextMeta = PB_PDFKEY_TYPE_META[nextQt];
             var nextOptCnt = nextMeta.hasOpts && lastCard && Array.isArray(lastCard.options) ? lastCard.options.length : nextMeta.defOpts;
             var nextPts = lastCard && !lastCard.isFreeQuestion && lastCard.points ? String(lastCard.points) : nextMeta.defPts;
-            formsBuilderQuestionCards.push(buildFormsPdfCardByType(formsBuilderQuestionCards.length + 1, nextQt, nextOptCnt, nextPts, null));
+            var inheritedPartId = (lastCard && lastCard.blueprintSection) ? lastCard.blueprintSection : 'PART_1';
+            var appendedCard = buildFormsPdfCardByType(formsBuilderQuestionCards.length + 1, nextQt, nextOptCnt, nextPts, null, inheritedPartId);
+            if (lastCard && lastCard.topicTags) {
+              appendedCard.topicTags = lastCard.topicTags;
+            }
+            formsBuilderQuestionCards.push(appendedCard);
             formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
             markFormsBuilderDirty();
             renderPdfStructureBlocksEditor();
@@ -40185,17 +40212,29 @@ var qrcode = (function() {
         });
 
         pdfGridHost.addEventListener('change', function (ev) {
-          var selEl = ev.target && ev.target.closest ? ev.target.closest('[data-pdfkey-change]') : null;
+          var selEl = ev.target && ev.target.closest ? ev.target.closest('[data-pdfkey-change],[data-pdfkey-action="change-part"]') : null;
           if (!selEl) return;
-          var chKind = selEl.getAttribute('data-pdfkey-change');
+          var chKind = selEl.getAttribute('data-pdfkey-change') || (selEl.getAttribute('data-pdfkey-action') === 'change-part' ? 'part' : '');
           var idx = Number(selEl.getAttribute('data-idx'));
           if (!Array.isArray(formsBuilderQuestionCards) || isNaN(idx) || !formsBuilderQuestionCards[idx]) return;
           var card = formsBuilderQuestionCards[idx];
+          if (chKind === 'part') {
+            card.blueprintSection = selEl.value;
+            var nextPartObj = getBlueprintSectionById(selEl.value);
+            card.topicTags = (nextPartObj && nextPartObj.title) ? nextPartObj.title : '';
+            selEl.title = card.topicTags;
+            markFormsCardDirty(card);
+            updateFormsBuilderSummaryBadge();
+            if (typeof renderFormsOutlineDrawer === 'function') {
+              renderFormsOutlineDrawer();
+            }
+            return;
+          }
           if (chKind === 'type') {
             var nextQt = selEl.value;
             var tMeta = PB_PDFKEY_TYPE_META[nextQt] || PB_PDFKEY_TYPE_META.SINGLE_CHOICE;
             var keepPts = card.isFreeQuestion ? '0' : (card.points || tMeta.defPts);
-            formsBuilderQuestionCards[idx] = buildFormsPdfCardByType(idx + 1, nextQt, tMeta.defOpts, keepPts, card);
+            formsBuilderQuestionCards[idx] = buildFormsPdfCardByType(idx + 1, nextQt, tMeta.defOpts, keepPts, card, card.blueprintSection);
             formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
             if (pdfPresetSel) pdfPresetSel.value = 'custom';
             markFormsBuilderDirty();

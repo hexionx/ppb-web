@@ -1927,6 +1927,42 @@
   gap: 6px;
   flex-wrap: wrap;
 }
+.pb-pdfkey-part-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+.pb-pdfkey-part-select {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 24px 0 8px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 26px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.pb-pdfkey-part-select:hover {
+  border-color: #94a3b8;
+  background-color: #ffffff;
+}
+.pb-pdfkey-part-select:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 1px;
+  border-color: #0d9488;
+  background-color: #ffffff;
+}
 .pb-pdfkey-qnum,
 .pb-pdfkey-num {
   display: inline-flex;

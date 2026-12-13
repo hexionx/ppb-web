@@ -5332,6 +5332,50 @@
       bd.pctOfClass = nParticipants > 0 ? Math.round((bd.count / nParticipants) * 1000) / 10 : 0;
     });
 
+    function extractRichTextImages(doc) {
+      var out = [];
+      var seen = {};
+      function pushImg(item) {
+        if (!item || typeof item !== 'object') return;
+        var fid = String(item.fileId || item.file_id || '').trim();
+        var url = String(item.url || item.src || '').trim();
+        if (!fid && !url) return;
+        var key = fid || url;
+        if (seen[key]) return;
+        seen[key] = true;
+        out.push({
+          fileId: fid,
+          url: url,
+          alt: toArabic(String(item.altText || item.alt || item.caption || 'Biology diagram').trim()),
+          caption: toArabic(String(item.caption || '').trim())
+        });
+      }
+      if (doc && typeof doc === 'object') {
+        if (Array.isArray(doc.blocks)) {
+          doc.blocks.forEach(function (blk) {
+            if (!blk || typeof blk !== 'object') return;
+            var t = String(blk.type || '').toLowerCase();
+            if (t === 'image_attachment' || t === 'image' || t === 'diagram') {
+              pushImg(blk);
+            }
+          });
+        }
+        if (Array.isArray(doc.mediaBlocks)) {
+          doc.mediaBlocks.forEach(pushImg);
+        }
+        if (Array.isArray(doc.images)) {
+          doc.images.forEach(pushImg);
+        }
+      }
+      return out;
+    }
+
+    function stripInlineImageTagMarkers(txt, hasImages) {
+      var s = String(txt || '');
+      if (!hasImages) return s;
+      return s.replace(/\s*\[Image:\s*[^\]]*\]\s*/gi, ' ').replace(/\s{2,}/g, ' ').trim();
+    }
+
     // Group attempt_items by questionId & by attemptId
     var qStats = {};
     var atisByAttemptId = {};
@@ -5351,15 +5395,23 @@
 
       if (!qStats[qid]) {
         var tagsArr = qb ? asJsonArr(qb.topic_tags_json, []).map(toArabic).filter(Boolean) : [];
-        var stemPlain = qv && qv.stem_richtext_json ? toArabic(extractPlainText(asRichDoc(qv.stem_richtext_json))) : '';
-        var expPlain = qv && qv.explanation_richtext_json ? toArabic(extractPlainText(asRichDoc(qv.explanation_richtext_json))) : '';
+        var stemDoc = qv && qv.stem_richtext_json ? asRichDoc(qv.stem_richtext_json) : null;
+        var stemImages = extractRichTextImages(stemDoc);
+        var stemPlainRaw = stemDoc ? toArabic(extractPlainText(stemDoc)) : '';
+        var stemPlain = stripInlineImageTagMarkers(stemPlainRaw, stemImages.length > 0);
+        var expDoc = qv && qv.explanation_richtext_json ? asRichDoc(qv.explanation_richtext_json) : null;
+        var expPlain = expDoc ? toArabic(extractPlainText(expDoc)) : '';
         var qOpts = qoByQvId[ati.question_version_id] || [];
         var optMeta = qOpts.map(function (o, oi) {
-          var lblPlain = o.content_richtext_json ? toArabic(extractPlainText(asRichDoc(o.content_richtext_json))) : '';
+          var optDoc = o.content_richtext_json ? asRichDoc(o.content_richtext_json) : null;
+          var optImages = extractRichTextImages(optDoc);
+          var lblPlainRaw = optDoc ? toArabic(extractPlainText(optDoc)) : '';
+          var lblPlain = stripInlineImageTagMarkers(lblPlainRaw, optImages.length > 0);
           return {
             optionId: o.option_id,
             optionKey: o.option_key || String.fromCharCode(65 + oi),
             optionLabel: lblPlain.length > 450 ? (lblPlain.slice(0, 447) + '...') : lblPlain,
+            optionImages: optImages,
             isCorrect: Boolean(o.is_correct_private),
             count: 0
           };
@@ -5372,6 +5424,7 @@
           displayOrder: dispNo,
           topicTags: tagsArr,
           stemPreview: stemPlain.length > 600 ? (stemPlain.slice(0, 597) + '...') : stemPlain,
+          stemImages: stemImages,
           explanationPreview: expPlain.length > 600 ? (expPlain.slice(0, 597) + '...') : expPlain,
           deliveredCount: 0,
           answeredCount: 0,
@@ -5542,6 +5595,7 @@
           return {
             optionKey: om.optionKey,
             optionLabel: om.optionLabel,
+            optionImages: Array.isArray(om.optionImages) ? om.optionImages : [],
             isCorrect: om.isCorrect,
             count: cnt,
             pct: cPct,
@@ -5586,6 +5640,7 @@
         displayOrder: st.displayOrder < 9999 ? st.displayOrder : (qIdx + 1),
         topicTags: st.topicTags,
         stemPreview: st.stemPreview,
+        stemImages: Array.isArray(st.stemImages) ? st.stemImages : [],
         explanationPreview: st.explanationPreview,
         deliveredCount: deliv,
         answeredCount: st.answeredCount,
