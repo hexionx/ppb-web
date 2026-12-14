@@ -22195,25 +22195,42 @@
     color: #0F172A;
   }
 
-  /* 3. Strict 2-Column Desktop Form Grids & Bottom-Aligned Inputs When Labels Wrap */
-  @media (min-width: 641px) {
-    .form-grid-2col {
+  /* 3. Strict 2-Column Form Grids (Top-Aligned Columns + Safari/iPadOS Date Input Containment) */
+  @media (min-width: 561px) {
+    .form-grid-2col,
+    .pb-date-range-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      gap: 18px 20px !important;
-      align-items: stretch !important;
+      gap: 16px 20px !important;
+      align-items: start !important;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .form-grid-2col,
+    .pb-date-range-grid,
+    #form-report-unavailability .form-grid-2col {
+      grid-template-columns: minmax(0, 1fr) !important;
+      gap: 12px !important;
+      align-items: start !important;
     }
   }
 
   .form-grid-2col > .form-group,
-  .form-grid-3col > .form-group {
+  .form-grid-3col > .form-group,
+  .pb-date-range-grid > .form-group,
+  #form-report-unavailability .form-grid-2col > .form-group {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    width: 100%;
+    max-width: 100%;
     margin-bottom: 0;
+    box-sizing: border-box;
   }
 
   .form-grid-2col > .form-group > .form-label,
-  .form-grid-3col > .form-group > .form-label {
+  .form-grid-3col > .form-group > .form-label,
+  .pb-date-range-grid > .form-group > .form-label {
     margin-bottom: 6px;
     line-height: 1.35;
   }
@@ -22225,10 +22242,55 @@
   .form-grid-3col > .form-group > .form-input,
   .form-grid-3col > .form-group > .form-select,
   .form-grid-3col > .form-group > .pb-enhanced-select-wrap,
-  .form-grid-3col > .form-group > .pb-password-input-wrap {
-    margin-top: auto;
+  .form-grid-3col > .form-group > .pb-password-input-wrap,
+  .pb-date-range-grid > .form-group > .form-input {
+    margin-top: 0;
     width: 100%;
+    max-width: 100%;
     min-width: 0;
+    box-sizing: border-box;
+  }
+
+  /* Cross-Browser Normalization for Native Date / Time Inputs (Prevents iOS/iPadOS Safari Right-Edge Overflow & Vertical Misalignment) */
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  .form-input[type="date"],
+  .form-input[type="time"],
+  .form-input[type="datetime-local"] {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: 44px;
+    min-height: 44px;
+    line-height: 1.3;
+    padding: 10px 12px;
+    box-sizing: border-box;
+    -webkit-appearance: none;
+    appearance: none;
+    text-align: left;
+    background-color: #FFFFFF;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="time"]::-webkit-date-and-time-value,
+  input[type="datetime-local"]::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.25em;
+  }
+
+  #modal-report-unavailability-dialog {
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+
+  #form-report-unavailability .form-grid-2col {
+    align-items: start !important;
+    width: 100%;
+    max-width: 100%;
     box-sizing: border-box;
   }
 
