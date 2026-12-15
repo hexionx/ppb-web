@@ -52776,7 +52776,7 @@ var qrcode = (function() {
     })();
 
     var PBReleaseNotesManager = (function () {
-      var LOCAL_KEY_PREFIX = 'pb_release_seen_v4_';
+      var LOCAL_KEY_PREFIX = 'pb_release_seen_v5_';
       var CELEBRATION_EDITION_KEY = 'pb_release_seen_v3_gala_';
       var IS_CELEBRATION_EDITION = LOCAL_KEY_PREFIX === CELEBRATION_EDITION_KEY;
       var manifestMeta = null;
@@ -53281,47 +53281,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'student-overview',
             title: "What's New in Pattanabhumi Biology",
-            subtitle: 'Smarter session protection during exams and payments, proctoring-safe CMA CBT keyboard shortcuts, and smoother exam PDFs across PC, iPad, and Mobile.',
+            subtitle: 'A cleaner, unified English interface, custom date and time pickers across every form, and smoother layouts on iPad, phone, and desktop.',
             rows: [
               {
-                icon: 'security',
+                icon: 'calendar',
                 tone: 'emerald',
-                title: 'Smart Session Guard',
-                desc: 'Active exams and tuition checkouts stay uninterrupted, with real-time Allow/Block device verification for everyday sign-ins.'
+                title: 'Unified Date & Time Pickers',
+                desc: 'Custom in-app calendar and time pickers replace native browser popups across Report Absence and every form—smooth and aligned on iPad, Safari, and desktop.'
               },
               {
-                icon: 'keyboard-shortcut',
+                icon: 'reading-material',
                 tone: 'teal',
-                title: 'CMA CBT Shortcuts & Comfort',
-                desc: 'Proctoring-safe keyboard shortcuts (V/P/H/E tools, +/-/0 zoom, R rules, B privacy curtain, O OMR drawer, Esc), full reduced-motion support, and unified school branding.'
+                title: 'Cleaner Interface & Consistent English',
+                desc: 'Streamlined form labels, clearer guidance, and a consistent English experience across the portal while keeping official Thai tuition invoices and Thai exam papers intact.'
               },
               {
-                icon: 'open-exam-paper',
+                icon: 'ed-math',
                 tone: 'amber',
-                title: 'Reliable Exam PDFs & Clear Solution Status',
-                desc: 'Cross-course exam PDFs load smoothly, clear unlock messages show exactly when solutions open, and layouts are polished across PC, iPad, and Mobile.'
+                title: 'Reliable Exams, PDFs & Rich Equations',
+                desc: 'Crisp subscripts, superscripts, tables, and biology formulas across exam views, paired with dependable PDF loading and session protection.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'student-exam',
-            eyebrow: 'SMART SESSION GUARD',
+            eyebrow: 'SMOOTHER FORMS & IPAD FIT',
             eyebrowTone: 'emerald',
-            title: 'Protected Exams & Real-Time Device Verification',
-            desc: 'While you are inside an active examination or tuition payment step, your session stays locked against accidental sign-outs from another device. For everyday sign-ins on a second device, an instant Allow or Block verification prompt puts you in full control.',
-            howToIcon: 'security',
-            howTo: 'When a new device requests sign-in, click **Allow** to hand off your session or **Block** to keep your active session protected.'
+            title: 'Custom Calendar Pickers & Clean Layouts Everywhere',
+            desc: 'Reporting a planned absence or filling out portal forms now uses our custom calendar picker with clean single-tap date selection—no awkward browser popups or misaligned fields on iPad and Safari.',
+            howToIcon: 'calendar',
+            howTo: 'Open **Class Calendar** and click **Report Absence** to try the new unified date picker.'
           },
           {
             kind: 'spotlight',
             heroType: 'student-pdf-scores',
-            eyebrow: 'CMA CBT STUDIO & COMFORT',
+            eyebrow: 'CLARITY & READABILITY',
             eyebrowTone: 'sky',
-            title: 'Faster, More Accessible CMA CBT Studio',
-            desc: 'Navigate split-screen exams effortlessly with proctoring-safe keyboard shortcuts: switch tools (V Arrow, P Pen, H Highlighter, E Eraser), zoom (+, -, 0), view Rules (R), toggle the Privacy Curtain (B), open the OMR Drawer (O), or press Esc to close panels—paired with system reduced-motion comfort and reliable cross-course exam PDFs.',
-            howToIcon: 'keyboard-shortcut',
-            howTo: 'Press `V`, `P`, `H`, or `E` during a CMA CBT exam to switch annotation tools, or press `B` anytime to toggle the Privacy Curtain.'
+            title: 'Cleaner Portal Copy & Crisp Biology Formatting',
+            desc: 'We removed clutter and technical labels across the entire portal so every button, notice, and instruction is concise and easy to scan—while keeping official Thai tuition invoices and A4 Thai exam papers unchanged.',
+            howToIcon: 'reading-material',
+            howTo: 'Explore **My Profile**, **Courses**, and **Assessments** for the refreshed, distraction-free layout.'
           }
         ],
         ADMIN: [
@@ -53329,47 +53329,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'admin-overview',
             title: "What's New for Administrators",
-            subtitle: 'A 4-tab pure-SVG Exam Analytics Studio, granular Pre-Publish & Solution unlock controls, and hardened 3-tier Smart Session Guard security.',
+            subtitle: 'Rock-solid Fullscreen Classroom Projection with rich equations, unified in-app date and time pickers, and a site-wide copy and layout polish.',
             rows: [
               {
-                icon: 'score-histogram',
+                icon: 'classroom-project',
                 tone: 'emerald',
-                title: '4-Tab Exam Analytics Studio',
-                desc: 'Pure-SVG Score Histogram, Time-vs-Score Quadrants, Choice/Distractor Misconception Bars, Psychometrics (Difficulty, Discrimination, Reliability \u03B1), Topic Blueprint Mastery, Class Heatmap, Cross-Exam Trends, Classroom Projection, UTF-8 CSV exports, and A4 PDF reports.'
+                title: 'Upgraded Classroom Projection Mode',
+                desc: 'Fullscreen stays locked while stepping through questions, real section labels and diagrams load reliably, spoilers stay hidden until you reveal the key, and bold/italic, subscripts, superscripts, tables, and LaTeX render cleanly.'
               },
               {
-                icon: 'modal-locked',
+                icon: 'calendar',
                 tone: 'teal',
-                title: 'Pre-Publish & Solution Access Controls',
-                desc: 'Review target course and assignment scope right before publishing, toggle student Solutions, Solution PDF downloads, and Raw Exam Paper downloads independently, and pick from 6 unlock rules.'
+                title: 'Unified Date & Time Pickers',
+                desc: 'Every date and time field across Card Editor, Calendar Events, Invoices, Exam Scheduling, and Absence Reports now uses one consistent in-app picker—zero native OS popups.'
               },
               {
-                icon: 'security',
+                icon: 'edit',
                 tone: 'amber',
-                title: 'Hardened Security & Architecture Upgrade',
-                desc: '3-tier Smart Session Guard protecting exam editing and grading, revocation-safe cross-course exam PDF access (mint-drive-token), unified school logo everywhere, 136 animated vector icons, and CSS @layer refactoring.'
+                title: 'Site-Wide Copy & Form Polish',
+                desc: 'Removed legacy notices, internal field names, and redundant helper text across all Admin editors, with aligned 2-column form grids and cleaner hints.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'admin-tools',
-            eyebrow: 'EXAM ANALYTICS STUDIO',
+            eyebrow: 'CLASSROOM PROJECTION',
             eyebrowTone: 'emerald',
-            title: '4-Tab Psychometrics, Projection & Printable A4 Reports',
-            desc: 'Analyze score histograms, Time-vs-Score quadrants, difficulty, discrimination, Reliability \u03B1, distractor misconceptions, MyTCAS topic mastery, student heatmaps, and cross-exam trends from one workspace—with Anonymous Classroom Projection Mode, UTF-8 CSV exports, and native A4 Teaching Brief & Individual Student PDF reports.',
-            howToIcon: 'teaching-brief',
-            howTo: 'Open any exam card and click **Analytics & Regrade** to inspect all 4 tabs, launch **Classroom Projection**, or print a **Teaching Brief PDF**.'
+            title: 'Persistent Fullscreen Projection with Rich Equations',
+            desc: 'Project live anonymized class distributions without ever dropping Fullscreen when moving between questions. Both the Correct Key and Top Misconception stay hidden until you press K to reveal, while chemical formulas, subscripts, superscripts, tables, and diagrams render crisply.',
+            howToIcon: 'classroom-project',
+            howTo: 'Open any exam card, click **Analytics & Regrade**, and launch **Classroom Projection**—use **Left/Right** arrows to navigate, **K** to reveal answers, and **F** for Fullscreen.'
           },
           {
             kind: 'spotlight',
             heroType: 'admin-results',
-            eyebrow: 'PRE-PUBLISH & UNLOCK RULES',
+            eyebrow: 'UNIFIED ADMIN WORKSPACE',
             eyebrowTone: 'sky',
-            title: 'Pre-Publish Pop-up & 6 Solution Unlock Rules',
-            desc: 'Verify the target course and student assignment scope in a dedicated Pre-Publish confirmation modal before going live. Independently toggle student Solutions, Solution PDF downloads, and Raw Exam Paper downloads with 6 unlock rules: With Score, After All Attempts, Minimum Score, After Close, Scheduled, or Manual.',
-            howToIcon: 'modal-locked',
-            howTo: 'Click **Publish** in the Exam Builder to verify target course scope, set PDF download toggles, and pick from **6 Solution Unlock Rules**.'
+            title: 'Consistent Pickers, Cleaner Forms & Faster Workflows',
+            desc: 'Every Admin editor now shares concise labels, aligned 2-column grids, uniform field heights, and unified custom date, time, and datetime pickers—plus natural exam sorting, staged upload previews, and clean English UI copy throughout.',
+            howToIcon: 'calendar',
+            howTo: 'Open **Card Editor**, **Class Calendar**, or **Exam Builder** to use the unified date and time pickers and streamlined form layouts.'
           }
         ]
       };
@@ -53409,12 +53409,12 @@ var qrcode = (function() {
           var stuCelebCls = IS_CELEBRATION_EDITION ? ' is-celebration-entrance' : '';
           return (
             '<div class="pb-wn-illus-cluster' + stuCelebCls + '">' +
-              '<span class="pb-wn-glass-tile is-teal">' + ic('security', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-teal">' + ic('calendar', 24) + '</span>' +
               '<span class="pb-wn-glass-tile is-main">' +
                 '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
               '</span>' +
-              '<span class="pb-wn-glass-tile is-sky">' + ic('keyboard-shortcut', 24) + '</span>' +
-              '<span class="pb-wn-glass-tile is-amber">' + ic('open-exam-paper', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-sky">' + ic('reading-material', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-amber">' + ic('ed-math', 24) + '</span>' +
             '</div>'
           );
         }
@@ -53422,12 +53422,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('security', 15) + '<span>Exam &amp; Payment Lock</span></span>' +
-                '<span class="pb-wn-chip is-teal">' + ic('verifying', 15) + '<span>Live Verify</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('calendar', 15) + '<span>Unified Date Picker</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('report-absence', 15) + '<span>Report Absence</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-bar">' +
-                '<span class="pb-wn-chip is-sky">' + ic('apply', 15) + '<span>Allow Device</span></span>' +
-                '<span class="pb-wn-chip">' + ic('modal-locked', 15) + '<span>Block</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('apply', 15) + '<span>Single-Tap Select</span></span>' +
+                '<span class="pb-wn-chip">' + ic('study-anywhere', 15) + '<span>iPad &amp; Safari Fit</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -53436,12 +53436,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('keyboard-shortcut', 15) + '<span>V / P / H / E Tools</span></span>' +
-                '<span class="pb-wn-chip is-teal">' + ic('zoom-fit', 15) + '<span>+ / &minus; / 0</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('reading-material', 15) + '<span>Clean English UI</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('ed-math', 15) + '<span>H\u2082O &amp; Formulas</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-sky">' + ic('privacy-curtain', 15) + '<span>B Curtain &bull; O OMR</span></span>' +
-                '<span class="pb-wn-chip is-amber">' + ic('reduced-motion', 15) + '<span>Reduced Motion</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('open-exam-paper', 15) + '<span>Thai A4 Papers Intact</span></span>' +
+                '<span class="pb-wn-chip is-amber">' + ic('security', 15) + '<span>Session Guard</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -53450,12 +53450,12 @@ var qrcode = (function() {
           var celebCls = IS_CELEBRATION_EDITION ? ' is-celebration-entrance' : '';
           return (
             '<div class="pb-wn-illus-cluster' + celebCls + '">' +
-              '<span class="pb-wn-glass-tile is-teal">' + ic('score-histogram', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-teal">' + ic('classroom-project', 24) + '</span>' +
               '<span class="pb-wn-glass-tile is-main">' +
                 '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
               '</span>' +
-              '<span class="pb-wn-glass-tile is-sky">' + ic('modal-locked', 24) + '</span>' +
-              '<span class="pb-wn-glass-tile is-amber">' + ic('security', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-sky">' + ic('calendar', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-amber">' + ic('edit', 24) + '</span>' +
             '</div>'
           );
         }
@@ -53463,12 +53463,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('modal-locked', 15) + '<span>6 Unlock Rules</span></span>' +
-                '<span class="pb-wn-chip is-teal">' + ic('open-exam-paper', 15) + '<span>Exam &amp; Solution PDF</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('calendar', 15) + '<span>Date &amp; Time Pickers</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('edit', 15) + '<span>Aligned Form Grids</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-sky">' + ic('assign', 15) + '<span>Course &amp; Scope Check</span></span>' +
-                '<span class="pb-wn-chip is-amber">' + ic('apply', 15) + '<span>Pre-Publish Pop-up</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('drag-drop-upload', 15) + '<span>Staged Previews</span></span>' +
+                '<span class="pb-wn-chip is-amber">' + ic('apply', 15) + '<span>Natural Code Sort</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -53476,12 +53476,12 @@ var qrcode = (function() {
         return (
           '<div class="pb-wn-mock-stack">' +
             '<div class="pb-wn-mock-row">' +
-              '<span class="pb-wn-chip is-emerald-solid">' + ic('score-histogram', 15) + '<span>4-Tab Analytics</span></span>' +
-              '<span class="pb-wn-chip is-teal">' + ic('reliability-alpha', 15) + '<span>Reliability &alpha;</span></span>' +
+              '<span class="pb-wn-chip is-emerald-solid">' + ic('classroom-project', 15) + '<span>Locked Fullscreen</span></span>' +
+              '<span class="pb-wn-chip is-teal">' + ic('ed-math', 15) + '<span>LaTeX &amp; Subscripts</span></span>' +
             '</div>' +
             '<div class="pb-wn-mock-row">' +
-              '<span class="pb-wn-chip is-sky">' + ic('classroom-project', 15) + '<span>Projection Mode</span></span>' +
-              '<span class="pb-wn-chip is-amber">' + ic('teaching-brief', 15) + '<span>A4 Brief &amp; CSV</span></span>' +
+              '<span class="pb-wn-chip is-sky">' + ic('ed-table', 15) + '<span>Tables &amp; Diagrams</span></span>' +
+              '<span class="pb-wn-chip is-amber">' + ic('eye-off', 15) + '<span>Spoiler-Free Key</span></span>' +
             '</div>' +
           '</div>'
         );
@@ -53512,7 +53512,7 @@ var qrcode = (function() {
             if (IS_CELEBRATION_EDITION && activeSlideIndex === 0) {
               var launchPill = document.createElement('span');
               launchPill.className = 'pb-wn-launch-pill';
-              launchPill.textContent = activeRole === 'ADMIN' ? 'NEW EXAM STUDIO \u2022 SPECIAL LAUNCH' : 'MAJOR UPDATE \u2022 SPECIAL LAUNCH';
+              launchPill.textContent = activeRole === 'ADMIN' ? 'PROJECTION & UI POLISH \u2022 V5' : 'PORTAL POLISH \u2022 V5';
               wrap.appendChild(launchPill);
             }
             var h2 = document.createElement('h2');
