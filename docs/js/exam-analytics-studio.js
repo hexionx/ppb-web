@@ -291,15 +291,42 @@
       return false;
     }
 
-    function markLoaded(url) {
+    function finishLoadedVisual() {
       if (isStale()) return;
-      imgEl.src = url;
       imgEl.classList.remove('is-error', 'is-loading');
       imgEl.classList.add('is-loaded');
       if (triggerWrap) {
         triggerWrap.classList.remove('is-loading', 'is-error');
         var retryEl = triggerWrap.parentNode && triggerWrap.parentNode.querySelector('.pb-eas-img-retry-row');
         if (retryEl) retryEl.remove();
+      }
+    }
+
+    function applyResolvedEntry(entryOrUrl) {
+      if (isStale()) return;
+      var entryObj = (entryOrUrl && typeof entryOrUrl === 'object') ? entryOrUrl : { objectUrl: String(entryOrUrl || '') };
+      var url = entryObj.objectUrl || '';
+      if (!url) {
+        markError();
+        return;
+      }
+      var mgrRef = global.PBObjectUrlManager;
+      imgEl.referrerPolicy = 'no-referrer';
+      imgEl.onload = function () {
+        finishLoadedVisual();
+      };
+      if (mgrRef && typeof mgrRef.attachDriveImageFallback === 'function') {
+        mgrRef.attachDriveImageFallback(imgEl, entryObj, function () {
+          markError();
+        });
+      } else {
+        imgEl.onerror = function () {
+          markError();
+        };
+      }
+      imgEl.src = url;
+      if (imgEl.complete && imgEl.naturalWidth > 0) {
+        finishLoadedVisual();
       }
     }
 
@@ -327,13 +354,13 @@
       }
     }
 
-    if (resolvedImageCache[fid]) {
-      markLoaded(resolvedImageCache[fid]);
-      return;
-    }
-
     imgEl.classList.add('is-loading');
     if (triggerWrap) triggerWrap.classList.add('is-loading');
+
+    if (resolvedImageCache[fid]) {
+      applyResolvedEntry(resolvedImageCache[fid]);
+      return;
+    }
 
     var mgr = global.PBObjectUrlManager;
     if (mgr && typeof mgr.fetchAndCreateObjectUrl === 'function') {
@@ -341,11 +368,8 @@
         .then(function (entry) {
           var url = (entry && entry.objectUrl) || (typeof entry === 'string' ? entry : '');
           if (url) {
-            resolvedImageCache[fid] = url;
-            markLoaded(url);
-            if (!isStale() && typeof mgr.attachDriveImageFallback === 'function' && entry && typeof entry === 'object') {
-              mgr.attachDriveImageFallback(imgEl, entry);
-            }
+            resolvedImageCache[fid] = (entry && typeof entry === 'object') ? entry : { objectUrl: url };
+            applyResolvedEntry(resolvedImageCache[fid]);
           } else {
             markError();
           }
@@ -370,15 +394,15 @@
   function renderImageMarkup(imgObj, courseId, clsName, renderTok) {
     if (!imgObj || (!imgObj.fileId && !imgObj.url)) return '';
     var altTxt = imgObj.alt || imgObj.caption || 'Biology diagram';
-    var cached = imgObj.fileId ? (resolvedImageCache[imgObj.fileId] || '') : (imgObj.url || '');
-    var srcAttr = cached ? (' src="' + esc(cached) + '"') : '';
+    var hasDirectUrlOnly = !imgObj.fileId && Boolean(imgObj.url);
+    var srcAttr = hasDirectUrlOnly ? (' src="' + esc(imgObj.url) + '"') : '';
     var fidAttr = imgObj.fileId ? (' data-eas-file-id="' + esc(imgObj.fileId) + '" data-eas-course-id="' + esc(courseId || '') + '"') : '';
     var tokAttr = renderTok !== undefined ? (' data-eas-render-token="' + String(renderTok) + '"') : '';
-    var loadCls = cached ? ' is-loaded' : ' is-loading';
+    var loadCls = hasDirectUrlOnly ? ' is-loaded' : ' is-loading';
     return (
       '<div class="pb-eas-img-slot">' +
-        '<button type="button" class="pb-eas-img-trigger' + (cached ? '' : ' is-loading') + '" data-eas-zoom-trigger="1" data-zoom-alt="' + esc(altTxt) + '" data-zoom-caption="' + esc(imgObj.caption || '') + '" title="Click to zoom diagram">' +
-          '<img class="' + esc(clsName) + loadCls + '"' + srcAttr + fidAttr + tokAttr + ' alt="' + esc(altTxt) + '" loading="lazy" />' +
+        '<button type="button" class="pb-eas-img-trigger' + (hasDirectUrlOnly ? '' : ' is-loading') + '" data-eas-zoom-trigger="1" data-zoom-alt="' + esc(altTxt) + '" data-zoom-caption="' + esc(imgObj.caption || '') + '" title="Click to zoom diagram">' +
+          '<img class="' + esc(clsName) + loadCls + '"' + srcAttr + fidAttr + tokAttr + ' alt="' + esc(altTxt) + '" referrerpolicy="no-referrer" />' +
         '</button>' +
       '</div>'
     );

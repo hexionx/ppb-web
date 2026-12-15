@@ -5236,10 +5236,10 @@
       fetchInChunks('question_versions', 'question_version_id', uniqueQvIds, 'question_version_id,question_id,question_type,stem_richtext_json,explanation_richtext_json,grading_spec_private_json', 100),
       fetchInChunks('question_options', 'question_version_id', uniqueQvIds, 'option_id,question_version_id,option_key,content_richtext_json,is_correct_private,sort_order', 100),
       activeOrDraftVerId
-        ? sb().from('exam_sections').select('section_id,title,sort_order').eq('exam_version_id', activeOrDraftVerId)
+        ? sb().from('exam_sections').select('exam_section_id,title,sort_order').eq('exam_version_id', activeOrDraftVerId)
         : Promise.resolve({ data: [], error: null }),
       activeOrDraftVerId
-        ? sb().from('exam_items').select('question_id,section_id').eq('exam_version_id', activeOrDraftVerId)
+        ? sb().from('exam_items').select('question_id,exam_section_id').eq('exam_version_id', activeOrDraftVerId)
         : Promise.resolve({ data: [], error: null })
     ]);
     var resps = step3[0] || [];
@@ -5249,11 +5249,11 @@
     var exSections = (!step3[4].error && Array.isArray(step3[4].data)) ? step3[4].data : [];
     var exItemsMap = (!step3[5].error && Array.isArray(step3[5].data)) ? step3[5].data : [];
     var secTitleById = {};
-    exSections.forEach(function (s) { if (s && s.section_id) secTitleById[s.section_id] = toArabic(String(s.title || '').trim()); });
+    exSections.forEach(function (s) { if (s && s.exam_section_id) secTitleById[s.exam_section_id] = toArabic(String(s.title || '').trim()); });
     var partLabelByQid = {};
     exItemsMap.forEach(function (ei) {
-      if (ei && ei.question_id && ei.section_id && secTitleById[ei.section_id]) {
-        partLabelByQid[ei.question_id] = secTitleById[ei.section_id];
+      if (ei && ei.question_id && ei.exam_section_id && secTitleById[ei.exam_section_id]) {
+        partLabelByQid[ei.question_id] = secTitleById[ei.exam_section_id];
       }
     });
 

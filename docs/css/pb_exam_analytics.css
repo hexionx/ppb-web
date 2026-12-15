@@ -1076,6 +1076,12 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   background-size: 200% 100%;
   animation: pbEasImgShimmer 1.2s ease-in-out infinite;
 }
+.pb-eas-img-trigger.is-loading img {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  min-height: 0;
+}
 .pb-eas-img-trigger.is-error {
   border-color: #fda4af;
   background: #fff1f2;
@@ -1097,7 +1103,7 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   100% { background-position: -200% 0; }
 }
 .pb-eas-projector-stage {
-  max-width: 980px;
+  max-width: 1120px;
   width: 100%;
   margin: auto 0;
   display: flex;
@@ -1129,6 +1135,25 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   min-height: 36px;
   padding: 0 13px;
   font-size: 0.82rem;
+  white-space: nowrap;
+}
+.pb-eas-projector-controls .pb-select-wrap {
+  width: auto !important;
+  min-width: 160px !important;
+  max-width: 225px !important;
+  flex: 0 1 205px !important;
+  display: inline-flex !important;
+  margin: 0 !important;
+}
+.pb-eas-projector-controls .pb-select-trigger,
+.pb-eas-projector-controls select.pb-eas-proj-jump-select {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 30px 0 12px !important;
+  border-radius: 999px !important;
+  font-size: 0.81rem !important;
+  font-weight: 700 !important;
+  max-width: 225px !important;
 }
 .pb-eas-projector-card {
   width: 100%;
