@@ -4299,21 +4299,17 @@
         ? 'DOCUMENT_COOKIE (' + COOKIE_NAME_NOTICE_PREF + '=1)'
         : lsSupported
         ? 'LOCAL_STORAGE_FALLBACK (' + STORAGE_KEY_NOTICE_PREF + '=1)'
-        : 'IN_MEMORY_FALLBACK (iframe blocked cookies & localStorage)';
+        : 'IN_MEMORY_FALLBACK (browser restricted storage)';
 
       var statusSummary = cookieSupported
-        ? 'HTML Service Iframe Cookie Test: Non-sensitive preference cookie (' +
-          COOKIE_NAME_NOTICE_PREF +
-          ') is writable in this browser (' +
+        ? 'Browser storage is available (' +
           (acknowledged ? 'Saved' : 'Ready') +
-          '). Custom HttpOnly cookies are unavailable in HtmlService.'
+          '). Preferences are saved locally without tracking cookies.'
         : lsSupported
-        ? 'HTML Service Iframe Cookie Test: Browser blocks document.cookie inside this sandboxed iframe; using documented localStorage fallback (' +
-          STORAGE_KEY_NOTICE_PREF +
-          ': ' +
+        ? 'Browser local storage is available (' +
           (acknowledged ? 'Saved' : 'Ready') +
-          ').'
-        : 'HTML Service Iframe Cookie Test: Browser blocks both document.cookie and localStorage in this iframe; using documented in-memory fallback (' +
+          '). Preferences are saved locally on this device.'
+        : 'Browser storage is restricted in this tab; preferences are kept in memory (' +
           (acknowledged ? 'Saved for this visit' : 'Ready') +
           ').';
 
@@ -8611,7 +8607,7 @@
           failWith({
             code: 'ERR_APPS_SCRIPT_BRIDGE_UNAVAILABLE',
             message:
-              'The google.script.run bridge is unavailable. Ensure you opened this page via the Google Apps Script Web App deployment URL.',
+              'Unable to connect to the server. Please refresh the page and try again.',
             fieldErrors: {}
           });
           return;
@@ -13611,7 +13607,7 @@
           return Promise.reject({
             code: 'ERR_FORBIDDEN_RESOURCE',
             message:
-              'Only application file IDs (fil_...) can be loaded through PBObjectUrlManager.'
+              'Unable to load image preview.'
           });
         }
         var courseId = String(opt_courseId || '').trim();
@@ -55187,6 +55183,8 @@ var qrcode = (function() {
       var SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       var WEEKDAY_HDR = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
       var MINUTES_LIST = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', '59'];
+      var CALENDAR_SVG = '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+      var CLOCK_SVG = '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
 
       var popoverEl = null;
       var activeInputEl = null;
@@ -55194,6 +55192,9 @@ var qrcode = (function() {
       var draftState = null;
       var showYearStep = false;
       var globalBound = false;
+      var nativeValueDesc = (typeof HTMLInputElement !== 'undefined' && HTMLInputElement.prototype)
+        ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+        : null;
 
       function pad2(n) {
         if (window.PBUtils && typeof window.PBUtils.pad2 === 'function') {
@@ -55201,6 +55202,12 @@ var qrcode = (function() {
         }
         var v = Math.floor(Number(n) || 0);
         return v < 10 ? '0' + v : String(v);
+      }
+
+      function getModeForInput(inp) {
+        var rawMode = inp && inp.getAttribute ? String(inp.getAttribute('data-pb-dtp-mode') || '').trim().toLowerCase() : '';
+        if (rawMode === 'date' || rawMode === 'time') return rawMode;
+        return 'datetime';
       }
 
       function getBangkokTodayParts() {
@@ -55246,16 +55253,73 @@ var qrcode = (function() {
         return { year: y, month: mo, day: d, hour: h, minute: mi };
       }
 
-      function formatIsoValue(st) {
-        return st.year + '-' + pad2(st.month) + '-' + pad2(st.day) + 'T' + pad2(st.hour) + ':' + pad2(st.minute);
+      function parseDateValue(raw) {
+        var str = String(raw || '').trim();
+        var m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return null;
+        var y = Number(m[1]);
+        var mo = Number(m[2]);
+        var d = Number(m[3]);
+        if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+        return { year: y, month: mo, day: d };
       }
 
-      function formatDisplayLabel(raw) {
+      function parseTimeValue(raw) {
+        var str = String(raw || '').trim();
+        var m = str.match(/^(\d{1,2}):(\d{2})/);
+        if (!m) return null;
+        var h = Number(m[1]);
+        var mi = Number(m[2]);
+        if (h < 0 || h > 23 || mi < 0 || mi > 59) return null;
+        return { hour: h, minute: mi };
+      }
+
+      function formatDateStr(y, m, d) {
+        return y + '-' + pad2(m) + '-' + pad2(d);
+      }
+
+      function formatIsoValue(st, mode) {
+        if (mode === 'date') {
+          return formatDateStr(st.year, st.month, st.day);
+        }
+        if (mode === 'time') {
+          return pad2(st.hour) + ':' + pad2(st.minute);
+        }
+        return formatDateStr(st.year, st.month, st.day) + 'T' + pad2(st.hour) + ':' + pad2(st.minute);
+      }
+
+      function formatDisplayLabel(raw, mode) {
+        if (mode === 'date') {
+          var pd = parseDateValue(raw);
+          if (!pd) return '';
+          return (SHORT_MONTHS[pd.month - 1] || '') + ' ' + pd.day + ', ' + pd.year;
+        }
+        if (mode === 'time') {
+          var pt = parseTimeValue(raw);
+          if (!pt) return '';
+          return pad2(pt.hour) + ':' + pad2(pt.minute);
+        }
         var parsed = parseIsoValue(raw);
         if (!parsed) return '';
         var dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
         var wd = SHORT_DAYS[dt.getUTCDay()] || '';
         return wd + ', ' + pad2(parsed.day) + ' ' + (SHORT_MONTHS[parsed.month - 1] || '') + ' ' + parsed.year + ' \u2022 ' + pad2(parsed.hour) + ':' + pad2(parsed.minute) + ' ICT';
+      }
+
+      function getDateBoundsForInput(inp) {
+        var minStr = inp && inp.getAttribute ? String(inp.getAttribute('min') || '').trim().slice(0, 10) : '';
+        var maxStr = inp && inp.getAttribute ? String(inp.getAttribute('max') || '').trim().slice(0, 10) : '';
+        return {
+          min: /^\d{4}-\d{2}-\d{2}$/.test(minStr) ? minStr : '',
+          max: /^\d{4}-\d{2}-\d{2}$/.test(maxStr) ? maxStr : ''
+        };
+      }
+
+      function isDateOutOfBounds(dateStr, bounds) {
+        if (!bounds) return false;
+        if (bounds.min && dateStr < bounds.min) return true;
+        if (bounds.max && dateStr > bounds.max) return true;
+        return false;
       }
 
       function daysInMonth(year, month1to12) {
@@ -55279,14 +55343,16 @@ var qrcode = (function() {
         var txtEl = host.querySelector('.pb-dtp-trigger-text');
         var clrBtn = host.querySelector('.pb-dtp-clear-btn');
         if (!trig || !txtEl) return;
+        var mode = getModeForInput(inp);
         var raw = String(inp.value || '').trim();
-        var formatted = formatDisplayLabel(raw);
+        var formatted = formatDisplayLabel(raw, mode);
         if (formatted) {
           txtEl.textContent = formatted;
           trig.classList.remove('is-placeholder');
           if (clrBtn) clrBtn.classList.remove('hidden');
         } else {
-          txtEl.textContent = inp.getAttribute('data-pb-dtp-placeholder') || 'Optional — Click to pick date & time';
+          var fallbackPh = mode === 'date' ? 'Select date' : (mode === 'time' ? 'Select time' : 'Optional');
+          txtEl.textContent = inp.getAttribute('data-pb-dtp-placeholder') || fallbackPh;
           trig.classList.add('is-placeholder');
           if (clrBtn) clrBtn.classList.add('hidden');
         }
@@ -55294,7 +55360,11 @@ var qrcode = (function() {
 
       function emitInputChange(inp, valStr) {
         if (!inp) return;
-        inp.value = valStr;
+        if (nativeValueDesc && typeof nativeValueDesc.set === 'function') {
+          nativeValueDesc.set.call(inp, valStr);
+        } else {
+          inp.value = valStr;
+        }
         inp.dispatchEvent(new Event('input', { bubbles: true }));
         inp.dispatchEvent(new Event('change', { bubbles: true }));
         updateTriggerForInput(inp);
@@ -55303,7 +55373,7 @@ var qrcode = (function() {
       function closePopover() {
         if (!popoverEl || popoverEl.classList.contains('hidden')) return;
         popoverEl.classList.add('hidden');
-        popoverEl.classList.remove('is-entering');
+        popoverEl.classList.remove('is-entering', 'is-mode-date', 'is-mode-time', 'is-mode-datetime');
         if (activeTriggerEl) {
           activeTriggerEl.classList.remove('is-open');
           activeTriggerEl.setAttribute('aria-expanded', 'false');
@@ -55319,8 +55389,10 @@ var qrcode = (function() {
         var vw = window.innerWidth || 1024;
         var vh = window.innerHeight || 768;
         var margin = 10;
-        var popW = popoverEl.offsetWidth || Math.min(520, vw - margin * 2);
-        var popH = popoverEl.offsetHeight || 390;
+        var mode = draftState ? draftState.mode : 'datetime';
+        var defaultW = mode === 'date' ? 316 : (mode === 'time' ? 248 : 520);
+        var popW = popoverEl.offsetWidth || Math.min(defaultW, vw - margin * 2);
+        var popH = popoverEl.offsetHeight || (mode === 'time' ? 320 : 370);
 
         var left = rect.left;
         if (vw < 560) {
@@ -55356,64 +55428,53 @@ var qrcode = (function() {
 
       function renderPopoverContent() {
         if (!popoverEl || !draftState) return;
+        var mode = draftState.mode || 'datetime';
+        var showCal = mode !== 'time';
+        var showTime = mode !== 'date';
+        var bounds = draftState.bounds || { min: '', max: '' };
+
+        popoverEl.classList.toggle('is-mode-date', mode === 'date');
+        popoverEl.classList.toggle('is-mode-time', mode === 'time');
+        popoverEl.classList.toggle('is-mode-datetime', mode === 'datetime');
+        popoverEl.setAttribute('aria-label', mode === 'date' ? 'Choose date' : (mode === 'time' ? 'Choose time' : 'Choose date and time'));
+
         var today = getBangkokTodayParts();
-        var viewY = draftState.viewYear;
-        var viewM = draftState.viewMonth;
-        var firstWeekdaySun0 = new Date(Date.UTC(viewY, viewM - 1, 1)).getUTCDay();
-        var leadDays = (firstWeekdaySun0 + 6) % 7; // Mon=0 .. Sun=6
-        var totalDaysInCur = daysInMonth(viewY, viewM);
-        var prevM = viewM === 1 ? 12 : viewM - 1;
-        var prevY = viewM === 1 ? viewY - 1 : viewY;
-        var prevTotal = daysInMonth(prevY, prevM);
-        var nextM = viewM === 12 ? 1 : viewM + 1;
-        var nextY = viewM === 12 ? viewY + 1 : viewY;
+        var calPaneHtml = '';
+        if (showCal) {
+          var viewY = draftState.viewYear;
+          var viewM = draftState.viewMonth;
+          var firstWeekdaySun0 = new Date(Date.UTC(viewY, viewM - 1, 1)).getUTCDay();
+          var leadDays = (firstWeekdaySun0 + 6) % 7; // Mon=0 .. Sun=6
+          var totalDaysInCur = daysInMonth(viewY, viewM);
+          var prevM = viewM === 1 ? 12 : viewM - 1;
+          var prevY = viewM === 1 ? viewY - 1 : viewY;
+          var prevTotal = daysInMonth(prevY, prevM);
+          var nextM = viewM === 12 ? 1 : viewM + 1;
+          var nextY = viewM === 12 ? viewY + 1 : viewY;
 
-        var dayButtonsHtml = [];
-        for (var i = 0; i < 42; i++) {
-          var cellY, cellM, cellD, isOutside = false;
-          if (i < leadDays) {
-            cellY = prevY; cellM = prevM; cellD = prevTotal - leadDays + 1 + i; isOutside = true;
-          } else if (i < leadDays + totalDaysInCur) {
-            cellY = viewY; cellM = viewM; cellD = i - leadDays + 1;
-          } else {
-            cellY = nextY; cellM = nextM; cellD = i - leadDays - totalDaysInCur + 1; isOutside = true;
+          var dayButtonsHtml = [];
+          for (var i = 0; i < 42; i++) {
+            var cellY, cellM, cellD, isOutside = false;
+            if (i < leadDays) {
+              cellY = prevY; cellM = prevM; cellD = prevTotal - leadDays + 1 + i; isOutside = true;
+            } else if (i < leadDays + totalDaysInCur) {
+              cellY = viewY; cellM = viewM; cellD = i - leadDays + 1;
+            } else {
+              cellY = nextY; cellM = nextM; cellD = i - leadDays - totalDaysInCur + 1; isOutside = true;
+            }
+            var cellIso = formatDateStr(cellY, cellM, cellD);
+            var isDisabled = isDateOutOfBounds(cellIso, bounds);
+            var isSel = !isDisabled && cellY === draftState.year && cellM === draftState.month && cellD === draftState.day;
+            var isTod = cellY === today.year && cellM === today.month && cellD === today.day;
+            var cls = 'pb-dtp-day' + (isOutside ? ' is-outside' : '') + (isTod ? ' is-today' : '') + (isSel ? ' is-selected' : '') + (isDisabled ? ' is-disabled' : '');
+            dayButtonsHtml.push(
+              '<button type="button" class="' + cls + '" data-dtp-date="' + cellIso + '"' + (isDisabled ? ' disabled aria-disabled="true"' : '') + '>' +
+                cellD +
+              '</button>'
+            );
           }
-          var isSel = cellY === draftState.year && cellM === draftState.month && cellD === draftState.day;
-          var isTod = cellY === today.year && cellM === today.month && cellD === today.day;
-          var cls = 'pb-dtp-day' + (isOutside ? ' is-outside' : '') + (isTod ? ' is-today' : '') + (isSel ? ' is-selected' : '');
-          dayButtonsHtml.push(
-            '<button type="button" class="' + cls + '" data-dtp-date="' + cellY + '-' + pad2(cellM) + '-' + pad2(cellD) + '">' +
-              cellD +
-            '</button>'
-          );
-        }
 
-        var hourHtml = [];
-        for (var h = 0; h < 24; h++) {
-          hourHtml.push(
-            '<button type="button" class="pb-dtp-time-opt' + (h === draftState.hour ? ' is-active' : '') + '" data-dtp-hour="' + h + '">' +
-              pad2(h) +
-            '</button>'
-          );
-        }
-
-        var minChoices = MINUTES_LIST.slice();
-        var curMinStr = pad2(draftState.minute);
-        if (minChoices.indexOf(curMinStr) === -1) {
-          minChoices.push(curMinStr);
-          minChoices.sort();
-        }
-        var minHtml = minChoices.map(function (ms) {
-          var mv = Number(ms);
-          return (
-            '<button type="button" class="pb-dtp-time-opt' + (mv === draftState.minute ? ' is-active' : '') + '" data-dtp-min="' + mv + '">' +
-              ms +
-            '</button>'
-          );
-        });
-
-        popoverEl.innerHTML =
-          '<div class="pb-dtp-body">' +
+          calPaneHtml =
             '<div class="pb-dtp-cal-pane">' +
               '<div class="pb-dtp-cal-head">' +
                 '<button type="button" class="pb-dtp-nav-btn" data-dtp-action="prev-month" aria-label="Previous month">' +
@@ -55435,7 +55496,40 @@ var qrcode = (function() {
                 WEEKDAY_HDR.map(function (w) { return '<div class="pb-dtp-weekday">' + w + '</div>'; }).join('') +
               '</div>' +
               '<div class="pb-dtp-days">' + dayButtonsHtml.join('') + '</div>' +
-            '</div>' +
+            '</div>';
+        }
+
+        var timePaneHtml = '';
+        if (showTime) {
+          var hourHtml = [];
+          for (var h = 0; h < 24; h++) {
+            hourHtml.push(
+              '<button type="button" class="pb-dtp-time-opt' + (h === draftState.hour ? ' is-active' : '') + '" data-dtp-hour="' + h + '">' +
+                pad2(h) +
+              '</button>'
+            );
+          }
+
+          var minChoices = MINUTES_LIST.slice();
+          var curMinStr = pad2(draftState.minute);
+          if (minChoices.indexOf(curMinStr) === -1) {
+            minChoices.push(curMinStr);
+            minChoices.sort();
+          }
+          var minHtml = minChoices.map(function (ms) {
+            var mv = Number(ms);
+            return (
+              '<button type="button" class="pb-dtp-time-opt' + (mv === draftState.minute ? ' is-active' : '') + '" data-dtp-min="' + mv + '">' +
+                ms +
+              '</button>'
+            );
+          });
+
+          var quickTimes = mode === 'time'
+            ? ['08:00', '09:00', '11:00', '13:00', '16:00', '18:00']
+            : ['08:00', '12:00', '18:00', '23:59'];
+
+          timePaneHtml =
             '<div class="pb-dtp-time-pane">' +
               '<div class="pb-dtp-time-readout">' +
                 '<span>' + pad2(draftState.hour) + ' : ' + pad2(draftState.minute) + '</span>' +
@@ -55446,33 +55540,40 @@ var qrcode = (function() {
                 '<div class="pb-dtp-time-col-wrap"><span class="pb-dtp-time-col-lbl">Min</span><div class="pb-dtp-time-col" data-dtp-col="min">' + minHtml.join('') + '</div></div>' +
               '</div>' +
               '<div class="pb-dtp-quick-times">' +
-                '<button type="button" class="pb-dtp-chip" data-dtp-preset-time="08:00">08:00</button>' +
-                '<button type="button" class="pb-dtp-chip" data-dtp-preset-time="12:00">12:00</button>' +
-                '<button type="button" class="pb-dtp-chip" data-dtp-preset-time="18:00">18:00</button>' +
-                '<button type="button" class="pb-dtp-chip" data-dtp-preset-time="23:59">23:59</button>' +
+                quickTimes.map(function (qt) {
+                  return '<button type="button" class="pb-dtp-chip" data-dtp-preset-time="' + qt + '">' + qt + '</button>';
+                }).join('') +
               '</div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="pb-dtp-footer">' +
-            '<div class="pb-dtp-footer-left">' +
+            '</div>';
+        }
+
+        var footerLeftHtml = showCal
+          ? '<div class="pb-dtp-footer-left">' +
               '<button type="button" class="pb-dtp-btn-sm" data-dtp-action="today">Today</button>' +
               '<button type="button" class="pb-dtp-btn-sm" data-dtp-action="tomorrow">Tomorrow</button>' +
               '<button type="button" class="pb-dtp-btn-sm" data-dtp-action="plus7">+7 Days</button>' +
-            '</div>' +
+            '</div>'
+          : '<div class="pb-dtp-footer-left"></div>';
+
+        popoverEl.innerHTML =
+          '<div class="pb-dtp-body">' + calPaneHtml + timePaneHtml + '</div>' +
+          '<div class="pb-dtp-footer">' +
+            footerLeftHtml +
             '<div class="pb-dtp-footer-right">' +
               '<button type="button" class="pb-dtp-btn-sm" data-dtp-action="clear">Clear</button>' +
-              '<button type="button" class="pb-dtp-btn-apply" data-dtp-action="apply">Apply</button>' +
+              (mode === 'date' ? '' : '<button type="button" class="pb-dtp-btn-apply" data-dtp-action="apply">Apply</button>') +
             '</div>' +
           '</div>';
 
-        // Scroll active hour/minute into comfortable center view
-        ['hour', 'min'].forEach(function (colName) {
-          var col = popoverEl.querySelector('[data-dtp-col="' + colName + '"]');
-          var act = col && col.querySelector('.pb-dtp-time-opt.is-active');
-          if (col && act) {
-            col.scrollTop = Math.max(0, act.offsetTop - col.clientHeight / 2 + act.clientHeight / 2);
-          }
-        });
+        if (showTime) {
+          ['hour', 'min'].forEach(function (colName) {
+            var col = popoverEl.querySelector('[data-dtp-col="' + colName + '"]');
+            var act = col && col.querySelector('.pb-dtp-time-opt.is-active');
+            if (col && act) {
+              col.scrollTop = Math.max(0, act.offsetTop - col.clientHeight / 2 + act.clientHeight / 2);
+            }
+          });
+        }
       }
 
       function bindPopoverDelegation() {
@@ -55485,13 +55586,21 @@ var qrcode = (function() {
           var target = ev.target;
           var dateBtn = target.closest ? target.closest('[data-dtp-date]') : null;
           if (dateBtn) {
-            var parts = String(dateBtn.getAttribute('data-dtp-date') || '').split('-');
+            if (dateBtn.disabled || dateBtn.classList.contains('is-disabled')) return;
+            var isoPicked = String(dateBtn.getAttribute('data-dtp-date') || '');
+            var parts = isoPicked.split('-');
             if (parts.length === 3) {
               draftState.year = Number(parts[0]);
               draftState.month = Number(parts[1]);
               draftState.day = Number(parts[2]);
               draftState.viewYear = draftState.year;
               draftState.viewMonth = draftState.month;
+              if (draftState.mode === 'date') {
+                var targetDateInp = activeInputEl;
+                closePopover();
+                if (targetDateInp) emitInputChange(targetDateInp, isoPicked);
+                return;
+              }
               renderPopoverContent();
               positionPopover();
             }
@@ -55515,6 +55624,13 @@ var qrcode = (function() {
             if (hm.length === 2) {
               draftState.hour = Number(hm[0]) || 0;
               draftState.minute = Number(hm[1]) || 0;
+              if (draftState.mode === 'time') {
+                var targetTimeInp = activeInputEl;
+                var timeVal = formatIsoValue(draftState, 'time');
+                closePopover();
+                if (targetTimeInp) emitInputChange(targetTimeInp, timeVal);
+                return;
+              }
               renderPopoverContent();
             }
             return;
@@ -55544,21 +55660,29 @@ var qrcode = (function() {
           } else if (act === 'today' || act === 'tomorrow' || act === 'plus7') {
             var delta = act === 'today' ? 0 : (act === 'tomorrow' ? 1 : 7);
             var shifted = addDaysToParts(today.year, today.month, today.day, delta);
+            var shiftedIso = formatDateStr(shifted.year, shifted.month, shifted.day);
+            if (isDateOutOfBounds(shiftedIso, draftState.bounds)) return;
             draftState.year = shifted.year;
             draftState.month = shifted.month;
             draftState.day = shifted.day;
             draftState.viewYear = shifted.year;
             draftState.viewMonth = shifted.month;
+            if (draftState.mode === 'date') {
+              var targetQuickDateInp = activeInputEl;
+              closePopover();
+              if (targetQuickDateInp) emitInputChange(targetQuickDateInp, shiftedIso);
+              return;
+            }
             renderPopoverContent();
           } else if (act === 'clear') {
             var targetInpClr = activeInputEl;
             closePopover();
             if (targetInpClr) emitInputChange(targetInpClr, '');
           } else if (act === 'apply') {
-            var iso = formatIsoValue(draftState);
+            var outVal = formatIsoValue(draftState, draftState.mode || 'datetime');
             var targetInpApply = activeInputEl;
             closePopover();
-            if (targetInpApply) emitInputChange(targetInpApply, iso);
+            if (targetInpApply) emitInputChange(targetInpApply, outVal);
           }
         });
       }
@@ -55580,22 +55704,53 @@ var qrcode = (function() {
         activeTriggerEl.setAttribute('aria-expanded', 'true');
         showYearStep = false;
 
-        var parsed = parseIsoValue(inp.value);
-        if (parsed) {
+        var mode = getModeForInput(inp);
+        var bounds = getDateBoundsForInput(inp);
+        var today = getBangkokTodayParts();
+
+        if (mode === 'date') {
+          var pd = parseDateValue(inp.value);
+          var y0 = pd ? pd.year : today.year;
+          var m0 = pd ? pd.month : today.month;
+          var d0 = pd ? pd.day : today.day;
           draftState = {
-            year: parsed.year, month: parsed.month, day: parsed.day,
-            hour: parsed.hour, minute: parsed.minute,
-            viewYear: parsed.year, viewMonth: parsed.month
+            mode: 'date',
+            bounds: bounds,
+            year: y0, month: m0, day: d0,
+            hour: 0, minute: 0,
+            viewYear: y0, viewMonth: m0
           };
-        } else {
-          var today = getBangkokTodayParts();
-          var isCloseField = String(inp.id || '').indexOf('close') !== -1;
+        } else if (mode === 'time') {
+          var pt = parseTimeValue(inp.value);
           draftState = {
+            mode: 'time',
+            bounds: bounds,
             year: today.year, month: today.month, day: today.day,
-            hour: isCloseField ? 23 : 8,
-            minute: isCloseField ? 59 : 0,
+            hour: pt ? pt.hour : 9,
+            minute: pt ? pt.minute : 0,
             viewYear: today.year, viewMonth: today.month
           };
+        } else {
+          var parsed = parseIsoValue(inp.value);
+          if (parsed) {
+            draftState = {
+              mode: 'datetime',
+              bounds: bounds,
+              year: parsed.year, month: parsed.month, day: parsed.day,
+              hour: parsed.hour, minute: parsed.minute,
+              viewYear: parsed.year, viewMonth: parsed.month
+            };
+          } else {
+            var isCloseField = String(inp.id || '').indexOf('close') !== -1 || String(inp.id || '').indexOf('deadline') !== -1;
+            draftState = {
+              mode: 'datetime',
+              bounds: bounds,
+              year: today.year, month: today.month, day: today.day,
+              hour: isCloseField ? 23 : 8,
+              minute: isCloseField ? 59 : 0,
+              viewYear: today.year, viewMonth: today.month
+            };
+          }
         }
 
         renderPopoverContent();
@@ -55611,15 +55766,43 @@ var qrcode = (function() {
         }
       }
 
+      function attachValueSyncProxy(inp) {
+        if (!inp || !nativeValueDesc || inp.__pbDtpValueProxied) return;
+        try {
+          Object.defineProperty(inp, 'value', {
+            configurable: true,
+            enumerable: true,
+            get: function () {
+              return nativeValueDesc.get.call(this);
+            },
+            set: function (nextVal) {
+              nativeValueDesc.set.call(this, nextVal);
+              updateTriggerForInput(this);
+            }
+          });
+          inp.__pbDtpValueProxied = true;
+        } catch (_eProp) {}
+      }
+
       function enhanceInput(inp) {
-        if (!inp || (inp.dataset && inp.dataset.pbDtpMounted)) {
+        if (!inp) return;
+        if (inp.dataset && inp.dataset.pbDtpMounted) {
           updateTriggerForInput(inp);
           return;
         }
         if (inp.dataset) inp.dataset.pbDtpMounted = '1';
-        var host = inp.closest ? inp.closest('.pb-dtp-field-host') : inp.parentNode;
+        var host = inp.closest ? inp.closest('.pb-dtp-field-host') : null;
+        if (!host && inp.parentNode) {
+          host = document.createElement('div');
+          host.className = 'pb-dtp-field-host';
+          if (inp.id) host.setAttribute('data-pb-dtp-host', inp.id);
+          inp.parentNode.insertBefore(host, inp);
+          host.appendChild(inp);
+          inp.classList.add('pb-dtp-hidden-input');
+        }
         if (!host) return;
 
+        var mode = getModeForInput(inp);
         var wrap = document.createElement('div');
         wrap.className = 'pb-dtp-trigger-wrap';
 
@@ -55631,15 +55814,16 @@ var qrcode = (function() {
         if (inp.id) trig.setAttribute('data-pb-dtp-trigger-for', inp.id);
         trig.innerHTML =
           '<span class="pb-dtp-trigger-ico" aria-hidden="true">' +
-            '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>' +
+            (mode === 'time' ? CLOCK_SVG : CALENDAR_SVG) +
           '</span>' +
           '<span class="pb-dtp-trigger-text"></span>';
 
         var clr = document.createElement('button');
         clr.type = 'button';
         clr.className = 'pb-dtp-clear-btn hidden';
-        clr.setAttribute('aria-label', 'Clear date and time');
-        clr.title = 'Clear date & time';
+        var clearLabel = mode === 'date' ? 'Clear date' : (mode === 'time' ? 'Clear time' : 'Clear date and time');
+        clr.setAttribute('aria-label', clearLabel);
+        clr.title = clearLabel;
         clr.innerHTML =
           '<svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
@@ -55656,7 +55840,20 @@ var qrcode = (function() {
         wrap.appendChild(trig);
         wrap.appendChild(clr);
         host.appendChild(wrap);
+        attachValueSyncProxy(inp);
+        if (inp.form && !inp.form.__pbDtpResetBound) {
+          inp.form.__pbDtpResetBound = true;
+          inp.form.addEventListener('reset', function () {
+            setTimeout(syncAll, 0);
+          });
+        }
         updateTriggerForInput(inp);
+      }
+
+      function refresh(elOrId) {
+        var el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+        if (!el) return;
+        enhanceInput(el);
       }
 
       function syncAll() {
@@ -55692,6 +55889,7 @@ var qrcode = (function() {
       return Object.freeze({
         init: init,
         syncAll: syncAll,
+        refresh: refresh,
         close: closePopover
       });
     })();

@@ -430,7 +430,7 @@
     var s = clean(rawId, 64);
     if (!s) return '';
     if (!/^fil_[A-Za-z0-9_-]{4,64}$/.test(s)) {
-      fieldErrors[fieldKey] = 'Must be an application fileId (fil_...).';
+      fieldErrors[fieldKey] = 'Invalid file reference.';
       return '';
     }
     return s;
@@ -6583,7 +6583,7 @@
       var inv = await B().dispatch({ action: 'admin.listInvoices', payload: {}, sessionToken: token });
       return inv.data;
     }
-    return { ok: true, passed: true, suite: action, message: 'PostgreSQL / Supabase mode active — Apps Script sheet suite skipped.' };
+    return { ok: true, passed: true, suite: action, message: 'Not applicable in current mode.' };
   }
 
   async function handleAdminSaveExamPdfConfig(payload, token) {

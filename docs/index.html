@@ -8,7 +8,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="9085b248" />
+    <meta name="pb-build-version" content="579d080e" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -52,7 +52,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=6d0c50ef" />
+    <link rel="stylesheet" href="css/styles.min.css?v=77afc0e1" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=6db28c0f" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=8f6aff2c" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=8f6aff2c" media="print" onload="this.media='all'" />
@@ -649,7 +649,7 @@
 
   <div class="status-item" style="margin-bottom: 20px;">
     <div class="status-label">Diagnostic Error Code &amp; Details</div>
-    <div class="status-value" id="fatal-error-code">ERR_UNKNOWN</div>
+    <div class="status-value" id="fatal-error-code"></div>
     <p
       id="fatal-error-detail"
       style="margin: 8px 0 0 0; font-size: 0.92rem; color: var(--color-text-secondary);"
@@ -989,8 +989,7 @@
             A Better Way to Learn Biology
           </h2>
           <p class="pb-public-section-lead" id="landing-benefits-lead">
-            Welcome to the Pattanabhumi Biology online learning platform. We built this portal to give
-            enrolled students a clear, organized, and distraction-free environment for mastering biology.
+            Everything you need for biology mastery—structured lessons, timed mock exams, instant feedback, and live class schedules in one workspace.
           </p>
         </div>
 
@@ -1525,19 +1524,13 @@
         </button>
       </div>
       <p style="margin: 8px 0 10px 0; font-size: 0.92rem; color: var(--color-text-secondary);">
-        <strong>How this portal uses browser storage:</strong> By default, login sessions are stored
-        only in JavaScript memory and cleared when you close the tab. If you check "Remember me"
-        when signing in, an opaque bearer token is saved in <code>localStorage</code>
-        (<code>pb_lms_session_token_v1</code>). Because Google Apps Script HTML Service runs inside a
-        sandboxed iframe, custom <code>HttpOnly</code> cookies cannot be issued. We never store
-        passwords, banking details, profile records, or login bearer tokens in cookies, and we use
-        zero advertising or tracking cookies.
+        <strong>How this portal uses browser storage:</strong> Your login session stays active in this browser tab, or remains signed in on this device when you select Remember Me. We never store passwords or banking details in browser storage, and we use zero advertising or tracking cookies.
       </p>
       <p
         id="cookie-storage-status-text"
         style="margin: 0; font-size: 0.86rem; font-weight: 600; color: var(--color-brand-medium);"
       >
-        Checking HTML Service iframe cookie and localStorage availability&hellip;
+        Checking browser storage availability&hellip;
       </p>
     </div>
   </section>
@@ -2807,7 +2800,7 @@
         </div>
         <div class="status-item">
           <div class="status-label">Invalidation Reason</div>
-          <div class="status-value" id="exam-invalidated-reason-code" style="font-size: 0.86rem;">COPY_POLICY_LIMIT_EXCEEDED</div>
+          <div class="status-value" id="exam-invalidated-reason-code" style="font-size: 0.86rem;"></div>
         </div>
       </div>
 
@@ -2885,33 +2878,6 @@
           >
             <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
             <span>Admin Dashboard</span>
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            id="btn-admin-run-step10-suite"
-            style="display: none !important;"
-            aria-hidden="true"
-          >
-            Run All 7 Step 10 Payment &amp; Concurrency Tests
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            id="btn-admin-run-step11-suite"
-            style="display: none !important;"
-            aria-hidden="true"
-          >
-            Run Step 11 Checkout, QR &amp; Conflict Suite
-          </button>
-          <button
-            type="button"
-            class="btn btn-outline btn-sm"
-            id="btn-admin-test-invoice-edit-guard"
-            style="display: none !important;"
-            aria-hidden="true"
-          >
-            Test Blocked Invoice Edit / Refund Guard
           </button>
           <button
             type="button"
@@ -3157,15 +3123,6 @@
           </p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            id="btn-admin-run-step12-suite"
-            style="display: none !important;"
-            aria-hidden="true"
-          >
-            Run All 7 Step 12 Verification &amp; Recovery Tests
-          </button>
           <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
             <select class="form-input" id="select-admin-payments-filter-status" aria-label="Filter queue by payment status" style="width: auto; min-width: 210px; padding: 6px 10px; font-size: 0.85rem;">
               <option value="ALL">All Submissions (Pending First)</option>
@@ -3405,7 +3362,7 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="select-admin-invoice-course">Associated Course (Optional)</label>
+          <label class="form-label" for="select-admin-invoice-course">Course</label>
           <select class="form-input" id="select-admin-invoice-course">
             <option value="">-- General Tuition / No Specific Course --</option>
           </select>
@@ -3458,13 +3415,20 @@
 
         <div class="form-group">
           <label class="form-label" for="input-admin-invoice-due-date">Due Date *</label>
-          <input
-            type="date"
-            class="form-input"
-            id="input-admin-invoice-due-date"
-            value="2026-11-30"
-            required
-          />
+          <div class="pb-dtp-field-host" data-pb-dtp-host="input-admin-invoice-due-date">
+            <input
+              type="text"
+              readonly
+              class="pb-dtp-hidden-input"
+              id="input-admin-invoice-due-date"
+              data-pb-dtp="1"
+              data-pb-dtp-mode="date"
+              data-pb-dtp-placeholder="Select due date"
+              value="2026-11-30"
+              autocomplete="off"
+              required
+            />
+          </div>
         </div>
 
         <div class="form-group">
@@ -3585,15 +3549,6 @@
             data-tip="Refresh"
           >
             <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-          </button>
-          <button
-            type="button"
-            class="btn btn-outline btn-sm"
-            id="btn-student-seed-sample-invoices"
-            style="display: none !important;"
-            aria-hidden="true"
-          >
-            + Seed Sample Unpaid Installments
           </button>
           <span
             id="student-payment-refresh-cooldown"
@@ -4089,7 +4044,7 @@
                 <div class="pb-partial-progress-fill" id="student-partial-progress-step2" style="width: 0%;"></div>
               </div>
               <p class="pb-partial-pay-sub">
-                The PromptPay QR code below has been updated automatically for your exact remaining balance. Scan and upload your next transfer slip to finish paying.
+                The PromptPay QR below reflects your remaining balance. Scan and continue to upload your next slip.
               </p>
               <div class="pb-verified-slip-list" id="student-partial-slips-step2"></div>
             </div>
@@ -4367,7 +4322,7 @@
                 <div class="pb-partial-progress-fill" id="student-partial-progress-step3" style="width: 0%;"></div>
               </div>
               <p class="pb-partial-pay-sub">
-                Your previous slip(s) have been verified and credited. Scan the updated PromptPay QR code for the exact remaining balance, then upload your next transfer slip right below.
+                Previous slip(s) verified. Scan the updated QR for your remaining balance and upload your next slip below.
               </p>
               <div class="pb-verified-slip-list" id="student-payment-verified-slips-list"></div>
             </div>
@@ -4388,15 +4343,16 @@
           <div class="form-grid-2col" style="margin-bottom: 16px;">
             <div class="pb-pay-upload-dropzone-card">
               <label class="form-label" for="input-payment-receipt-file">
-                Transfer Receipt Image (PNG, JPEG, or WebP) *
+                Transfer Receipt *
               </label>
               <input
                 type="file"
                 class="form-input"
                 id="input-payment-receipt-file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
-                style="margin-bottom: 10px;"
+                style="margin-bottom: 4px;"
               />
+              <span class="pb-field-hint" style="margin-bottom: 10px;">PNG, JPEG, or WebP</span>
               <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <button
                   type="button"
@@ -4869,12 +4825,6 @@
             <button type="button" class="btn btn-primary btn-sm" id="btn-calendar-admin-open-add-event" title="Add Calendar Event">
               <span>+ Add Event</span>
             </button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-calendar-admin-seed-sample" style="display: none !important;" aria-hidden="true">
-              Enable / Seed Step 13 Sample Events
-            </button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-calendar-admin-run-step13-suite" style="display: none !important;" aria-hidden="true">
-              Run All 8 Step 13 Calendar Tests
-            </button>
           </div>
         </div>
       </div>
@@ -4939,12 +4889,16 @@
 
                 <div class="form-group">
                   <label class="form-label" for="input-cal-event-start-date">Start Date (ICT) *</label>
-                  <input type="date" class="form-input" id="input-cal-event-start-date" required />
+                  <div class="pb-dtp-field-host" data-pb-dtp-host="input-cal-event-start-date">
+                    <input type="text" readonly class="pb-dtp-hidden-input" id="input-cal-event-start-date" data-pb-dtp="1" data-pb-dtp-mode="date" data-pb-dtp-placeholder="Select start date" autocomplete="off" required />
+                  </div>
                 </div>
 
                 <div class="form-group">
                   <label class="form-label" for="input-cal-event-end-date">End Date (ICT) *</label>
-                  <input type="date" class="form-input" id="input-cal-event-end-date" required />
+                  <div class="pb-dtp-field-host" data-pb-dtp-host="input-cal-event-end-date">
+                    <input type="text" readonly class="pb-dtp-hidden-input" id="input-cal-event-end-date" data-pb-dtp="1" data-pb-dtp-mode="date" data-pb-dtp-placeholder="Select end date" autocomplete="off" required />
+                  </div>
                 </div>
               </div>
 
@@ -4958,12 +4912,16 @@
               <div class="form-grid-2col pb-date-range-grid" id="group-cal-event-times">
                 <div class="form-group">
                   <label class="form-label" for="input-cal-event-start-time">Start Time (24h ICT)</label>
-                  <input type="time" class="form-input" id="input-cal-event-start-time" value="09:00" />
+                  <div class="pb-dtp-field-host" data-pb-dtp-host="input-cal-event-start-time">
+                    <input type="text" readonly class="pb-dtp-hidden-input" id="input-cal-event-start-time" data-pb-dtp="1" data-pb-dtp-mode="time" data-pb-dtp-placeholder="Select start time" value="09:00" autocomplete="off" />
+                  </div>
                 </div>
 
                 <div class="form-group">
                   <label class="form-label" for="input-cal-event-end-time">End Time (24h ICT)</label>
-                  <input type="time" class="form-input" id="input-cal-event-end-time" value="11:00" />
+                  <div class="pb-dtp-field-host" data-pb-dtp-host="input-cal-event-end-time">
+                    <input type="text" readonly class="pb-dtp-hidden-input" id="input-cal-event-end-time" data-pb-dtp="1" data-pb-dtp-mode="time" data-pb-dtp-placeholder="Select end time" value="11:00" autocomplete="off" />
+                  </div>
                 </div>
               </div>
 
@@ -5175,33 +5133,6 @@
         </tbody>
       </table>
     </div>
-
-    <div class="unavail-email-arch-box hidden pb-public-launch-hidden" style="display: none !important;" aria-hidden="true">
-      <strong>How Unavailability Email Notifications Work (Security &amp; Reliability Architecture):</strong>
-      <ul style="margin: 6px 0 0 18px; padding: 0;">
-        <li>
-          <strong>Authorized Sender Identity:</strong> All outbound portal emails are sent as <strong>Pattanabhumi Biology</strong> (<code>pattanabhumi.biology@gmail.com</code>) via Google Apps Script <code>GmailApp</code> / <code>MailApp</code>.
-        </li>
-        <li>
-          <strong>Server-Configured School Recipient Only:</strong> The recipient address is read strictly
-          from server-side <code>Settings.ADMIN_NOTIFICATION_EMAIL</code>. Students cannot supply arbitrary
-          recipient addresses or inject email headers.
-        </li>
-        <li>
-          <strong>No Gmail Password in Application:</strong> No Gmail password, SMTP password, or mail
-          secret belongs in or is stored anywhere in this application.
-        </li>
-        <li>
-          <strong>Honest Delivery Status &amp; Uncertain Outcomes:</strong> Every request is recorded in
-          <code>UnavailabilityRequests</code> (<code>PENDING_ATTEMPT</code>) <em>before</em>
-          <code>MailApp.sendEmail</code> runs. Because email does not support two-phase commit with Google
-          Sheets, the portal never promises exactly-once email delivery: if sending succeeds but recording
-          the <code>SENT</code> update fails, the status is shown honestly as
-          <code>UNCERTAIN_POST_SEND_UPDATE_FAILED</code> and automatic/manual resends are locked to prevent
-          duplicate emails. Refreshing the page only reads existing records and never resends an email.
-        </li>
-      </ul>
-    </div>
   </div>
 
   <!-- Beginner Instructions Card: 6-Step Guide to Adding Marked Events in Google Calendar -->
@@ -5211,9 +5142,7 @@
       How to Add Course &amp; School-Wide Events in Google Calendar (6-Step Beginner Instructions)
     </h2>
     <p style="margin: 0 0 12px 0; font-size: 0.9rem; color: var(--color-text-secondary);">
-      This portal never embeds a public Google Calendar <code>&lt;iframe&gt;</code>. Instead, the
-      Google Apps Script backend reads your private school calendar and shows only events that carry
-      an approved marker on its own line in the event description:
+      The portal syncs events from your private school calendar and displays only events with an approved marker on its own line in the description:
     </p>
 
     <div class="pb-calendar-guide-grid" role="list" aria-label="6-step Google Calendar event setup guide">
@@ -5272,7 +5201,7 @@
         <div class="pb-step-content">
           <h3 class="pb-step-title"><span class="pb-sr-only">Step 6: </span>Test Enrolled vs. Non-Enrolled Students</h3>
           <p class="pb-step-body">
-            Verify with an enrolled student (<code>student_a</code>) that the course event is shown, and with a non-enrolled student (<code>student_b</code> / <code>student_c</code>) that only <code>PB_ALL_STUDENTS</code> events appear.
+            Verify with an enrolled student that course events appear, and with a non-enrolled student that only school-wide (<code>PB_ALL_STUDENTS</code>) events appear.
           </p>
         </div>
       </div>
@@ -5336,7 +5265,7 @@
             Pattanabhumi Biology — Admin Dashboard
           </h1>
           <p style="margin: 0; font-size: 0.93rem; color: var(--color-text-secondary);">
-            Manage school settings, homepage content, student &amp; administrator accounts, courses, assessments, tuition payments, and class absence reports.
+            Manage school settings, homepage content, user accounts, courses, exams, billing, and absence reports.
           </p>
         </div>
       </div>
@@ -5688,7 +5617,7 @@
 
             <div class="form-group">
               <label class="form-label" for="input-admin-line-url">
-                LINE Contact Link (https://)
+                LINE Contact URL
               </label>
               <input
                 type="url"
@@ -5729,7 +5658,7 @@
           <div class="form-grid-2col">
             <div class="form-group">
               <label class="form-label" for="input-admin-notification-email">
-                Notification Email (Receives Absence &amp; System Alerts)
+                Notification Email
               </label>
               <input
                 type="email"
@@ -5738,17 +5667,18 @@
                 placeholder="phuwadet.khu@student.mahidol.edu"
                 maxlength="254"
               />
+              <span class="pb-field-hint">Receives absence reports and system alerts</span>
             </div>
 
             <div class="form-group">
               <label class="form-label" for="input-admin-promptpay-target">
-                PromptPay ID (Phone Number or Tax ID)
+                PromptPay ID
               </label>
               <input
                 type="text"
                 class="form-input"
                 id="input-admin-promptpay-target"
-                placeholder="e.g. 081-234-5678 or 0105560000000"
+                placeholder="Phone number or Tax ID"
                 maxlength="64"
               />
             </div>
@@ -5815,8 +5745,7 @@
               </label>
             </div>
             <div class="pb-settings-rdcw-note">
-              API credentials are stored exclusively in Supabase Edge Function Secrets (never in frontend files):
-              <code>supabase secrets set RDCW_CLIENT_ID=... RDCW_CLIENT_SECRET=...</code>
+              Slip verification credentials are stored securely on the server.
             </div>
           </div>
 
@@ -5899,13 +5828,13 @@
 
           <div class="form-group" style="margin-bottom: 10px;">
             <label class="form-label" for="input-admin-logo-override">
-              Custom Logo File ID (Optional — leave blank to use default school logo)
+              Custom Logo File ID
             </label>
             <input
               type="text"
               class="form-input"
               id="input-admin-logo-override"
-              placeholder="Leave blank for default logo or enter custom File ID"
+              placeholder="Leave blank to use default school logo"
             />
             <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
               <button
@@ -5936,7 +5865,7 @@
 
           <div class="form-group" style="margin-bottom: 0;">
             <label class="form-label" for="input-admin-logo-upload-file">
-              Upload New School Logo (PNG, JPEG, or WebP)
+              Upload School Logo
             </label>
             <div class="pb-file-upload-bar">
               <input
@@ -6009,10 +5938,7 @@
               E. Public Website Content, Dynamic DEK Cohort &amp; Instructor Profile CMS
             </h3>
             <p style="margin: 0; font-size: 0.9rem; color: var(--pb-text-secondary);">
-              Manage the dynamic 3-cohort <code>DEKxx</code> welcome badge (automatic annual
-              calculation in <code>Asia/Bangkok</code> or manual override), customize the Hero,
-              About Us, and Instructor Profile copy with safe Draft &amp; Live Publish controls, and
-              upload the Instructor Portrait image stored privately in Google Drive.
+              Manage homepage DEK cohorts, Hero/About copy, Hero Shuffle cards, and the Instructor Portrait.
             </p>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -6120,7 +6046,7 @@
 
             <div style="flex: 1; min-width: 240px;">
               <label class="form-label" for="input-admin-instructor-portrait-file">
-                Upload Instructor Portrait (PNG, JPEG, or WebP &le; 200 MB — Private Google Drive)
+                Upload Instructor Portrait
               </label>
               <div class="pb-file-upload-bar">
                 <input
@@ -6145,6 +6071,7 @@
                   Remove Portrait (Use Academic Crest)
                 </button>
               </div>
+              <span class="pb-field-hint">PNG, JPEG, or WebP, up to 200 MB</span>
               <div
                 id="admin-instructor-portrait-upload-progress"
                 style="margin-top: 6px;"
@@ -6168,9 +6095,7 @@
             <span class="badge badge-ok" id="admin-hero-cards-status-badge">3-Card Stack Active</span>
           </div>
           <p style="margin: 0 0 12px 0; font-size: 0.86rem; color: var(--pb-text-secondary);">
-            Customize each of the 3 stacked Hero Shuffle Cards on the homepage. Animated <strong>GIF</strong>,
-            <strong>PNG</strong>, <strong>JPEG</strong>, and <strong>WebP</strong> files (&le; 200 MB) are verified
-            by binary magic bytes and displayed full-bleed without text overlays.
+            Customize the 3 homepage Hero Shuffle Cards. Supports PNG, JPEG, WebP, and animated GIF (up to 200 MB), displayed full-bleed.
           </p>
 
           <div class="pb-admin-hero-cards-preview-grid" id="admin-hero-cards-preview-grid">
@@ -6256,7 +6181,7 @@
             </div>
             <div class="form-group" style="margin-bottom: 0;">
               <label class="form-label" for="input-admin-hero-card-file">
-                Select Image or Animated GIF (PNG, JPEG, WebP, GIF &le; 200 MB)
+                Select Image or GIF
               </label>
               <input
                 type="file"
@@ -6264,6 +6189,7 @@
                 id="input-admin-hero-card-file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
               />
+              <span class="pb-field-hint">PNG, JPEG, WebP, or GIF, up to 200 MB</span>
             </div>
           </div>
 
@@ -6306,63 +6232,6 @@
             </button>
           </div>
           <div id="admin-hero-card-upload-progress" style="margin-top: 6px;"></div>
-        </div>
-
-        <!-- E2C. Warning-Banner-Free Host Wrapper Generator (#sandboxFrame) -->
-        <div class="pb-admin-cms-subbox hidden" id="admin-sandbox-frame-wrapper-box" style="margin-bottom: 14px; display: none !important;" aria-hidden="true">
-          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 6px;">
-            <h4 style="margin: 0; font-size: 1rem; color: var(--pb-brand-deep);">
-              2C. Warning-Banner-Free Embed Wrapper (<code>/exec</code> Iframe Host)
-            </h4>
-            <span class="badge badge-ok">XFrameOptionsMode.ALLOWALL Active</span>
-          </div>
-          <p style="margin: 0 0 10px 0; font-size: 0.85rem; color: var(--pb-text-secondary);">
-            <strong>Why <code>/userCodeAppPanel</code> alone does not work:</strong> Google’s inner
-            <code>/userCodeAppPanel</code> URL is an empty receiver frame that stays blank unless loaded by
-            your <code>https://script.google.com/macros/s/.../exec</code> deployment URL. To hide the warning
-            banner, deploy your Web App with <strong>Execute as: Me</strong> and <strong>Who has access: Anyone</strong>,
-            paste your <strong><code>/exec</code> URL</strong> below (not <code>/dev</code> and not <code>/userCodeAppPanel</code>),
-            and host or open the generated wrapper HTML page.
-          </p>
-          <div class="pb-file-upload-bar" style="margin-bottom: 8px;">
-            <input
-              type="url"
-              class="form-input"
-              id="input-admin-sandbox-iframe-src"
-              placeholder="https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec"
-              style="flex: 1; min-width: 220px;"
-            />
-            <button
-              type="button"
-              class="btn btn-primary btn-sm"
-              id="btn-admin-copy-sandbox-iframe-code"
-            >
-              Copy Wrapper HTML
-            </button>
-            <button
-              type="button"
-              class="btn btn-secondary btn-sm"
-              id="btn-admin-download-sandbox-iframe-html"
-            >
-              Download index.html
-            </button>
-          </div>
-          <div class="checkbox-card" style="margin-bottom: 8px; padding: 8px 12px;">
-            <label class="checkbox-label" for="chk-admin-sandbox-crop-banner">
-              <input type="checkbox" id="chk-admin-sandbox-crop-banner" />
-              <span style="font-size: 0.82rem;">
-                Force-crop top 38px banner offset (<code>top: -38px; height: calc(100dvh + 38px)</code> — use if Google still displays the top bar while signed into your Google account)
-              </span>
-            </label>
-          </div>
-          <textarea
-            class="form-textarea"
-            id="textarea-admin-sandbox-iframe-preview"
-            rows="4"
-            readonly
-            aria-label="Generated sandboxFrame HTML embed code"
-            style="font-family: var(--pb-font-mono); font-size: 0.78rem;"
-          ></textarea>
         </div>
 
         <!-- E3. Customizable Public Website Copy (Hero, About Us & Instructor Profile) -->
@@ -6549,7 +6418,7 @@
             System Reset — Full Reset or Selective Data Deletion
           </h2>
           <p style="margin: 0; font-size: 0.92rem; color: #7F1D1D;">
-            Clears selected or all portal records across Supabase PostgreSQL tables while preserving database schema and row-level security policies. To prevent accidental data loss, this action requires a <strong>6-digit One-Time Passcode (OTP)</strong> sent to your designated email address, your current <strong>Administrator Password</strong>, and typing the exact phrase <code>FACTORY RESET</code>.
+            Clears selected or all portal records while keeping system configuration intact. Requires a 6-digit email OTP, your Administrator Password, and typing <code>FACTORY RESET</code> to confirm.
           </p>
         </div>
       </div>
@@ -6607,7 +6476,7 @@
           <div class="form-group" style="margin-bottom: 0;">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
               <label class="form-label" for="input-admin-factory-reset-email" style="margin: 0;">
-                Designated OTP Recipient Email (Locked to Signed-In Administrator)
+                OTP Recipient Email
               </label>
               <span class="badge badge-ok" id="admin-factory-reset-email-lock-badge">Locked</span>
             </div>
@@ -6649,7 +6518,7 @@
         <div class="form-grid-2col">
           <div class="form-group">
             <label class="form-label" for="input-admin-factory-reset-otp">
-              6-Digit Email OTP Code (Valid for 10 Minutes) *
+              6-Digit OTP Code *
             </label>
             <input
               type="text"
@@ -6747,15 +6616,6 @@
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button
             type="button"
-            class="btn btn-secondary btn-sm"
-            id="btn-admin-seed-sample-users"
-            style="display: none !important;"
-            aria-hidden="true"
-          >
-            Seed / Verify Step 6 Non-Real Sample Cohort (2 Admins, 2 Students, 1 Disabled)
-          </button>
-          <button
-            type="button"
             class="btn btn-primary btn-sm"
             id="btn-admin-open-create-user"
           >
@@ -6810,13 +6670,13 @@
       >
         <div style="flex: 1 1 260px; min-width: 220px;">
           <label class="form-label" for="input-users-search" style="font-size: 0.84rem;">
-            Search Users (Username, Name, or Email)
+            Search Users
           </label>
           <input
             type="search"
             class="form-input"
             id="input-users-search"
-            placeholder="e.g. sample_student or arthit"
+            placeholder="Username, name, or email"
           />
         </div>
 
@@ -6960,7 +6820,7 @@
 
           <div class="form-group">
             <label class="form-label" for="input-user-editor-username">
-              Username (3–40 characters: letters, numbers, ., _, -) *
+              Username *
             </label>
             <input
               type="text"
@@ -6970,11 +6830,12 @@
               maxlength="40"
               required
             />
+            <span class="pb-field-hint">3–40 chars: letters, numbers, . _ -</span>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="input-user-editor-fullname">
-              Full Name (2–120 chars) *
+              Full Name *
             </label>
             <input
               type="text"
@@ -7053,15 +6914,16 @@
           <!-- Initial Password Field (Shown only when creating a new user; password resets use the dedicated card on the right) -->
           <div class="form-group" id="group-user-editor-initial-password">
             <label class="form-label" for="input-user-editor-password">
-              Initial Password (8–128 characters) *
+              Initial Password *
             </label>
             <input
               type="password"
               class="form-input"
               id="input-user-editor-password"
-              placeholder="Enter initial password (at least 8 characters)"
+              placeholder="Enter initial password"
               maxlength="128"
             />
+            <span class="pb-field-hint">Minimum 8 characters</span>
           </div>
 
           <div class="checkbox-card">
@@ -7242,16 +7104,17 @@
 
           <div class="form-group">
             <label class="form-label" for="input-pw-reset-new-password">
-              New Password (At least 8 characters) *
+              New Password *
             </label>
             <input
               type="password"
               class="form-input"
               id="input-pw-reset-new-password"
-              placeholder="Enter new password (8–128 chars)"
+              placeholder="Enter new password"
               maxlength="128"
               required
             />
+            <span class="pb-field-hint">Minimum 8 characters</span>
           </div>
 
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -7303,24 +7166,6 @@
         </div>
 
         <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            id="btn-seed-step9-learning-cohort"
-            style="display: none !important;"
-            aria-hidden="true"
-          >
-            Seed Step 9 Student Learning Cohort (Students A/B/C + Courses A/B/Draft/Archived)
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm"
-            id="btn-seed-step7-sample-course"
-            style="display: none !important;"
-            aria-hidden="true"
-          >
-            Seed BIO-101-CELL Only
-          </button>
           <button
             type="button"
             class="btn btn-secondary btn-sm"
@@ -7511,7 +7356,7 @@
 
           <div class="form-group" style="grid-column: 1 / -1;">
             <label class="form-label" for="input-course-editor-calendar-uuid-marker">
-              Google Calendar Course Event Marker (Copy into Google Calendar Event Description)
+              Calendar Event Marker
             </label>
             <input
               type="text"
@@ -7521,13 +7366,14 @@
               value="Save or select a course to view its PB_COURSE_ID: [course UUID] marker"
               style="font-family: monospace; font-weight: 700; background: var(--color-bg-subtle);"
             />
+            <span class="pb-field-hint">Copy into Google Calendar event description</span>
           </div>
         </div>
 
         <div class="form-group">
           <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;">
             <label class="form-label" for="input-course-editor-cover-file-id" style="margin: 0;">
-              Course Cover Banner (PNG, JPEG, or WebP)
+              Course Banner
             </label>
             <span class="badge badge-ok" id="course-editor-cover-size-recommendation">
               Recommended: 1600 &times; 400 px (4:1 aspect ratio)
@@ -7869,13 +7715,13 @@
             </div>
           </div>
 
-          <!-- Assessment Library Selector (Used when cardType == ASSESSMENT_LINK_CARD) -->
+          <!-- Assessment Library Selector -->
           <div
             id="card-editor-assessment-picker-box"
             style="padding: 12px; background: var(--color-bg-subtle); border: 1px solid var(--color-brand-border); border-radius: var(--radius-sm); margin-bottom: 14px;"
           >
             <label class="form-label" for="select-card-editor-assessment-id">
-              Linked Assessment from Assessment Library (Required for <code>ASSESSMENT_LINK_CARD</code>)
+              Linked Assessment
             </label>
             <select class="form-input" id="select-card-editor-assessment-id">
               <option value="">-- Select an Assessment from Library --</option>
@@ -7889,30 +7735,38 @@
             </p>
           </div>
 
-          <!-- Recording URL & Upload Date (Used for RECORDING_CARD or optional resource link) -->
+          <!-- Recording URL & Upload Date -->
           <div class="form-grid-2col" style="align-items: start;">
             <div class="form-group">
               <label class="form-label" for="input-card-editor-recording-url">
-                YouTube Video URL / Embed Code or External Recording URL (<code>https://</code> — Required for <code>RECORDING_CARD</code>)
+                Recording Video URL
               </label>
               <input
                 type="url"
                 class="form-input"
                 id="input-card-editor-recording-url"
-                placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/... or paste YouTube embed code"
+                placeholder="Paste YouTube URL or embed code"
                 maxlength="500"
               />
+              <span class="pb-field-hint">YouTube link, embed code, or https:// URL</span>
             </div>
 
             <div class="form-group">
               <label class="form-label" for="input-card-editor-upload-date">
-                Recording Upload Date (<code>YYYY-MM-DD</code>)
+                Recording Date
               </label>
-              <input
-                type="date"
-                class="form-input"
-                id="input-card-editor-upload-date"
-              />
+              <div class="pb-dtp-field-host" data-pb-dtp-host="input-card-editor-upload-date">
+                <input
+                  type="text"
+                  readonly
+                  class="pb-dtp-hidden-input"
+                  id="input-card-editor-upload-date"
+                  data-pb-dtp="1"
+                  data-pb-dtp-mode="date"
+                  data-pb-dtp-placeholder="Select date"
+                  autocomplete="off"
+                />
+              </div>
             </div>
 
             <div id="card-editor-youtube-preview-box" class="hidden" style="grid-column: 1 / -1; max-width: 520px; margin: 0 0 6px 0;">
@@ -7922,16 +7776,15 @@
 
             <div class="form-group">
               <label class="form-label" for="input-card-editor-image-file-id">
-                Optional Card Image / Diagram (PNG, JPEG, or WebP)
+                Card Image / Diagram
               </label>
-              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <div class="pb-card-image-id-row">
                 <input
                   type="text"
                   class="form-input"
                   id="input-card-editor-image-file-id"
                   placeholder="Image File ID"
                   maxlength="100"
-                  style="flex: 1; min-width: 180px;"
                 />
                 <button
                   type="button"
@@ -7961,12 +7814,13 @@
                   style="font-size: 0.82rem; font-weight: 600; color: var(--color-brand-medium);"
                 ></span>
               </div>
+              <span class="pb-field-hint">PNG, JPEG, or WebP</span>
               <div id="card-editor-image-preview-box" class="hidden" style="margin-top: 6px;"></div>
             </div>
 
             <div class="form-group">
               <label class="form-label" for="input-card-editor-image-caption">
-                Optional Image / Diagram Caption
+                Image Caption
               </label>
               <input
                 type="text"
@@ -8080,7 +7934,7 @@
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label" for="select-ann-course">Related Course (Optional)</label>
+            <label class="form-label" for="select-ann-course">Related Course</label>
             <select id="select-ann-course" class="form-input">
               <option value="">All / General School Notice</option>
             </select>
@@ -8113,17 +7967,17 @@
 
         <div class="form-grid-2col">
           <div class="form-group">
-            <label class="form-label" for="input-ann-link-url">Optional Study / Action Link (https:// or #/...)</label>
+            <label class="form-label" for="input-ann-link-url">Action Link</label>
             <input
               type="text"
               id="input-ann-link-url"
               class="form-input"
               maxlength="500"
-              placeholder="e.g., https://... or #/payments"
+              placeholder="https://... or #/payments"
             />
           </div>
           <div class="form-group">
-            <label class="form-label" for="input-ann-link-label">Optional Link Button Label</label>
+            <label class="form-label" for="input-ann-link-label">Button Label</label>
             <input
               type="text"
               id="input-ann-link-label"
@@ -8223,7 +8077,7 @@
             Select Assessment Workspace Category
           </h2>
           <p style="margin: 0; font-size: 0.84rem; color: var(--color-text-secondary);">
-            Switch between the Reusable Assessment Library, Examination Attempt Grading, and Student Score Publishing. All editors open as modal pop-ups.
+            Manage reusable assessments, grade exam attempts, and publish student scores.
           </p>
         </div>
         <div class="admin-subnav pb-admin-category-pills" id="admin-assessments-subnav" role="tablist" aria-label="Assessment Categories" style="margin: 0;">
@@ -8328,7 +8182,7 @@
 
           <div class="form-group">
             <label class="form-label" for="input-assessment-editor-external-url">
-              Optional External Assessment Link (https://)
+              External Link
             </label>
             <input
               type="url"
@@ -8341,14 +8195,14 @@
 
           <div class="form-group">
             <label class="form-label" for="input-assessment-editor-pdf-file-id">
-              Optional Assessment PDF Handout (up to 200 MB)
+              PDF Handout
             </label>
             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
               <input
                 type="text"
                 class="form-input"
                 id="input-assessment-editor-pdf-file-id"
-                placeholder="fil_... application PDF file ID"
+                placeholder="PDF File ID"
                 maxlength="100"
                 style="flex: 1; min-width: 180px;"
               />
@@ -8381,19 +8235,20 @@
                 id="btn-assessment-editor-upload-pdf"
                 data-pb-icon="drag-drop-upload"
               >
-                Upload PDF Handout (&le; 200 MB)
+                Upload PDF Handout
               </button>
               <span
                 id="assessment-editor-pdf-upload-status"
                 style="font-size: 0.82rem; font-weight: 600; color: var(--color-brand-medium);"
               ></span>
             </div>
+            <span class="pb-field-hint">PDF up to 200 MB</span>
           </div>
         </div>
 
         <div class="form-group">
           <label class="form-label">
-            Assessment Description &amp; Instructions — Structured Rich Text (<code>description_richtext_json</code>)
+            Description &amp; Instructions
           </label>
           <div id="richtext-editor-assessment-desc"></div>
         </div>
@@ -8503,7 +8358,7 @@
         <div class="form-grid-2col">
           <div class="form-group">
             <label class="form-label" for="select-admin-score-course">
-              1. Course (<code>course_id</code>) *
+              Course *
             </label>
             <select class="form-input" id="select-admin-score-course" required>
               <option value="">— Select Course —</option>
@@ -8512,7 +8367,7 @@
 
           <div class="form-group">
             <label class="form-label" for="select-admin-score-assessment">
-              2. Assessment Item (<code>assessment_id</code>) *
+              Assessment *
             </label>
             <select class="form-input" id="select-admin-score-assessment" required>
               <option value="">— Select Assessment —</option>
@@ -8521,7 +8376,7 @@
 
           <div class="form-group">
             <label class="form-label" for="select-admin-score-student">
-              3. Student Account (<code>student_user_id</code>) *
+              Student *
             </label>
             <select class="form-input" id="select-admin-score-student" required>
               <option value="">— Select Student —</option>
@@ -8530,7 +8385,7 @@
 
           <div class="form-group">
             <label class="form-label" for="select-admin-score-status">
-              4. Publication Status (<code>DRAFT</code> / <code>PUBLISHED</code> / <code>ARCHIVED</code>) *
+              Status *
             </label>
             <select class="form-input" id="select-admin-score-status" required>
               <option value="PUBLISHED">PUBLISHED (Visible to Enrolled Student Immediately)</option>
@@ -8541,7 +8396,7 @@
 
           <div class="form-group">
             <label class="form-label" for="input-admin-score-points">
-              5. Earned Score Points (<code>score_points</code> — e.g. <code>46.5</code>) *
+              Earned Score *
             </label>
             <input
               type="number"
@@ -8557,7 +8412,7 @@
 
           <div class="form-group">
             <label class="form-label" for="input-admin-score-max-points">
-              6. Maximum Possible Points (<code>max_points</code> — e.g. <code>50</code>) *
+              Max Score *
             </label>
             <input
               type="number"
@@ -8575,7 +8430,7 @@
 
         <div class="form-group">
           <label class="form-label" for="input-admin-score-feedback">
-            7. Optional Instructor Feedback Note for Student (<code>feedback_text</code> — Max 1,000 chars)
+            Instructor Feedback
           </label>
           <input
             type="text"
@@ -8584,6 +8439,7 @@
             maxlength="1000"
             placeholder="e.g. Strong Michaelis-Menten derivation; review competitive vs. non-competitive inhibition graphs."
           />
+          <span class="pb-field-hint">Up to 1,000 characters</span>
         </div>
 
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -8974,7 +8830,7 @@
             Examination Creation, Section Builder, Student Assignments &amp; Question Bank
           </h2>
           <p style="margin: 0; font-size: 0.84rem; color: var(--color-text-secondary);">
-            Create examination sets, compose sections, assign student accommodations, and manage biology questions using focused modal pop-ups.
+            Create exams, configure sections and student accommodations, and manage the Question Bank.
           </p>
         </div>
         <div class="admin-subnav pb-admin-category-pills" id="admin-exam-creation-subnav" role="tablist" aria-label="Examination Creation Categories" style="margin: 0;">
@@ -9343,7 +9199,7 @@
                   type="text"
                   id="input-forms-pdfkey-bulk-paste"
                   class="form-input"
-                  placeholder="Quick paste answer key: e.g. 1 3 5 (MCQ), 1+3 (Multi), 121/YNY (Complex), T/F, 42.5 (Numeric)"
+                  placeholder="e.g. 1 3 5, 1+3, T/F, 42.5"
                   style="flex: 1 1 280px; font-size: 0.82rem;"
                 />
                 <button type="button" class="btn btn-outline btn-sm" id="btn-forms-apply-pdfkey-paste">
@@ -9524,8 +9380,8 @@
             </div>
             <div class="pb-fb-settings-grid">
               <div class="form-group" style="margin: 0;">
-                <label for="input-forms-exam-code" class="form-label">Exam Code (Auto-generated if left blank)</label>
-                <input type="text" id="input-forms-exam-code" class="form-input" placeholder="Auto-generated e.g. ALEVEL-BIO-01" />
+                <label for="input-forms-exam-code" class="form-label">Exam Code</label>
+                <input type="text" id="input-forms-exam-code" class="form-input" placeholder="Auto-generated if blank" />
               </div>
               <div class="form-group" style="margin: 0;">
                 <label for="input-forms-sec-title" class="form-label">Section Header Title</label>
@@ -9559,15 +9415,15 @@
                 </div>
               </div>
               <div class="form-group" style="margin: 0;">
-                <label for="input-forms-open-at" class="form-label">Opening Date &amp; Time (ICT)</label>
+                <label for="input-forms-open-at" class="form-label">Opens At (ICT)</label>
                 <div class="pb-dtp-field-host" data-pb-dtp-host="input-forms-open-at">
-                  <input type="text" id="input-forms-open-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-placeholder="Optional — Click to pick date &amp; time" placeholder="e.g. 2026-11-01T08:00" autocomplete="off" />
+                  <input type="text" id="input-forms-open-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-mode="datetime" data-pb-dtp-placeholder="Optional" placeholder="Optional" autocomplete="off" />
                 </div>
               </div>
               <div class="form-group pb-fb-span-2" style="margin: 0;">
-                <label for="input-forms-close-at" class="form-label">Closing Deadline (ICT)</label>
+                <label for="input-forms-close-at" class="form-label">Closes At (ICT)</label>
                 <div class="pb-dtp-field-host" data-pb-dtp-host="input-forms-close-at">
-                  <input type="text" id="input-forms-close-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-placeholder="Optional — Click to pick date &amp; time" placeholder="e.g. 2026-12-31T23:59" autocomplete="off" />
+                  <input type="text" id="input-forms-close-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-mode="datetime" data-pb-dtp-placeholder="Optional" placeholder="Optional" autocomplete="off" />
                 </div>
               </div>
             </div>
@@ -9625,7 +9481,7 @@
                 <div id="wrap-forms-sol-scheduled-at" class="form-group hidden" style="margin: 0;">
                   <label for="input-forms-sol-scheduled-at" class="form-label">Scheduled Solution Unlock (ICT)</label>
                   <div class="pb-dtp-field-host" data-pb-dtp-host="input-forms-sol-scheduled-at">
-                    <input type="text" id="input-forms-sol-scheduled-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-placeholder="Click to pick unlock date &amp; time" placeholder="e.g. 2026-12-31T18:00" autocomplete="off" />
+                    <input type="text" id="input-forms-sol-scheduled-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-mode="datetime" data-pb-dtp-placeholder="Select date &amp; time" placeholder="Select date &amp; time" autocomplete="off" />
                   </div>
                 </div>
               </div>
@@ -9734,7 +9590,7 @@
             Native Examination Sets, Section Builder &amp; Student Assignments
           </h3>
           <p style="margin: 0; font-size: 0.88rem; color: var(--color-text-secondary);">
-            Build Practice Quizzes, Timed Mock Examinations, and Assigned Course Assessments with fixed sections or randomized question pools, run pre-publish validation, and configure course or per-student accommodations.
+            Create Practice Quizzes, Timed Mock Exams, and Assigned Assessments with custom sections and student accommodations.
           </p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -9880,11 +9736,12 @@
 
         <div class="form-grid-2col">
           <div class="form-group">
-            <label for="input-exam-editor-duration" class="form-label">Duration in Minutes (0 = Untimed in Practice/Assigned)</label>
+            <label for="input-exam-editor-duration" class="form-label">Duration (min)</label>
             <input type="number" id="input-exam-editor-duration" class="form-input" min="0" max="600" value="45" />
+            <span class="pb-field-hint">0 = untimed</span>
           </div>
           <div class="form-group">
-            <label for="select-exam-editor-attempt-policy" class="form-label">Attempt Allowance (Single vs. Multiple)</label>
+            <label for="select-exam-editor-attempt-policy" class="form-label">Allowed Attempts</label>
             <div class="pb-attempt-policy-pair" id="wrap-exam-editor-attempt-pair">
               <select id="select-exam-editor-attempt-policy" class="form-select">
                 <option value="SINGLE">Single Attempt (1 attempt only)</option>
@@ -9898,12 +9755,16 @@
 
         <div class="form-grid-2col">
           <div class="form-group">
-            <label for="input-exam-editor-open-at" class="form-label">Opening Date/Time (Optional ISO or YYYY-MM-DDTHH:mm)</label>
-            <input type="text" id="input-exam-editor-open-at" class="form-input" placeholder="e.g., 2026-11-01T08:00" />
+            <label for="input-exam-editor-open-at" class="form-label">Opens At</label>
+            <div class="pb-dtp-field-host" data-pb-dtp-host="input-exam-editor-open-at">
+              <input type="text" readonly id="input-exam-editor-open-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-mode="datetime" data-pb-dtp-placeholder="Optional" placeholder="Optional" autocomplete="off" />
+            </div>
           </div>
           <div class="form-group">
-            <label for="input-exam-editor-close-at" class="form-label">Closing Deadline (Optional ISO or YYYY-MM-DDTHH:mm)</label>
-            <input type="text" id="input-exam-editor-close-at" class="form-input" placeholder="e.g., 2026-12-31T23:59" />
+            <label for="input-exam-editor-close-at" class="form-label">Closes At</label>
+            <div class="pb-dtp-field-host" data-pb-dtp-host="input-exam-editor-close-at">
+              <input type="text" readonly id="input-exam-editor-close-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-mode="datetime" data-pb-dtp-placeholder="Optional" placeholder="Optional" autocomplete="off" />
+            </div>
           </div>
         </div>
 
@@ -9956,9 +9817,12 @@
             <input type="checkbox" id="chk-exam-editor-practice-feedback" />
             Allow per-question feedback (Practice mode only)
           </label>
-          <label style="display: flex; align-items: center; gap: 6px; font-size: 0.86rem;">
-            <input type="checkbox" id="chk-exam-editor-copy-policy" checked />
-            Enable Copy-Restriction &amp; Examination-Integrity Policy (5s Pause on Warnings 1-5; Invalidate on 6th)
+          <label style="display: flex; align-items: flex-start; gap: 8px; font-size: 0.86rem;">
+            <input type="checkbox" id="chk-exam-editor-copy-policy" checked style="margin-top: 3px;" />
+            <span>
+              <strong>Enable Copy Protection</strong>
+              <span class="pb-option-desc">5s pause on warnings 1–5; invalidates on 6th</span>
+            </span>
           </label>
         </div>
 
@@ -10041,7 +9905,7 @@
             </div>
           </div>
           <div class="form-group" style="max-width: 240px;">
-            <label for="input-exam-sec1-pool-draw" class="form-label">Pool Draw Count (for Random Pool)</label>
+            <label for="input-exam-sec1-pool-draw" class="form-label">Pool Draw Count</label>
             <input type="number" id="input-exam-sec1-pool-draw" class="form-input" min="1" max="50" value="2" />
           </div>
           <div style="font-size: 0.82rem; font-weight: 600; margin-bottom: 6px; color: var(--color-brand-deep);">
@@ -10121,7 +9985,7 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="select-exam-assign-student" class="form-label">Student Account (for STUDENT target)</label>
+            <label for="select-exam-assign-student" class="form-label">Student</label>
             <select id="select-exam-assign-student" class="form-input">
               <option value="">-- Select Student --</option>
             </select>
@@ -10130,18 +9994,18 @@
 
         <div class="form-grid-2col">
           <div class="form-group">
-            <label for="input-exam-assign-extra-time" class="form-label">Extra Time Accommodation (+ Minutes)</label>
+            <label for="input-exam-assign-extra-time" class="form-label">Extra Time (+ min)</label>
             <input type="number" id="input-exam-assign-extra-time" class="form-input" min="0" max="300" value="0" />
           </div>
           <div class="form-group">
-            <label for="input-exam-assign-extra-attempts" class="form-label">Extra Attempts Granted (+ Attempts)</label>
+            <label for="input-exam-assign-extra-attempts" class="form-label">Extra Attempts</label>
             <input type="number" id="input-exam-assign-extra-attempts" class="form-input" min="0" max="50" value="0" />
           </div>
         </div>
 
         <div class="form-grid-2col">
           <div class="form-group">
-            <label for="select-exam-assign-copy-accommodation" class="form-label">Copy-Policy / Assistive-Technology Accommodation</label>
+            <label for="select-exam-assign-copy-accommodation" class="form-label">Copy Accommodation</label>
             <select id="select-exam-assign-copy-accommodation" class="form-input">
               <option value="STANDARD">Standard Policy (Default Exam Copy-Restriction Rules)</option>
               <option value="EXEMPT_ASSISTIVE_TECH">Assistive-Tech Exemption (Disable copy warnings for student)</option>
@@ -10149,15 +10013,17 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="input-exam-assign-custom-warnings" class="form-label">Custom Max Copy Warnings (for Extended Warnings)</label>
+            <label for="input-exam-assign-custom-warnings" class="form-label">Max Copy Warnings</label>
             <input type="number" id="input-exam-assign-custom-warnings" class="form-input" min="0" max="50" value="0" />
           </div>
         </div>
 
         <div class="form-grid-2col">
           <div class="form-group">
-            <label for="input-exam-assign-override-deadline" class="form-label">Override Closing Deadline (Optional ISO / YYYY-MM-DDTHH:mm)</label>
-            <input type="text" id="input-exam-assign-override-deadline" class="form-input" placeholder="e.g., 2026-12-31T23:59" />
+            <label for="input-exam-assign-override-deadline" class="form-label">Custom Deadline</label>
+            <div class="pb-dtp-field-host" data-pb-dtp-host="input-exam-assign-override-deadline">
+              <input type="text" readonly id="input-exam-assign-override-deadline" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-mode="datetime" data-pb-dtp-placeholder="Optional" placeholder="Optional" autocomplete="off" />
+            </div>
           </div>
           <div class="form-group">
             <label for="input-exam-assign-reason" class="form-label">Accommodation / Assignment Audit Note</label>
@@ -10214,7 +10080,7 @@
             Question Bank &amp; Shared Passages
           </h3>
           <p style="margin: 0; font-size: 0.9rem; color: var(--color-text-secondary);">
-            Build immutable, versioned biology questions across all 7 question types (Single-Choice, Complex Multiple-Choice, Multiple-Select, True/False, Numeric, Short Answer, and Written Response) with shared experimental stimuli and private grading keys.
+            Create reusable biology questions across all 7 question types with shared passages and private answer keys.
           </p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -10448,12 +10314,13 @@
             <input type="number" step="0.1" min="0.1" max="100" class="form-input" id="input-qbank-points" value="2.4" required />
           </div>
           <div class="form-group">
-            <label class="form-label" for="input-qbank-neg-points">Negative Marking Penalty (0 = None)</label>
+            <label class="form-label" for="input-qbank-neg-points">Negative Marking</label>
             <input type="number" step="0.1" min="0" max="100" class="form-input" id="input-qbank-neg-points" value="0" />
+            <span class="pb-field-hint">0 = none</span>
           </div>
           <div class="form-group">
-            <label class="form-label" for="input-qbank-topics">Topic Tags (Comma-separated)</label>
-            <input type="text" class="form-input" id="input-qbank-topics" placeholder="e.g. Photosynthesis, Bioenergetics" maxlength="200" />
+            <label class="form-label" for="input-qbank-topics">Topic Tags</label>
+            <input type="text" class="form-input" id="input-qbank-topics" placeholder="Comma-separated tags" maxlength="200" />
           </div>
           <div class="form-group">
             <label class="form-label" for="select-qbank-status">Status *</label>
@@ -10466,7 +10333,7 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="select-qbank-stimulus">Optional Shared Stimulus (Passage, Table, or Diagram)</label>
+          <label class="form-label" for="select-qbank-stimulus">Shared Stimulus</label>
           <select class="form-input" id="select-qbank-stimulus">
             <option value="">-- None (Standalone Question) --</option>
           </select>
@@ -10476,8 +10343,9 @@
         <div id="qbank-word-toolbar-dock" class="pb-word-toolbar-dock" aria-label="Word-Style Rich Text & Greek Formatting Toolbar" style="margin-bottom: 12px;"></div>
 
         <div class="form-group">
-          <label class="form-label" for="textarea-qbank-stem">Question Stem * <small style="font-weight:500; color:var(--color-text-muted);">(Supports Subscript Ctrl+=, Superscript Ctrl+Shift+=, &amp; Greek letters e.g. β-glycosidic)</small></label>
+          <label class="form-label" for="textarea-qbank-stem">Question Stem *</label>
           <textarea class="form-textarea" id="textarea-qbank-stem" rows="3" placeholder="Enter the biology question stem..." required></textarea>
+          <span class="pb-field-hint">Supports Subscript (Ctrl+=), Superscript (Ctrl+Shift+=), and Greek symbols (e.g. β-glycosidic)</span>
           <div id="qbank-stem-rich-media-tray" class="pb-q-media-tray-slot" style="margin-top: 8px;"></div>
         </div>
 
@@ -10485,12 +10353,13 @@
         <div style="padding: 12px; background: var(--color-bg-subtle); border: 1px solid var(--color-brand-border); border-radius: var(--radius-sm); margin-bottom: 14px;">
           <div class="form-grid-2col">
             <div class="form-group" style="margin-bottom: 6px;">
-              <label class="form-label" for="input-qbank-image-id">Question Diagram File ID(s) (Comma-separated <code>fil_...</code>, up to 8 images)</label>
+              <label class="form-label" for="input-qbank-image-id">Question Diagrams</label>
               <div style="display: flex; gap: 6px; align-items: center;">
-                <input type="text" class="form-input" id="input-qbank-image-id" placeholder="fil_... (or upload multiple images below)" maxlength="600" style="flex: 1;" />
+                <input type="text" class="form-input" id="input-qbank-image-id" placeholder="Comma-separated File IDs or upload below" maxlength="600" style="flex: 1;" />
                 <button type="button" class="btn btn-outline btn-sm" id="btn-qbank-preview-images-refresh" title="Preview attached File IDs">Preview</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-qbank-clear-images" title="Remove all attached images">Clear All</button>
               </div>
+              <span class="pb-field-hint">Up to 8 images</span>
             </div>
             <div class="form-group" style="margin-bottom: 6px;">
               <label class="form-label" for="select-qbank-accessible-flag">Accessibility Design Mode</label>
@@ -10501,8 +10370,9 @@
             </div>
           </div>
           <div class="form-group" style="margin-bottom: 6px;">
-            <label class="form-label" for="input-qbank-image-alt">Diagram Alternative Text (Non-Spoiler Required When Image Attached)</label>
-            <input type="text" class="form-input" id="input-qbank-image-alt" placeholder="Describe the cell micrograph, graph axes, or apparatus without revealing the correct answer" maxlength="300" />
+            <label class="form-label" for="input-qbank-image-alt">Diagram Alt Text</label>
+            <input type="text" class="form-input" id="input-qbank-image-alt" placeholder="Describe the micrograph, graph axes, or apparatus" maxlength="300" />
+            <span class="pb-field-hint">Required when an image is attached; avoid spoilers</span>
           </div>
           <div class="pb-file-upload-bar" style="margin-bottom: 8px;">
             <input type="file" class="form-input" id="input-qbank-image-file" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="flex: 1;" />
@@ -10588,7 +10458,7 @@
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label" for="input-qbank-num-unit">Unit Instruction Label (Optional)</label>
+              <label class="form-label" for="input-qbank-num-unit">Unit Label</label>
               <input type="text" class="form-input" id="input-qbank-num-unit" placeholder="e.g. mmol/L or µmol mg⁻¹ Chl h⁻¹" maxlength="64" />
             </div>
             <div class="form-group">
@@ -10608,15 +10478,15 @@
               <input type="text" class="form-input" id="input-qbank-num-tol-val" value="0.1" />
             </div>
             <div class="form-group">
-              <label class="form-label" for="input-qbank-num-rounding">Rounding Decimals (0-6, or blank)</label>
-              <input type="number" min="0" max="6" class="form-input" id="input-qbank-num-rounding" placeholder="e.g. 1" />
+              <label class="form-label" for="input-qbank-num-rounding">Decimal Places</label>
+              <input type="number" min="0" max="6" class="form-input" id="input-qbank-num-rounding" placeholder="0–6" />
             </div>
             <div class="form-group">
-              <label class="form-label" for="input-qbank-num-min">Range Min (If Range Mode)</label>
+              <label class="form-label" for="input-qbank-num-min">Range Min</label>
               <input type="text" class="form-input" id="input-qbank-num-min" placeholder="e.g. 85.0" />
             </div>
             <div class="form-group">
-              <label class="form-label" for="input-qbank-num-max">Range Max (If Range Mode)</label>
+              <label class="form-label" for="input-qbank-num-max">Range Max</label>
               <input type="text" class="form-input" id="input-qbank-num-max" placeholder="e.g. 86.0" />
             </div>
           </div>
@@ -10634,23 +10504,24 @@
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label" for="input-qbank-max-chars">Maximum Response Length (Characters)</label>
+              <label class="form-label" for="input-qbank-max-chars">Max Length (chars)</label>
               <input type="number" min="20" max="10000" class="form-input" id="input-qbank-max-chars" value="1500" />
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label" for="textarea-qbank-accepted-answers">Approved Exact/Normalized Answers (One per line, for Short Answer auto-match)</label>
+            <label class="form-label" for="textarea-qbank-accepted-answers">Accepted Answers</label>
             <textarea class="form-textarea" id="textarea-qbank-accepted-answers" rows="2" placeholder="RuBisCO&#10;Ribulose-1,5-bisphosphate carboxylase/oxygenase"></textarea>
+            <span class="pb-field-hint">One per line for auto-grading</span>
           </div>
           <div class="form-group" style="margin-bottom: 0;">
-            <label class="form-label" for="textarea-qbank-rubric-model">Manual Grading Rubric &amp; Model Answer Notes (Private to Graders)</label>
+            <label class="form-label" for="textarea-qbank-rubric-model">Grading Rubric &amp; Notes</label>
             <textarea class="form-textarea" id="textarea-qbank-rubric-model" rows="2" placeholder="Criterion 1 (2 pts): Spatial vs. temporal separation..."></textarea>
           </div>
         </div>
 
         <div class="form-grid-2col">
           <div class="form-group">
-            <label class="form-label" for="textarea-qbank-explanation">Private Explanation (Withheld From Students Until Released)</label>
+            <label class="form-label" for="textarea-qbank-explanation">Answer Explanation</label>
             <textarea class="form-textarea" id="textarea-qbank-explanation" rows="2" placeholder="Explain the biological mechanism behind the correct answer..."></textarea>
           </div>
           <div class="form-group">
@@ -10695,8 +10566,8 @@
             <input type="text" class="form-input" id="input-stimulus-title" placeholder="e.g. Hill Reaction &amp; DCMU Inhibition in Chloroplasts" maxlength="180" required />
           </div>
           <div class="form-group">
-            <label class="form-label" for="input-stimulus-topics">Topic Tags (Comma-separated)</label>
-            <input type="text" class="form-input" id="input-stimulus-topics" placeholder="e.g. Photosynthesis, Plant Physiology" maxlength="200" />
+            <label class="form-label" for="input-stimulus-topics">Topic Tags</label>
+            <input type="text" class="form-input" id="input-stimulus-topics" placeholder="Comma-separated tags" maxlength="200" />
           </div>
           <div class="form-group">
             <label class="form-label" for="select-stimulus-status">Status *</label>
@@ -10871,23 +10742,25 @@
 
         <div class="form-grid-2col">
           <div class="form-group">
-            <label for="input-admin-integrity-attempt-id" class="form-label">Target Attempt ID (for Overturn / Replacement)</label>
+            <label for="input-admin-integrity-attempt-id" class="form-label">Target Attempt ID</label>
             <input type="text" id="input-admin-integrity-attempt-id" class="form-input" placeholder="att_..." />
+            <span class="pb-field-hint">For overturn or replacement attempt</span>
           </div>
           <div class="form-group">
-            <label for="input-admin-integrity-event-id" class="form-label">Target Integrity Event ID (for Mark Erroneous / Confirm)</label>
+            <label for="input-admin-integrity-event-id" class="form-label">Target Integrity Event ID</label>
             <input type="text" id="input-admin-integrity-event-id" class="form-input" placeholder="eie_..." />
+            <span class="pb-field-hint">For marking false positive or confirming</span>
           </div>
         </div>
 
         <div class="form-grid-2col">
           <div class="form-group">
-            <label for="input-admin-integrity-exam-id" class="form-label">Examination Set ID (Optional)</label>
-            <input type="text" id="input-admin-integrity-exam-id" class="form-input" placeholder="exs_..." />
+            <label for="input-admin-integrity-exam-id" class="form-label">Examination Set ID</label>
+            <input type="text" id="input-admin-integrity-exam-id" class="form-input" placeholder="Optional (exs_...)" />
           </div>
           <div class="form-group">
-            <label for="input-admin-integrity-baseline" class="form-label">New Strike Baseline Offset (Unlock &amp; Reset Baseline)</label>
-            <input type="number" id="input-admin-integrity-baseline" class="form-input" min="0" max="100" placeholder="Leave blank to reset active strikes to 0" />
+            <label for="input-admin-integrity-baseline" class="form-label">Strike Baseline Offset</label>
+            <input type="number" id="input-admin-integrity-baseline" class="form-input" min="0" max="100" placeholder="Leave blank to reset strikes to 0" />
           </div>
         </div>
 
@@ -10899,14 +10772,15 @@
         </div>
 
         <div class="form-group">
-          <label for="input-admin-integrity-reason" class="form-label">Mandatory Review / Override Audit Reason (Min 5 characters)</label>
+          <label for="input-admin-integrity-reason" class="form-label">Review Audit Reason *</label>
           <input
             type="text"
             id="input-admin-integrity-reason"
             class="form-input"
-            placeholder="e.g., Verified screen-reader utility triggered clipboard event; overturned invalidation and unlocked account"
+            placeholder="Briefly describe the review decision..."
             required
           />
+          <span class="pb-field-hint">Minimum 5 characters</span>
         </div>
 
         <div id="admin-integrity-review-status-text" style="font-size: 0.85rem; margin: 8px 0; color: var(--color-text-secondary);"></div>
@@ -10983,14 +10857,11 @@
           <button type="button" class="btn btn-outline btn-sm pb-btn-danger-outline" id="btn-admin-orphan-execute">
             Remove Unused Files
           </button>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-admin-run-step8-security-tests" style="display: none !important;" aria-hidden="true">
-            Run Step 8 File Security &amp; Rollback Suite
-          </button>
         </div>
       </div>
 
       <p style="margin: 0 0 10px 0; font-size: 0.9rem; color: var(--color-text-secondary);">
-        Course images, PDF handouts, and payment slips are stored securely in the school’s private Google Drive folder and delivered only to authorized students and administrators. You can use the buttons above to scan for and clean up unused uploaded files older than 24 hours.
+        Scan and remove unused files older than 24 hours from private school storage.
       </p>
       <div
         id="admin-step8-orphan-status"
@@ -11034,24 +10905,6 @@
             id="btn-admin-unavail-refresh"
           >
             Refresh Unavailability Queue
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            id="btn-admin-run-step14-suite"
-            style="display: none !important;"
-            aria-hidden="true"
-          >
-            Run All 6 Step 14 Unavailability &amp; Email Tests
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            id="btn-admin-run-step15-suite"
-            style="display: none !important;"
-            aria-hidden="true"
-          >
-            Run Step 15 Isolated Security &amp; Defect Suite
           </button>
         </div>
       </div>
@@ -11132,26 +10985,26 @@
 
           <div class="form-group" style="margin-bottom: 0;">
             <label class="form-label" for="input-admin-unavail-filter-date">
-              Filter by Unavailable Date or Month (<code>YYYY-MM-DD</code> or <code>YYYY-MM</code>)
+              Filter by Date / Month
             </label>
             <input
               type="text"
               class="form-input"
               id="input-admin-unavail-filter-date"
-              placeholder="e.g. 2026-10 or 2026-10-20"
+              placeholder="YYYY-MM or YYYY-MM-DD"
               maxlength="10"
             />
           </div>
 
           <div class="form-group" style="margin-bottom: 0;">
             <label class="form-label" for="input-admin-unavail-search">
-              Search Reason, Student Name/Username/Email, Course, or Request ID
+              Search Reports
             </label>
             <input
               type="search"
               class="form-input"
               id="input-admin-unavail-search"
-              placeholder="Type keyword to search..."
+              placeholder="Reason, student, course, or ID..."
               maxlength="120"
             />
           </div>
@@ -12015,17 +11868,9 @@
 
         <h3>4. Students Under 20 &amp; Parent/Guardian Consent</h3>
         <p>
-          If you are under 20 years of age, please review this notice together with your parent or legal guardian in accordance with school enrollment policies and the Thai Personal Data Protection Act (PDPA).
+          Students under 20 should review this notice together with a parent or legal guardian in accordance with school policies and the Thai PDPA. Optional school news emails remain off by default and can be changed anytime in <strong>My Profile</strong>.
         </p>
       </div>
-    </div>
-
-    <!-- Legal & Minor Review Callout Banner -->
-    <div class="banner banner-warning" style="margin-bottom: 14px;">
-      <p class="banner-title">Parent / Guardian Notice for Students Under 20</p>
-      <p class="banner-text">
-        Students under 20 should review this Privacy Notice with a parent or legal guardian. Optional school news emails remain off by default and can be changed anytime in <strong>My Profile</strong>.
-      </p>
     </div>
 
     <form id="form-privacy-gate" novalidate>
@@ -12394,36 +12239,50 @@
       <div class="form-grid-2col pb-date-range-grid" style="margin-bottom: 12px;">
         <div class="form-group" style="margin-bottom: 0;">
           <label class="form-label" for="input-unavail-start-date">
-            Absence Start Date *
+            Start Date *
           </label>
-          <input
-            type="date"
-            class="form-input"
-            id="input-unavail-start-date"
-            min="2020-01-01"
-            max="2035-12-31"
-            required
-          />
+          <div class="pb-dtp-field-host" data-pb-dtp-host="input-unavail-start-date">
+            <input
+              type="text"
+              readonly
+              class="pb-dtp-hidden-input"
+              id="input-unavail-start-date"
+              data-pb-dtp="1"
+              data-pb-dtp-mode="date"
+              data-pb-dtp-placeholder="Select start date"
+              min="2020-01-01"
+              max="2035-12-31"
+              autocomplete="off"
+              required
+            />
+          </div>
         </div>
 
         <div class="form-group" style="margin-bottom: 0;">
           <label class="form-label" for="input-unavail-end-date">
-            Unavailable End Date (Optional, max 30 days)
+            End Date
           </label>
-          <input
-            type="date"
-            class="form-input"
-            id="input-unavail-end-date"
-            min="2020-01-01"
-            max="2035-12-31"
-          />
-          <span class="pb-field-hint">Leave blank or match start date for a single-day notice.</span>
+          <div class="pb-dtp-field-host" data-pb-dtp-host="input-unavail-end-date">
+            <input
+              type="text"
+              readonly
+              class="pb-dtp-hidden-input"
+              id="input-unavail-end-date"
+              data-pb-dtp="1"
+              data-pb-dtp-mode="date"
+              data-pb-dtp-placeholder="Optional end date"
+              min="2020-01-01"
+              max="2035-12-31"
+              autocomplete="off"
+            />
+          </div>
+          <span class="pb-field-hint">Optional, up to 30 days</span>
         </div>
       </div>
 
       <div class="form-group" style="margin-bottom: 12px;">
         <label class="form-label" for="select-unavail-course">
-          Affected Enrolled Course (Optional)
+          Affected Course
         </label>
         <select class="form-input" id="select-unavail-course">
           <option value="">-- General / All Enrolled Classes --</option>
@@ -12432,7 +12291,7 @@
 
       <div class="form-group" style="margin-bottom: 12px;">
         <label class="form-label" for="textarea-unavail-reason">
-          Reason for Unavailability (5 to 1,000 characters) *
+          Reason *
         </label>
         <textarea
           class="form-textarea"
@@ -12440,7 +12299,7 @@
           rows="4"
           minlength="5"
           maxlength="1000"
-          placeholder="Explain why you will be unavailable on the selected date(s) (e.g., school science competition, medical appointment, family travel)..."
+          placeholder="e.g., science competition, medical appointment, family travel"
           required
         ></textarea>
         <div class="unavail-char-counter" id="unavail-reason-char-counter">
@@ -12521,75 +12380,6 @@
     </form>
   </div>
 </div>
-
-<!-- 11. Collapsible Developer & Step 5 Verification Suite Drawer -->
-<details class="card hidden pb-public-launch-hidden" id="dev-diagnostics-drawer" style="display: none !important;" aria-hidden="true">
-  <summary
-    style="cursor: pointer; font-weight: 700; color: var(--color-brand-deep); font-size: 1rem;"
-  >
-    System Diagnostics
-  </summary>
-
-  <div style="margin-top: 16px;">
-    <div
-      id="dev-drawer-auth-strip"
-      style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; margin-bottom: 14px; background: var(--color-brand-surface-tint); border: 1px solid var(--color-brand-border); border-radius: var(--radius-sm);"
-    >
-      <div style="font-size: 0.9rem;">
-        <strong>Current Session State:</strong>
-        <span id="dev-drawer-session-badge" class="badge badge-incomplete" style="margin-left: 6px;">
-          Signed Out (No Active Session Token)
-        </span>
-      </div>
-      <button
-        type="button"
-        class="btn btn-primary btn-sm"
-        id="btn-dev-open-login"
-        aria-haspopup="dialog"
-        aria-controls="modal-login"
-      >
-        Sign In (Open Login Modal)
-      </button>
-    </div>
-
-    <p style="margin: 0 0 12px 0; font-size: 0.9rem; color: var(--color-text-secondary);">
-      Use these controls to inspect live RPC envelopes, test role/privacy guards, or verify backend
-      health during Step 5 testing (Note: Buttons 2, 3, and 4 require an active signed-in session; calling them while signed out verifies the <code>ERR_AUTH_REQUIRED</code> guard):
-    </p>
-
-    <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
-      <button type="button" class="btn btn-primary btn-sm" id="btn-test-public-ping">
-        1. Test Public Ping (system.ping)
-      </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-verify-session-rpc">
-        2. Verify Session (auth.getSessionStatus)
-      </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-test-auth-student-profile">
-        3. Call student.getProfile (STUDENT Role + Privacy Ack Required)
-      </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-test-auth-admin-summary">
-        4. Call admin.getDashboardSummary (ADMIN Role + Privacy Ack Required)
-      </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="btn-test-unknown-action">
-        5. Test Unknown Action
-      </button>
-      <button type="button" class="btn btn-outline btn-sm" id="btn-test-double-click">
-        6. Test Duplicate Request Blocking
-      </button>
-    </div>
-
-    <div class="status-item">
-      <div class="status-label">Latest RPC Diagnostic Output</div>
-      <div class="status-value" id="rpc-test-result-heading">
-        Ready. Perform any login, privacy acknowledgment, or test action to inspect the response.
-      </div>
-      <pre
-        id="rpc-test-result-json"
-        style="margin: 10px 0 0 0; padding: 12px; background: #FFFFFF; border: 1px solid var(--color-brand-border); border-radius: var(--radius-sm); font-size: 0.83rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word;"
-      >No diagnostic action run yet.</pre>
-    </div>
-  </div>
-</details>
 
 <!-- Phase C Minimal Locked-Account Support Modal (#modal-account-integrity-locked) -->
 <div
@@ -12990,22 +12780,22 @@
         <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
           <input type="checkbox" id="chk-pub-enable-solutions" checked style="margin-top: 3px; width: 16px; height: 16px; accent-color: #059669;" />
           <div>
-            <div style="font-size: 0.86rem; font-weight: 700; color: #0F172A;">Enable Student Solutions &amp; Answer Key</div>
-            <div style="font-size: 0.76rem; color: #475569;">When off, students see scores only and never see correct answers or explanations.</div>
+            <strong class="pb-option-title">Enable Student Solutions</strong>
+            <span class="pb-option-desc">Students see scores only when turned off.</span>
           </div>
         </label>
         <label id="lbl-pub-allow-sol-pdf" style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
           <input type="checkbox" id="chk-pub-allow-sol-pdf" checked style="margin-top: 3px; width: 16px; height: 16px; accent-color: #059669;" />
           <div>
-            <div style="font-size: 0.86rem; font-weight: 700; color: #0F172A;">Allow Students to Download / Print Solution PDF</div>
-            <div style="font-size: 0.76rem; color: #475569;">When off, hides and blocks student Review / Answer Key PDF downloads.</div>
+            <strong class="pb-option-title">Allow Solution PDF Download</strong>
+            <span class="pb-option-desc">Hides Review and Answer Key PDF downloads when off.</span>
           </div>
         </label>
         <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
           <input type="checkbox" id="chk-pub-allow-paper-pdf" checked style="margin-top: 3px; width: 16px; height: 16px; accent-color: #059669;" />
           <div>
-            <div style="font-size: 0.86rem; font-weight: 700; color: #0F172A;">Allow Students to Download Raw Exam Paper PDF</div>
-            <div style="font-size: 0.76rem; color: #475569;">When off, students can still view the exam inside the in-app viewer / CBT, while raw download is hidden.</div>
+            <strong class="pb-option-title">Allow Raw Exam Paper PDF</strong>
+            <span class="pb-option-desc">In-app viewer remains available while direct download is hidden.</span>
           </div>
         </label>
       </div>
@@ -13030,9 +12820,9 @@
         </div>
 
         <div id="wrap-pub-scheduled-at" class="form-group hidden" style="margin: 0;">
-          <label for="input-pub-scheduled-at" class="form-label">Scheduled Solution Unlock Date &amp; Time (ICT)</label>
+          <label for="input-pub-scheduled-at" class="form-label">Scheduled Solution Unlock (ICT)</label>
           <div class="pb-dtp-field-host" data-pb-dtp-host="input-pub-scheduled-at">
-            <input type="text" id="input-pub-scheduled-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-placeholder="Click to pick unlock date &amp; time" placeholder="e.g. 2026-12-31T18:00" autocomplete="off" />
+            <input type="text" id="input-pub-scheduled-at" class="pb-dtp-hidden-input" data-pb-dtp="1" data-pb-dtp-mode="datetime" data-pb-dtp-placeholder="Select date &amp; time" placeholder="Select date &amp; time" autocomplete="off" />
           </div>
         </div>
 
@@ -13159,8 +12949,9 @@
         <div>This permanently deletes the attempt, its recorded answers, and score history, and recalculates class Max / Min / Avg and Rankings immediately. The student can retake the exam afterward if allowed.</div>
       </div>
       <div class="form-group" style="margin-bottom: 10px;">
-        <label for="input-delete-attempt-reason" class="form-label">Mandatory Audit Reason (min 3 characters)</label>
-        <input type="text" id="input-delete-attempt-reason" class="form-input" placeholder="e.g., Teacher test run score on phuwadet.khu" required minlength="3" maxlength="300" />
+        <label for="input-delete-attempt-reason" class="form-label">Audit Reason *</label>
+        <input type="text" id="input-delete-attempt-reason" class="form-input" placeholder="e.g., Test run cleanup" required minlength="3" maxlength="300" />
+        <span class="pb-field-hint">Minimum 3 characters</span>
       </div>
       <div id="delete-attempt-status-text" style="font-size: 0.83rem; color: #B91C1C; margin-bottom: 10px;"></div>
       <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--color-border);">
@@ -13727,7 +13518,7 @@
         <div class="pb-table-import-row">
           <div style="flex: 1 1 260px; min-width: 0;">
             <label class="form-label" for="input-pb-table-import-file" style="margin-bottom: 4px;">
-              Auto-Convert File (.xlsx, .gsheet, .csv, .tsv)
+              Import File
             </label>
             <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
               <input
@@ -13741,6 +13532,7 @@
                 Import File
               </button>
             </div>
+            <span class="pb-field-hint">.xlsx, .gsheet, .csv, or .tsv</span>
           </div>
 
           <div style="flex: 1 1 260px; min-width: 0;">
@@ -13797,7 +13589,7 @@
 
       <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px;">
         <div class="form-group" style="flex: 1 1 240px; margin-bottom: 0;">
-          <label class="form-label" for="input-pb-table-caption">Table Title / Caption (Optional)</label>
+          <label class="form-label" for="input-pb-table-caption">Table Title</label>
           <input
             type="text"
             class="form-input"
@@ -14162,7 +13954,7 @@
           <input type="range" id="input-pdf-watermark-opacity" min="5" max="20" value="10" style="width: 100%; margin-bottom: 8px;" />
           <div class="form-grid-2col" style="gap: 8px;">
             <div class="form-group" style="margin: 0;">
-              <label class="form-label" for="input-pdf-watermark-url">Custom Watermark Image (optional)</label>
+              <label class="form-label" for="input-pdf-watermark-url">Custom Watermark Image</label>
               <div style="display: flex; gap: 6px;">
                 <input type="text" class="form-input" id="input-pdf-watermark-url" placeholder="Defaults to Logo" />
                 <label class="btn btn-outline btn-sm" style="margin: 0; cursor: pointer; flex-shrink: 0;">
@@ -14228,7 +14020,7 @@
           </div>
           <div class="form-group" style="margin: 0;" data-pdf-tpl-only="posn">
             <label class="form-label" for="input-pdf-posn-objective">Bordered Program Subtitle Box</label>
-            <input type="text" class="form-input" id="input-pdf-posn-objective" placeholder="Pre-POSN Camp 1 Mock Examination (Academic Year 2026)" />
+            <input type="text" class="form-input" id="input-pdf-posn-objective" placeholder="e.g., Pre-POSN Biology Mock Exam 2026" />
           </div>
         </div>
 
@@ -14244,8 +14036,9 @@
               <input type="text" class="form-input" id="input-pdf-set-number" placeholder="1" />
             </div>
             <div class="form-group" style="margin: 0;">
-              <label class="form-label" for="input-pdf-duration-override">Duration Override (min, blank = exam default)</label>
+              <label class="form-label" for="input-pdf-duration-override">Duration Override (min)</label>
               <input type="number" min="0" max="600" class="form-input" id="input-pdf-duration-override" placeholder="Auto" />
+              <span class="pb-field-hint">Leave blank for exam default</span>
             </div>
           </div>
 
@@ -14381,24 +14174,24 @@
           <label class="pb-dup-scope-card is-selected" data-dup-scope-card="FULL_EXAM">
             <input type="radio" name="dup_exam_scope" value="FULL_EXAM" checked />
             <div>
-              <strong style="display: block; font-size: 0.92rem; color: #0F172A;">Entire Exam (All Sections &amp; Questions)</strong>
-              <span style="font-size: 0.8rem; color: #475569;">Copies the header, instructions, timer/grading settings, PDF export template, and independent copies of every section and question.</span>
+              <strong class="pb-option-title">Entire Exam (All Questions)</strong>
+              <span class="pb-option-desc">Copies header, settings, PDF template, and all sections and questions.</span>
             </div>
           </label>
 
           <label class="pb-dup-scope-card" data-dup-scope-card="HEADER_ONLY">
             <input type="radio" name="dup_exam_scope" value="HEADER_ONLY" />
             <div>
-              <strong style="display: block; font-size: 0.92rem; color: #0F172A;">Header &amp; Details Only (No Questions)</strong>
-              <span style="font-size: 0.8rem; color: #475569;">Copies the title/description template, duration, attempt &amp; release policies, and PDF template slots, starting with a fresh blank question sheet.</span>
+              <strong class="pb-option-title">Header &amp; Settings Only</strong>
+              <span class="pb-option-desc">Copies title, timer, release rules, and PDF layout with a blank question sheet.</span>
             </div>
           </label>
 
           <label class="pb-dup-scope-card" data-dup-scope-card="SELECTED_SECTIONS">
             <input type="radio" name="dup_exam_scope" value="SELECTED_SECTIONS" />
             <div style="flex: 1; min-width: 0;">
-              <strong style="display: block; font-size: 0.92rem; color: #0F172A;">Specific Sections Only</strong>
-              <span style="font-size: 0.8rem; color: #475569;">Copies the exam header &amp; settings plus only the specific sections/parts you select below.</span>
+              <strong class="pb-option-title">Specific Sections Only</strong>
+              <span class="pb-option-desc">Copies exam settings plus only the sections you select below.</span>
             </div>
           </label>
         </div>
@@ -14533,7 +14326,7 @@
       </div>
 
       <div class="form-group" style="margin: 0;">
-        <label class="form-label" for="input-modal-new-password">New Password (minimum 8 characters) *</label>
+        <label class="form-label" for="input-modal-new-password">New Password *</label>
         <input
           type="password"
           class="form-input"
@@ -14542,8 +14335,9 @@
           required
           minlength="8"
           maxlength="128"
-          placeholder="Enter at least 8 characters"
+          placeholder="Enter new password"
         />
+        <span class="pb-field-hint">Minimum 8 characters</span>
       </div>
 
       <div class="form-group" style="margin: 0;">
@@ -14802,9 +14596,9 @@
     <script defer src="js/pb_notifications.min.js?v=3afd0a47"></script>
     <script defer src="js/config.min.js?v=a977b09b"></script>
     <script defer src="js/drive-storage.min.js?v=ef5c739f"></script>
-    <script defer src="js/supabase-backend.min.js?v=c86080ac"></script>
-    <script defer src="js/supabase-exams.min.js?v=f94768df"></script>
+    <script defer src="js/supabase-backend.min.js?v=dae42a02"></script>
+    <script defer src="js/supabase-exams.min.js?v=17695260"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=ac2595b5"></script>
+    <script defer src="js/app.min.js?v=5245edba"></script>
   </body>
 </html>

@@ -1196,7 +1196,7 @@
     var fileId = cleanSingleLine(req.fileId, 64);
     var reqCourseId = cleanSingleLine(req.courseId, 64);
     if (!/^fil_[A-Za-z0-9_-]{4,64}$/.test(fileId)) {
-      throw pbError('ERR_VALIDATION_FAILED', 'Valid application fileId (fil_...) is required.');
+      throw pbError('ERR_VALIDATION_FAILED', 'Invalid file reference.');
     }
 
     var sb = getSupabase();
@@ -1975,7 +1975,7 @@
         };
       }),
       publishedScores: scoreRows.map(function (r) { return mapAssessmentScoreRowDto(r, crsMapSingle, asmMap); }),
-      accessControlNotice: 'Access verified on Supabase PostgreSQL Enrollments.',
+      accessControlNotice: 'Enrollment verified.',
       isAdminPreview: ses.role === 'ADMIN'
     };
   }
@@ -3124,7 +3124,7 @@
       unavailable_end_date_bkk: cleanSingleLine(req.endDateBkk || req.startDateBkk, 16),
       reason: reason,
       email_delivery_status: 'RECIPIENT_NOT_CONFIGURED',
-      email_error_detail: 'Recorded directly in Supabase (email dispatch moved out of Apps Script).',
+      email_error_detail: 'Saved successfully.',
       created_at_utc: nowUtcIso(),
       version: 1
     };

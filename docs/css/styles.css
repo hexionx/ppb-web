@@ -17707,9 +17707,44 @@
   .pb-field-hint {
     display: block;
     margin-top: 4px;
-    font-size: 0.76rem;
-    line-height: 1.38;
-    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    line-height: 1.35;
+    color: var(--pb-text-muted, var(--color-text-muted, #64748B));
+  }
+  .pb-option-title {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--pb-text-primary, #0F172A);
+    line-height: 1.3;
+  }
+  .pb-option-desc {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.78rem;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--pb-text-muted, var(--color-text-secondary, #475569));
+  }
+  .pb-card-image-id-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+  .pb-card-image-id-row > .form-input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .pb-card-image-id-row > .btn {
+    flex-shrink: 0;
+    min-height: 42px;
+    white-space: nowrap;
+  }
+  @media (max-width: 480px) {
+    .pb-card-image-id-row {
+      flex-wrap: wrap;
+    }
   }
 
   /* Hide Floating Contents dock during active exam taking & give pages safe bottom scroll room */
@@ -22237,13 +22272,16 @@
 
   .form-grid-2col > .form-group > .form-input,
   .form-grid-2col > .form-group > .form-select,
+  .form-grid-2col > .form-group > .pb-dtp-field-host,
   .form-grid-2col > .form-group > .pb-enhanced-select-wrap,
   .form-grid-2col > .form-group > .pb-password-input-wrap,
   .form-grid-3col > .form-group > .form-input,
   .form-grid-3col > .form-group > .form-select,
+  .form-grid-3col > .form-group > .pb-dtp-field-host,
   .form-grid-3col > .form-group > .pb-enhanced-select-wrap,
   .form-grid-3col > .form-group > .pb-password-input-wrap,
-  .pb-date-range-grid > .form-group > .form-input {
+  .pb-date-range-grid > .form-group > .form-input,
+  .pb-date-range-grid > .form-group > .pb-dtp-field-host {
     margin-top: 0;
     width: 100%;
     max-width: 100%;
@@ -27954,7 +27992,8 @@
   }
   .pb-dtp-trigger {
     width: 100%;
-    min-height: 40px;
+    min-height: 42px;
+    height: 42px;
     padding: 7px 36px 7px 12px;
     border-radius: 10px;
     border: 1px solid #CBD5E1;
@@ -28030,7 +28069,7 @@
   }
   #pb-dtp-popover {
     position: fixed;
-    z-index: 12600;
+    z-index: 14500;
     width: 520px;
     max-width: calc(100vw - 20px);
     background: #FFFFFF;
@@ -28043,6 +28082,24 @@
     transform-origin: top left;
     transition: opacity 150ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
     box-sizing: border-box;
+  }
+  #pb-dtp-popover.is-mode-date {
+    width: 316px;
+  }
+  #pb-dtp-popover.is-mode-date .pb-dtp-body {
+    grid-template-columns: 1fr;
+  }
+  #pb-dtp-popover.is-mode-date .pb-dtp-cal-pane {
+    border-right: none;
+  }
+  #pb-dtp-popover.is-mode-time {
+    width: 248px;
+  }
+  #pb-dtp-popover.is-mode-time .pb-dtp-body {
+    grid-template-columns: 1fr;
+  }
+  #pb-dtp-popover.is-mode-time .pb-dtp-quick-times {
+    grid-template-columns: repeat(3, 1fr);
   }
   #pb-dtp-popover.is-entering {
     opacity: 0;
@@ -28192,6 +28249,13 @@
     color: #FFFFFF;
     font-weight: 800;
     box-shadow: 0 3px 10px -3px rgba(5, 150, 105, 0.5);
+  }
+  #pb-dtp-popover .pb-dtp-day.is-disabled,
+  #pb-dtp-popover .pb-dtp-day:disabled {
+    color: #CBD5E1;
+    background: transparent;
+    cursor: not-allowed;
+    pointer-events: none;
   }
 
   #pb-dtp-popover .pb-dtp-time-pane {
