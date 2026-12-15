@@ -1530,7 +1530,8 @@
         '</div>'
       : '';
 
-    var explanationBoxHtml = revealed && (expText || it.explanationRichDoc)
+    var hasExplanationContent = Boolean(expText || filterRichDocForMediaStrip(it.explanationRichDoc, false));
+    var explanationBoxHtml = revealed && hasExplanationContent
       ? '<div class="pb-eas-proj-exp-box"><strong>Explanation:</strong><div class="pb-eas-proj-exp-text" data-eas-rt-slot="explanation">' + esc(expText) + '</div></div>'
       : '';
 
