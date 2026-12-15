@@ -1,26 +1,25 @@
 /**
- * cma-exam-module.js — Standalone Official Thai CMA (ศรว. / EasyExam) Split-Screen CBT Module
+ * cma-exam-module.js — Standalone CMA Split-Screen CBT Module for Pattanabhumi Biology
  *
  * Completely decoupled from Standard Mode (#view-exam-workspace) while sharing
  * 100% parity with PBExamAutosaveEngine, PBExamIntegrityGuard (Anti-Fraud Proctoring),
- * PBExamPdfExport (Clinical Lab Reference Appendix & RichText renderer), and per-exam
- * full-system English ('en') or Thai ('th') UI localization.
+ * and PBExamPdfExport (Clinical Lab Reference Appendix & RichText renderer).
  */
 (function (global) {
   'use strict';
 
   var COLORS = [
-    { key: 'blue', hex: '#2563eb', en: 'Blue', th: 'น้ำเงิน' },
-    { key: 'red', hex: '#dc2626', en: 'Red', th: 'แดง' },
-    { key: 'green', hex: '#16a34a', en: 'Green', th: 'เขียว' },
-    { key: 'yellow', hex: '#eab308', en: 'Yellow', th: 'เหลือง' }
+    { key: 'blue', hex: '#2563eb', en: 'Blue', th: 'Blue' },
+    { key: 'red', hex: '#dc2626', en: 'Red', th: 'Red' },
+    { key: 'green', hex: '#16a34a', en: 'Green', th: 'Green' },
+    { key: 'yellow', hex: '#eab308', en: 'Yellow', th: 'Yellow' }
   ];
 
   var CMA_I18N = {
     en: {
-      appAria: 'CMA Computer-Based Testing Workspace',
-      headerAria: 'CMA Examinee Header',
-      orgTitle: 'Center for Medical Competency Assessment (CMA CBT)',
+      appAria: 'Pattanabhumi Biology CMA CBT Workspace',
+      headerAria: 'Examinee Header',
+      orgTitle: 'Pattanabhumi Biology — CMA Split-Screen CBT Studio',
       defaultSubject: 'Examination Subject',
       adminPreviewSuffix: ' (Admin Preview)',
       examIdLabel: 'Examinee ID:',
@@ -135,127 +134,9 @@
       complexNoCol: '2 = No',
       yesShort: '1 (Yes)',
       noShort: '2 (No)'
-    },
-    th: {
-      appAria: 'ห้องสอบคอมพิวเตอร์มาตรฐาน ศรว. (CMA CBT)',
-      headerAria: 'ข้อมูลผู้เข้าสอบ ศรว.',
-      orgTitle: 'ศูนย์ประเมินและรับรองความรู้ความสามารถในการประกอบวิชาชีพเวชกรรม (ศรว.)',
-      defaultSubject: 'รายวิชาสอบ',
-      adminPreviewSuffix: ' (โหมดตัวอย่างผู้ดูแลระบบ)',
-      examIdLabel: 'เลขประจำตัวสอบ:',
-      fullNameLabel: 'ชื่อ–สกุล:',
-      seatNoLabel: 'เลขที่นั่งสอบ:',
-      focusGuardFmt: 'สลับจอ: {c}/{m}',
-      focusGuardReady: 'ป้องกันสลับจอ',
-      copyGuardFmt: 'คัดลอก: {c}/{m}',
-      copyGuardFree: 'โหมดฝึกทำ',
-      saveReady: 'พร้อมบันทึกอัตโนมัติ',
-      saveSaving: 'กำลังบันทึก...',
-      saveLocal: 'บันทึกในเครื่องแล้ว',
-      savePreview: 'โหมดตัวอย่าง',
-      saveSaved: 'บันทึกแล้ว',
-      syncStatusTip: 'สถานะการบันทึกข้อมูลกับเซิร์ฟเวอร์',
-      nowClockLabel: 'เวลาปัจจุบัน:',
-      remClockLabel: 'เวลาที่เหลือ:',
-      untimed: 'ไม่จำกัดเวลา',
-      toolbarAria: 'แถบเครื่องมือการสอบ ศรว.',
-      zoomInTip: 'ขยายกระดาษ (+)',
-      zoomOutTip: 'ย่อกระดาษ (-)',
-      zoomFitTip: 'ขนาดมาตรฐาน (100%)',
-      arrowTip: 'ลูกศร (เลื่อนอ่านข้อสอบ / ดับเบิลคลิกที่เส้นเพื่อลบ)',
-      arrowShortTip: 'ลูกศร',
-      eraserTip: 'ยางลบ (ลากทับรอยขีดเขียนเพื่อลบ)',
-      eraserShortTip: 'ยางลบ',
-      penLabel: 'ปากกา',
-      penTip: 'ปากกาทดเลข/ขีดเขียน',
-      penSizeAria: 'ขนาดหัวปากกา',
-      sizePrefix: 'ขนาด ',
-      penColorPrefix: 'สีปากกา: ',
-      hlLabel: 'ไฮไลท์',
-      hlTip: 'ปากกาเน้นข้อความ',
-      hlColorPrefix: 'สีไฮไลท์: ',
-      ruleLabel: 'ระเบียบ',
-      ruleTip: 'ดูระเบียบการสอบและมาตรการป้องกันการทุจริต',
-      hideLabel: 'ซ่อนจอ',
-      showLabel: 'แสดงจอ',
-      hideTip: 'ซ่อนหน้าจอข้อสอบชั่วคราว',
-      clearNotesTip: 'ล้างรอยขีดเขียนทั้งหมด',
-      clearNotesShort: 'ล้างรอยทด',
-      mobileOmrFmt: 'คำตอบ {a}/{t}',
-      mobileOmrTip: 'เปิดกระดาษคำตอบ',
-      mobileBarOmrFmt: 'กระดาษคำตอบ ({a}/{t})',
-      mobileBarCloseOmr: 'กลับไปดูข้อสอบ',
-      omrDrawerCloseBtn: 'กลับไปข้อสอบ',
-      q0RowLabel: 'ข้อ 0 (ชุด)',
-      q0Hint: 'รหัสชุดข้อสอบ (ไม่คิดคะแนน)',
-      q0SummaryLbl: 'ข้อที่ 0 (รหัสชุดข้อสอบ):',
-      q0NotBubbled: 'ยังไม่ได้ระบาย',
-      q0SetPrefix: 'ชุดที่ ',
-      q0MissingWarn: 'คำเตือน: คุณยังไม่ได้ระบายข้อที่ 0 (รหัสชุดข้อสอบ 1 หรือ 2) ในกระดาษคำตอบ!',
-      submitLabel: 'ส่งข้อสอบ',
-      submitTip: 'ยืนยันการส่งข้อสอบ',
-      exitTip: 'ออกจากห้องสอบ',
-      exitShort: 'ออก',
-      itemsCountFmt: 'จำนวน {n} ข้อ',
-      labJumpLead: 'ตารางแสดงชื่อและค่าปกติของการตรวจวิเคราะห์ทางห้องปฏิบัติการ (',
-      labJumpBtn: 'คลิกที่นี่',
-      labJumpTrail: ')',
-      itemPrefix: 'ข้อที่ ',
-      inlinePlaceholder: 'พิมพ์คำตอบของคุณที่นี่...',
-      labBackTitle: 'ตารางแสดงชื่อและค่าปกติของการตรวจวิเคราะห์ทางห้องปฏิบัติการ',
-      labBackBtn: '\u2191 กลับไปยังข้อสอบ',
-      omrAria: 'กระดาษคำตอบ',
-      omrTitle: 'กระดาษคำตอบ',
-      omrHint: 'แตะ / คลิก "ข้อ n" เพื่อข้ามข้อ \u2022 แตะวงกลมเพื่อตอบ',
-      omrColItem: 'ข้อ',
-      omrRowFmt: 'ข้อ {n}',
-      omrJumpTipFmt: 'แตะ / คลิกเพื่อไปยังข้อที่ {n}',
-      omrBubbleAriaFmt: 'ข้อที่ {q} ตัวเลือกที่ {c}',
-      curtainAria: 'ซ่อนหน้าจอข้อสอบชั่วคราว',
-      curtainTitle: 'ซ่อนหน้าจอข้อสอบชั่วคราว',
-      curtainDesc: 'ระบบซ่อนกระดาษข้อสอบและกระดาษคำตอบเพื่อความเป็นส่วนตัว เวลาสอบยังคงนับถอยหลังตามปกติ คลิกปุ่ม <strong>แสดงจอ</strong> ด้านบนหรือปุ่มด้านล่างเพื่อทำข้อสอบต่อ',
-      curtainBtn: 'แสดงจอ \u2014 กลับสู่หน้าข้อสอบ',
-      dialogCancel: 'ยกเลิก',
-      dialogOk: 'ตกลง',
-      noNotesTitle: 'ไม่มีรอยขีดเขียน',
-      noNotesDesc: 'ยังไม่มีรอยปากกาหรือไฮไลท์บนกระดาษข้อสอบ',
-      clearTitle: 'ล้างรอยขีดเขียนทั้งหมดหรือไม่?',
-      clearDesc: 'ต้องการลบรอยปากกาและไฮไลท์ทั้งหมดบนกระดาษข้อสอบหรือไม่? (คำตอบที่เลือกไว้ในกระดาษคำตอบด้านขวาจะยังคงอยู่ครบถ้วน)',
-      clearConfirm: 'ล้างรอยขีดเขียน',
-      warnToastTitle: 'แจ้งเตือนเวลาสอบ',
-      warnDialogTitle: 'ประกาศแจ้งเตือนเวลาสอบ',
-      warnConfirm: 'รับทราบ ทำข้อสอบต่อ',
-      warn45: 'เหลือเวลาทำข้อสอบอีก 45 นาที',
-      warn15: 'เหลือเวลาทำข้อสอบอีก 15 นาที',
-      warn2: 'เหลือเวลาทำข้อสอบอีก 2 นาทีสุดท้าย กรุณาตรวจสอบกระดาษคำตอบให้เรียบร้อย',
-      subTitle: 'ยืนยันการส่งกระดาษคำตอบ',
-      subAnswered: 'ตอบแล้ว:',
-      subUnanswered: 'ยังไม่ได้ตอบ:',
-      subUnit: 'ข้อ',
-      subWarnFmt: 'คำเตือน: ยังมีข้อสอบที่ยังไม่ได้เลือกคำตอบจำนวน {n} ข้อ ยืนยันการส่งกระดาษคำตอบทันทีหรือไม่?',
-      subAllDone: 'คุณเลือกคำตอบครบทุกข้อแล้ว ยืนยันการส่งข้อสอบเข้าสู่ระบบตรวจคะแนนทันทีหรือไม่?',
-      subCancel: 'กลับไปตรวจทาน',
-      subConfirm: 'ยืนยันส่งข้อสอบ',
-      exitLockedTitle: 'ไม่อนุญาตให้ออกจากห้องสอบระหว่างเวลาสอบ',
-      exitLockedDesc: 'สำหรับการสอบจับเวลา กรุณากดปุ่ม "ส่งข้อสอบ" เมื่อทำเสร็จสิ้น หรือใช้ปุ่ม "ซ่อนจอ" เพื่อบังหน้าจอชั่วคราว',
-      exitTitle: 'ออกจากห้องสอบหรือไม่?',
-      exitDesc: 'คำตอบที่เลือกในกระดาษคำตอบถูกบันทึกอัตโนมัติแล้ว (รอยทดปากกาชั่วคราวจะถูกล้างเมื่อออกจากหน้านี้) ต้องการออกจากห้องสอบหรือไม่?',
-      exitConfirm: 'ออกจากห้องสอบ',
-      rulesReturnBtn: 'กลับสู่กระดาษข้อสอบ',
-      pdfLoading: 'กำลังโหลดหน้ากระดาษข้อสอบ PDF...',
-      pdfPageFmt: 'หน้า {p} จาก {t}',
-      pdfJumpLabel: 'ข้ามไปหน้าที่:',
-      pdfLoadError: 'ไม่สามารถแปลงหน้า PDF แบบแคนวาสได้ กำลังสลับไปยังโหมดแสดงไฟล์สำรอง',
-      pdfRetryBtn: 'ลองโหลด PDF ใหม่',
-      complexHint: '1 = ใช่ \u2022 2 = ไม่ใช่',
-      complexPaperPrompt: 'พิจารณาข้อความย่อยต่อไปนี้ แล้วระบายคำตอบ 1 = ใช่ หรือ 2 = ไม่ใช่ (เชื่อมกับกระดาษคำตอบ):',
-      complexHeaderStmt: 'ข้อความพิจารณา',
-      complexYesCol: '1 = ใช่',
-      complexNoCol: '2 = ไม่ใช่',
-      yesShort: '1 (ใช่)',
-      noShort: '2 (ไม่ใช่)'
     }
   };
+  CMA_I18N.th = CMA_I18N.en;
 
   var st = {
     isOpen: false,
@@ -263,7 +144,7 @@
     autosaveEngine: null,
     workspaceBundle: null,
     sessionUser: {},
-    lang: 'en', // 'en' | 'th' (configured per-exam by administrator)
+    lang: 'en', // Strict English interface across all CMA CBT workspaces
     paperTemplate: 'cma',
     paperSourceMode: 'questions', // 'questions' | 'pdf'
     paperPdfFileId: '',
@@ -296,8 +177,8 @@
     autoSubmitted: false
   };
 
-  function normalizeLang(raw) {
-    return String(raw || '').trim().toLowerCase() === 'th' ? 'th' : 'en';
+  function normalizeLang() {
+    return 'en';
   }
 
   function tr(key, vars) {
@@ -370,41 +251,11 @@
     return Boolean(st.rootEl && st.rootEl.getAttribute('data-integrity-blocked') === 'true');
   }
 
-  function getOfficialRulesHtml(lang) {
-    if (normalizeLang(lang) === 'th') {
-      return (
-        '<div class="cma-rules-sheet">' +
-          '<h2>กฎระเบียบและคำแนะนำการสอบด้วยระบบคอมพิวเตอร์ (ศรว.)</h2>' +
-          '<p style="margin:0 0 12px 0;color:#475569;font-size:0.9rem;">อ้างอิงตามคู่มือการสอบด้วยระบบคอมพิวเตอร์ ศูนย์ประเมินและรับรองความรู้ความสามารถในการประกอบวิชาชีพเวชกรรม (ศรว.)</p>' +
-          '<h3>1. การใช้งานแถบเครื่องมือด้านบน</h3>' +
-          '<ol>' +
-            '<li><strong>ขยาย / ย่อ / ขนาดมาตรฐาน:</strong> ปรับขนาดกระดาษข้อสอบฝั่งซ้ายได้ตั้งแต่ 50% ถึง 200% หรือคลิกเพื่อคืนค่า 100%</li>' +
-            '<li><strong>ลูกศรและยางลบ:</strong> โหมดลูกศรใช้เลื่อนอ่านข้อสอบตามปกติ หากต้องการลบรอยขีดเขียนเฉพาะเส้น สามารถ<strong>ดับเบิลคลิก</strong>ที่เส้นนั้นได้ทันที หรือเลือกปุ่ม<strong>ยางลบ</strong>เพื่อลากถูลบรอยทด</li>' +
-            '<li><strong>ปากกาและไฮไลท์:</strong> เลือกขนาดหัวปากกาได้ตั้งแต่ระดับ <strong>1 ถึง 10</strong> และเลือกสีหมึกหรือสีเน้นข้อความได้ <strong>4 สี</strong> (น้ำเงิน, แดง, เขียว, เหลือง) สำหรับทดบนกระดาษข้อสอบฝั่งซ้าย</li>' +
-            '<li><strong>ระเบียบและซ่อนจอ:</strong> คลิกปุ่ม<strong>ระเบียบ</strong>เพื่อสลับดูคำแนะนำโดยรอยขีดเขียนเดิมไม่สูญหาย และคลิกปุ่ม<strong>ซ่อนจอ</strong>เพื่อบังหน้าจอชั่วคราว (เวลาสอบยังคงเดินตามปกติ)</li>' +
-          '</ol>' +
-          '<h3>2. การตอบคำถามในกระดาษคำตอบด้านขวา</h3>' +
-          '<ul>' +
-            '<li>คลิกวงกลมตัวเลือก (1–5) ใน<strong>กระดาษคำตอบ</strong>ด้านขวา เมื่อเลือกแล้วปุ่ม <strong>"ข้อ n"</strong> จะเปลี่ยนเป็น<strong>สีเขียว</strong> แสดงว่าบันทึกคำตอบแล้ว</li>' +
-            '<li>สามารถเปลี่ยนตัวเลือกใหม่ได้ตลอดเวลาก่อนหมดเวลาสอบ แต่เมื่อเลือกคำตอบในข้อนั้นแล้ว <strong>ไม่สามารถยกเลิกให้กลับเป็นข้อว่างได้</strong> ตามเกณฑ์มาตรฐาน ศรว.</li>' +
-            '<li><strong>แตะหรือคลิก</strong>ที่ปุ่ม <strong>"ข้อ n"</strong> ในกระดาษคำตอบด้านขวา เพื่อเลื่อนไปยังข้อสอบข้อนั้นทันที</li>' +
-          '</ul>' +
-          '<h3>3. การแจ้งเตือนเวลาสอบและระบบป้องกันการทุจริต</h3>' +
-          '<ul>' +
-            '<li>ระบบจะแจ้งเตือนเวลาคงเหลืออัตโนมัติเมื่อเหลือเวลา <strong>45 นาที</strong>, <strong>15 นาที</strong> และ <strong>2 นาทีสุดท้าย</strong> และส่งข้อสอบอัตโนมัติทันทีเมื่อเวลาถึง <strong>00:00:00</strong></li>' +
-            '<li><strong>มาตรการป้องกันการทุจริต:</strong> ห้ามสลับแท็บ ออกนอกหน้าต่าง ออกจากโหมดเต็มจอ กดปุ่มจับภาพหน้าจอ หรือคัดลอกเนื้อหาข้อสอบ หากสลับออกนอกหน้าจอเกิน <strong>3 ครั้ง</strong> ระบบจะบังคับส่งข้อสอบทันที และหากพยายามคัดลอกเนื้อหาข้อสอบจะถูกระงับหน้าจอครั้งละ 5 วินาที (ครบ 6 ครั้งจะถูกตัดสิทธิ์การสอบ)</li>' +
-          '</ul>' +
-          '<div style="margin-top:20px;text-align:center;">' +
-            '<button type="button" class="btn btn-primary btn-sm pb-anim-pop" id="cma-btn-return-to-paper">' + esc(CMA_I18N.th.rulesReturnBtn) + '</button>' +
-          '</div>' +
-        '</div>'
-      );
-    }
-
+  function getOfficialRulesHtml() {
     return (
       '<div class="cma-rules-sheet">' +
-        '<h2>Official CMA Computer-Based Testing (CBT) Rules &amp; Instructions</h2>' +
-        '<p style="margin:0 0 12px 0;color:#475569;font-size:0.9rem;">Standardized split-screen examination interface modeled on the Center for Medical Competency Assessment (CMA) CBT guidelines.</p>' +
+        '<h2>Pattanabhumi Biology — Computer-Based Testing (CBT) Rules &amp; Instructions</h2>' +
+        '<p style="margin:0 0 12px 0;color:#475569;font-size:0.9rem;">Standardized split-screen examination interface modeled on CMA CBT guidelines for Pattanabhumi Biology.</p>' +
         '<h3>1. Upper Toolbar Controls</h3>' +
         '<ol>' +
           '<li><strong>Zoom In / Zoom Out / Zoom Fit:</strong> Scale the left-hand examination booklet between 50% and 200%, or reset directly to 100%.</li>' +
@@ -2461,7 +2312,7 @@
         confirmText: tr('subConfirm'),
         confirmClass: 'btn-primary',
         keepOpenOnConfirm: true,
-        confirmBusyText: st.lang === 'th' ? 'กำลังส่งและตรวจคำตอบ...' : 'Submitting & Grading...',
+        confirmBusyText: 'Submitting & Grading...',
         onConfirm: function () {
           return st.autosaveEngine.flushPendingSaves(false).catch(function () {}).then(function () {
             var attemptId = snap.attempt.attemptId;

@@ -714,7 +714,10 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   transition: width 0.25s ease;
 }
 .pb-eas-choice-fill.is-correct { background: #10b981; }
+.pb-eas-choice-fill.is-partial { background: #f59e0b; }
 .pb-eas-choice-fill.is-misconception { background: #e11d48; }
+.pb-eas-choice-fill.is-neutral { background: #4f46e5; }
+.pb-eas-choice-fill.is-neutral-muted { background: #64748b; }
 .pb-eas-choice-fill.is-unanswered { background: #94a3b8; }
 .pb-eas-choice-val {
   text-align: right;
@@ -905,12 +908,26 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   gap: 14px;
 }
 
-/* Anonymous Classroom Projection Mode */
-.pb-eas-projector-overlay {
+/* Anonymous Classroom Projection Mode (Persistent Portal on document.body) */
+.pb-eas-projector-portal {
   position: fixed;
   inset: 0;
   z-index: 12300;
-  background: rgba(15, 23, 42, 0.96);
+  background: rgba(15, 23, 42, 0.97);
+}
+.pb-eas-projector-portal.hidden {
+  display: none !important;
+}
+.pb-eas-projector-portal:fullscreen,
+.pb-eas-projector-portal:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  background: #0f172a;
+}
+.pb-eas-projector-overlay {
+  position: absolute;
+  inset: 0;
+  background: transparent;
   color: #f8fafc;
   display: flex;
   flex-direction: column;
@@ -918,9 +935,166 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   justify-content: safe center;
   padding: 20px clamp(16px, 4vw, 44px);
   overflow-y: auto;
+  box-sizing: border-box;
 }
 .pb-eas-projector-overlay.hidden {
   display: none;
+}
+.pb-eas-proj-jump-select {
+  height: 36px;
+  min-height: 36px;
+  max-width: 210px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pb-eas-proj-jump-select:focus-visible {
+  outline: 2px solid #2dd4bf;
+  outline-offset: 2px;
+}
+.pb-eas-proj-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.pb-eas-proj-meta-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.pb-eas-proj-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.pb-eas-proj-meta-pill.is-pdf-badge {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+.pb-eas-mpill.is-neutral-pill {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+.pb-eas-proj-key-callout {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  color: #065f46;
+}
+.pb-eas-proj-key-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+.pb-eas-proj-key-val {
+  font-size: 1.04rem;
+  font-weight: 700;
+  line-height: 1.48;
+  white-space: pre-line;
+}
+.pb-eas-proj-exp-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  font-size: 0.98rem;
+  line-height: 1.52;
+  color: #115e59;
+}
+.pb-eas-proj-exp-text {
+  margin-top: 4px;
+  white-space: pre-line;
+}
+.pb-eas-proj-common-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.pb-eas-proj-common-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #475569;
+  margin-bottom: 8px;
+}
+.pb-eas-proj-common-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pb-eas-proj-common-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-size: 0.88rem;
+  color: #0f172a;
+}
+.pb-eas-proj-common-chip strong {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.76rem;
+}
+.pb-eas-img-slot {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.pb-eas-img-trigger.is-loading {
+  min-width: 180px;
+  min-height: 110px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: pbEasImgShimmer 1.2s ease-in-out infinite;
+}
+.pb-eas-img-trigger.is-error {
+  border-color: #fda4af;
+  background: #fff1f2;
+  padding: 10px 14px;
+  cursor: default;
+}
+.pb-eas-img-retry-row {
+  display: flex;
+  justify-content: center;
+}
+.pb-eas-retry-img-btn {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 0.76rem;
+}
+@keyframes pbEasImgShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 .pb-eas-projector-stage {
   max-width: 980px;
@@ -972,9 +1146,10 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   margin: 0;
   font-size: clamp(1.18rem, 1.75vw, 1.35rem);
   font-weight: 600;
-  line-height: 1.52;
+  line-height: 1.54;
   color: #0f172a;
   overflow-wrap: break-word;
+  white-space: pre-line;
 }
 .pb-eas-proj-media-strip {
   display: flex;

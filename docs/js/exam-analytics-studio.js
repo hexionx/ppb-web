@@ -79,6 +79,7 @@
     selectedStudentIndex: -1,
     projectorIndex: -1,
     projectorRevealAnswer: false,
+    projectorReturnFocusEl: null,
     isNativeFullscreen: false,
     zoomImage: null, // { src, alt, caption }
     compareExamIds: [],
@@ -89,6 +90,20 @@
 
   var resolvedImageCache = {};
   var globalListenersBound = false;
+  var projectorPortalEl = null;
+  var projectorRenderToken = 0;
+
+  function formatQuestionTypeLabel(qType) {
+    var t = String(qType || '').toUpperCase();
+    if (t === 'SINGLE_CHOICE') return 'Single Choice';
+    if (t === 'MULTIPLE_SELECT' || t === 'MULTI_SELECT') return 'Multiple Select';
+    if (t === 'COMPLEX_MULTIPLE_CHOICE') return 'Complex MCQ (Yes/No)';
+    if (t === 'TRUE_FALSE') return 'True / False';
+    if (t === 'SHORT_ANSWER') return 'Short Answer';
+    if (t === 'NUMERIC_RESPONSE' || t === 'NUMERIC') return 'Numeric Response';
+    if (t === 'ESSAY' || t === 'WRITTEN') return 'Written / Essay';
+    return t ? t.replace(/_/g, ' ') : 'Question';
+  }
 
   function isDocumentFullscreen() {
     return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
@@ -106,12 +121,39 @@
     } catch (_fsExitErr) {}
   }
 
+  function ensureProjectorPortal() {
+    if (projectorPortalEl && document.body && document.body.contains(projectorPortalEl)) {
+      return projectorPortalEl;
+    }
+    var existing = document.getElementById('pb-eas-projector-portal');
+    if (existing) {
+      projectorPortalEl = existing;
+      bindProjectorPortalEventsOnce(projectorPortalEl);
+      return projectorPortalEl;
+    }
+    var portal = document.createElement('div');
+    portal.id = 'pb-eas-projector-portal';
+    portal.className = 'pb-eas-projector-portal hidden';
+    portal.setAttribute('aria-hidden', 'true');
+    portal.innerHTML =
+      '<div class="pb-eas-projector-overlay" id="pb-eas-projector-overlay" role="dialog" aria-modal="true" aria-label="Anonymous Classroom Projection Mode">' +
+        '<div class="pb-eas-projector-stage" id="pb-eas-projector-stage-host"></div>' +
+        '<div id="pb-eas-projector-zoom-host"></div>' +
+      '</div>';
+    if (document.body) {
+      document.body.appendChild(portal);
+    }
+    projectorPortalEl = portal;
+    bindProjectorPortalEventsOnce(portal);
+    return portal;
+  }
+
   function toggleProjectorFullscreen() {
     if (isDocumentFullscreen()) {
       exitDocumentFullscreenSafe();
       return;
     }
-    var target = document.getElementById('pb-eas-projector-overlay') || document.documentElement;
+    var target = ensureProjectorPortal() || document.getElementById('pb-eas-projector-overlay') || document.documentElement;
     var reqFn = target && (target.requestFullscreen || target.webkitRequestFullscreen);
     if (typeof reqFn === 'function') {
       try {
@@ -133,21 +175,58 @@
     }
   }
 
+  function syncFullscreenButtonInPortal() {
+    var nowFs = isDocumentFullscreen();
+    state.isNativeFullscreen = nowFs;
+    var portal = projectorPortalEl || document.getElementById('pb-eas-projector-portal');
+    if (!portal) return;
+    var fsBtn = portal.querySelector('[data-eas-action="proj-toggle-fullscreen"]');
+    if (fsBtn) {
+      fsBtn.setAttribute('aria-pressed', nowFs ? 'true' : 'false');
+      fsBtn.innerHTML = icon('zoom-fit', 14) + '<span>' + (nowFs ? 'Exit Fullscreen' : 'Fullscreen') + '</span>';
+    }
+  }
+
+  function openProjectorAt(idx) {
+    var items = (state.data && state.data.itemAnalytics) || [];
+    if (items.length === 0) {
+      if (global.PBNotify) {
+        global.PBNotify.toast('info', 'No Questions to Project', 'No item analytics are available for projection yet.');
+      }
+      return;
+    }
+    if (state.projectorIndex < 0) {
+      state.projectorReturnFocusEl = document.activeElement || null;
+    }
+    state.projectorIndex = Math.max(0, Math.min(items.length - 1, Number(idx) || 0));
+    state.projectorRevealAnswer = false;
+    state.zoomImage = null;
+    paintProjector();
+    var portal = ensureProjectorPortal();
+    var firstFocus = portal && portal.querySelector('[data-eas-action="proj-toggle-key"]');
+    if (firstFocus && typeof firstFocus.focus === 'function') {
+      try { firstFocus.focus({ preventScroll: true }); } catch (_fErr) {}
+    }
+  }
+
+  function closeProjector() {
+    var retEl = state.projectorReturnFocusEl;
+    state.projectorReturnFocusEl = null;
+    exitDocumentFullscreenSafe();
+    state.zoomImage = null;
+    state.projectorIndex = -1;
+    state.projectorRevealAnswer = false;
+    paintProjector();
+    if (retEl && typeof retEl.focus === 'function' && document.body && document.body.contains(retEl)) {
+      try { retEl.focus({ preventScroll: true }); } catch (_rfErr) {}
+    }
+  }
+
   function ensureGlobalProjectorListeners() {
     if (globalListenersBound) return;
     globalListenersBound = true;
     function onFsChange() {
-      var nowFs = isDocumentFullscreen();
-      if (state.isNativeFullscreen !== nowFs) {
-        state.isNativeFullscreen = nowFs;
-        if (state.projectorIndex >= 0 && state.rootEl) {
-          var fsBtn = state.rootEl.querySelector('[data-eas-action="proj-toggle-fullscreen"]');
-          if (fsBtn) {
-            fsBtn.setAttribute('aria-pressed', nowFs ? 'true' : 'false');
-            fsBtn.innerHTML = icon('zoom-fit', 14) + '<span>' + (nowFs ? 'Exit Fullscreen' : 'Fullscreen') + '</span>';
-          }
-        }
-      }
+      syncFullscreenButtonInPortal();
     }
     document.addEventListener('fullscreenchange', onFsChange);
     document.addEventListener('webkitfullscreenchange', onFsChange);
@@ -155,24 +234,37 @@
     document.addEventListener('keydown', function (ev) {
       if (state.projectorIndex < 0) return;
       var tag = String((ev.target && ev.target.tagName) || '').toUpperCase();
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ev.target && ev.target.isContentEditable)) return;
-      if (ev.key === 'Escape' && state.zoomImage) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        state.zoomImage = null;
-        paint();
+      var isField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ev.target && ev.target.isContentEditable);
+      if (ev.key === 'Escape') {
+        if (state.zoomImage) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          state.zoomImage = null;
+          paintProjectorZoom();
+          return;
+        }
+        if (!isDocumentFullscreen()) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeProjector();
+        }
         return;
       }
+      if (isField) return;
       if ((ev.key === 'f' || ev.key === 'F') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
         ev.preventDefault();
         toggleProjectorFullscreen();
+      } else if ((ev.key === 'k' || ev.key === 'K') && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !state.zoomImage) {
+        ev.preventDefault();
+        state.projectorRevealAnswer = !state.projectorRevealAnswer;
+        paintProjector();
       } else if (ev.key === 'ArrowLeft' && !state.zoomImage) {
         var itsL = (state.data && state.data.itemAnalytics) || [];
         if (state.projectorIndex > 0 && itsL.length > 0) {
           ev.preventDefault();
           state.projectorIndex -= 1;
           state.projectorRevealAnswer = false;
-          paint();
+          paintProjector();
         }
       } else if (ev.key === 'ArrowRight' && !state.zoomImage) {
         var itsR = (state.data && state.data.itemAnalytics) || [];
@@ -180,63 +272,115 @@
           ev.preventDefault();
           state.projectorIndex += 1;
           state.projectorRevealAnswer = false;
-          paint();
+          paintProjector();
         }
       }
     }, true);
   }
 
-  function hydrateAnalyticsImages(rootEl) {
-    if (!rootEl) return;
-    var imgs = rootEl.querySelectorAll('img[data-eas-file-id]');
-    if (!imgs || imgs.length === 0) return;
+  function hydrateSingleAnalyticsImage(imgEl, expectedToken) {
+    if (!imgEl) return;
+    var fid = imgEl.getAttribute('data-eas-file-id') || '';
+    var cid = imgEl.getAttribute('data-eas-course-id') || '';
+    var triggerWrap = imgEl.closest ? imgEl.closest('.pb-eas-img-trigger') : null;
+    if (!fid) return;
+
+    function isStale() {
+      if (!document.body.contains(imgEl)) return true;
+      if (expectedToken !== undefined && expectedToken !== null && expectedToken !== projectorRenderToken) return true;
+      return false;
+    }
+
+    function markLoaded(url) {
+      if (isStale()) return;
+      imgEl.src = url;
+      imgEl.classList.remove('is-error', 'is-loading');
+      imgEl.classList.add('is-loaded');
+      if (triggerWrap) {
+        triggerWrap.classList.remove('is-loading', 'is-error');
+        var retryEl = triggerWrap.parentNode && triggerWrap.parentNode.querySelector('.pb-eas-img-retry-row');
+        if (retryEl) retryEl.remove();
+      }
+    }
+
+    function markError() {
+      if (isStale()) return;
+      imgEl.alt = 'Diagram unavailable';
+      imgEl.classList.remove('is-loading');
+      imgEl.classList.add('is-error');
+      if (triggerWrap) {
+        triggerWrap.classList.remove('is-loading');
+        triggerWrap.classList.add('is-error');
+        var host = triggerWrap.parentNode;
+        if (host && !host.querySelector('[data-eas-retry-img="' + fid + '"]')) {
+          var row = document.createElement('div');
+          row.className = 'pb-eas-img-retry-row';
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pb-eas-btn pb-eas-retry-img-btn';
+          btn.setAttribute('data-eas-retry-img', fid);
+          btn.setAttribute('data-eas-retry-course', cid);
+          btn.textContent = 'Retry Image';
+          row.appendChild(btn);
+          host.appendChild(row);
+        }
+      }
+    }
+
+    if (resolvedImageCache[fid]) {
+      markLoaded(resolvedImageCache[fid]);
+      return;
+    }
+
+    imgEl.classList.add('is-loading');
+    if (triggerWrap) triggerWrap.classList.add('is-loading');
+
     var mgr = global.PBObjectUrlManager;
-    for (var i = 0; i < imgs.length; i++) {
-      (function (imgEl) {
-        var fid = imgEl.getAttribute('data-eas-file-id') || '';
-        var cid = imgEl.getAttribute('data-eas-course-id') || '';
-        if (!fid) return;
-        if (resolvedImageCache[fid]) {
-          imgEl.src = resolvedImageCache[fid];
-          imgEl.classList.add('is-loaded');
-          return;
-        }
-        if (mgr && typeof mgr.fetchAndCreateObjectUrl === 'function') {
-          mgr.fetchAndCreateObjectUrl(fid, cid, { skipRevokeCheck: true })
-            .then(function (entry) {
-              var url = (entry && entry.objectUrl) || (typeof entry === 'string' ? entry : '');
-              if (url) {
-                resolvedImageCache[fid] = url;
-                if (document.body.contains(imgEl)) {
-                  imgEl.src = url;
-                  imgEl.classList.add('is-loaded');
-                  if (typeof mgr.attachDriveImageFallback === 'function' && entry && typeof entry === 'object') {
-                    mgr.attachDriveImageFallback(imgEl, entry);
-                  }
-                }
-              }
-            })
-            .catch(function () {
-              if (document.body.contains(imgEl)) {
-                imgEl.alt = 'Diagram unavailable';
-                imgEl.classList.add('is-error');
-              }
-            });
-        }
-      })(imgs[i]);
+    if (mgr && typeof mgr.fetchAndCreateObjectUrl === 'function') {
+      mgr.fetchAndCreateObjectUrl(fid, cid, { skipRevokeCheck: true })
+        .then(function (entry) {
+          var url = (entry && entry.objectUrl) || (typeof entry === 'string' ? entry : '');
+          if (url) {
+            resolvedImageCache[fid] = url;
+            markLoaded(url);
+            if (!isStale() && typeof mgr.attachDriveImageFallback === 'function' && entry && typeof entry === 'object') {
+              mgr.attachDriveImageFallback(imgEl, entry);
+            }
+          } else {
+            markError();
+          }
+        })
+        .catch(function () {
+          markError();
+        });
+    } else {
+      markError();
     }
   }
 
-  function renderImageMarkup(imgObj, courseId, clsName) {
+  function hydrateAnalyticsImages(rootEl, expectedToken) {
+    if (!rootEl) return;
+    var imgs = rootEl.querySelectorAll('img[data-eas-file-id]');
+    if (!imgs || imgs.length === 0) return;
+    for (var i = 0; i < imgs.length; i++) {
+      hydrateSingleAnalyticsImage(imgs[i], expectedToken);
+    }
+  }
+
+  function renderImageMarkup(imgObj, courseId, clsName, renderTok) {
     if (!imgObj || (!imgObj.fileId && !imgObj.url)) return '';
     var altTxt = imgObj.alt || imgObj.caption || 'Biology diagram';
     var cached = imgObj.fileId ? (resolvedImageCache[imgObj.fileId] || '') : (imgObj.url || '');
     var srcAttr = cached ? (' src="' + esc(cached) + '"') : '';
     var fidAttr = imgObj.fileId ? (' data-eas-file-id="' + esc(imgObj.fileId) + '" data-eas-course-id="' + esc(courseId || '') + '"') : '';
+    var tokAttr = renderTok !== undefined ? (' data-eas-render-token="' + String(renderTok) + '"') : '';
+    var loadCls = cached ? ' is-loaded' : ' is-loading';
     return (
-      '<button type="button" class="pb-eas-img-trigger" data-eas-zoom-trigger="1" data-zoom-alt="' + esc(altTxt) + '" data-zoom-caption="' + esc(imgObj.caption || '') + '" title="Click to zoom diagram">' +
-        '<img class="' + esc(clsName) + (cached ? ' is-loaded' : '') + '"' + srcAttr + fidAttr + ' alt="' + esc(altTxt) + '" loading="lazy" />' +
-      '</button>'
+      '<div class="pb-eas-img-slot">' +
+        '<button type="button" class="pb-eas-img-trigger' + (cached ? '' : ' is-loading') + '" data-eas-zoom-trigger="1" data-zoom-alt="' + esc(altTxt) + '" data-zoom-caption="' + esc(imgObj.caption || '') + '" title="Click to zoom diagram">' +
+          '<img class="' + esc(clsName) + loadCls + '"' + srcAttr + fidAttr + tokAttr + ' alt="' + esc(altTxt) + '" loading="lazy" />' +
+        '</button>' +
+      '</div>'
     );
   }
 
@@ -1085,97 +1229,296 @@
     );
   }
 
-  function renderProjectorOverlay(d) {
-    var items = Array.isArray(d.itemAnalytics) ? d.itemAnalytics : [];
-    if (state.projectorIndex < 0 || state.projectorIndex >= items.length) {
-      return '<div class="pb-eas-projector-overlay hidden" id="pb-eas-projector-overlay"></div>';
-    }
+  function buildProjectorStageHtml(d, renderTok) {
+    var items = Array.isArray(d && d.itemAnalytics) ? d.itemAnalytics : [];
+    if (state.projectorIndex < 0 || state.projectorIndex >= items.length) return '';
     var it = items[state.projectorIndex];
     var pAcc = Number(it.correctRatePct) || 0;
     var pAccCls = pAcc >= 80 ? 'is-good' : (pAcc >= 50 ? 'is-warn' : 'is-danger');
     var isFs = isDocumentFullscreen();
     state.isNativeFullscreen = isFs;
+    var revealed = Boolean(state.projectorRevealAnswer);
+
+    var stemText = String(it.stemFull || it.stemPreview || '').trim();
+    var expText = String(it.explanationFull || it.explanationPreview || '').trim();
+    var typeLabel = formatQuestionTypeLabel(it.questionType);
+    var partOrTopic = String(it.partLabel || ((it.topicTags || [])[0]) || '').trim();
+    var isPdfItem = Boolean(it.isPdfBookletItem || (d.isPdfBookletExam && !stemText));
+    var responseCountTxt = String(it.answeredCount || 0) + '/' + String(it.deliveredCount || 0) + ' Responses';
+
+    var jumpOptionsHtml = items.map(function (q, qIdx) {
+      var qTag = q.partLabel || ((q.topicTags || [])[0]) || '';
+      var optTxt = 'Q' + q.displayOrder + (qTag ? (' · ' + qTag.slice(0, 26)) : '');
+      return '<option value="' + qIdx + '"' + (qIdx === state.projectorIndex ? ' selected' : '') + '>' + esc(optTxt) + '</option>';
+    }).join('');
 
     var stemImgsHtml = (Array.isArray(it.stemImages) && it.stemImages.length > 0)
       ? '<div class="pb-eas-proj-media-strip">' +
-          it.stemImages.map(function (im) { return renderImageMarkup(im, d.courseId, 'pb-eas-proj-img'); }).join('') +
+          it.stemImages.map(function (im) { return renderImageMarkup(im, d.courseId, 'pb-eas-proj-img', renderTok); }).join('') +
           '<div class="pb-eas-proj-media-hint">Click or tap diagram to zoom full screen</div>' +
         '</div>'
       : '';
 
-    var barsHtml = (Array.isArray(it.choiceDistribution) && it.choiceDistribution.length > 0)
-      ? '<div class="pb-eas-choice-bars is-projector">' + it.choiceDistribution.map(function (ch) {
-          var showKey = state.projectorRevealAnswer && ch.isCorrect;
-          var fillCls = ch.optionKey === 'UNANSWERED' ? 'is-unanswered' : (showKey ? 'is-correct' : (ch.isTopMisconception ? 'is-misconception' : ''));
-          var itemToneCls = showKey ? ' is-correct-choice' : (ch.isTopMisconception ? ' is-misconception-choice' : '');
-          var inlineTags = (showKey || ch.isTopMisconception)
+    var bodyDistributionHtml = '';
+    if (Array.isArray(it.choiceDistribution) && it.choiceDistribution.length > 0) {
+      bodyDistributionHtml =
+        '<div class="pb-eas-choice-bars is-projector">' +
+        it.choiceDistribution.map(function (ch) {
+          // Zero pre-reveal spoilers: hide BOTH Correct Key and Top Misconception until Reveal Answer Key is toggled ON
+          var showKey = revealed && Boolean(ch.isCorrect);
+          var showMisc = revealed && Boolean(ch.isTopMisconception);
+          var fillCls = ch.optionKey === 'UNANSWERED'
+            ? 'is-unanswered'
+            : (revealed
+                ? (showKey ? 'is-correct' : (showMisc ? 'is-misconception' : 'is-neutral-muted'))
+                : 'is-neutral');
+          var itemToneCls = showKey ? ' is-correct-choice' : (showMisc ? ' is-misconception-choice' : '');
+          var inlineTags = (showKey || showMisc)
             ? '<span class="pb-eas-choice-badges-inline">' +
                 (showKey ? '<span class="pb-eas-key-tag">Correct Key</span>' : '') +
-                (ch.isTopMisconception ? '<span class="pb-eas-misc-tag">Top Misconception</span>' : '') +
+                (showMisc ? '<span class="pb-eas-misc-tag">Top Misconception</span>' : '') +
               '</span>'
             : '';
           var chThumbsHtml = (Array.isArray(ch.optionImages) && ch.optionImages.length > 0)
-            ? '<div class="pb-eas-choice-thumbs is-projector">' + ch.optionImages.map(function (im) { return renderImageMarkup(im, d.courseId, 'pb-eas-choice-thumb is-projector'); }).join('') + '</div>'
+            ? '<div class="pb-eas-choice-thumbs is-projector">' + ch.optionImages.map(function (im) { return renderImageMarkup(im, d.courseId, 'pb-eas-choice-thumb is-projector', renderTok); }).join('') + '</div>'
             : '';
+          var optText = String(ch.optionLabel || '').trim();
+          var displayOptLabel = optText && optText !== ch.optionKey ? optText : (ch.optionKey === 'UNANSWERED' ? 'Unanswered / Skipped' : ('Choice ' + ch.optionKey));
           return (
             '<div class="pb-eas-choice-item' + itemToneCls + '">' +
               '<div class="pb-eas-choice-top">' +
                 '<div class="pb-eas-choice-lbl">' +
                   '<span class="pb-eas-choice-key-badge' + (showKey ? ' is-correct' : '') + '">' + esc(ch.optionKey) + '</span>' +
-                  '<span class="pb-eas-choice-lbl-text">' + esc(ch.optionLabel || ch.optionKey) + inlineTags + chThumbsHtml + '</span>' +
+                  '<span class="pb-eas-choice-lbl-text">' + esc(displayOptLabel) + inlineTags + chThumbsHtml + '</span>' +
                 '</div>' +
                 '<div class="pb-eas-choice-val">' + fmtNum(ch.pct, 1) + '% (' + (ch.count || 0) + ')</div>' +
               '</div>' +
               '<div class="pb-eas-choice-track"><div class="pb-eas-choice-fill ' + fillCls + '" style="width:' + Math.min(100, Math.max(0, Number(ch.pct) || 0)) + '%;"></div></div>' +
             '</div>'
           );
-        }).join('') + '</div>'
-      : '<div style="font-size:1.05rem;color:#334155;">Class Correct Rate: <strong>' + fmtNum(it.correctRatePct, 1) + '%</strong> (' + it.correctCount + '/' + it.deliveredCount + ' responses)</div>';
+        }).join('') +
+        '</div>';
+    } else {
+      // Non-MCQ items: real scoreBuckets bars + anonymized top common student responses
+      var buckets = Array.isArray(it.scoreBuckets) ? it.scoreBuckets : [];
+      var bucketBarsHtml = buckets.length > 0
+        ? '<div class="pb-eas-choice-bars is-projector">' + buckets.map(function (bk, bkIdx) {
+            var bkFill = revealed
+              ? (bkIdx === 0 ? 'is-correct' : (bkIdx === 1 ? 'is-partial' : (bkIdx === 2 ? 'is-misconception' : 'is-unanswered')))
+              : (bkIdx === 3 ? 'is-unanswered' : 'is-neutral');
+            return (
+              '<div class="pb-eas-choice-item">' +
+                '<div class="pb-eas-choice-top">' +
+                  '<div class="pb-eas-choice-lbl"><span class="pb-eas-choice-lbl-text" style="font-weight:700;">' + esc(bk.label) + '</span></div>' +
+                  '<div class="pb-eas-choice-val">' + fmtNum(bk.pct, 1) + '% (' + (bk.count || 0) + ')</div>' +
+                '</div>' +
+                '<div class="pb-eas-choice-track"><div class="pb-eas-choice-fill ' + bkFill + '" style="width:' + Math.min(100, Math.max(0, Number(bk.pct) || 0)) + '%;"></div></div>' +
+              '</div>'
+            );
+          }).join('') + '</div>'
+        : '';
 
-    var zoomLightboxHtml = state.zoomImage
-      ? '<div class="pb-eas-img-zoom-backdrop" id="pb-eas-img-zoom-overlay" role="dialog" aria-modal="true" aria-label="Zoomed Biology Diagram">' +
-          '<div class="pb-eas-img-zoom-dialog">' +
-            '<div class="pb-eas-img-zoom-bar">' +
-              '<span class="pb-eas-img-zoom-caption">' + esc(state.zoomImage.caption || state.zoomImage.alt || 'Question Diagram') + '</span>' +
-              '<button type="button" class="pb-eas-btn" data-eas-action="close-img-zoom">Close Zoom (Esc)</button>' +
+      var commonAns = Array.isArray(it.topCommonAnswers) ? it.topCommonAnswers : [];
+      var commonHtml = commonAns.length > 0
+        ? '<div class="pb-eas-proj-common-box">' +
+            '<div class="pb-eas-proj-common-title">Most Common Anonymized Responses</div>' +
+            '<div class="pb-eas-proj-common-list">' +
+              commonAns.map(function (ca) {
+                return '<span class="pb-eas-proj-common-chip"><span>' + esc(ca.text) + '</span><strong>' + (ca.count || 0) + '</strong></span>';
+              }).join('') +
             '</div>' +
-            '<img class="pb-eas-img-zoom-full" src="' + esc(state.zoomImage.src) + '" alt="' + esc(state.zoomImage.alt || 'Zoomed diagram') + '" />' +
-          '</div>' +
+          '</div>'
+        : '';
+
+      bodyDistributionHtml = bucketBarsHtml + commonHtml;
+    }
+
+    var metaStripHtml =
+      '<div class="pb-eas-proj-meta-strip">' +
+        '<span class="pb-eas-proj-meta-pill">Question ' + it.displayOrder + ' of ' + items.length + '</span>' +
+        (partOrTopic ? '<span class="pb-eas-proj-meta-pill">' + esc(partOrTopic) + '</span>' : '') +
+        '<span class="pb-eas-proj-meta-pill">' + esc(typeLabel) + '</span>' +
+        '<span class="pb-eas-proj-meta-pill">' + esc(responseCountTxt) + '</span>' +
+        (isPdfItem ? '<span class="pb-eas-proj-meta-pill is-pdf-badge">PDF Booklet / OMR</span>' : '') +
+      '</div>';
+
+    var revealedKeyBoxHtml = revealed && it.correctAnswerSummary
+      ? '<div class="pb-eas-proj-key-callout">' +
+          '<div class="pb-eas-proj-key-title">Official Answer Key</div>' +
+          '<div class="pb-eas-proj-key-val">' + esc(it.correctAnswerSummary) + '</div>' +
         '</div>'
       : '';
 
+    var explanationBoxHtml = revealed && expText
+      ? '<div class="pb-eas-proj-exp-box"><strong>Explanation:</strong><div class="pb-eas-proj-exp-text">' + esc(expText) + '</div></div>'
+      : '';
+
     return (
-      '<div class="pb-eas-projector-overlay" id="pb-eas-projector-overlay" role="dialog" aria-modal="true" aria-label="Anonymous Classroom Projection Mode">' +
-        '<div class="pb-eas-projector-stage">' +
-          '<div class="pb-eas-projector-topbar">' +
-            '<div class="pb-eas-projector-brand">' +
-              '<span class="pb-eas-code-pill">ANONYMOUS CLASSROOM PROJECTION</span>' +
-              '<span style="font-size:0.88rem;color:#cbd5e1;font-weight:600;">' + esc(d.examCode) + ' &middot; Zero Student Names Shown</span>' +
-            '</div>' +
-            '<div class="pb-eas-projector-controls">' +
-              '<button type="button" class="pb-eas-btn" data-eas-proj-nav="-1"' + (state.projectorIndex <= 0 ? ' disabled' : '') + '>Prev Q</button>' +
-              '<button type="button" class="pb-eas-btn" data-eas-proj-nav="1"' + (state.projectorIndex >= items.length - 1 ? ' disabled' : '') + '>Next Q</button>' +
-              '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="proj-toggle-key">' + (state.projectorRevealAnswer ? 'Hide Answer Key' : 'Reveal Answer Key') + '</button>' +
-              '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="proj-toggle-fullscreen" aria-pressed="' + (isFs ? 'true' : 'false') + '" title="Toggle Fullscreen (Shortcut: F)">' + icon('zoom-fit', 14) + '<span>' + (isFs ? 'Exit Fullscreen' : 'Fullscreen') + '</span></button>' +
-              '<button type="button" class="pb-eas-btn" data-eas-action="close-projector">Exit Projection</button>' +
-            '</div>' +
-          '</div>' +
-          '<div class="pb-eas-projector-card">' +
-            '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">' +
-              '<h2 style="margin:0;font-size:1.38rem;color:#0f172a;">Question ' + it.displayOrder + ' of ' + items.length + ' (' + esc(it.questionCode) + ')</h2>' +
-              '<span class="pb-eas-mpill ' + pAccCls + '" style="font-size:0.88rem;padding:5px 13px;">Class Accuracy: ' + fmtNum(it.correctRatePct, 1) + '%</span>' +
-            '</div>' +
-            (it.stemPreview ? '<p class="pb-eas-projector-stem">' + esc(it.stemPreview) + '</p>' : '') +
-            stemImgsHtml +
-            barsHtml +
-            (state.projectorRevealAnswer && it.explanationPreview
-              ? '<div style="padding:14px 16px;border-radius:12px;background:#f0fdfa;border:1px solid #99f6e4;font-size:0.98rem;line-height:1.5;color:#115e59;"><strong>Explanation:</strong> ' + esc(it.explanationPreview) + '</div>'
-              : '') +
-          '</div>' +
+      '<div class="pb-eas-projector-topbar">' +
+        '<div class="pb-eas-projector-brand">' +
+          '<span class="pb-eas-code-pill">ANONYMOUS CLASSROOM PROJECTION</span>' +
+          '<span style="font-size:0.88rem;color:#cbd5e1;font-weight:600;">' + esc(d.examCode) + ' &middot; Zero Student Names Shown</span>' +
         '</div>' +
-        zoomLightboxHtml +
+        '<div class="pb-eas-projector-controls">' +
+          '<button type="button" class="pb-eas-btn" data-eas-proj-nav="-1"' + (state.projectorIndex <= 0 ? ' disabled' : '') + ' title="Previous Question (Left Arrow)">Prev Q</button>' +
+          '<select id="pb-eas-proj-jump-select" class="pb-eas-proj-jump-select" aria-label="Jump to question">' + jumpOptionsHtml + '</select>' +
+          '<button type="button" class="pb-eas-btn" data-eas-proj-nav="1"' + (state.projectorIndex >= items.length - 1 ? ' disabled' : '') + ' title="Next Question (Right Arrow)">Next Q</button>' +
+          '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="proj-toggle-key" title="Toggle Answer Key (Shortcut: K)">' + (revealed ? 'Hide Answer Key' : 'Reveal Answer Key') + '</button>' +
+          '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="proj-toggle-fullscreen" aria-pressed="' + (isFs ? 'true' : 'false') + '" title="Toggle Fullscreen (Shortcut: F)">' + icon('zoom-fit', 14) + '<span>' + (isFs ? 'Exit Fullscreen' : 'Fullscreen') + '</span></button>' +
+          '<button type="button" class="pb-eas-btn" data-eas-action="close-projector" title="Exit Projection (Esc)">Exit Projection</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="pb-eas-projector-card">' +
+        '<div class="pb-eas-proj-card-head">' +
+          '<div>' +
+            '<h2 style="margin:0;font-size:1.38rem;color:#0f172a;">Question ' + it.displayOrder + ' of ' + items.length + ' (' + esc(it.questionCode) + ')</h2>' +
+            metaStripHtml +
+          '</div>' +
+          (revealed
+            ? '<span class="pb-eas-mpill ' + pAccCls + '" style="font-size:0.88rem;padding:5px 13px;">Class Accuracy: ' + fmtNum(it.correctRatePct, 1) + '%</span>'
+            : '<span class="pb-eas-mpill is-neutral-pill" style="font-size:0.84rem;padding:5px 13px;">Answer Key Hidden &middot; Press K to Reveal</span>') +
+        '</div>' +
+        (!isPdfItem && stemText ? '<div class="pb-eas-projector-stem">' + esc(stemText) + '</div>' : '') +
+        stemImgsHtml +
+        bodyDistributionHtml +
+        revealedKeyBoxHtml +
+        explanationBoxHtml +
       '</div>'
     );
+  }
+
+  function paintProjectorZoom() {
+    var portal = projectorPortalEl || document.getElementById('pb-eas-projector-portal');
+    if (!portal) return;
+    var zHost = portal.querySelector('#pb-eas-projector-zoom-host');
+    if (!zHost) return;
+    if (!state.zoomImage) {
+      zHost.innerHTML = '';
+      return;
+    }
+    zHost.innerHTML =
+      '<div class="pb-eas-img-zoom-backdrop" id="pb-eas-img-zoom-overlay" role="dialog" aria-modal="true" aria-label="Zoomed Biology Diagram">' +
+        '<div class="pb-eas-img-zoom-dialog">' +
+          '<div class="pb-eas-img-zoom-bar">' +
+            '<span class="pb-eas-img-zoom-caption">' + esc(state.zoomImage.caption || state.zoomImage.alt || 'Question Diagram') + '</span>' +
+            '<button type="button" class="pb-eas-btn" data-eas-action="close-img-zoom">Close Zoom (Esc)</button>' +
+          '</div>' +
+          '<img class="pb-eas-img-zoom-full" src="' + esc(state.zoomImage.src) + '" alt="' + esc(state.zoomImage.alt || 'Zoomed diagram') + '" />' +
+        '</div>' +
+      '</div>';
+  }
+
+  function paintProjector() {
+    var portal = ensureProjectorPortal();
+    if (!portal) return;
+    var items = (state.data && state.data.itemAnalytics) || [];
+    var isOpen = state.projectorIndex >= 0 && state.projectorIndex < items.length;
+    portal.classList.toggle('hidden', !isOpen);
+    portal.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('pb-eas-projector-active', isOpen);
+    }
+    var stageHost = portal.querySelector('#pb-eas-projector-stage-host');
+    if (!isOpen) {
+      if (stageHost) stageHost.innerHTML = '';
+      paintProjectorZoom();
+      return;
+    }
+    projectorRenderToken += 1;
+    var thisToken = projectorRenderToken;
+    if (stageHost) {
+      stageHost.innerHTML = buildProjectorStageHtml(state.data, thisToken);
+      hydrateAnalyticsImages(stageHost, thisToken);
+    }
+    paintProjectorZoom();
+  }
+
+  function bindProjectorPortalEventsOnce(portalEl) {
+    if (!portalEl || portalEl.getAttribute('data-pb-eas-portal-bound') === '1') return;
+    portalEl.setAttribute('data-pb-eas-portal-bound', '1');
+
+    portalEl.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || !t.closest) return;
+
+      if (t.id === 'pb-eas-img-zoom-overlay' || t.closest('[data-eas-action="close-img-zoom"]')) {
+        state.zoomImage = null;
+        paintProjectorZoom();
+        return;
+      }
+
+      var retryBtn = t.closest('[data-eas-retry-img]');
+      if (retryBtn) {
+        var rFid = retryBtn.getAttribute('data-eas-retry-img') || '';
+        if (rFid) {
+          delete resolvedImageCache[rFid];
+          var slot = retryBtn.closest('.pb-eas-img-slot');
+          var imgNode = slot && slot.querySelector('img[data-eas-file-id="' + rFid + '"]');
+          var row = retryBtn.closest('.pb-eas-img-retry-row');
+          if (row) row.remove();
+          if (imgNode) {
+            hydrateSingleAnalyticsImage(imgNode, projectorRenderToken);
+          }
+        }
+        return;
+      }
+
+      var zoomBtn = t.closest('[data-eas-zoom-trigger]');
+      if (zoomBtn) {
+        var zImg = zoomBtn.querySelector('img');
+        var zSrc = (zImg && zImg.getAttribute('src')) || '';
+        if (zSrc && !zImg.classList.contains('is-error')) {
+          state.zoomImage = {
+            src: zSrc,
+            alt: zoomBtn.getAttribute('data-zoom-alt') || 'Biology diagram',
+            caption: zoomBtn.getAttribute('data-zoom-caption') || ''
+          };
+          paintProjectorZoom();
+        }
+        return;
+      }
+
+      var projNavBtn = t.closest('[data-eas-proj-nav]');
+      if (projNavBtn) {
+        var pDelta = parseInt(projNavBtn.getAttribute('data-eas-proj-nav'), 10) || 0;
+        var its = (state.data && state.data.itemAnalytics) || [];
+        var nextIdx = Math.max(0, Math.min(its.length - 1, state.projectorIndex + pDelta));
+        if (nextIdx !== state.projectorIndex) {
+          state.projectorIndex = nextIdx;
+          state.projectorRevealAnswer = false;
+          state.zoomImage = null;
+          paintProjector();
+        }
+        return;
+      }
+
+      var actBtn = t.closest('[data-eas-action]');
+      if (actBtn) {
+        var act = actBtn.getAttribute('data-eas-action');
+        if (act === 'proj-toggle-key') {
+          state.projectorRevealAnswer = !state.projectorRevealAnswer;
+          paintProjector();
+        } else if (act === 'proj-toggle-fullscreen') {
+          toggleProjectorFullscreen();
+        } else if (act === 'close-projector') {
+          closeProjector();
+        }
+      }
+    });
+
+    portalEl.addEventListener('change', function (ev) {
+      var t = ev.target;
+      if (t && t.id === 'pb-eas-proj-jump-select') {
+        var idx = parseInt(t.value, 10);
+        var its = (state.data && state.data.itemAnalytics) || [];
+        if (isFinite(idx) && idx >= 0 && idx < its.length) {
+          state.projectorIndex = idx;
+          state.projectorRevealAnswer = false;
+          state.zoomImage = null;
+          paintProjector();
+        }
+      }
+    });
   }
 
   // ==================== MAIN RENDER & EVENT DELEGATION ====================
@@ -1183,10 +1526,6 @@
   function paint() {
     if (!state.rootEl || !state.data) return;
     hideTip();
-    var modalCard = state.rootEl.closest ? state.rootEl.closest('#admin-exam-regrade-analytics-modal-card') : null;
-    if (modalCard) {
-      modalCard.classList.toggle('has-eas-projector-open', state.projectorIndex >= 0);
-    }
     var d = state.data;
     var tabBody = '';
     if (state.activeTab === 'overview') tabBody = renderOverviewTab(d);
@@ -1200,9 +1539,11 @@
         renderTabsBar(d) +
         '<div class="pb-eas-panel">' + tabBody + '</div>' +
         renderStudentDrawer(d) +
-        renderProjectorOverlay(d) +
       '</div>';
     hydrateAnalyticsImages(state.rootEl);
+    if (state.projectorIndex >= 0) {
+      paintProjector();
+    }
   }
 
   function bindEventsOnce(rootEl) {
@@ -1332,23 +1673,25 @@
         return;
       }
 
-      // Classroom Projection Mode
+      // Classroom Projection Mode (routed to persistent body-level portal so Fullscreen never drops)
       var projQBtn = t.closest('[data-eas-project-q]');
       if (projQBtn) {
-        state.projectorIndex = parseInt(projQBtn.getAttribute('data-eas-project-q'), 10) || 0;
-        state.projectorRevealAnswer = false;
-        state.zoomImage = null;
-        paint();
+        openProjectorAt(parseInt(projQBtn.getAttribute('data-eas-project-q'), 10) || 0);
         return;
       }
-      var projNavBtn = t.closest('[data-eas-proj-nav]');
-      if (projNavBtn) {
-        var pDelta = parseInt(projNavBtn.getAttribute('data-eas-proj-nav'), 10) || 0;
-        var its = (state.data && state.data.itemAnalytics) || [];
-        state.projectorIndex = Math.max(0, Math.min(its.length - 1, state.projectorIndex + pDelta));
-        state.projectorRevealAnswer = false;
-        state.zoomImage = null;
-        paint();
+
+      // Retry failed diagram in Questions tab
+      var qRetryBtn = t.closest('[data-eas-retry-img]');
+      if (qRetryBtn) {
+        var rFidQ = qRetryBtn.getAttribute('data-eas-retry-img') || '';
+        if (rFidQ) {
+          delete resolvedImageCache[rFidQ];
+          var qSlot = qRetryBtn.closest('.pb-eas-img-slot');
+          var qImg = qSlot && qSlot.querySelector('img[data-eas-file-id="' + rFidQ + '"]');
+          var qRow = qRetryBtn.closest('.pb-eas-img-retry-row');
+          if (qRow) qRow.remove();
+          if (qImg) hydrateSingleAnalyticsImage(qImg);
+        }
         return;
       }
 
@@ -1359,25 +1702,14 @@
         if (act === 'refresh' && typeof state.callbacks.onRefresh === 'function') {
           state.callbacks.onRefresh();
         } else if (act === 'open-projector') {
-          var itemsLen = ((state.data && state.data.itemAnalytics) || []).length;
-          if (itemsLen > 0) {
-            state.projectorIndex = 0;
-            state.projectorRevealAnswer = false;
-            state.zoomImage = null;
-            paint();
-          } else if (global.PBNotify) {
-            global.PBNotify.toast('info', 'No Questions to Project', 'No item analytics are available for projection yet.');
-          }
+          openProjectorAt(0);
         } else if (act === 'proj-toggle-key') {
           state.projectorRevealAnswer = !state.projectorRevealAnswer;
-          paint();
+          paintProjector();
         } else if (act === 'proj-toggle-fullscreen') {
           toggleProjectorFullscreen();
         } else if (act === 'close-projector') {
-          exitDocumentFullscreenSafe();
-          state.zoomImage = null;
-          state.projectorIndex = -1;
-          paint();
+          closeProjector();
         } else if (act === 'run-compare') {
           triggerCompare();
         } else if (act === 'inspect-attempt') {
@@ -1959,7 +2291,9 @@
     state.selectedStudentIndex = -1;
     state.projectorIndex = -1;
     state.projectorRevealAnswer = false;
+    state.projectorReturnFocusEl = null;
     state.zoomImage = null;
+    paintProjector();
     state.compareData = null;
     state.compareLoading = false;
     state.compareSelectedUserId = '';
@@ -1972,6 +2306,7 @@
 
   global.PBExamAnalyticsStudio = {
     render: render,
+    closeProjector: closeProjector,
     exportStudentMatrixCsv: function () { return exportStudentMatrixCsv(state.data); },
     exportItemAnalysisCsv: function () { return exportItemAnalysisCsv(state.data); },
     printTeachingBriefPdf: function () { return printTeachingBriefPdf(state.data); },

@@ -5225,17 +5225,37 @@
       if (ati.question_version_id && !seenQvid[ati.question_version_id]) { seenQvid[ati.question_version_id] = true; uniqueQvIds.push(ati.question_version_id); }
     });
 
+    var activeOrDraftVerId = ex.active_exam_version_id || ex.draft_exam_version_id || '';
+    var exPdfCfg = asJsonObj(ex.pdf_config, {});
+    var isPdfBookletExam = Boolean(exPdfCfg && (exPdfCfg.paperSourceMode === 'pdf' || exPdfCfg.paperSourceMode === 'PDF'));
+
     // Step 3: Filtered chunked queries — ZERO unfiltered full-table scans
     var step3 = await Promise.all([
       fetchInChunks('attempt_responses', 'attempt_id', eligibleAttemptIds, '*', 100),
       fetchInChunks('question_bank', 'question_id', uniqueQuestionIds, 'question_id,question_code,title,question_type,topic_tags_json', 100),
       fetchInChunks('question_versions', 'question_version_id', uniqueQvIds, 'question_version_id,question_id,question_type,stem_richtext_json,explanation_richtext_json,grading_spec_private_json', 100),
-      fetchInChunks('question_options', 'question_version_id', uniqueQvIds, 'option_id,question_version_id,option_key,content_richtext_json,is_correct_private,sort_order', 100)
+      fetchInChunks('question_options', 'question_version_id', uniqueQvIds, 'option_id,question_version_id,option_key,content_richtext_json,is_correct_private,sort_order', 100),
+      activeOrDraftVerId
+        ? sb().from('exam_sections').select('section_id,title,sort_order').eq('exam_version_id', activeOrDraftVerId)
+        : Promise.resolve({ data: [], error: null }),
+      activeOrDraftVerId
+        ? sb().from('exam_items').select('question_id,section_id').eq('exam_version_id', activeOrDraftVerId)
+        : Promise.resolve({ data: [], error: null })
     ]);
     var resps = step3[0] || [];
     var qbs = step3[1] || [];
     var qvs = step3[2] || [];
     var qos = step3[3] || [];
+    var exSections = (!step3[4].error && Array.isArray(step3[4].data)) ? step3[4].data : [];
+    var exItemsMap = (!step3[5].error && Array.isArray(step3[5].data)) ? step3[5].data : [];
+    var secTitleById = {};
+    exSections.forEach(function (s) { if (s && s.section_id) secTitleById[s.section_id] = toArabic(String(s.title || '').trim()); });
+    var partLabelByQid = {};
+    exItemsMap.forEach(function (ei) {
+      if (ei && ei.question_id && ei.section_id && secTitleById[ei.section_id]) {
+        partLabelByQid[ei.question_id] = secTitleById[ei.section_id];
+      }
+    });
 
     var qbMap = {}; qbs.forEach(function (q) { qbMap[q.question_id] = q; });
     var qvMap = {}; qvs.forEach(function (v) { qvMap[v.question_version_id] = v; });
@@ -5372,10 +5392,76 @@
       return out;
     }
 
+    function extractMultilineRichText(doc) {
+      if (!doc || typeof doc !== 'object') return '';
+      if (Array.isArray(doc.blocks) && doc.blocks.length > 0) {
+        var lines = [];
+        doc.blocks.forEach(function (blk) {
+          if (!blk || typeof blk !== 'object') return;
+          var t = String(blk.type || '').toLowerCase();
+          if (t === 'image_attachment' || t === 'image' || t === 'diagram' || t === 'pdf_attachment') return;
+          if (Array.isArray(blk.runs) && blk.runs.length > 0) {
+            var rTxt = blk.runs.map(function (r) { return String((r && r.text) || ''); }).join('');
+            if (rTxt.trim()) lines.push(rTxt);
+          } else if (typeof blk.text === 'string' && blk.text.trim()) {
+            lines.push(blk.text);
+          }
+        });
+        if (lines.length > 0) return lines.join('\n');
+      }
+      return extractPlainText(doc);
+    }
+
     function stripInlineImageTagMarkers(txt, hasImages) {
       var s = String(txt || '');
       if (!hasImages) return s;
-      return s.replace(/\s*\[Image:\s*[^\]]*\]\s*/gi, ' ').replace(/\s{2,}/g, ' ').trim();
+      return s
+        .split('\n')
+        .map(function (line) { return line.replace(/\s*\[Image:\s*[^\]]*\]\s*/gi, ' ').replace(/[ \t]{2,}/g, ' ').trim(); })
+        .filter(Boolean)
+        .join('\n')
+        .trim();
+    }
+
+    function buildCorrectAnswerSummary(qType, optMeta, gSpec) {
+      var spec = gSpec && typeof gSpec === 'object' ? gSpec : {};
+      if (qType === 'SINGLE_CHOICE' || qType === 'TRUE_FALSE' || qType === 'MULTIPLE_SELECT') {
+        var corrOpts = (Array.isArray(optMeta) ? optMeta : []).filter(function (o) { return o && o.isCorrect; });
+        if (corrOpts.length === 0) return 'No answer key configured';
+        return corrOpts.map(function (o) {
+          var lbl = String(o.optionLabel || '').trim();
+          var isPlaceholder = !lbl || lbl.toUpperCase() === String(o.optionKey || '').toUpperCase() || /^option\s+[a-z0-9]+$/i.test(lbl);
+          return isPlaceholder ? String(o.optionKey) : (String(o.optionKey) + ' — ' + lbl);
+        }).join(' | ');
+      }
+      if (qType === 'COMPLEX_MULTIPLE_CHOICE') {
+        var truthMap = spec.statementTruthMap && typeof spec.statementTruthMap === 'object' ? spec.statementTruthMap : {};
+        var parts = (Array.isArray(optMeta) ? optMeta : []).map(function (o, idx) {
+          var expected = truthMap[o.optionId] !== undefined ? Boolean(truthMap[o.optionId]) : Boolean(o.isCorrect);
+          var lbl = String(o.optionLabel || '').trim();
+          var shortKey = o.optionKey || ('S' + (idx + 1));
+          return shortKey + ': ' + (expected ? 'YES' : 'NO') + (lbl && lbl !== shortKey ? (' (' + lbl + ')') : '');
+        });
+        return parts.length > 0 ? parts.join(' | ') : 'Complex Yes/No key configured';
+      }
+      if (qType === 'NUMERIC_RESPONSE') {
+        var unit = spec.unitLabel ? (' ' + String(spec.unitLabel).trim()) : '';
+        if (spec.matchMode === 'ACCEPTABLE_RANGE') {
+          return toArabic(String(spec.rangeMin !== undefined ? spec.rangeMin : '')) + ' to ' + toArabic(String(spec.rangeMax !== undefined ? spec.rangeMax : '')) + unit;
+        }
+        var targ = spec.targetValue !== undefined && spec.targetValue !== null ? toArabic(String(spec.targetValue)) : '';
+        var tolType = String(spec.toleranceType || 'NONE').toUpperCase();
+        var tolVal = Number(spec.toleranceValue) || 0;
+        if (!targ) return 'No numeric target configured';
+        if (tolType === 'ABSOLUTE' && tolVal > 0) return targ + ' ± ' + toArabic(String(tolVal)) + unit;
+        if (tolType === 'RELATIVE_PERCENT' && tolVal > 0) return targ + ' (± ' + toArabic(String(tolVal)) + '%)' + unit;
+        return targ + unit;
+      }
+      if (qType === 'SHORT_ANSWER') {
+        var acc = Array.isArray(spec.acceptedAnswers) ? spec.acceptedAnswers.map(toArabic).filter(Boolean) : [];
+        return acc.length > 0 ? acc.join(' / ') : 'Manual grading rubric';
+      }
+      return 'Instructor rubric / manual grading';
     }
 
     // Group attempt_items by questionId & by attemptId
@@ -5399,25 +5485,29 @@
         var tagsArr = qb ? asJsonArr(qb.topic_tags_json, []).map(toArabic).filter(Boolean) : [];
         var stemDoc = qv && qv.stem_richtext_json ? asRichDoc(qv.stem_richtext_json) : null;
         var stemImages = extractRichTextImages(stemDoc);
-        var stemPlainRaw = stemDoc ? toArabic(extractPlainText(stemDoc)) : '';
-        var stemPlain = stripInlineImageTagMarkers(stemPlainRaw, stemImages.length > 0);
+        var stemFullRaw = stemDoc ? toArabic(extractMultilineRichText(stemDoc)) : '';
+        var stemFull = stripInlineImageTagMarkers(stemFullRaw, stemImages.length > 0);
+        var stemPlainFlat = stemFull.replace(/\s*\n\s*/g, ' ').trim();
         var expDoc = qv && qv.explanation_richtext_json ? asRichDoc(qv.explanation_richtext_json) : null;
-        var expPlain = expDoc ? toArabic(extractPlainText(expDoc)) : '';
+        var expFull = expDoc ? toArabic(extractMultilineRichText(expDoc)) : '';
+        var gSpec = qv && qv.grading_spec_private_json ? asJsonObj(qv.grading_spec_private_json, {}) : {};
         var qOpts = qoByQvId[ati.question_version_id] || [];
         var optMeta = qOpts.map(function (o, oi) {
           var optDoc = o.content_richtext_json ? asRichDoc(o.content_richtext_json) : null;
           var optImages = extractRichTextImages(optDoc);
-          var lblPlainRaw = optDoc ? toArabic(extractPlainText(optDoc)) : '';
+          var lblPlainRaw = optDoc ? toArabic(extractMultilineRichText(optDoc)) : '';
           var lblPlain = stripInlineImageTagMarkers(lblPlainRaw, optImages.length > 0);
           return {
             optionId: o.option_id,
             optionKey: o.option_key || String.fromCharCode(65 + oi),
-            optionLabel: lblPlain.length > 450 ? (lblPlain.slice(0, 447) + '...') : lblPlain,
+            optionLabel: lblPlain,
             optionImages: optImages,
             isCorrect: Boolean(o.is_correct_private),
             count: 0
           };
         });
+        var resolvedPartLabel = (ati.section_id && secTitleById[ati.section_id]) || partLabelByQid[qid] || (tagsArr[0] || '');
+        var isPdfStubStem = isPdfBookletExam && (!stemFull || /^(pdf\s+booklet\s+)?(question|item|q)\s*#?\d+(\s*\(pdf[^)]*\))?\.?$/i.test(stemPlainFlat));
         qStats[qid] = {
           questionId: qid,
           questionCode: qb ? qb.question_code : qid,
@@ -5425,9 +5515,15 @@
           questionType: qType,
           displayOrder: dispNo,
           topicTags: tagsArr,
-          stemPreview: stemPlain.length > 600 ? (stemPlain.slice(0, 597) + '...') : stemPlain,
+          partLabel: resolvedPartLabel,
+          isPdfBookletItem: isPdfStubStem,
+          stemFull: isPdfStubStem ? '' : stemFull,
+          stemPreview: stemPlainFlat.length > 600 ? (stemPlainFlat.slice(0, 597) + '...') : stemPlainFlat,
           stemImages: stemImages,
-          explanationPreview: expPlain.length > 600 ? (expPlain.slice(0, 597) + '...') : expPlain,
+          explanationFull: expFull,
+          explanationPreview: expFull.length > 600 ? (expFull.slice(0, 597) + '...') : expFull,
+          correctAnswerSummary: buildCorrectAnswerSummary(qType, optMeta, gSpec),
+          gradingSpec: gSpec,
           deliveredCount: 0,
           answeredCount: 0,
           correctCount: 0,
@@ -5504,11 +5600,21 @@
               st.optionCountByKey[optObj2.option_key] = (st.optionCountByKey[optObj2.option_key] || 0) + 1;
             }
           });
-        } else if (qType === 'SHORT_ANSWER' || qType === 'NUMERIC_RESPONSE') {
+        } else if (qType === 'SHORT_ANSWER' || qType === 'NUMERIC_RESPONSE' || qType === 'ESSAY' || qType === 'WRITTEN') {
           var rawAns = qType === 'NUMERIC_RESPONSE' ? String(rp.numericText || '').trim() : String(rp.textResponse || '').trim();
           if (rawAns) {
-            var normKey = rawAns.replace(/\s+/g, ' ').slice(0, 80);
+            var normKey = toArabic(rawAns).replace(/\s+/g, ' ').slice(0, 100);
             st.shortAnswerCounts[normKey] = (st.shortAnswerCounts[normKey] || 0) + 1;
+          }
+        } else if (qType === 'COMPLEX_MULTIPLE_CHOICE') {
+          var decMap = rp.statementDecisions && typeof rp.statementDecisions === 'object' ? rp.statementDecisions : {};
+          var patternParts = (st.optionMeta || []).map(function (om, sIdx) {
+            var val = String(decMap[om.optionId] || decMap[om.optionKey] || '').trim().toUpperCase();
+            return (om.optionKey || ('S' + (sIdx + 1))) + ':' + (val === 'YES' ? 'Yes' : (val === 'NO' ? 'No' : '-'));
+          });
+          if (patternParts.length > 0) {
+            var patStr = patternParts.join(' / ');
+            st.shortAnswerCounts[patStr] = (st.shortAnswerCounts[patStr] || 0) + 1;
           }
         }
       }
@@ -5641,9 +5747,14 @@
         questionType: st.questionType,
         displayOrder: st.displayOrder < 9999 ? st.displayOrder : (qIdx + 1),
         topicTags: st.topicTags,
+        partLabel: st.partLabel || '',
+        isPdfBookletItem: Boolean(st.isPdfBookletItem),
+        stemFull: st.stemFull || '',
         stemPreview: st.stemPreview,
         stemImages: Array.isArray(st.stemImages) ? st.stemImages : [],
+        explanationFull: st.explanationFull || '',
         explanationPreview: st.explanationPreview,
+        correctAnswerSummary: st.correctAnswerSummary || '',
         deliveredCount: deliv,
         answeredCount: st.answeredCount,
         correctCount: st.correctCount,
@@ -5860,6 +5971,7 @@
       courseId: ex.course_id || '',
       examCode: ex.exam_code,
       examTitle: ex.title,
+      isPdfBookletExam: isPdfBookletExam,
       statusCounts: statusCounts,
       classStats: cs,
       scoreDistribution: {

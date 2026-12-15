@@ -2141,7 +2141,7 @@
 
     return {
       schoolName: s.SCHOOL_NAME || 'Pattanabhumi Biology',
-      bankName: (bRow && bRow.bank_name) || s.BANK_NAME || 'ธนาคารกรุงไทย',
+      bankName: (bRow && bRow.bank_name) || s.BANK_NAME || 'Krungthai Bank',
       bankAccountName: (bRow && bRow.account_name) || s.BANK_ACCOUNT_NAME || '',
       bankAccountNumber: formattedAcct,
       accountNoDigits: digitsAcct || rawAcct,
@@ -2508,7 +2508,7 @@
       if (crsLookup && crsLookup.data && crsLookup.data.title) courseName = crsLookup.data.title;
     }
     var studentDisp = cleanSingleLine(req.studentDisplayName, 180);
-    var instLabel = cleanSingleLine(req.installmentLabel, 160) || ('เก็บค่าเรียนครั้งที่ ' + String(invNo));
+    var instLabel = cleanSingleLine(req.installmentLabel, 160) || ('Tuition Installment #' + String(invNo));
     var newInvoiceId = genId('inv_');
 
     var invRow = {
@@ -2550,7 +2550,7 @@
 
     var listRes = await handleAdminListInvoices({}, sessionToken);
     listRes.invoice = (listRes.invoices || []).find(function (x) { return x.invoiceId === newInvoiceId; }) || mapInvoiceRowDto(invRow, null, {});
-    listRes.savedMessage = 'Created Thai Tuition Invoice เลขที่ ' + invNo + '/' + invYear + ' (' + formatSatangDisplay(amtSatang) + ').';
+    listRes.savedMessage = 'Created Tuition Invoice #' + invNo + '/' + invYear + ' (' + formatSatangDisplay(amtSatang) + ').';
     return listRes;
   }
 

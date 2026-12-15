@@ -5101,6 +5101,11 @@
         var savedOrigin = originState;
         originState = null;
         if (activeModalId) {
+          if (activeModalId === 'admin-exam-regrade-analytics-modal-card' && window.PBExamAnalyticsStudio && typeof window.PBExamAnalyticsStudio.closeProjector === 'function') {
+            try {
+              window.PBExamAnalyticsStudio.closeProjector();
+            } catch (_projCloseErr) {}
+          }
           var el = document.getElementById(activeModalId);
           if (el) {
             if (activeModalId === 'admin-question-preview-card') {
@@ -22910,12 +22915,12 @@
         var badge = document.getElementById('modal-tuition-invoice-status-badge');
         if (badge) {
           badge.className = model && model.isPaid ? 'badge badge-ok' : 'badge badge-incomplete';
-          badge.textContent = model && model.isPaid ? 'ชำระเงินแล้ว (PAID)' : 'ใบแจ้งเก็บค่าเรียน';
+          badge.textContent = model && model.isPaid ? 'PAID' : 'Tuition Invoice';
         }
         setText(
           'modal-tuition-invoice-title',
           model
-            ? ('ใบแจ้งเก็บค่าเรียน เลขที่ ' + model.invoiceNoDisplay + ' / ' + model.invoiceYearDisplay + ' — ' + model.studentDisplayName)
+            ? ('Tuition Invoice #' + model.invoiceNoDisplay + ' / ' + model.invoiceYearDisplay + ' — ' + model.studentDisplayName)
             : 'Tuition Invoice Preview'
         );
         openModalDialog('modal-tuition-invoice-preview', 'btn-modal-tuition-invoice-print');
@@ -23002,9 +23007,9 @@
       var tr = document.createElement('tr');
       tr.innerHTML =
         '<td><input type="text" inputmode="numeric" class="form-input" data-inv-item="sessionNo" data-custom-edited="' + (seed.sessionNo ? '1' : '0') + '" value="' + String(nextNo) + '" aria-label="Session number" /></td>' +
-        '<td><input type="text" class="form-input" data-inv-item="sessionDate" placeholder="e.g. 24 ต.ค. 2569" value="' + escapeHtmlClient(seed.sessionDate || '') + '" /></td>' +
-        '<td><input type="text" class="form-input" data-inv-item="timeRange" placeholder="e.g. 08.00-10.00 น." value="' + escapeHtmlClient(seed.timeRange || '08.00-10.00 น.') + '" /></td>' +
-        '<td><input type="text" class="form-input" data-inv-item="note" placeholder="Optional (e.g. เทปเรียน)" value="' + escapeHtmlClient(seed.note || '') + '" /></td>' +
+        '<td><input type="text" class="form-input" data-inv-item="sessionDate" placeholder="e.g. 24 Oct 2026" value="' + escapeHtmlClient(seed.sessionDate || '') + '" /></td>' +
+        '<td><input type="text" class="form-input" data-inv-item="timeRange" placeholder="e.g. 08:00-10:00" value="' + escapeHtmlClient(seed.timeRange || '08:00-10:00') + '" /></td>' +
+        '<td><input type="text" class="form-input" data-inv-item="note" placeholder="Optional (e.g. Recorded session)" value="' + escapeHtmlClient(seed.note || '') + '" /></td>' +
         '<td><input type="text" inputmode="decimal" class="form-input" data-inv-item="hours" value="' + escapeHtmlClient(String(seed.hours !== undefined ? seed.hours : 2)) + '" aria-label="Session hours" /></td>' +
         '<td><input type="text" inputmode="decimal" class="form-input" data-inv-item="hourlyRate" value="' + escapeHtmlClient(String(seed.hourlyRate !== undefined ? seed.hourlyRate : 200)) + '" aria-label="Hourly rate" /></td>' +
         '<td style="text-align:right;font-weight:700;vertical-align:middle;font-variant-numeric:tabular-nums;" data-inv-item="amountDisplay">400.00</td>' +
@@ -23099,7 +23104,7 @@
           );
           setAdminInvoicesAlert(
             'success',
-            'Unpaid Tuition Invoice Created: เลขที่ ' + (inv.invoiceNo || 1) + '/' + (inv.invoiceYear || 2569),
+            'Unpaid Tuition Invoice Created: #' + (inv.invoiceNo || 1) + '/' + (inv.invoiceYear || 2569),
             'Student: ' +
               (inv.studentDisplayName || inv.studentUsername || inv.userId) +
               ' | Installment: ' +
@@ -34753,17 +34758,13 @@ var qrcode = (function() {
               if (allowStuChoice) {
                 sumTxtEl.textContent = 'Examination Interface: Student Choice (Standard Portal or CMA CBT)';
               } else if (initUiMode === 'cma') {
-                sumTxtEl.textContent = initCmaLang === 'th'
-                  ? 'รูปแบบห้องสอบ (กำหนดโดยผู้สอน): ระบบสอบคอมพิวเตอร์ ศรว. (ภาษาไทย)'
-                  : 'Examination Interface (Locked): CMA Split-Screen CBT (English)';
+                sumTxtEl.textContent = 'Examination Interface (Locked): CMA Split-Screen CBT (English)';
               } else {
                 sumTxtEl.textContent = 'Examination Interface (Locked): Standard Portal Mode';
               }
             }
             if (procBadgeEl) {
-              procBadgeEl.textContent = (initUiMode === 'cma' && initCmaLang === 'th')
-                ? 'ระบบป้องกันการทุจริตทำงานอยู่'
-                : 'Anti-Fraud Proctoring Active';
+              procBadgeEl.textContent = 'Anti-Fraud Proctoring Active';
             }
           }
 
@@ -38174,7 +38175,7 @@ var qrcode = (function() {
       var subCount = Math.max(3, Math.min(5, Number(optSubCount) || (Array.isArray(subBools) ? subBools.length : 3) || 3));
       var opts = [];
       for (var si = 0; si < subCount; si++) {
-        var stTxt = 'Item ' + itemNum + '.' + (si + 1) + ' (1 = Yes / ใช่, 2 = No / ไม่ใช่ — See Exam Booklet PDF)';
+        var stTxt = 'Item ' + itemNum + '.' + (si + 1) + ' (1 = Yes, 2 = No — See Exam Booklet PDF)';
         var isCorr = Array.isArray(subBools) && si < subBools.length ? Boolean(subBools[si]) : (si % 2 === 0);
         opts.push({
           text: stTxt,
@@ -41817,7 +41818,7 @@ var qrcode = (function() {
             PBNotify.toast(
               'success',
               'Per-Exam Display Saved',
-              'Saved ' + (nextUi === 'cma' ? ('CMA CBT (' + (nextLang === 'th' ? 'ภาษาไทย' : 'English') + ')') : 'Standard Mode') + ' as the default for this exam.'
+              'Saved ' + (nextUi === 'cma' ? 'CMA CBT (English)' : 'Standard Mode') + ' as the default for this exam.'
             );
           }).catch(function (err) {
             lobbySaveCmaCfgBtn.disabled = false;
@@ -42546,7 +42547,7 @@ var qrcode = (function() {
         currentStudentCourseId = (snap.attempt && snap.attempt.courseId) || (snap.exam && snap.exam.courseId);
       }
 
-      // Route to standalone Official CMA (ศรว. / EasyExam) Split-Screen CBT Module when configured per-exam or selected in Admin Preview
+      // Route to standalone CMA Split-Screen CBT Module when configured per-exam or selected in Admin Preview
       var examDefaultPrefs = resolveExamConfiguredDisplayPrefs(snap.exam);
       var lobbyPrefs = window.__pbSelectedExamLaunchPrefs || null;
       var savedCmaPrefs = (window.CMAExamModule && typeof window.CMAExamModule.getSavedAttemptPrefs === 'function')
@@ -45698,7 +45699,6 @@ var qrcode = (function() {
       }
 
       function showProctoringBlurShield(titleText, bodyText, badgeText, requireFsReentry) {
-        var isTh = getActiveProctoringLang() === 'th';
         var ws = document.getElementById('view-exam-workspace');
         if (ws) ws.classList.add('is-offscreen-blurred');
         var cmaRoot = document.getElementById('pb-cma-cbt-root');
@@ -45707,30 +45707,25 @@ var qrcode = (function() {
         if (overlay) overlay.classList.remove('hidden');
         setText(
           'exam-proctoring-shield-badge',
-          badgeText ||
-            (isTh
-              ? 'แจ้งเตือนสลับหน้าจอครั้งที่ ' + guardState.offScreenCount + ' / ' + guardState.maxOffScreenWarnings
-              : 'Off-Screen Warning ' + guardState.offScreenCount + ' of ' + guardState.maxOffScreenWarnings)
+          badgeText || ('Off-Screen Warning ' + guardState.offScreenCount + ' of ' + guardState.maxOffScreenWarnings)
         );
         setText(
           'exam-proctoring-shield-title',
-          titleText || (isTh ? 'ตรวจพบการออกจากหน้าจอสอบ — เบลอเนื้อหาข้อสอบชั่วคราว' : 'Focus Lost — Exam Content Blurred')
+          titleText || 'Focus Lost — Exam Content Blurred'
         );
         setText(
           'exam-proctoring-shield-message',
-          bodyText || (isTh ? 'กรุณากลับเข้าสู่หน้าต่างการสอบทันทีเพื่อทำข้อสอบต่อ' : 'Please return directly to the examination window.')
+          bodyText || 'Please return directly to the examination window.'
         );
         var tipEl = document.getElementById('exam-proctoring-shield-tip');
         if (tipEl) {
-          tipEl.innerHTML = isTh
-            ? '<strong>คำแนะนำสำหรับแท็บเล็ต/มือถือ:</strong> กรุณาเปิดโหมด <em>ห้ามรบกวน (Do Not Disturb)</em> เพื่อป้องกันการแจ้งเตือนเด้งทับหน้าจอสอบ'
-            : '<strong>Mobile / Tablet Tip:</strong> Enable <em>Do Not Disturb</em> mode so incoming banners do not interrupt your screen.';
+          tipEl.innerHTML = '<strong>Mobile / Tablet Tip:</strong> Enable <em>Do Not Disturb</em> mode so incoming banners do not interrupt your screen.';
         }
         var resumeBtn = document.getElementById('btn-exam-proctoring-resume');
         if (resumeBtn) {
           resumeBtn.textContent = requireFsReentry
-            ? (isTh ? 'กลับเข้าสู่โหมดเต็มจอและทำข้อสอบต่อ' : 'Re-enter Fullscreen & Continue')
-            : (isTh ? 'กลับเข้าสู่ห้องสอบ' : 'Return to Examination');
+            ? 'Re-enter Fullscreen & Continue'
+            : 'Return to Examination';
           resumeBtn.dataset.requireFs = requireFsReentry ? '1' : '0';
         }
       }
@@ -45744,7 +45739,7 @@ var qrcode = (function() {
         if (overlay) overlay.classList.add('hidden');
       }
 
-      function recordOffScreenOrShortcutIncident(reasonLabel, reasonLabelTh) {
+      function recordOffScreenOrShortcutIncident(reasonLabel) {
         if (!guardState.proctoringActive || guardState.isInvalidated || !isAnyExamRunnerOpen()) {
           return;
         }
@@ -45752,8 +45747,6 @@ var qrcode = (function() {
         if (guardState.isAdminPreview) {
           return;
         }
-        var isTh = getActiveProctoringLang() === 'th';
-        var dispReason = isTh && reasonLabelTh ? reasonLabelTh : reasonLabel;
         var nowMs = Date.now();
         if (nowMs - guardState.lastOffScreenAtMs < OFFSCREEN_COOLDOWN_MS) {
           return;
@@ -45783,10 +45776,8 @@ var qrcode = (function() {
           if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
             PBNotify.toast(
               'danger',
-              isTh ? 'ส่งข้อสอบอัตโนมัติ — สลับหน้าจอเกินจำนวนที่กำหนด' : 'Exam Auto-Submitted — Off-Screen Limit Exceeded',
-              isTh
-                ? 'คุณสลับออกนอกหน้าจอเกิน ' + guardState.maxOffScreenWarnings + ' ครั้ง ระบบกำลังส่งคำตอบที่บันทึกไว้โดยอัตโนมัติ'
-                : 'You exceeded ' + guardState.maxOffScreenWarnings + ' off-screen warnings. Submitting your saved responses automatically.'
+              'Exam Auto-Submitted — Off-Screen Limit Exceeded',
+              'You exceeded ' + guardState.maxOffScreenWarnings + ' off-screen warnings. Submitting your saved responses automatically.'
             );
           }
           var flushP =
@@ -45807,10 +45798,8 @@ var qrcode = (function() {
             loadStudentCourseExamsCatalogPhase3(guardState.courseId || currentStudentCourseId);
           }).catch(function () {
             openServerConfirmedInvalidationModal({
-              invalidationTitle: isTh ? 'ตัดสิทธิ์การสอบ — สลับหน้าจอเกินกำหนด' : 'Examination Disqualified — Off-Screen Limit Exceeded',
-              invalidationMessage: isTh
-                ? 'การสอบนี้ถูกยุติเนื่องจากสลับแท็บหรือออกนอกหน้าจอเกิน ' + guardState.maxOffScreenWarnings + ' ครั้งตามระเบียบป้องกันการทุจริต'
-                : 'This attempt was terminated after exceeding ' + guardState.maxOffScreenWarnings + ' off-screen / app-switch events.',
+              invalidationTitle: 'Examination Disqualified — Off-Screen Limit Exceeded',
+              invalidationMessage: 'This attempt was terminated after exceeding ' + guardState.maxOffScreenWarnings + ' off-screen / app-switch events.',
               invalidationReasonCode: 'OFF_SCREEN_LIMIT_EXCEEDED'
             });
           });
@@ -45819,31 +45808,18 @@ var qrcode = (function() {
 
         var remWarnings = Math.max(0, guardState.maxOffScreenWarnings - guardState.offScreenCount);
         showProctoringBlurShield(
-          isTh ? 'ตรวจพบการสลับออกนอกหน้าจอ — เบลอเนื้อหาข้อสอบ' : 'Off-Screen Activity Detected — Content Blurred',
-          isTh
-            ? 'แจ้งเตือนครั้งที่ ' +
-              guardState.offScreenCount +
-              ' จาก ' +
-              guardState.maxOffScreenWarnings +
-              ' (' +
-              dispReason +
-              ') ' +
-              (remWarnings === 0
-                ? 'คำเตือนครั้งสุดท้าย: หากออกนอกหน้าจออีกครั้ง ระบบจะส่งข้อสอบและยุติการสอบโดยอัตโนมัติทันที!'
-                : 'เหลือโอกาสแจ้งเตือนอีก ' + remWarnings + ' ครั้งก่อนระบบบังคับส่งข้อสอบอัตโนมัติ')
-            : 'Warning ' +
-              guardState.offScreenCount +
-              ' of ' +
-              guardState.maxOffScreenWarnings +
-              ' (' +
-              reasonLabel +
-              '). ' +
-              (remWarnings === 0
-                ? 'FINAL WARNING: One more off-screen switch will automatically submit/disqualify your examination!'
-                : 'You have ' + remWarnings + ' warning(s) remaining before automatic submission.'),
-          isTh
-            ? 'แจ้งเตือนสลับจอ ' + guardState.offScreenCount + ' / ' + guardState.maxOffScreenWarnings
-            : 'Off-Screen Warning ' + guardState.offScreenCount + ' / ' + guardState.maxOffScreenWarnings,
+          'Off-Screen Activity Detected — Content Blurred',
+          'Warning ' +
+            guardState.offScreenCount +
+            ' of ' +
+            guardState.maxOffScreenWarnings +
+            ' (' +
+            reasonLabel +
+            '). ' +
+            (remWarnings === 0
+              ? 'FINAL WARNING: One more off-screen switch will automatically submit/disqualify your examination!'
+              : 'You have ' + remWarnings + ' warning(s) remaining before automatic submission.'),
+          'Off-Screen Warning ' + guardState.offScreenCount + ' / ' + guardState.maxOffScreenWarnings,
           guardState.fullscreenEnforced && isFullscreenFairlySupported() && !isCurrentlyInFullscreen()
         );
       }
@@ -45861,12 +45837,12 @@ var qrcode = (function() {
                 guardState.visibilityGraceTimerId = null;
                 if (guardState.proctoringActive && isAnyExamRunnerOpen() && document.visibilityState === 'hidden') {
                   guardState.hiddenStartedAtMs = 0;
-                  recordOffScreenOrShortcutIncident('Tab or app switched', 'สลับแท็บหรือเปลี่ยนแอปพลิเคชัน');
+                  recordOffScreenOrShortcutIncident('Tab or app switched');
                 }
               }, TOUCH_VISIBILITY_GRACE_MS);
             }
           } else {
-            recordOffScreenOrShortcutIncident('Tab or app switched', 'สลับแท็บหรือเปลี่ยนแอปพลิเคชัน');
+            recordOffScreenOrShortcutIncident('Tab or app switched');
           }
         } else if (document.visibilityState === 'visible') {
           // If iOS Safari suspended JS timers while backgrounded past the grace window, record upon return
@@ -45874,7 +45850,7 @@ var qrcode = (function() {
           var shouldRecordOnReturn = Boolean(guardState.isTouchDevice && guardState.hiddenStartedAtMs && elapsedHidden >= TOUCH_VISIBILITY_GRACE_MS);
           clearVisibilityGraceTimer();
           if (shouldRecordOnReturn) {
-            recordOffScreenOrShortcutIncident('Tab or app switched', 'สลับแท็บหรือเปลี่ยนแอปพลิเคชัน');
+            recordOffScreenOrShortcutIncident('Tab or app switched');
           }
         }
       }
@@ -45885,19 +45861,16 @@ var qrcode = (function() {
         if (guardState.isTouchDevice || isTouchOrMobileDevice()) return;
         var activeEl = document.activeElement;
         if (activeEl && String(activeEl.tagName || '').toUpperCase() === 'IFRAME') return;
-        recordOffScreenOrShortcutIncident('Window lost focus / notification overlay', 'หน้าต่างสอบเสียโฟกัสหรือเปิดหน้าต่างอื่น');
+        recordOffScreenOrShortcutIncident('Window lost focus / notification overlay');
       }
 
       function onFullscreenChange() {
         if (!guardState.proctoringActive || guardState.isAdminPreview || !isAnyExamRunnerOpen()) return;
         if (guardState.fullscreenEnforced && isFullscreenFairlySupported() && !isCurrentlyInFullscreen() && !guardState.isInvalidated) {
-          var isTh = getActiveProctoringLang() === 'th';
           showProctoringBlurShield(
-            isTh ? 'ออกจากโหมดเต็มจอ (Fullscreen)' : 'Fullscreen Mode Exited',
-            isTh
-              ? 'การสอบนี้กำหนดให้แสดงผลแบบเต็มจอ กรุณาคลิกปุ่มด้านล่างเพื่อกลับเข้าสู่โหมดเต็มจอและทำข้อสอบต่อ'
-              : 'This examination requires Fullscreen mode. Click below to re-enter Fullscreen and continue your attempt.',
-            isTh ? 'บังคับโหมดเต็มจอ' : 'Fullscreen Required',
+            'Fullscreen Mode Exited',
+            'This examination requires Fullscreen mode. Click below to re-enter Fullscreen and continue your attempt.',
+            'Fullscreen Required',
             true
           );
         }
@@ -45917,7 +45890,7 @@ var qrcode = (function() {
           if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
             navigator.clipboard.writeText('').catch(function () {});
           }
-          recordOffScreenOrShortcutIncident('Screenshot key (PrintScreen) blocked', 'บล็อกการกดปุ่มจับภาพหน้าจอ (PrintScreen)');
+          recordOffScreenOrShortcutIncident('Screenshot key (PrintScreen) blocked');
           return;
         }
 
@@ -45934,13 +45907,10 @@ var qrcode = (function() {
           if (typeof evt.preventDefault === 'function') evt.preventDefault();
           if (typeof evt.stopPropagation === 'function') evt.stopPropagation();
           if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-            var isTh = getActiveProctoringLang() === 'th';
             PBNotify.toast(
               'warning',
-              isTh ? 'ปิดใช้งานปุ่มลัดระหว่างการสอบ' : 'Shortcut Disabled During Exam',
-              isTh
-                ? 'ไม่อนุญาตให้คัดลอก บันทึกหน้าเว็บ พิมพ์ หรือเปิดเครื่องมือนักพัฒนาระหว่างการสอบ'
-                : 'Copying, saving, printing, and developer shortcuts are disabled.'
+              'Shortcut Disabled During Exam',
+              'Copying, saving, printing, and developer shortcuts are disabled.'
             );
           }
         }
@@ -46183,24 +46153,19 @@ var qrcode = (function() {
           }
         }
 
-        var isTh = getActiveProctoringLang() === 'th';
         var remSec = getRemainingSuspensionSeconds();
         var contBtn = document.getElementById('btn-exam-copy-suspension-continue');
         if (remSec > 0) {
           setText(
             'exam-copy-suspension-countdown',
-            isTh
-              ? 'กรุณารออีก ' + remSec + ' วินาทีจึงจะทำข้อสอบต่อได้'
-              : 'You can continue in ' + remSec + ' second' + (remSec === 1 ? '' : 's') + '.'
+            'You can continue in ' + remSec + ' second' + (remSec === 1 ? '' : 's') + '.'
           );
           if (contBtn) contBtn.disabled = true;
         } else {
           clearSuspensionTimer();
           setText(
             'exam-copy-suspension-countdown',
-            isTh
-              ? 'ครบกำหนดเวลาพักแล้ว คลิกปุ่ม "ทำข้อสอบต่อ" ด้านล่างเพื่อกลับเข้าสู่ข้อสอบ'
-              : 'Pause complete. You may now click "Continue exam" to resume.'
+            'Pause complete. You may now click "Continue exam" to resume.'
           );
           if (contBtn && !guardState.pendingUnverifiedEvent) {
             contBtn.disabled = false;
@@ -46208,15 +46173,12 @@ var qrcode = (function() {
           }
           setText(
             'exam-copy-suspension-sr-announcer',
-            isTh
-              ? 'ครบกำหนดเวลาพักชั่วคราวแล้ว สามารถคลิกทำข้อสอบต่อได้'
-              : 'Temporary pause complete. You may now activate Continue exam.'
+            'Temporary pause complete. You may now activate Continue exam.'
           );
         }
       }
 
       function openServerSuspensionModal(serverData) {
-        var isTh = getActiveProctoringLang() === 'th';
         guardState.isSuspended = true;
         guardState.pendingUnverifiedEvent = null;
         if (serverData.warningCount !== undefined) {
@@ -46251,32 +46213,26 @@ var qrcode = (function() {
         var netErrBox = document.getElementById('exam-copy-suspension-net-error');
         if (netErrBox) netErrBox.classList.add('hidden');
 
-        setText('exam-copy-suspension-badge', isTh ? 'ระงับการสอบชั่วคราว (5 วินาที)' : 'Examination Paused (5s)');
-        setText('exam-copy-suspension-policy-badge', isTh ? 'ห้ามคัดลอกข้อสอบ' : 'Copy Restricted');
-        setText('exam-copy-suspension-title', isTh ? 'ไม่อนุญาตให้คัดลอกเนื้อหาข้อสอบ' : 'Copying is restricted');
+        setText('exam-copy-suspension-badge', 'Examination Paused (5s)');
+        setText('exam-copy-suspension-policy-badge', 'Copy Restricted');
+        setText('exam-copy-suspension-title', 'Copying is restricted');
         setText(
           'exam-copy-suspension-body',
-          isTh
-            ? 'ระบบไม่อนุญาตให้คัดลอกเนื้อหาข้อสอบระหว่างการสอบ กรุณารอจนครบกำหนดเวลาพักชั่วคราว'
-            : 'This examination does not allow copying question content. Please wait before continuing.'
+          'This examination does not allow copying question content. Please wait before continuing.'
         );
-        setText('exam-copy-suspension-counter-label', isTh ? 'จำนวนครั้งที่แจ้งเตือนการคัดลอก' : 'Integrity Warning Counter');
+        setText('exam-copy-suspension-counter-label', 'Integrity Warning Counter');
         setText(
           'exam-copy-suspension-counter',
-          isTh
-            ? 'ตรวจพบความพยายามคัดลอกครั้งที่ ' + guardState.warningCount + ' จากสูงสุด ' + guardState.maxCopyWarnings + ' ครั้ง'
-            : (serverData.counterLabel ||
-              'Copy attempt ' +
-                guardState.warningCount +
-                ' of ' +
-                guardState.maxCopyWarnings +
-                ' warnings.')
+          serverData.counterLabel ||
+            'Copy attempt ' +
+              guardState.warningCount +
+              ' of ' +
+              guardState.maxCopyWarnings +
+              ' warnings.'
         );
         setText(
           'exam-copy-suspension-timer-note',
-          isTh
-            ? 'เวลาสอบยังคงนับถอยหลังตามปกติระหว่างถูกระงับชั่วคราว คำตอบที่บันทึกไว้แล้วทั้งหมดยังคงปลอดภัย'
-            : 'The examination timer continues during these temporary pauses. Your previously saved answers remain intact.'
+          'The examination timer continues during these temporary pauses. Your previously saved answers remain intact.'
         );
 
         var modal = document.getElementById('modal-exam-copy-suspension');
@@ -46284,7 +46240,7 @@ var qrcode = (function() {
 
         var contBtn = document.getElementById('btn-exam-copy-suspension-continue');
         if (contBtn) {
-          contBtn.textContent = isTh ? 'ทำข้อสอบต่อ' : 'Continue exam';
+          contBtn.textContent = 'Continue exam';
           contBtn.disabled = true;
         }
 
@@ -46549,25 +46505,22 @@ var qrcode = (function() {
         };
 
         // Immediately block local interaction while reporting to server
-        var isTh = getActiveProctoringLang() === 'th';
         setExamWorkspaceControlsBlockedPhaseC(true);
         var modal = document.getElementById('modal-exam-copy-suspension');
         if (modal) modal.classList.remove('hidden');
         var contBtn = document.getElementById('btn-exam-copy-suspension-continue');
         if (contBtn) {
-          contBtn.textContent = isTh ? 'ทำข้อสอบต่อ' : 'Continue exam';
+          contBtn.textContent = 'Continue exam';
           contBtn.disabled = true;
         }
-        setText('exam-copy-suspension-title', isTh ? 'ไม่อนุญาตให้คัดลอกเนื้อหาข้อสอบ' : 'Copying is restricted');
+        setText('exam-copy-suspension-title', 'Copying is restricted');
         setText(
           'exam-copy-suspension-body',
-          isTh
-            ? 'ระบบไม่อนุญาตให้คัดลอกเนื้อหาข้อสอบระหว่างการสอบ กรุณารอสักครู่...'
-            : 'This examination does not allow copying question content. Please wait before continuing.'
+          'This examination does not allow copying question content. Please wait before continuing.'
         );
         setText(
           'exam-copy-suspension-countdown',
-          isTh ? 'กำลังตรวจสอบสถานะการสอบกับเซิร์ฟเวอร์...' : 'Verifying examination status with server...'
+          'Verifying examination status with server...'
         );
 
         return sendReportRestrictedCopyRpc(eventPayload);
