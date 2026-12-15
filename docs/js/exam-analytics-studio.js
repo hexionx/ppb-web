@@ -408,6 +408,163 @@
     );
   }
 
+  var RAW_MATH_DETECT_RE = /(\$[^$\n]+\$|\\(?:frac|sqrt|alpha|beta|gamma|delta|epsilon|theta|lambda|mu|pi|rho|sigma|phi|omega|Delta|Sigma|Omega|rightarrow|leftarrow|leftrightarrow|rightleftharpoons|pm|times|div|le|leq|ge|geq|neq|approx|cdot|circ|infty|text|mathrm|mathbf)\b|[A-Za-z0-9)\]}](?:_\{[^}]+\}|\^\{[^}]+\}|_[0-9]+|\^[0-9+-]+))/;
+
+  function filterRichDocForMediaStrip(richDoc, stripImages) {
+    if (!richDoc || typeof richDoc !== 'object' || !Array.isArray(richDoc.blocks)) return null;
+    var outBlocks = [];
+    for (var i = 0; i < richDoc.blocks.length; i++) {
+      var blk = richDoc.blocks[i];
+      if (!blk || typeof blk !== 'object') continue;
+      if (stripImages && (blk.type === 'image_attachment' || blk.type === 'image')) continue;
+      if (blk.type === 'paragraph' && Array.isArray(blk.spans)) {
+        var cleanSpans = [];
+        for (var s = 0; s < blk.spans.length; s++) {
+          var sp = blk.spans[s];
+          if (!sp || typeof sp !== 'object') continue;
+          var txt = sp.text === null || sp.text === undefined ? '' : String(sp.text);
+          if (stripImages) {
+            txt = txt.replace(/\[(?:Image|Img)\s*:[^\]]+\]/gi, '');
+          }
+          if (txt.length > 0 || !stripImages) {
+            cleanSpans.push(Object.assign({}, sp, { text: txt }));
+          }
+        }
+        var joined = cleanSpans.map(function (x) { return x.text || ''; }).join('').trim();
+        if (joined.length > 0) {
+          outBlocks.push(Object.assign({}, blk, { spans: cleanSpans }));
+        }
+      } else {
+        outBlocks.push(blk);
+      }
+    }
+    if (outBlocks.length === 0) return null;
+    return Object.assign({}, richDoc, { blocks: outBlocks });
+  }
+
+  function upgradeMathTextNodesInEl(rootNode) {
+    var parser = global.PBMathEquationParser;
+    if (!rootNode || !parser || typeof parser.parseTextWithEmbeddedMath !== 'function' || typeof parser.spansToDomFragment !== 'function') {
+      return;
+    }
+    var textNodes = [];
+    (function collect(node) {
+      if (!node || !node.childNodes) return;
+      for (var i = 0; i < node.childNodes.length; i++) {
+        var ch = node.childNodes[i];
+        if (ch.nodeType === 3) {
+          var v = ch.nodeValue || '';
+          if (v && RAW_MATH_DETECT_RE.test(v)) {
+            textNodes.push(ch);
+          }
+        } else if (ch.nodeType === 1) {
+          var tag = String(ch.tagName || '').toUpperCase();
+          if (tag !== 'CODE' && tag !== 'PRE' && tag !== 'SCRIPT' && tag !== 'STYLE' && tag !== 'SUB' && tag !== 'SUP') {
+            collect(ch);
+          }
+        }
+      }
+    })(rootNode);
+
+    for (var k = 0; k < textNodes.length; k++) {
+      var tn = textNodes[k];
+      if (!tn.parentNode) continue;
+      var raw = tn.nodeValue || '';
+      try {
+        var spans = parser.parseTextWithEmbeddedMath(raw, {});
+        if (Array.isArray(spans) && spans.length > 0) {
+          var built = parser.spansToDomFragment(spans);
+          var frag = built && built.fragment ? built.fragment : built;
+          if (frag && frag.childNodes && frag.childNodes.length > 0) {
+            tn.parentNode.replaceChild(frag, tn);
+          }
+        }
+      } catch (_mathErr) {}
+    }
+  }
+
+  function hydrateRichOrMathInto(targetEl, richDoc, plainText, courseId, isInlineOption, hasDedicatedImages) {
+    if (!targetEl) return;
+    var filteredDoc = filterRichDocForMediaStrip(richDoc, Boolean(hasDedicatedImages));
+    if (filteredDoc && typeof global.PBRenderRichTextToDom === 'function') {
+      try {
+        global.PBRenderRichTextToDom(targetEl, filteredDoc, courseId || '', { inline: Boolean(isInlineOption) });
+        upgradeMathTextNodesInEl(targetEl);
+        return;
+      } catch (_rtErr) {}
+    }
+    var txt = String(plainText || '').trim();
+    var parser = global.PBMathEquationParser;
+    if (txt && parser && typeof parser.parseTextWithEmbeddedMath === 'function' && typeof parser.spansToDomFragment === 'function') {
+      try {
+        while (targetEl.firstChild) targetEl.removeChild(targetEl.firstChild);
+        var lines = txt.split(/\r?\n/);
+        for (var li = 0; li < lines.length; li++) {
+          if (li > 0) targetEl.appendChild(document.createElement('br'));
+          var lineSpans = parser.parseTextWithEmbeddedMath(lines[li], {});
+          if (Array.isArray(lineSpans) && lineSpans.length > 0) {
+            var lineBuilt = parser.spansToDomFragment(lineSpans, Boolean(isInlineOption));
+            var lineFrag = lineBuilt && lineBuilt.fragment ? lineBuilt.fragment : lineBuilt;
+            if (lineFrag && lineFrag.childNodes && lineFrag.childNodes.length > 0) {
+              targetEl.appendChild(lineFrag);
+            } else {
+              targetEl.appendChild(document.createTextNode(lines[li]));
+            }
+          } else {
+            targetEl.appendChild(document.createTextNode(lines[li]));
+          }
+        }
+      } catch (_plainMathErr) {}
+    }
+  }
+
+  function hydrateItemRichTextInContainer(containerEl, itemObj, courseId) {
+    if (!containerEl || !itemObj) return;
+    var stemEl = containerEl.querySelector('[data-eas-rt-slot="stem"]');
+    if (stemEl) {
+      var hasStemImgs = Array.isArray(itemObj.stemImages) && itemObj.stemImages.length > 0;
+      hydrateRichOrMathInto(stemEl, itemObj.stemRichDoc || null, itemObj.stemFull || itemObj.stemPreview || '', courseId, false, hasStemImgs);
+    }
+    var expEl = containerEl.querySelector('[data-eas-rt-slot="explanation"]');
+    if (expEl) {
+      hydrateRichOrMathInto(expEl, itemObj.explanationRichDoc || null, itemObj.explanationFull || itemObj.explanationPreview || '', courseId, false, false);
+    }
+    var optEls = containerEl.querySelectorAll('[data-eas-rt-slot="option"]');
+    if (optEls && optEls.length > 0 && Array.isArray(itemObj.choiceDistribution)) {
+      var chByKey = {};
+      for (var c = 0; c < itemObj.choiceDistribution.length; c++) {
+        var ch = itemObj.choiceDistribution[c];
+        if (ch && ch.optionKey !== undefined) chByKey[String(ch.optionKey)] = ch;
+      }
+      for (var i = 0; i < optEls.length; i++) {
+        var oEl = optEls[i];
+        var key = oEl.getAttribute('data-eas-rt-opt-key') || '';
+        var chObj = chByKey[key];
+        if (!chObj || key === 'UNANSWERED') continue;
+        var hasOptImgs = Array.isArray(chObj.optionImages) && chObj.optionImages.length > 0;
+        var fallbackTxt = String(chObj.optionLabel || '').trim();
+        if (chObj.optionRichDoc || fallbackTxt) {
+          hydrateRichOrMathInto(oEl, chObj.optionRichDoc || null, fallbackTxt, courseId, true, hasOptImgs);
+        }
+      }
+    }
+  }
+
+  function hydrateProjectorRichText(stageHost, itemObj, courseId) {
+    hydrateItemRichTextInContainer(stageHost, itemObj, courseId);
+  }
+
+  function hydrateQuestionsTabRichText(rootEl, data) {
+    if (!rootEl || !data || !Array.isArray(data.itemAnalytics)) return;
+    var cards = rootEl.querySelectorAll('.pb-eas-q-card[data-eas-q-idx]');
+    for (var i = 0; i < cards.length; i++) {
+      var idx = parseInt(cards[i].getAttribute('data-eas-q-idx'), 10);
+      if (isFinite(idx) && idx >= 0 && idx < data.itemAnalytics.length) {
+        hydrateItemRichTextInContainer(cards[i], data.itemAnalytics[idx], data.courseId);
+      }
+    }
+  }
+
   var tooltipEl = null;
   function ensureTooltip() {
     if (tooltipEl && document.body.contains(tooltipEl)) return tooltipEl;
@@ -880,7 +1037,7 @@
                   '<div class="pb-eas-choice-top">' +
                     '<div class="pb-eas-choice-lbl">' +
                       '<span class="pb-eas-choice-key-badge' + (ch.isCorrect ? ' is-correct' : '') + '">' + esc(ch.optionKey) + '</span>' +
-                      '<span class="pb-eas-choice-lbl-text">' + esc(ch.optionLabel || ch.optionKey) + inlineTags + optThumbsHtml + '</span>' +
+                      '<span class="pb-eas-choice-lbl-text"><span class="pb-eas-choice-opt-body" data-eas-rt-slot="option" data-eas-rt-opt-key="' + esc(ch.optionKey) + '">' + esc(ch.optionLabel || ch.optionKey) + '</span>' + inlineTags + optThumbsHtml + '</span>' +
                     '</div>' +
                     '<div class="pb-eas-choice-val">' + fmtNum(ch.pct, 1) + '% (' + (ch.count || 0) + ')</div>' +
                   '</div>' +
@@ -910,7 +1067,7 @@
           }
 
           return (
-            '<div class="pb-eas-q-card' + sevCls + '">' +
+            '<div class="pb-eas-q-card' + sevCls + '" data-eas-q-idx="' + origIdx + '">' +
               '<div class="pb-eas-q-head">' +
                 '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">' +
                   '<strong style="font-size:0.9rem;color:#0f172a;">Q' + it.displayOrder + ' &middot; ' + esc(it.questionCode) + '</strong>' +
@@ -919,7 +1076,7 @@
                 '</div>' +
                 '<button type="button" class="pb-eas-btn pb-eas-btn--indigo pb-vbtn" data-eas-project-q="' + origIdx + '">' + icon('classroom-project', 13) + '<span>Project for Class</span></button>' +
               '</div>' +
-              (it.stemPreview ? '<p class="pb-eas-q-stem">' + esc(it.stemPreview) + '</p>' : '') +
+              ((it.stemPreview || it.stemRichDoc) ? '<div class="pb-eas-q-stem" data-eas-rt-slot="stem">' + esc(it.stemPreview || it.stemFull || '') + '</div>' : '') +
               '<div class="pb-eas-metric-pills">' +
                 '<span class="pb-eas-mpill ' + diffCls + '">Correct: ' + fmtNum(it.correctRatePct, 1) + '% (p=' + fmtNum(it.difficultyIndex, 2) + ')</span>' +
                 '<span class="pb-eas-mpill ' + discCls + '">' + icon('psychometric-split', 12) + ' ' + esc(discLabel) + '</span>' +
@@ -1313,7 +1470,7 @@
               '<div class="pb-eas-choice-top">' +
                 '<div class="pb-eas-choice-lbl">' +
                   '<span class="pb-eas-choice-key-badge' + (showKey ? ' is-correct' : '') + '">' + esc(ch.optionKey) + '</span>' +
-                  '<span class="pb-eas-choice-lbl-text">' + esc(displayOptLabel) + inlineTags + chThumbsHtml + '</span>' +
+                  '<span class="pb-eas-choice-lbl-text"><span class="pb-eas-choice-opt-body" data-eas-rt-slot="option" data-eas-rt-opt-key="' + esc(ch.optionKey) + '">' + esc(displayOptLabel) + '</span>' + inlineTags + chThumbsHtml + '</span>' +
                 '</div>' +
                 '<div class="pb-eas-choice-val">' + fmtNum(ch.pct, 1) + '% (' + (ch.count || 0) + ')</div>' +
               '</div>' +
@@ -1373,8 +1530,8 @@
         '</div>'
       : '';
 
-    var explanationBoxHtml = revealed && expText
-      ? '<div class="pb-eas-proj-exp-box"><strong>Explanation:</strong><div class="pb-eas-proj-exp-text">' + esc(expText) + '</div></div>'
+    var explanationBoxHtml = revealed && (expText || it.explanationRichDoc)
+      ? '<div class="pb-eas-proj-exp-box"><strong>Explanation:</strong><div class="pb-eas-proj-exp-text" data-eas-rt-slot="explanation">' + esc(expText) + '</div></div>'
       : '';
 
     return (
@@ -1402,7 +1559,7 @@
             ? '<span class="pb-eas-mpill ' + pAccCls + '" style="font-size:0.88rem;padding:5px 13px;">Class Accuracy: ' + fmtNum(it.correctRatePct, 1) + '%</span>'
             : '<span class="pb-eas-mpill is-neutral-pill" style="font-size:0.84rem;padding:5px 13px;">Answer Key Hidden &middot; Press K to Reveal</span>') +
         '</div>' +
-        (!isPdfItem && stemText ? '<div class="pb-eas-projector-stem">' + esc(stemText) + '</div>' : '') +
+        (!isPdfItem && (stemText || it.stemRichDoc) ? '<div class="pb-eas-projector-stem" data-eas-rt-slot="stem">' + esc(stemText) + '</div>' : '') +
         stemImgsHtml +
         bodyDistributionHtml +
         revealedKeyBoxHtml +
@@ -1452,6 +1609,7 @@
     var thisToken = projectorRenderToken;
     if (stageHost) {
       stageHost.innerHTML = buildProjectorStageHtml(state.data, thisToken);
+      hydrateProjectorRichText(stageHost, items[state.projectorIndex], state.data.courseId);
       hydrateAnalyticsImages(stageHost, thisToken);
     }
     paintProjectorZoom();
@@ -1564,6 +1722,9 @@
         '<div class="pb-eas-panel">' + tabBody + '</div>' +
         renderStudentDrawer(d) +
       '</div>';
+    if (state.activeTab === 'questions') {
+      hydrateQuestionsTabRichText(state.rootEl, d);
+    }
     hydrateAnalyticsImages(state.rootEl);
     if (state.projectorIndex >= 0) {
       paintProjector();

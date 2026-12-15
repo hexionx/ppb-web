@@ -1023,7 +1023,123 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
 }
 .pb-eas-proj-exp-text {
   margin-top: 4px;
+  line-height: 1.6;
   white-space: pre-line;
+}
+.pb-eas-projector-stem,
+.pb-eas-proj-exp-text,
+.pb-eas-q-stem {
+  line-height: 1.6;
+}
+.pb-eas-projector-stem p,
+.pb-eas-proj-exp-text p,
+.pb-eas-q-stem p {
+  margin: 0 0 8px 0;
+  line-height: 1.6;
+}
+.pb-eas-projector-stem p:last-child,
+.pb-eas-proj-exp-text p:last-child,
+.pb-eas-q-stem p:last-child {
+  margin-bottom: 0;
+}
+.pb-eas-projector-stem ul,
+.pb-eas-projector-stem ol,
+.pb-eas-proj-exp-text ul,
+.pb-eas-proj-exp-text ol,
+.pb-eas-q-stem ul,
+.pb-eas-q-stem ol {
+  margin: 6px 0 8px 20px;
+  padding: 0;
+}
+.pb-eas-projector-stem sub,
+.pb-eas-projector-stem sup,
+.pb-eas-proj-exp-text sub,
+.pb-eas-proj-exp-text sup,
+.pb-eas-q-stem sub,
+.pb-eas-q-stem sup,
+.pb-eas-choice-opt-body sub,
+.pb-eas-choice-opt-body sup {
+  font-size: 0.74em;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+.pb-eas-projector-stem sup,
+.pb-eas-proj-exp-text sup,
+.pb-eas-q-stem sup,
+.pb-eas-choice-opt-body sup {
+  top: -0.42em;
+}
+.pb-eas-projector-stem sub,
+.pb-eas-proj-exp-text sub,
+.pb-eas-q-stem sub,
+.pb-eas-choice-opt-body sub {
+  bottom: -0.22em;
+}
+.pb-eas-projector-stem .pb-rt-bold,
+.pb-eas-proj-exp-text .pb-rt-bold,
+.pb-eas-q-stem .pb-rt-bold,
+.pb-eas-choice-opt-body .pb-rt-bold {
+  font-weight: 800;
+}
+.pb-eas-projector-stem .pb-rt-italic,
+.pb-eas-proj-exp-text .pb-rt-italic,
+.pb-eas-q-stem .pb-rt-italic,
+.pb-eas-choice-opt-body .pb-rt-italic {
+  font-style: italic;
+}
+.pb-eas-projector-stem .pb-rt-underline,
+.pb-eas-proj-exp-text .pb-rt-underline,
+.pb-eas-q-stem .pb-rt-underline,
+.pb-eas-choice-opt-body .pb-rt-underline {
+  text-decoration: underline;
+}
+.pb-eas-projector-stem .pb-rt-table-wrap,
+.pb-eas-proj-exp-text .pb-rt-table-wrap,
+.pb-eas-q-stem .pb-rt-table-wrap {
+  margin: 10px 0 6px 0;
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+}
+.pb-eas-projector-stem .pb-rt-table,
+.pb-eas-proj-exp-text .pb-rt-table,
+.pb-eas-q-stem .pb-rt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #0f172a;
+}
+.pb-eas-projector-stem .pb-rt-table th,
+.pb-eas-proj-exp-text .pb-rt-table th,
+.pb-eas-q-stem .pb-rt-table th {
+  background: #f1f5f9;
+  font-weight: 700;
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid #cbd5e1;
+}
+.pb-eas-projector-stem .pb-rt-table td,
+.pb-eas-proj-exp-text .pb-rt-table td,
+.pb-eas-q-stem .pb-rt-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.pb-eas-choice-opt-body {
+  display: inline;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.pb-eas-choice-opt-body p {
+  display: inline;
+  margin: 0;
+}
+.pb-eas-choice-opt-body p + p::before {
+  content: "\A";
+  white-space: pre;
 }
 .pb-eas-proj-common-box {
   padding: 12px 14px;
@@ -1171,7 +1287,7 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   margin: 0;
   font-size: clamp(1.18rem, 1.75vw, 1.35rem);
   font-weight: 600;
-  line-height: 1.54;
+  line-height: 1.6;
   color: #0f172a;
   overflow-wrap: break-word;
   white-space: pre-line;

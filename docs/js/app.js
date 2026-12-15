@@ -16713,6 +16713,9 @@
         containerEl.appendChild(placeholder);
       }
     }
+    if (typeof window !== 'undefined') {
+      window.PBRenderRichTextToDom = renderRichTextDocumentToDom;
+    }
 
     /* ========================================================================
      * MYTCAS A-LEVEL 66 BIOLOGY BLUEPRINT CONSTANTS & WORD-STYLE RICH EDITOR
