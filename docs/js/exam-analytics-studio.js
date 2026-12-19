@@ -216,7 +216,8 @@
     if (!showSplit || !iframeEl || !statusEl) return;
 
     var loadedFid = iframeEl.getAttribute('data-loaded-fid') || '';
-    if (!forceRetry && loadedFid === pdfFid && iframeEl.getAttribute('src')) {
+    var currentSrc = iframeEl.getAttribute('src') || '';
+    if (!forceRetry && loadedFid === pdfFid && currentSrc && currentSrc !== 'about:blank') {
       statusEl.classList.add('hidden');
       iframeEl.classList.remove('hidden');
       return;
@@ -354,6 +355,14 @@
     var retEl = state.projectorReturnFocusEl;
     state.projectorReturnFocusEl = null;
     exitDocumentFullscreenSafe();
+    projectorPdfLoadToken += 1;
+    var portal = projectorPortalEl || document.getElementById('pb-eas-projector-portal');
+    var iframeEl = portal && portal.querySelector('#pb-eas-projector-pdf-iframe');
+    if (iframeEl) {
+      iframeEl.removeAttribute('data-loaded-fid');
+      iframeEl.src = 'about:blank';
+      iframeEl.classList.add('hidden');
+    }
     state.zoomImage = null;
     state.projectorOpen = false;
     state.projectorView = 'summary';
@@ -438,7 +447,27 @@
     }
 
     document.addEventListener('keydown', function (ev) {
-      if (!state.projectorOpen) return;
+      if (!state.projectorOpen) {
+        if (ev.key === 'Escape') {
+          var csvMenu = state.rootEl && state.rootEl.querySelector('#pb-eas-csv-menu');
+          if (csvMenu && !csvMenu.classList.contains('hidden')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+            csvMenu.classList.add('hidden');
+            return;
+          }
+          if (state.selectedStudentIndex >= 0) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+            state.selectedStudentIndex = -1;
+            paint();
+            return;
+          }
+        }
+        return;
+      }
       var tag = String((ev.target && ev.target.tagName) || '').toUpperCase();
       var isField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ev.target && ev.target.isContentEditable);
       if (ev.key === 'Escape') {
@@ -816,14 +845,23 @@
     return tooltipEl;
   }
 
-  function showTip(ev, html) {
+  function showTip(ev, text) {
     var tip = ensureTooltip();
-    tip.innerHTML = html;
+    tip.textContent = String(text || '');
     tip.classList.remove('hidden');
-    var x = (ev && ev.clientX ? ev.clientX : 120) + 12;
-    var y = (ev && ev.clientY ? ev.clientY : 120) - 10;
-    if (x + 265 > window.innerWidth) x = Math.max(8, window.innerWidth - 270);
-    if (y + 90 > window.innerHeight) y = Math.max(8, y - 80);
+    var rect = tip.getBoundingClientRect();
+    var w = Math.max(120, Math.ceil(rect.width || 240));
+    var h = Math.max(28, Math.ceil(rect.height || 64));
+    var vw = Math.max(320, window.innerWidth || 1024);
+    var vh = Math.max(320, window.innerHeight || 768);
+    var cx = (ev && typeof ev.clientX === 'number') ? ev.clientX : 120;
+    var cy = (ev && typeof ev.clientY === 'number') ? ev.clientY : 120;
+    var x = cx + 12;
+    var y = cy + 14;
+    if (x + w > vw - 8) x = Math.max(8, vw - w - 8);
+    if (x < 8) x = 8;
+    if (y + h > vh - 8) y = Math.max(8, cy - h - 10);
+    if (y < 8) y = 8;
     tip.style.left = x + 'px';
     tip.style.top = y + 'px';
   }
@@ -1434,7 +1472,7 @@
                   return '<tr><td class="is-sticky-col"><button type="button" class="pb-eas-stu-link" data-eas-open-stu="' + sIdx + '">' + esc(stu.studentName) + '</button></td>' +
                     topics.map(function (t) {
                       var val = stu.topicPctMap && stu.topicPctMap[t.topicName] !== undefined ? stu.topicPctMap[t.topicName] : null;
-                      if (val === null) return '<td style="color:#94a3b8;">-</td>';
+                      if (val === null) return '<td class="pb-eas-muted-dash">-</td>';
                       var bg = val >= 80 ? '#d1fae5' : (val >= 65 ? '#ccfbf1' : (val >= 50 ? '#fef3c7' : '#ffe4e6'));
                       var fg = val >= 80 ? '#065f46' : (val >= 65 ? '#0f766e' : (val >= 50 ? '#92400e' : '#be123c'));
                       return '<td style="background:' + bg + ';color:' + fg + ';font-weight:700;">' + fmtNum(val, 0) + '%</td>';
@@ -1573,7 +1611,7 @@
       var validScores = (st.series || []).map(function (p) { return p && p.scorePct !== null ? Number(p.scorePct) : null; }).filter(function (v) { return v !== null; });
       var delta = validScores.length >= 2 ? (validScores[validScores.length - 1] - validScores[0]) : null;
       var deltaHtml = delta === null
-        ? '<span style="color:#94a3b8;">-</span>'
+        ? '<span class="pb-eas-muted-dash">-</span>'
         : '<span style="font-weight:800;color:' + (delta >= 0 ? '#047857' : '#be123c') + ';">' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + '%</span>';
       return (
         '<tr>' +
@@ -1637,7 +1675,7 @@
   }
 
   function growthCellBg(pct) {
-    if (pct === null || pct === undefined || !isFinite(Number(pct))) return { bg: '#f8fafc', fg: '#94a3b8' };
+    if (pct === null || pct === undefined || !isFinite(Number(pct))) return { bg: '#f8fafc', fg: '#64748b' };
     var p = Number(pct);
     if (p >= 75) return { bg: '#d1fae5', fg: '#065f46' };
     if (p >= 60) return { bg: '#ccfbf1', fg: '#115e59' };
@@ -1650,10 +1688,17 @@
     if (tl.length === 0) {
       return '<div class="pb-eas-empty">No completed eligible exam attempts recorded for this student in the selected scope.</div>';
     }
-    var W = 720, H = 250;
-    var padL = 44, padR = 24, padT = 28, padB = 46;
+    var nPts = tl.length;
+    var isDense = nPts >= 11;
+    var isMedium = nPts >= 7 && nPts <= 10;
+    var W = 720;
+    var padL = isDense ? 54 : 46;
+    var padR = 26;
+    var padT = 30;
+    var padB = isDense ? 76 : (isMedium ? 64 : 48);
+    var H = 176 + padT + padB;
     var pW = W - padL - padR, pH = H - padT - padB;
-    function xAt(i) { return tl.length === 1 ? (padL + pW / 2) : (padL + (i / (tl.length - 1)) * pW); }
+    function xAt(i) { return nPts === 1 ? (padL + pW / 2) : (padL + (i / (nPts - 1)) * pW); }
     function yAt(v) { return padT + pH - (Math.max(0, Math.min(100, Number(v) || 0)) / 100) * pH; }
 
     var grid = '';
@@ -1665,6 +1710,7 @@
 
     var meanPts = [], scorePts = [], pctilePts = [];
     var xLabels = '', dots = '';
+    var maxCodeChars = isDense ? 12 : (isMedium ? 12 : 15);
     tl.forEach(function (pt, idx) {
       var x = xAt(idx);
       var yM = yAt(pt.classMeanPct);
@@ -1675,36 +1721,51 @@
       pctilePts.push(x.toFixed(1) + ',' + yP.toFixed(1));
 
       var shortCode = String(pt.examCode || ('Exam ' + (idx + 1)));
-      if (shortCode.length > 16) shortCode = shortCode.slice(0, 15) + '...';
-      xLabels += '<text x="' + x.toFixed(1) + '" y="' + (H - 22) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">' + esc(shortCode) + '</text>';
-      xLabels += '<text x="' + x.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-size="8.5" fill="#64748b">#' + pt.rank + '/' + pt.participantCount + '</text>';
+      if (shortCode.length > maxCodeChars) shortCode = shortCode.slice(0, maxCodeChars - 1) + '\u2026';
+      var baseY = padT + pH;
+      if (isDense) {
+        var rotY = baseY + 14;
+        xLabels += '<text x="' + x.toFixed(1) + '" y="' + rotY.toFixed(1) + '" transform="rotate(-30 ' + x.toFixed(1) + ' ' + rotY.toFixed(1) + ')" text-anchor="end" font-size="8.8" font-weight="700" fill="#334155">' + esc(shortCode) + '</text>';
+        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="8" fill="#64748b">#' + pt.rank + '</text>';
+      } else if (isMedium) {
+        var stagger = (idx % 2 === 1) ? 16 : 0;
+        if (stagger > 0) {
+          xLabels += '<line x1="' + x.toFixed(1) + '" y1="' + (baseY + 2) + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 18) + '" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="2,2"/>';
+        }
+        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (baseY + 16 + stagger) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#334155">' + esc(shortCode) + '</text>';
+        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (baseY + 28 + stagger) + '" text-anchor="middle" font-size="8.2" fill="#64748b">#' + pt.rank + '/' + pt.participantCount + '</text>';
+      } else {
+        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (baseY + 18) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">' + esc(shortCode) + '</text>';
+        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (baseY + 31) + '" text-anchor="middle" font-size="8.5" fill="#64748b">#' + pt.rank + '/' + pt.participantCount + '</text>';
+      }
 
       var tipTxt = esc(pt.examCode + ' (' + (pt.dateBkk || '-') + ')\nRaw Score: ' + fmtNum(pt.scorePct, 1) + '%\nClass Mean: ' + fmtNum(pt.classMeanPct, 1) + '%\nPercentile: ' + fmtNum(pt.percentile, 1) + 'th (Rank #' + pt.rank + '/' + pt.participantCount + ')\nTime: ' + fmtDur(pt.timeSpentSec));
       var tipCls = isPrint ? '' : ' class="pb-eas-tip-target" data-tip="' + tipTxt + '"';
-      dots += '<circle cx="' + x.toFixed(1) + '" cy="' + yM.toFixed(1) + '" r="3.5" fill="#94a3b8" stroke="#ffffff" stroke-width="1.2"' + tipCls + '/>';
+      var focusTipCls = isPrint ? '' : ' class="pb-eas-tip-target" tabindex="0" data-tip="' + tipTxt + '"';
+      dots += '<circle cx="' + x.toFixed(1) + '" cy="' + yM.toFixed(1) + '" r="3.5" fill="#64748b" stroke="#ffffff" stroke-width="1.2"' + tipCls + '/>';
       dots += '<circle cx="' + x.toFixed(1) + '" cy="' + yP.toFixed(1) + '" r="4.2" fill="#4338ca" stroke="#ffffff" stroke-width="1.5"' + tipCls + '/>';
-      dots += '<circle cx="' + x.toFixed(1) + '" cy="' + yS.toFixed(1) + '" r="5" fill="#0f766e" stroke="#ffffff" stroke-width="1.8"' + tipCls + '/>';
+      dots += '<circle cx="' + x.toFixed(1) + '" cy="' + yS.toFixed(1) + '" r="5" fill="#0f766e" stroke="#ffffff" stroke-width="1.8"' + focusTipCls + '/>';
     });
 
     var legend =
-      '<g transform="translate(' + padL + ',14)" font-size="10.5" font-weight="700">' +
+      '<g transform="translate(' + padL + ',14)" font-size="10.2" font-weight="700">' +
         '<line x1="0" y1="0" x2="18" y2="0" stroke="#0f766e" stroke-width="2.8"/>' +
         '<circle cx="9" cy="0" r="3" fill="#0f766e"/>' +
         '<text x="23" y="3.5" fill="#0f766e">Student Raw Score %</text>' +
-        '<line x1="150" y1="0" x2="168" y2="0" stroke="#4338ca" stroke-width="2.4" stroke-dasharray="5,3"/>' +
-        '<circle cx="159" cy="0" r="2.8" fill="#4338ca"/>' +
-        '<text x="173" y="3.5" fill="#4338ca">Class Percentile (0-100)</text>' +
-        '<line x1="330" y1="0" x2="348" y2="0" stroke="#94a3b8" stroke-width="2"/>' +
-        '<text x="353" y="3.5" fill="#64748b">Class Mean %</text>' +
+        '<line x1="154" y1="0" x2="172" y2="0" stroke="#4338ca" stroke-width="2.4" stroke-dasharray="5,3"/>' +
+        '<circle cx="163" cy="0" r="2.8" fill="#4338ca"/>' +
+        '<text x="177" y="3.5" fill="#4338ca">Class Percentile (0-100)</text>' +
+        '<line x1="336" y1="0" x2="354" y2="0" stroke="#64748b" stroke-width="2"/>' +
+        '<text x="359" y="3.5" fill="#475569">Class Mean %</text>' +
       '</g>';
 
     return (
       '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Student Growth Dual-Line Trajectory Chart" style="width:100%;height:auto;display:block;font-variant-numeric:tabular-nums;">' +
         legend +
         grid +
-        (tl.length > 1 ? '<polyline fill="none" stroke="#94a3b8" stroke-width="2" points="' + meanPts.join(' ') + '"/>' : '') +
-        (tl.length > 1 ? '<polyline fill="none" stroke="#4338ca" stroke-width="2.4" stroke-dasharray="5,4" points="' + pctilePts.join(' ') + '"/>' : '') +
-        (tl.length > 1 ? '<polyline fill="none" stroke="#0f766e" stroke-width="3" points="' + scorePts.join(' ') + '"/>' : '') +
+        (nPts > 1 ? '<polyline fill="none" stroke="#94a3b8" stroke-width="2" points="' + meanPts.join(' ') + '"/>' : '') +
+        (nPts > 1 ? '<polyline fill="none" stroke="#4338ca" stroke-width="2.4" stroke-dasharray="5,4" points="' + pctilePts.join(' ') + '"/>' : '') +
+        (nPts > 1 ? '<polyline fill="none" stroke="#0f766e" stroke-width="3" points="' + scorePts.join(' ') + '"/>' : '') +
         dots +
         xLabels +
       '</svg>'
@@ -1783,9 +1844,9 @@
     var topBar =
       '<div class="pb-eas-card pb-eas-growth-toolbar">' +
         '<div class="pb-eas-growth-sel-group">' +
-          '<button type="button" class="pb-eas-btn" data-eas-growth-nav="-1"' + (activeIdx <= 0 || state.growthLoading ? ' disabled' : '') + ' title="Previous student">Prev</button>' +
+          '<button type="button" class="pb-eas-btn" data-eas-growth-nav="-1"' + (activeIdx <= 0 || state.growthLoading ? ' disabled' : '') + ' aria-label="Previous student" title="Previous student">Prev</button>' +
           '<select id="pb-eas-growth-stu-select" class="form-input pb-eas-growth-select" aria-label="Select student for longitudinal growth">' + stuOpts + '</select>' +
-          '<button type="button" class="pb-eas-btn" data-eas-growth-nav="1"' + (activeIdx < 0 || activeIdx >= roster.length - 1 || state.growthLoading ? ' disabled' : '') + ' title="Next student">Next</button>' +
+          '<button type="button" class="pb-eas-btn" data-eas-growth-nav="1"' + (activeIdx < 0 || activeIdx >= roster.length - 1 || state.growthLoading ? ' disabled' : '') + ' aria-label="Next student" title="Next student">Next</button>' +
         '</div>' +
         '<div class="pb-eas-growth-actions">' +
           '<div class="pb-eas-seg" role="group" aria-label="Growth scope">' +
@@ -1804,7 +1865,7 @@
       return '<div class="pb-eas-growth-wrap">' + topBar + '<div class="pb-eas-empty">Loading longitudinal student growth profile...</div></div>';
     }
     if (state.growthError) {
-      return '<div class="pb-eas-growth-wrap">' + topBar + '<div class="pb-eas-empty" style="color:#be123c;background:#fff1f2;border-color:#fecdd3;">' + esc(state.growthError) + '</div></div>';
+      return '<div class="pb-eas-growth-wrap">' + topBar + '<div class="pb-eas-empty is-error">' + esc(state.growthError) + '</div></div>';
     }
     if (!state.growthData || !state.growthData.student) {
       return '<div class="pb-eas-growth-wrap">' + topBar + '<div class="pb-eas-empty">Select a student above to inspect longitudinal performance, topic mastery trends, calibration, and private coaching notes.</div></div>';
@@ -1883,7 +1944,7 @@
               filteredTopics.map(function (tm) {
                 var stm = formatTopicStatusMeta(tm.status);
                 var dTxt = tm.deltaPct === null || tm.deltaPct === undefined
-                  ? '<span style="color:#94a3b8;">-</span>'
+                  ? '<span class="pb-eas-muted-dash">-</span>'
                   : '<span style="font-weight:800;color:' + (Number(tm.deltaPct) >= 0 ? '#047857' : '#be123c') + ';">' + (Number(tm.deltaPct) >= 0 ? '+' : '') + fmtNum(tm.deltaPct, 1) + '%</span>';
                 return (
                   '<tr>' +
@@ -2069,7 +2130,7 @@
           buildStudentGrowthSvg(gd, true) +
         '</div>' +
 
-        '<div class="pb-eas-print-section" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+        '<div class="pb-eas-print-section pb-eas-print-2col">' +
           '<div class="pb-eas-print-focus-box">' +
             '<h2 class="pb-eas-print-h2" style="margin-top:0;">Strong &amp; Improving Topics</h2>' +
             (improvingTopics.length > 0
@@ -2165,9 +2226,9 @@
               '<h3 style="margin:2px 0 0 0;font-size:1.05rem;color:#0f172a;">' + esc(stu.studentName) + '</h3>' +
             '</div>' +
             '<div style="display:flex;gap:6px;align-items:center;">' +
-              '<button type="button" class="pb-eas-btn" data-eas-stu-nav="-1"' + (state.selectedStudentIndex <= 0 ? ' disabled' : '') + '>Prev</button>' +
-              '<button type="button" class="pb-eas-btn" data-eas-stu-nav="1"' + (state.selectedStudentIndex >= students.length - 1 ? ' disabled' : '') + '>Next</button>' +
-              '<button type="button" class="pb-eas-btn" data-eas-action="close-drawer">Close</button>' +
+              '<button type="button" class="pb-eas-btn" data-eas-stu-nav="-1"' + (state.selectedStudentIndex <= 0 ? ' disabled' : '') + ' aria-label="Previous student" title="Previous student">Prev</button>' +
+              '<button type="button" class="pb-eas-btn" data-eas-stu-nav="1"' + (state.selectedStudentIndex >= students.length - 1 ? ' disabled' : '') + ' aria-label="Next student" title="Next student">Next</button>' +
+              '<button type="button" class="pb-eas-btn" data-eas-action="close-drawer" aria-label="Close student drawer">Close</button>' +
             '</div>' +
           '</div>' +
           '<div class="pb-eas-drawer-body">' +
@@ -2176,7 +2237,7 @@
               '<button type="button" class="pb-eas-btn pb-eas-btn--indigo pb-vbtn" data-eas-open-growth="' + esc(stu.userId) + '">' + icon('cross-exam-trend', 14) + '<span>Open Growth Tab</span></button>' +
               '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="inspect-attempt" data-attempt-id="' + esc(stu.attemptId) + '">' + icon('inspect-grade', 14) + '<span>Inspect / Manual Grade</span></button>' +
             '</div>' +
-            '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">' +
+            '<div class="pb-eas-drawer-kpi-grid">' +
               '<div class="pb-eas-kpi-card"><div class="pb-eas-kpi-lbl">Score</div><div class="pb-eas-kpi-val" style="color:' + bandColor(stu.bandKey) + ';">' + fmtNum(stu.scorePct, 1) + '%</div><div class="pb-eas-kpi-sub">' + esc(stu.scoreDisplay) + '</div></div>' +
               '<div class="pb-eas-kpi-card"><div class="pb-eas-kpi-lbl">vs Class Mean</div><div class="pb-eas-kpi-val" style="color:' + (deltaVsClass >= 0 ? '#047857' : '#be123c') + ';">' + (deltaVsClass >= 0 ? '+' : '') + deltaVsClass.toFixed(1) + '%</div><div class="pb-eas-kpi-sub">Class Avg ' + fmtNum(sm.meanPct, 1) + '%</div></div>' +
               '<div class="pb-eas-kpi-card"><div class="pb-eas-kpi-lbl">Time Spent</div><div class="pb-eas-kpi-val">' + esc(fmtDur(stu.timeSpentSec)) + '</div><div class="pb-eas-kpi-sub">Flagged: ' + stu.flaggedCount + '</div></div>' +

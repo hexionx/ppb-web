@@ -37840,7 +37840,7 @@ var qrcode = (function() {
           compactText = timeMatch ? ('Saved ' + timeMatch[1]) : 'Saved';
         }
       } else if (safeTone === 'warn') {
-        if (/required/i.test(fullText)) compactText = 'Need fields';
+        if (/required/i.test(fullText)) compactText = 'Missing fields';
         else if (/retry/i.test(fullText)) compactText = 'Retry 1m';
         else compactText = 'Check fields';
       }

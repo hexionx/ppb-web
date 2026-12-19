@@ -470,7 +470,10 @@
   .mobile-nav-drawer {
     background-color: var(--color-brand-medium);
     border-top: 1px solid rgba(255, 255, 255, 0.18);
-    padding: 14px 20px;
+    padding: 14px max(20px, env(safe-area-inset-right, 0px)) max(18px, calc(14px + env(safe-area-inset-bottom, 0px))) max(20px, env(safe-area-inset-left, 0px));
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .mobile-nav-list {
@@ -480,6 +483,9 @@
   }
 
   .mobile-nav-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
     background-color: rgba(27, 67, 50, 0.45);
     border: 1px solid transparent;
     color: #FFFFFF;
@@ -488,6 +494,7 @@
     font-family: inherit;
     font-size: 0.95rem;
     font-weight: 600;
+    line-height: 1.4;
     padding: 10px 14px;
     border-radius: var(--radius-sm);
     cursor: pointer;
@@ -1092,6 +1099,7 @@
   .table-responsive {
     width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     border: 1px solid var(--color-brand-border);
     border-radius: var(--radius-md);
     background-color: #FFFFFF;
@@ -7597,7 +7605,7 @@
     border-radius: 50% !important;
     background: #F8FAFC !important;
     border: 2px solid #CBD5E1 !important;
-    color: #94A3B8;
+    color: #64748B;
     font-size: 0.86rem;
     font-weight: 800;
     transition: all 220ms ease !important;
@@ -7630,7 +7638,7 @@
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #94A3B8;
+    color: #64748B;
   }
 
   #student-payment-stepper .payment-stepper-step.is-active .pb-stepper-step-kicker {
@@ -7646,7 +7654,7 @@
     font-weight: 800;
     color: #64748B !important;
     margin: 0 !important;
-    line-height: 1.25;
+    line-height: 1.38;
   }
 
   #student-payment-stepper .payment-stepper-step.is-active .payment-stepper-title,
@@ -7656,8 +7664,8 @@
 
   #student-payment-stepper .payment-stepper-desc {
     font-size: 0.75rem;
-    color: #94A3B8 !important;
-    line-height: 1.3;
+    color: #64748B !important;
+    line-height: 1.42;
   }
 
   #student-payment-stepper .payment-stepper-step.is-active .payment-stepper-desc {
@@ -7739,7 +7747,7 @@
   .pb-stepper-help-small {
     font-size: 0.72rem;
     font-weight: 600;
-    color: #94A3B8;
+    color: #64748B;
   }
 
   .pb-stepper-help-bold {
@@ -17920,9 +17928,15 @@
     }
   }
 
-  /* In-App PDF Viewer Modal */
+  /* In-App PDF Viewer Modal & High-Tier Cropper / Image Zoom Overlays */
   .pb-pdf-viewer-backdrop {
     z-index: 10750 !important;
+  }
+  #modal-pb-image-cropper.pb-pdf-viewer-backdrop {
+    z-index: 13200 !important;
+  }
+  #modal-pb-image-zoom.pb-pdf-viewer-backdrop {
+    z-index: 13300 !important;
   }
 
   .pb-pdf-viewer-dialog {
@@ -17950,6 +17964,7 @@
     margin: 6px 0 2px 0;
     font-size: 1.08rem;
     font-weight: 800;
+    line-height: 1.4;
     color: var(--color-brand-deep);
     overflow-wrap: anywhere;
   }
@@ -24506,9 +24521,10 @@
       flex: 0 1 auto !important;
     }
     .site-header .desktop-nav .pb-nav-pill-track .nav-link {
-      padding: 4px 7px !important;
-      min-height: 30px !important;
-      font-size: 0.715rem !important;
+      padding: 5px 8px !important;
+      min-height: 34px !important;
+      font-size: 0.735rem !important;
+      line-height: 1.35 !important;
       gap: 3px !important;
       white-space: nowrap !important;
       flex-shrink: 0 !important;
@@ -24519,17 +24535,18 @@
       flex-shrink: 0 !important;
     }
     .site-header .desktop-nav #btn-header-announcements.pb-header-ann-btn {
-      min-width: 32px;
-      min-height: 32px !important;
-      width: 32px !important;
-      height: 32px !important;
+      min-width: 34px;
+      min-height: 34px !important;
+      width: 34px !important;
+      height: 34px !important;
       flex-shrink: 0 !important;
     }
     .site-header .desktop-nav #btn-header-logout {
       margin-left: 2px;
-      padding: 4px 8px !important;
-      min-height: 32px !important;
-      font-size: 0.72rem !important;
+      padding: 5px 9px !important;
+      min-height: 34px !important;
+      font-size: 0.735rem !important;
+      line-height: 1.35 !important;
       flex-shrink: 0 !important;
       white-space: nowrap !important;
     }
@@ -24539,8 +24556,8 @@
       display: none !important;
     }
     .site-header .desktop-nav .pb-nav-pill-track .nav-link {
-      padding: 4px 6px !important;
-      font-size: 0.71rem !important;
+      padding: 5px 7px !important;
+      font-size: 0.725rem !important;
     }
   }
 
@@ -26419,7 +26436,7 @@
     position: sticky !important;
     top: var(--pb-sticky-toolbar-top, 64px) !important;
     z-index: 185 !important;
-    max-width: min(980px, 100%);
+    max-width: min(1040px, 100%);
     width: 100%;
     margin: 0 auto 18px auto;
     padding: 8px 12px 0 12px !important;
@@ -26438,11 +26455,13 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: nowrap;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 6px 8px;
     width: 100%;
+    max-width: 100%;
     padding-bottom: 8px !important;
     min-width: 0;
+    box-sizing: border-box;
   }
 
   #pb-forms-builder-workspace .pb-forms-toolbar-left {
@@ -26450,17 +26469,21 @@
     align-items: center;
     flex-wrap: nowrap;
     gap: 5px;
-    flex: 1 1 auto;
+    flex: 1 1 200px;
     min-width: 0;
-    overflow: hidden !important;
+    max-width: 100%;
+    overflow: hidden;
   }
 
   #pb-forms-builder-workspace .pb-forms-toolbar-right {
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 5px;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    margin-left: auto;
+    max-width: 100%;
     min-width: 0;
   }
 
@@ -26502,20 +26525,24 @@
     gap: 5px;
     height: 26px;
     padding: 0 8px;
-    max-width: 132px;
+    max-width: 172px;
     border-radius: 9999px;
     background: #F1F5F9;
     color: #334155;
     font-size: 0.71rem;
     font-weight: 700;
+    line-height: 1.35;
     white-space: nowrap;
     flex: 0 1 auto;
-    min-width: 24px;
+    min-width: 0;
     overflow: hidden;
+    box-sizing: border-box;
     transition: background-color var(--pb-fb-fast) var(--pb-fb-ease), color var(--pb-fb-fast) var(--pb-fb-ease);
   }
 
   #pb-forms-builder-workspace .pb-fb-autosave-text {
+    display: block;
+    flex: 1 1 auto;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -26779,7 +26806,7 @@
     font-weight: 700;
   }
   #pb-forms-builder-workspace .pb-fb-sum-sep {
-    color: #94A3B8;
+    color: #64748B;
   }
   #pb-forms-builder-workspace .pb-fb-ghost-link {
     display: inline-flex;
@@ -27487,9 +27514,9 @@
     transform: scale(0.94);
   }
 
-  /* 8. Responsive Breakpoints (iPad Portrait <960px, Settings <700px, Mobile <480px) */
-  @media (max-width: 959px) {
-  #pb-forms-builder-workspace > .pb-forms-sticky-toolbar {
+  /* 8. Responsive Breakpoints (iPad Landscape/Portrait <1080px, Compact <720px, Mobile <520px) */
+  @media (max-width: 1079px) {
+    #pb-forms-builder-workspace > .pb-forms-sticky-toolbar {
       padding: 8px 10px 0 10px !important;
       border-radius: 12px !important;
     }
@@ -27502,21 +27529,25 @@
     #pb-forms-builder-workspace .pb-fb-autosave-pill {
       padding: 0 8px;
       height: 28px;
-      max-width: 126px;
+      max-width: 164px;
       justify-content: flex-start;
     }
     #pb-forms-builder-workspace .pb-fb-autosave-text {
-      display: inline !important;
+      display: block !important;
       font-size: 0.69rem;
     }
   }
 
-  @media (max-width: 639px) {
+  @media (max-width: 719px) {
     #pb-forms-builder-workspace .pb-fb-autosave-text {
       display: none !important;
     }
     #pb-forms-builder-workspace .pb-fb-autosave-pill {
-      padding: 0 7px;
+      width: 26px;
+      min-width: 26px;
+      height: 26px;
+      padding: 0;
+      flex: 0 0 26px;
       justify-content: center;
     }
     #pb-forms-builder-workspace .pb-forms-option-row {
@@ -28237,7 +28268,7 @@
     transform: scale(0.96);
   }
   #pb-dtp-popover .pb-dtp-day.is-outside {
-    color: #94A3B8;
+    color: #64748B;
   }
   #pb-dtp-popover .pb-dtp-day.is-today:not(.is-selected) {
     box-shadow: inset 0 0 0 1.5px #10B981;
@@ -28503,7 +28534,7 @@
     font-size: 1.02rem;
     font-weight: 800;
     color: #0F172A;
-    line-height: 1.25;
+    line-height: 1.38;
   }
 
   .pb-login-guard-subtitle {
@@ -28538,7 +28569,7 @@
   }
 
   .pb-login-guard-chip-sep {
-    color: #94A3B8;
+    color: #64748B;
   }
 
   #login-guard-last-seen {
@@ -29283,6 +29314,20 @@
   .pb-staged-upload-btn:disabled {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+  .pb-staged-upload-btn:focus-visible,
+  .pb-cropper-ratio-pill:focus-visible,
+  .pb-cropper-step-btn:focus-visible {
+    outline: 2px solid #0d9488;
+    outline-offset: 2px;
+  }
+  @media (pointer: coarse) {
+    .pb-staged-upload-btn,
+    .pb-cropper-ratio-pill,
+    .pb-cropper-step-btn {
+      min-height: 38px;
+      height: 38px;
+    }
   }
 
   /* Client-Side Image Cropper Modal (#modal-pb-image-cropper) */

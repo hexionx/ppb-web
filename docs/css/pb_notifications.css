@@ -251,7 +251,7 @@
   position: fixed;
   bottom: 20px;
   right: 20px;
-  z-index: 11800;
+  z-index: 15200;
   width: min(368px, calc(100vw - 32px));
   pointer-events: none;
 }
@@ -323,11 +323,20 @@
   border-radius: 9999px;
   border: none;
   background: transparent;
-  color: #94a3b8;
+  color: #64748b;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+.pb-top-cta:focus-visible,
+.pb-top-close:focus-visible,
+.pb-inline-cta:focus-visible,
+.pb-inline-close:focus-visible,
+.pb-toast-action:focus-visible,
+.pb-toast-close:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 2px;
 }
 @media (max-width: 1023px) {
   .pb-toast-close {

@@ -75,7 +75,8 @@
   font-size: 13px;
   font-weight: 700;
   color: #ffffff;
-  line-height: 1.35;
+  line-height: 1.42;
+  padding: 1px 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1128,6 +1129,7 @@
   margin: 0 0 8px 0;
   font-size: 1.12rem;
   font-weight: 800;
+  line-height: 1.4;
   color: #0f172a;
 }
 .cma-dialog-desc {
@@ -2111,7 +2113,7 @@
   border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
-  color: #94a3b8;
+  color: #64748b;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2446,6 +2448,86 @@
   font-size: 10.5px;
   font-weight: 700;
   color: #0f172a;
+}
+
+/* Keyboard Focus-Visible Rings & iPad / Coarse-Pointer Touch Ergonomics */
+.cma-tool-btn:focus-visible,
+.cma-color-swatch:focus-visible,
+.cma-omr-qbtn:focus-visible,
+.cma-omr-bubble:focus-visible,
+.cma-complex-paper-pill:focus-visible,
+.cma-pdf-page-pill:focus-visible,
+.cma-bottom-omr-btn:focus-visible,
+.cma-bottom-submit-btn:focus-visible,
+.cma-omr-close-drawer-btn:focus-visible,
+.pb-lobby-seg-btn:focus-visible,
+.pb-pdfkey-bubble:focus-visible,
+.pb-pdfkey-type-btn:focus-visible,
+.pb-pdfkey-step-btn:focus-visible,
+.pb-pdfkey-remove-btn:focus-visible,
+.pb-pdfkey-add-card:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .cma-tool-btn,
+  .cma-pen-size-select,
+  .cma-swatch-group,
+  .cma-zoom-readout {
+    min-height: 40px;
+    height: 40px;
+  }
+  .cma-tool-btn.is-icon-only {
+    width: 40px;
+    min-width: 40px;
+  }
+  .cma-swatch-group {
+    gap: 7px;
+    padding: 0 9px;
+  }
+  .cma-color-swatch {
+    width: 24px;
+    height: 24px;
+  }
+  .cma-pdf-page-pill {
+    min-height: 36px;
+    padding: 5px 11px;
+  }
+  .cma-omr-qbtn {
+    min-height: 34px;
+  }
+  .cma-omr-bubble.is-tf,
+  .cma-omr-text-input {
+    min-height: 36px;
+    height: 36px;
+  }
+  .cma-bottom-omr-btn,
+  .cma-bottom-submit-btn {
+    min-height: 44px;
+    height: 44px;
+  }
+  .pb-pdfkey-bubble {
+    width: 36px;
+    height: 36px;
+  }
+  .pb-pdfkey-bubble.is-yn,
+  .pb-pdfkey-type-btn,
+  .pb-pdfkey-remove-btn {
+    min-height: 34px;
+    height: 34px;
+  }
+  .pb-pdfkey-remove-btn {
+    width: 34px;
+  }
+}
+
+@media (pointer: coarse) and (min-width: 1024px) {
+  .cma-omr-bubble {
+    width: 32px;
+    height: 32px;
+    font-size: 12px;
+  }
 }
 
 /* Reduced Motion Accessibility for CMA CBT Studio */
