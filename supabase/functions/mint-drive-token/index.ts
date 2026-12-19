@@ -17,13 +17,41 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
  *      server-side with zero OAuth token exposed to the browser.
  */
 
+const ALLOWED_ORIGIN_EXACT = new Set<string>(["https://hexionx.github.io"]);
+function isAllowedOrigin(origin: string): boolean {
+  const o = String(origin || "").trim();
+  if (!o) return true;
+  if (ALLOWED_ORIGIN_EXACT.has(o)) return true;
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(o);
+}
+function getCorsHeaders(req?: Request): Record<string, string> {
+  const origin = (req?.headers.get("origin") || "").trim();
+  const h: Record<string, string> = {
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type, x-pb-session, x-pb-session-token",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Expose-Headers":
+      "Content-Type, Content-Disposition, X-PB-Drive-File-Id",
+    "Vary": "Origin",
+  };
+  if (origin && isAllowedOrigin(origin)) {
+    h["Access-Control-Allow-Origin"] = origin;
+  }
+  return h;
+}
+function withCors(req: Request, resp: Response): Response {
+  const cors = getCorsHeaders(req);
+  const outHeaders = new Headers(resp.headers);
+  for (const [k, v] of Object.entries(cors)) outHeaders.set(k, v);
+  return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers: outHeaders });
+}
 const corsHeaders: Record<string, string> = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-pb-session, x-pb-session-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Expose-Headers":
     "Content-Type, Content-Disposition, X-PB-Drive-File-Id",
+  "Vary": "Origin",
 };
 
 const DEFAULT_ROOT_FOLDER_ID = "1vtFBqT_vHTBTscK8KQXNZmCU_tf31PZ6";
@@ -422,13 +450,34 @@ async function getServerDriveOAuthToken(
     );
   }
 
-  const sep = cfg.gasTokenUrl.includes("?") ? "&" : "?";
-  const fullUrl = `${cfg.gasTokenUrl}${sep}secret=${encodeURIComponent(cfg.gasSecretKey)}`;
-  const tokenResp = await fetch(fullUrl, {
-    method: "GET",
+  // Prefer POST JSON body so GAS_SECRET_KEY never travels in URL query strings.
+  let tokenResp = await fetch(cfg.gasTokenUrl, {
+    method: "POST",
     redirect: "follow",
-    headers: { "Cache-Control": "no-store" },
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
+    body: JSON.stringify({ secret: cfg.gasSecretKey, action: "mintToken" }),
   });
+
+  // Safe transition fallback only if Apps Script web app has not yet been redeployed with doPost(e).
+  let tokenJson = await tokenResp.json().catch(() => null);
+  const legacyGetAllowed = Deno.env.get("DISABLE_LEGACY_GAS_GET") !== "true";
+  if (
+    legacyGetAllowed &&
+    (!tokenResp.ok || !tokenJson || typeof tokenJson.token !== "string")
+  ) {
+    console.warn("GAS POST token mint failed; attempting legacy GET transition fallback. Redeploy drive-only/Code.gs with doPost(e).");
+    const sep = cfg.gasTokenUrl.includes("?") ? "&" : "?";
+    const fullUrl = `${cfg.gasTokenUrl}${sep}secret=${encodeURIComponent(cfg.gasSecretKey)}`;
+    tokenResp = await fetch(fullUrl, {
+      method: "GET",
+      redirect: "follow",
+      headers: { "Cache-Control": "no-store" },
+    });
+    tokenJson = await tokenResp.json().catch(() => null);
+  }
 
   if (!tokenResp.ok) {
     throw Object.assign(
@@ -437,7 +486,6 @@ async function getServerDriveOAuthToken(
     );
   }
 
-  const tokenJson = await tokenResp.json().catch(() => null);
   if (
     !tokenJson ||
     typeof tokenJson.token !== "string" ||
@@ -692,20 +740,8 @@ async function handleProxiedPaymentSlipUpload(
   }
 
   const driveId = String(driveFile.id);
-  // Best-effort viewer-by-link permission so Admin Billing thumbnails render cleanly
-  try {
-    await fetch(
-      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveId)}/permissions?supportsAllDrives=true`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${attempt.token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ role: "reader", type: "anyone" }),
-      },
-    );
-  } catch (_ignorePerm) {}
+  // Security: Payment slips remain strictly private in Google Drive (no ANYONE_WITH_LINK permission).
+  // All reads stream via session-verified `downloadFile` action on this Edge Function.
 
   const viewUrl = String(
     driveFile.webViewLink ||
@@ -985,9 +1021,26 @@ async function handleProxiedDriveDownload(
 }
 
 Deno.serve(async (req: Request) => {
+  const origin = (req.headers.get("origin") || "").trim();
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", {
+      status: isAllowedOrigin(origin) ? 200 : 403,
+      headers: getCorsHeaders(req),
+    });
   }
+  if (origin && !isAllowedOrigin(origin)) {
+    return withCors(
+      req,
+      jsonResponse(
+        { ok: false, error: { code: "ERR_ORIGIN_FORBIDDEN", message: "Origin not allowed." } },
+        403,
+      ),
+    );
+  }
+  return withCors(req, await handleMintDriveRequest(req));
+});
+
+async function handleMintDriveRequest(req: Request): Promise<Response> {
   if (req.method !== "POST") {
     return jsonResponse(
       {
@@ -1203,4 +1256,4 @@ Deno.serve(async (req: Request) => {
       status,
     );
   }
-});
+}

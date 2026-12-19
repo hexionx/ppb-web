@@ -45151,6 +45151,18 @@ var qrcode = (function() {
                 return rpcCallEnvelope('admin.exams.compareAnalytics', { examSetIds: examSetIds })
                   .then(function (cEnv) { return (cEnv && cEnv.data) || { exams: [], studentTrends: [] }; });
               },
+              onLoadStudentGrowth: function (params) {
+                return rpcCallEnvelope('admin.exams.studentGrowthProfile', params || {})
+                  .then(function (gEnv) { return (gEnv && gEnv.data) || null; });
+              },
+              onSaveCoachingNote: function (notePayload) {
+                return rpcCallEnvelope('admin.exams.saveStudentCoachingNote', notePayload || {})
+                  .then(function (nEnv) { return (nEnv && nEnv.data) || null; });
+              },
+              onDeleteCoachingNote: function (noteId) {
+                return rpcCallEnvelope('admin.exams.deleteStudentCoachingNote', { noteId: noteId })
+                  .then(function (dEnv) { return (dEnv && dEnv.data) || null; });
+              },
               onInspectAttempt: function (attemptId) {
                 if (typeof openAdminManualGradingModalPhase6 === 'function') {
                   openAdminManualGradingModalPhase6(attemptId);
@@ -45203,7 +45215,11 @@ var qrcode = (function() {
         })
         .catch(function (err) {
           if (studioMountEl) {
-            studioMountEl.innerHTML = '<div style="padding:18px;border-radius:12px;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;font-size:0.84rem;">Could not load analytics: ' + ((err && err.message) || 'Unknown error') + '</div>';
+            while (studioMountEl.firstChild) studioMountEl.removeChild(studioMountEl.firstChild);
+            var errBox = document.createElement('div');
+            errBox.style.cssText = 'padding:18px;border-radius:12px;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;font-size:0.84rem;';
+            errBox.textContent = 'Could not load analytics: ' + String((err && err.message) || 'Unknown error');
+            studioMountEl.appendChild(errBox);
           }
         });
     }

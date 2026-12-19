@@ -42,8 +42,19 @@ function pbJsonResponse_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function doGet(e) {
-  var providedSecret = (e && e.parameter && typeof e.parameter.secret === 'string') ? e.parameter.secret.trim() : '';
+function doPost(e) {
+  var body = {};
+  try {
+    var raw = e && e.postData && typeof e.postData.contents === 'string' ? e.postData.contents : '{}';
+    body = JSON.parse(raw || '{}') || {};
+  } catch (_parseErr) {
+    return pbJsonResponse_({
+      ok: false,
+      code: 'ERR_INVALID_JSON',
+      error: 'Invalid JSON request body.'
+    });
+  }
+  var providedSecret = typeof body.secret === 'string' ? body.secret.trim() : '';
   var expectedSecret = pbReadConfiguredSecret_();
   if (!expectedSecret || expectedSecret === DEFAULT_FALLBACK_SECRET_ || !pbConstantTimeEquals_(providedSecret, expectedSecret)) {
     return pbJsonResponse_({
@@ -65,6 +76,14 @@ function doGet(e) {
       error: 'Failed to retrieve Drive OAuth token: ' + String(err && err.message ? err.message : err)
     });
   }
+}
+
+function doGet(_e) {
+  return pbJsonResponse_({
+    ok: false,
+    code: 'ERR_METHOD_NOT_ALLOWED',
+    error: 'Deprecated: send secret via POST JSON body { "secret": "..." }.'
+  });
 }
 
 function _authorizeDriveScopeOnce_() {

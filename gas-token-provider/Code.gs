@@ -99,9 +99,7 @@ function pbHandleUploadPaymentSlip_(payload) {
     var bytes = Utilities.base64Decode(rawB64);
     var blob = Utilities.newBlob(bytes, mimeType, fileName);
     var createdFile = targetFolder.createFile(blob);
-    try {
-      createdFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    } catch (ignoreShareErr) {}
+    // Security: Keep payment slips private (do not grant ANYONE_WITH_LINK reader access).
 
     var fileId = createdFile.getId();
     var fileUrl = 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view';

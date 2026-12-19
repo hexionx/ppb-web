@@ -148,8 +148,8 @@ $index = $index.Replace($tagStyles, (@(
 $index = $index.Replace($tagStatus, $statusView)
 $index = $index.Replace($tagCore, (@(
   '<!-- Core boot scripts (deferred, exact execution order) + on-demand lazy asset manifest -->',
-  "    <script>window.PB_LAZY_ASSETS={pdfExport:`"js/exam-pdf-export.min.js?v=$examPdfHash`",cmaModule:`"js/cma-exam-module.min.js?v=$cmaJsHash`",tuitionInvoice:`"js/tuition-invoice.min.js?v=$tuitionInvHash`",examAnalyticsJs:`"js/exam-analytics-studio.min.js?v=$easJsHash`",examAnalyticsCss:`"css/pb_exam_analytics.min.css?v=$easCssHash`",qrCode:`"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js`"};</script>",
-  '    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>',
+  "    <script>window.PB_LAZY_ASSETS={pdfExport:`"js/exam-pdf-export.min.js?v=$examPdfHash`",cmaModule:`"js/cma-exam-module.min.js?v=$cmaJsHash`",tuitionInvoice:`"js/tuition-invoice.min.js?v=$tuitionInvHash`",examAnalyticsJs:`"js/exam-analytics-studio.min.js?v=$easJsHash`",examAnalyticsCss:`"css/pb_exam_analytics.min.css?v=$easCssHash`",qrCode:`"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js`",qrCodeIntegrity:`"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k`"};</script>",
+  '    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>',
   "    <script defer src=`"js/pb-utils.min.js?v=$pbUtilsHash`"></script>",
   "    <script defer src=`"js/icons.min.js?v=$iconsJsHash`"></script>",
   "    <script defer src=`"js/pb_notifications.min.js?v=$notifyJsHash`"></script>",

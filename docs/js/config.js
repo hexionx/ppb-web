@@ -44,7 +44,7 @@ window.PB_CONFIG = {
    * direct `googleusercontent.com` image URLs render immediately without an OAuth
    * header per <img> tag.
    */
-  DRIVE_SET_ANYONE_READER: true,
+  DRIVE_SET_ANYONE_READER: false,
 
   /**
    * Request timeout (ms) for token/Drive/Supabase HTTP operations.
@@ -67,7 +67,8 @@ window.PB_CONFIG = {
       tuitionInvoice: cfg.tuitionInvoice || 'js/tuition-invoice.min.js',
       examAnalyticsJs: cfg.examAnalyticsJs || 'js/exam-analytics-studio.min.js',
       examAnalyticsCss: cfg.examAnalyticsCss || 'css/pb_exam_analytics.min.css',
-      qrCode: cfg.qrCode || 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'
+      qrCode: cfg.qrCode || 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
+      qrCodeIntegrity: cfg.qrCodeIntegrity || 'sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k'
     };
   }
 
@@ -89,7 +90,7 @@ window.PB_CONFIG = {
     return inFlightStyles[url];
   }
 
-  function loadScriptOnce(url, checkFn) {
+  function loadScriptOnce(url, checkFn, opt_integrity) {
     if (typeof checkFn === 'function') {
       try {
         if (checkFn()) return Promise.resolve();
@@ -105,6 +106,10 @@ window.PB_CONFIG = {
       var scriptEl = document.createElement('script');
       scriptEl.src = url;
       scriptEl.async = true;
+      if (opt_integrity) {
+        scriptEl.integrity = String(opt_integrity);
+        scriptEl.crossOrigin = 'anonymous';
+      }
       scriptEl.onload = function () {
         resolve();
       };
@@ -122,9 +127,10 @@ window.PB_CONFIG = {
 
   function ensureQrCode() {
     if (typeof global.qrcode === 'function') return Promise.resolve();
-    return loadScriptOnce(getLazyUrls().qrCode, function () {
+    var urls = getLazyUrls();
+    return loadScriptOnce(urls.qrCode, function () {
       return typeof global.qrcode === 'function';
-    });
+    }, urls.qrCodeIntegrity);
   }
 
   function ensurePdfExport() {

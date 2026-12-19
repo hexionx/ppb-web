@@ -68,7 +68,7 @@
     rootEl: null,
     data: null,
     callbacks: {},
-    activeTab: 'overview', // 'overview' | 'questions' | 'topics' | 'students'
+    activeTab: 'overview', // 'overview' | 'questions' | 'topics' | 'students' | 'growth'
     histMode: 'decile', // 'decile' | 'quintile'
     qFilter: 'ALL', // 'ALL' | 'RETEACH' | 'FLAGGED' | 'QUALITY'
     qSort: 'ORDER', // 'ORDER' | 'MISSED' | 'FLAGGED' | 'DISC'
@@ -89,8 +89,20 @@
     compareExamIds: [],
     compareData: null,
     compareLoading: false,
-    compareSelectedUserId: ''
+    compareSelectedUserId: '',
+    growthUserId: '',
+    growthScope: 'COURSE', // 'COURSE' | 'ALL'
+    growthData: null,
+    growthLoading: false,
+    growthError: '',
+    growthTopicFilter: 'ALL', // 'ALL' | 'PRIORITY_RETEACH' | 'IMPROVING' | 'SLIPPING' | 'MASTERED'
+    growthIncludeGoalInPrint: false,
+    growthNoteText: '',
+    growthNextGoal: '',
+    growthSelectedTopics: [],
+    growthSavingNote: false
   };
+  var growthReqSeq = 0;
 
   var resolvedImageCache = {};
   var globalListenersBound = false;
@@ -411,6 +423,20 @@
     document.addEventListener('fullscreenchange', onFsChange);
     document.addEventListener('webkitfullscreenchange', onFsChange);
 
+    function matchShortcutKey(ev, expectedCode, fallbackKeys) {
+      if (!ev) return false;
+      var code = String(ev.code || '');
+      if (code) {
+        if (Array.isArray(expectedCode)) {
+          if (expectedCode.indexOf(code) !== -1) return true;
+        } else if (code === expectedCode) {
+          return true;
+        }
+      }
+      var k = String(ev.key || '');
+      return Array.isArray(fallbackKeys) && fallbackKeys.indexOf(k) !== -1;
+    }
+
     document.addEventListener('keydown', function (ev) {
       if (!state.projectorOpen) return;
       var tag = String((ev.target && ev.target.tagName) || '').toUpperCase();
@@ -431,21 +457,25 @@
         return;
       }
       if (isField || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-      if (ev.key === 'f' || ev.key === 'F') {
+      if (matchShortcutKey(ev, 'KeyF', ['f', 'F', '\u0E14', '\u0E42'])) {
         ev.preventDefault();
         toggleProjectorFullscreen();
-      } else if ((ev.key === 'k' || ev.key === 'K') && !state.zoomImage && state.projectorView === 'question') {
+      } else if (matchShortcutKey(ev, 'KeyK', ['k', 'K', '\u0E32', '\u0E29']) && !state.zoomImage && state.projectorView === 'question') {
         ev.preventDefault();
         state.projectorRevealAnswer = !state.projectorRevealAnswer;
         paintProjector();
-      } else if ((ev.key === 's' || ev.key === 'S') && !state.zoomImage) {
+      } else if (matchShortcutKey(ev, 'KeyS', ['s', 'S', '\u0E2B', '\u0E06']) && !state.zoomImage) {
         ev.preventDefault();
         state.projectorView = state.projectorView === 'summary' ? 'question' : 'summary';
         state.projectorRevealAnswer = false;
         paintProjector();
-      } else if ((ev.key === 'h' || ev.key === 'H') && !state.zoomImage) {
+      } else if (matchShortcutKey(ev, 'KeyH', ['h', 'H', '\u0E49', '\u0E47']) && !state.zoomImage) {
         ev.preventDefault();
         toggleProjectorFilter();
+      } else if (matchShortcutKey(ev, 'KeyP', ['p', 'P', '\u0E22', '\u0E0D']) && !state.zoomImage && state.data && state.data.examPdfFileId) {
+        ev.preventDefault();
+        state.projectorSplitPdf = !state.projectorSplitPdf;
+        paintProjector();
       } else if (ev.key === 'ArrowLeft' && !state.zoomImage) {
         ev.preventDefault();
         navigateProjectorStep(-1);
@@ -1019,9 +1049,10 @@
     var sCnt = ((d.studentMatrix && d.studentMatrix.students) || []).length;
     var tabs = [
       { id: 'overview', label: 'Overview', ic: 'score-histogram', badge: '' },
-      { id: 'questions', label: 'Questions (Item Analysis)', ic: 'distractor-alert', badge: String(qCnt) },
+      { id: 'questions', label: 'Questions', ic: 'distractor-alert', badge: String(qCnt) },
       { id: 'topics', label: 'Topics (Blueprint)', ic: 'topic-blueprint', badge: String(tCnt) },
-      { id: 'students', label: 'Students & Compare', ic: 'matrix-heatmap', badge: String(sCnt) }
+      { id: 'students', label: 'Class Matrix', ic: 'matrix-heatmap', badge: String(sCnt) },
+      { id: 'growth', label: 'Student Growth', ic: 'cross-exam-trend', badge: '' }
     ];
     return (
       '<div class="pb-eas-tabs" role="tablist" aria-label="Exam Analytics Sections">' +
@@ -1546,7 +1577,9 @@
         : '<span style="font-weight:800;color:' + (delta >= 0 ? '#047857' : '#be123c') + ';">' + (delta >= 0 ? '+' : '') + delta.toFixed(1) + '%</span>';
       return (
         '<tr>' +
-          '<td class="is-sticky-col" style="font-weight:700;">' + esc(st.studentName) + '</td>' +
+          '<td class="is-sticky-col" style="font-weight:700;">' +
+            '<button type="button" class="pb-eas-growth-link-btn" data-eas-open-growth="' + esc(st.userId) + '" title="Open longitudinal Student Growth profile">' + esc(st.studentName) + '</button>' +
+          '</td>' +
           (st.series || []).map(function (p) {
             return '<td>' + (p && p.scorePct !== null ? (fmtNum(p.scorePct, 1) + '%') : '-') + '</td>';
           }).join('') +
@@ -1574,6 +1607,506 @@
           '</table>' +
         '</div>' +
       '</div>'
+    );
+  }
+
+  // ==================== STUDENT GROWTH (5TH TAB) ====================
+
+  function formatQuadrantLabel(qKey) {
+    if (qKey === 'FAST_MASTERY') return 'Fast Mastery';
+    if (qKey === 'THOROUGH_MASTERY') return 'Thorough Mastery';
+    if (qKey === 'FAST_STRUGGLER') return 'Fast Struggler';
+    if (qKey === 'SLOW_STRUGGLER') return 'Slow Struggler';
+    return 'Not Available';
+  }
+
+  function formatTrendStatusMeta(ts) {
+    if (ts === 'ACCELERATING') return { label: 'Accelerating', cls: 'is-good' };
+    if (ts === 'STEADY') return { label: 'Steady', cls: 'is-teal' };
+    if (ts === 'PLATEAU') return { label: 'Plateau', cls: 'is-warn' };
+    if (ts === 'NEEDS_ATTENTION') return { label: 'Needs Attention', cls: 'is-danger' };
+    return { label: 'Insufficient Data', cls: 'is-muted' };
+  }
+
+  function formatTopicStatusMeta(stKey) {
+    if (stKey === 'MASTERED') return { label: 'Mastered', cls: 'is-good' };
+    if (stKey === 'IMPROVING') return { label: 'Improving', cls: 'is-teal' };
+    if (stKey === 'PRIORITY_RETEACH') return { label: 'Priority Reteach', cls: 'is-danger' };
+    if (stKey === 'SLIPPING') return { label: 'Slipping', cls: 'is-warn' };
+    return { label: 'Developing', cls: 'is-muted' };
+  }
+
+  function growthCellBg(pct) {
+    if (pct === null || pct === undefined || !isFinite(Number(pct))) return { bg: '#f8fafc', fg: '#94a3b8' };
+    var p = Number(pct);
+    if (p >= 75) return { bg: '#d1fae5', fg: '#065f46' };
+    if (p >= 60) return { bg: '#ccfbf1', fg: '#115e59' };
+    if (p >= 45) return { bg: '#fef3c7', fg: '#92400e' };
+    return { bg: '#ffe4e6', fg: '#9f1239' };
+  }
+
+  function buildStudentGrowthSvg(gd, isPrint) {
+    var tl = (gd && Array.isArray(gd.timeline)) ? gd.timeline : [];
+    if (tl.length === 0) {
+      return '<div class="pb-eas-empty">No completed eligible exam attempts recorded for this student in the selected scope.</div>';
+    }
+    var W = 720, H = 250;
+    var padL = 44, padR = 24, padT = 28, padB = 46;
+    var pW = W - padL - padR, pH = H - padT - padB;
+    function xAt(i) { return tl.length === 1 ? (padL + pW / 2) : (padL + (i / (tl.length - 1)) * pW); }
+    function yAt(v) { return padT + pH - (Math.max(0, Math.min(100, Number(v) || 0)) / 100) * pH; }
+
+    var grid = '';
+    [0, 25, 50, 75, 100].forEach(function (tick) {
+      var y = yAt(tick);
+      grid += '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="#e2e8f0" stroke-width="1"/>';
+      grid += '<text x="' + (padL - 8) + '" y="' + (y + 3.5) + '" text-anchor="end" font-size="10" fill="#64748b">' + tick + '%</text>';
+    });
+
+    var meanPts = [], scorePts = [], pctilePts = [];
+    var xLabels = '', dots = '';
+    tl.forEach(function (pt, idx) {
+      var x = xAt(idx);
+      var yM = yAt(pt.classMeanPct);
+      var yS = yAt(pt.scorePct);
+      var yP = yAt(pt.percentile);
+      meanPts.push(x.toFixed(1) + ',' + yM.toFixed(1));
+      scorePts.push(x.toFixed(1) + ',' + yS.toFixed(1));
+      pctilePts.push(x.toFixed(1) + ',' + yP.toFixed(1));
+
+      var shortCode = String(pt.examCode || ('Exam ' + (idx + 1)));
+      if (shortCode.length > 16) shortCode = shortCode.slice(0, 15) + '...';
+      xLabels += '<text x="' + x.toFixed(1) + '" y="' + (H - 22) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">' + esc(shortCode) + '</text>';
+      xLabels += '<text x="' + x.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle" font-size="8.5" fill="#64748b">#' + pt.rank + '/' + pt.participantCount + '</text>';
+
+      var tipTxt = esc(pt.examCode + ' (' + (pt.dateBkk || '-') + ')\nRaw Score: ' + fmtNum(pt.scorePct, 1) + '%\nClass Mean: ' + fmtNum(pt.classMeanPct, 1) + '%\nPercentile: ' + fmtNum(pt.percentile, 1) + 'th (Rank #' + pt.rank + '/' + pt.participantCount + ')\nTime: ' + fmtDur(pt.timeSpentSec));
+      var tipCls = isPrint ? '' : ' class="pb-eas-tip-target" data-tip="' + tipTxt + '"';
+      dots += '<circle cx="' + x.toFixed(1) + '" cy="' + yM.toFixed(1) + '" r="3.5" fill="#94a3b8" stroke="#ffffff" stroke-width="1.2"' + tipCls + '/>';
+      dots += '<circle cx="' + x.toFixed(1) + '" cy="' + yP.toFixed(1) + '" r="4.2" fill="#4338ca" stroke="#ffffff" stroke-width="1.5"' + tipCls + '/>';
+      dots += '<circle cx="' + x.toFixed(1) + '" cy="' + yS.toFixed(1) + '" r="5" fill="#0f766e" stroke="#ffffff" stroke-width="1.8"' + tipCls + '/>';
+    });
+
+    var legend =
+      '<g transform="translate(' + padL + ',14)" font-size="10.5" font-weight="700">' +
+        '<line x1="0" y1="0" x2="18" y2="0" stroke="#0f766e" stroke-width="2.8"/>' +
+        '<circle cx="9" cy="0" r="3" fill="#0f766e"/>' +
+        '<text x="23" y="3.5" fill="#0f766e">Student Raw Score %</text>' +
+        '<line x1="150" y1="0" x2="168" y2="0" stroke="#4338ca" stroke-width="2.4" stroke-dasharray="5,3"/>' +
+        '<circle cx="159" cy="0" r="2.8" fill="#4338ca"/>' +
+        '<text x="173" y="3.5" fill="#4338ca">Class Percentile (0-100)</text>' +
+        '<line x1="330" y1="0" x2="348" y2="0" stroke="#94a3b8" stroke-width="2"/>' +
+        '<text x="353" y="3.5" fill="#64748b">Class Mean %</text>' +
+      '</g>';
+
+    return (
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Student Growth Dual-Line Trajectory Chart" style="width:100%;height:auto;display:block;font-variant-numeric:tabular-nums;">' +
+        legend +
+        grid +
+        (tl.length > 1 ? '<polyline fill="none" stroke="#94a3b8" stroke-width="2" points="' + meanPts.join(' ') + '"/>' : '') +
+        (tl.length > 1 ? '<polyline fill="none" stroke="#4338ca" stroke-width="2.4" stroke-dasharray="5,4" points="' + pctilePts.join(' ') + '"/>' : '') +
+        (tl.length > 1 ? '<polyline fill="none" stroke="#0f766e" stroke-width="3" points="' + scorePts.join(' ') + '"/>' : '') +
+        dots +
+        xLabels +
+      '</svg>'
+    );
+  }
+
+  function loadStudentGrowth(userId, opt_scope) {
+    if (typeof state.callbacks.onLoadStudentGrowth !== 'function') {
+      state.growthError = 'Student growth callback is not configured.';
+      state.growthLoading = false;
+      paint();
+      return;
+    }
+    var nextScope = opt_scope || state.growthScope || 'COURSE';
+    var nextUser = userId !== undefined && userId !== null ? String(userId) : state.growthUserId;
+    state.growthScope = nextScope;
+    state.growthUserId = nextUser;
+    state.growthLoading = true;
+    state.growthError = '';
+    var reqId = ++growthReqSeq;
+    paint();
+
+    Promise.resolve(state.callbacks.onLoadStudentGrowth({
+      studentUserId: nextUser || '',
+      courseId: (state.data && state.data.courseId) || '',
+      scope: nextScope,
+      limit: 15
+    })).then(function (gd) {
+      if (reqId !== growthReqSeq) return;
+      state.growthLoading = false;
+      state.growthData = gd || null;
+      if (gd && gd.student && gd.student.userId) {
+        state.growthUserId = gd.student.userId;
+      }
+      state.growthTopicFilter = 'ALL';
+      // Pre-suggest priority reteach/slipping topics in composer only when empty
+      if (gd && Array.isArray(gd.topicMatrix) && state.growthSelectedTopics.length === 0) {
+        state.growthSelectedTopics = gd.topicMatrix
+          .filter(function (t) { return t.status === 'PRIORITY_RETEACH' || t.status === 'SLIPPING'; })
+          .slice(0, 3)
+          .map(function (t) { return t.topicName; });
+      }
+      paint();
+    }).catch(function (err) {
+      if (reqId !== growthReqSeq) return;
+      state.growthLoading = false;
+      state.growthError = String((err && err.message) || 'Could not load student growth profile.');
+      paint();
+    });
+  }
+
+  function getGrowthRoster(d) {
+    if (state.growthData && Array.isArray(state.growthData.roster) && state.growthData.roster.length > 0) {
+      return state.growthData.roster;
+    }
+    var local = (d && d.studentMatrix && Array.isArray(d.studentMatrix.students)) ? d.studentMatrix.students : [];
+    return local.map(function (s) {
+      return { userId: s.userId, studentName: s.studentName, username: s.username || '' };
+    });
+  }
+
+  function renderStudentGrowthTab(d) {
+    var roster = getGrowthRoster(d);
+    var activeUid = state.growthUserId || (roster[0] ? roster[0].userId : '');
+    var activeIdx = -1;
+    for (var i = 0; i < roster.length; i++) {
+      if (roster[i].userId === activeUid) { activeIdx = i; break; }
+    }
+
+    var stuOpts = roster.length > 0
+      ? roster.map(function (r) {
+          return '<option value="' + esc(r.userId) + '"' + (r.userId === activeUid ? ' selected' : '') + '>' + esc(r.studentName) + (r.username ? ' (' + esc(r.username) + ')' : '') + '</option>';
+        }).join('')
+      : '<option value="">No students available</option>';
+
+    var topBar =
+      '<div class="pb-eas-card pb-eas-growth-toolbar">' +
+        '<div class="pb-eas-growth-sel-group">' +
+          '<button type="button" class="pb-eas-btn" data-eas-growth-nav="-1"' + (activeIdx <= 0 || state.growthLoading ? ' disabled' : '') + ' title="Previous student">Prev</button>' +
+          '<select id="pb-eas-growth-stu-select" class="form-input pb-eas-growth-select" aria-label="Select student for longitudinal growth">' + stuOpts + '</select>' +
+          '<button type="button" class="pb-eas-btn" data-eas-growth-nav="1"' + (activeIdx < 0 || activeIdx >= roster.length - 1 || state.growthLoading ? ' disabled' : '') + ' title="Next student">Next</button>' +
+        '</div>' +
+        '<div class="pb-eas-growth-actions">' +
+          '<div class="pb-eas-seg" role="group" aria-label="Growth scope">' +
+            '<button type="button" class="pb-eas-seg-btn' + (state.growthScope === 'COURSE' ? ' is-active' : '') + '" data-eas-growth-scope="COURSE">This Course</button>' +
+            '<button type="button" class="pb-eas-seg-btn' + (state.growthScope === 'ALL' ? ' is-active' : '') + '" data-eas-growth-scope="ALL">All Courses</button>' +
+          '</div>' +
+          '<label class="pb-eas-growth-goal-chk" title="Include the latest Next Study Goal line in the printed report (private teacher notes are never printed)">' +
+            '<input type="checkbox" id="pb-eas-growth-include-goal"' + (state.growthIncludeGoalInPrint ? ' checked' : '') + '/>' +
+            '<span>Include Next Study Goal</span>' +
+          '</label>' +
+          '<button type="button" class="pb-eas-btn pb-eas-btn--primary pb-vbtn" data-eas-action="print-growth-report"' + (!state.growthData || !state.growthData.student ? ' disabled' : '') + '>' + icon('student-report', 14) + '<span>Print Growth Report (PDF)</span></button>' +
+        '</div>' +
+      '</div>';
+
+    if (state.growthLoading) {
+      return '<div class="pb-eas-growth-wrap">' + topBar + '<div class="pb-eas-empty">Loading longitudinal student growth profile...</div></div>';
+    }
+    if (state.growthError) {
+      return '<div class="pb-eas-growth-wrap">' + topBar + '<div class="pb-eas-empty" style="color:#be123c;background:#fff1f2;border-color:#fecdd3;">' + esc(state.growthError) + '</div></div>';
+    }
+    if (!state.growthData || !state.growthData.student) {
+      return '<div class="pb-eas-growth-wrap">' + topBar + '<div class="pb-eas-empty">Select a student above to inspect longitudinal performance, topic mastery trends, calibration, and private coaching notes.</div></div>';
+    }
+
+    var gd = state.growthData;
+    var sm = gd.summary || {};
+    var tl = Array.isArray(gd.timeline) ? gd.timeline : [];
+    var tMatrix = Array.isArray(gd.topicMatrix) ? gd.topicMatrix : [];
+    var qtList = Array.isArray(gd.questionTypeProfile) ? gd.questionTypeProfile : [];
+    var diffList = Array.isArray(gd.difficultyProfile) ? gd.difficultyProfile : [];
+    var bp = gd.behaviorProfile || {};
+    var notes = Array.isArray(gd.coachingNotes) ? gd.coachingNotes : [];
+    var trMeta = formatTrendStatusMeta(sm.trendStatus);
+
+    var deltaText = sm.latestDeltaPct !== null && sm.latestDeltaPct !== undefined
+      ? ((Number(sm.latestDeltaPct) >= 0 ? '+' : '') + fmtNum(sm.latestDeltaPct, 1) + '% vs prior')
+      : 'Need 2+ exams';
+    var avgAnsPct = Math.max(0, Math.min(100, Math.round((100 - (Number(bp.avgUnansweredPct) || 0)) * 10) / 10));
+
+    // Section 2: 4-Card KPI Strip
+    var kpiHtml =
+      '<div class="pb-eas-growth-kpi-grid">' +
+        '<div class="pb-eas-kpi-card">' +
+          '<div class="pb-eas-kpi-lbl">Cumulative Average</div>' +
+          '<div class="pb-eas-kpi-val" style="color:#0f766e;">' + fmtNum(sm.avgScorePct, 1) + '%</div>' +
+          '<div class="pb-eas-kpi-sub">Across ' + (sm.examsTaken || 0) + ' of ' + (sm.totalExamsInScope || 0) + ' Exams</div>' +
+        '</div>' +
+        '<div class="pb-eas-kpi-card">' +
+          '<div class="pb-eas-kpi-lbl">Growth Momentum</div>' +
+          '<div class="pb-eas-kpi-val"><span class="pb-eas-growth-pill ' + trMeta.cls + '">' + esc(trMeta.label) + '</span></div>' +
+          '<div class="pb-eas-kpi-sub">' + esc(deltaText) + '</div>' +
+        '</div>' +
+        '<div class="pb-eas-kpi-card">' +
+          '<div class="pb-eas-kpi-lbl">Avg Class Percentile</div>' +
+          '<div class="pb-eas-kpi-val" style="color:#4338ca;">' + fmtNum(sm.avgPercentile, 0) + 'th</div>' +
+          '<div class="pb-eas-kpi-sub">Avg Z-Score: ' + (Number(sm.avgZScore) >= 0 ? '+' : '') + fmtNum(sm.avgZScore, 2) + '</div>' +
+        '</div>' +
+        '<div class="pb-eas-kpi-card">' +
+          '<div class="pb-eas-kpi-lbl">Completion &amp; Pacing</div>' +
+          '<div class="pb-eas-kpi-val">' + fmtNum(avgAnsPct, 1) + '%</div>' +
+          '<div class="pb-eas-kpi-sub">Answered &middot; ' + esc(formatQuadrantLabel(bp.latestQuadrant)) + '</div>' +
+        '</div>' +
+      '</div>';
+
+    // Section 3: Dual-Line Trajectory SVG
+    var chartHtml =
+      '<div class="pb-eas-card">' +
+        '<div class="pb-eas-card-head">' +
+          '<h4 class="pb-eas-card-title">' + icon('cross-exam-trend', 16) + '<span>Growth Trajectory — Raw Score %, Class Mean &amp; Percentile</span></h4>' +
+          '<span class="pb-eas-count-pill">' + esc(gd.student.studentName) + '</span>' +
+        '</div>' +
+        '<div class="pb-eas-svg-wrap">' + buildStudentGrowthSvg(gd, false) + '</div>' +
+      '</div>';
+
+    // Section 4: Topic Mastery Over Time Heatmap
+    var topicFilters = [
+      { id: 'ALL', label: 'All Topics (' + tMatrix.length + ')' },
+      { id: 'PRIORITY_RETEACH', label: 'Priority Reteach' },
+      { id: 'IMPROVING', label: 'Improving' },
+      { id: 'SLIPPING', label: 'Slipping' },
+      { id: 'MASTERED', label: 'Mastered' }
+    ];
+    var filteredTopics = tMatrix.filter(function (t) {
+      return state.growthTopicFilter === 'ALL' || t.status === state.growthTopicFilter;
+    });
+
+    var topicTableHtml = filteredTopics.length === 0
+      ? '<div class="pb-eas-empty">No topics match the selected filter.</div>'
+      : '<div class="pb-eas-matrix-wrap">' +
+          '<table class="pb-eas-matrix-table pb-eas-growth-heatmap">' +
+            '<thead><tr><th class="is-sticky-col" style="text-align:left;">Topic (Blueprint)</th>' +
+              tl.map(function (ex) { return '<th>' + esc(ex.examCode) + '</th>'; }).join('') +
+              '<th>Overall</th><th>Trend</th><th>Status</th></tr></thead>' +
+            '<tbody>' +
+              filteredTopics.map(function (tm) {
+                var stm = formatTopicStatusMeta(tm.status);
+                var dTxt = tm.deltaPct === null || tm.deltaPct === undefined
+                  ? '<span style="color:#94a3b8;">-</span>'
+                  : '<span style="font-weight:800;color:' + (Number(tm.deltaPct) >= 0 ? '#047857' : '#be123c') + ';">' + (Number(tm.deltaPct) >= 0 ? '+' : '') + fmtNum(tm.deltaPct, 1) + '%</span>';
+                return (
+                  '<tr>' +
+                    '<td class="is-sticky-col" style="text-align:left;font-weight:700;">' + esc(tm.topicName) + '</td>' +
+                    (tm.examCells || []).map(function (c) {
+                      var col = growthCellBg(c.pct);
+                      return '<td style="background:' + col.bg + ';color:' + col.fg + ';font-weight:700;">' + (c.pct !== null ? (fmtNum(c.pct, 0) + '%') : '-') + '</td>';
+                    }).join('') +
+                    '<td style="font-weight:800;">' + fmtNum(tm.overallPct, 1) + '%</td>' +
+                    '<td>' + dTxt + '</td>' +
+                    '<td><span class="pb-eas-growth-pill is-sm ' + stm.cls + '">' + esc(stm.label) + '</span></td>' +
+                  '</tr>'
+                );
+              }).join('') +
+            '</tbody>' +
+          '</table>' +
+        '</div>';
+
+    var heatmapHtml =
+      '<div class="pb-eas-card">' +
+        '<div class="pb-eas-card-head">' +
+          '<h4 class="pb-eas-card-title">' + icon('topic-blueprint', 16) + '<span>Topic Mastery Over Time</span></h4>' +
+          '<div class="pb-eas-growth-chips">' +
+            topicFilters.map(function (tf) {
+              return '<button type="button" class="pb-eas-chip' + (state.growthTopicFilter === tf.id ? ' is-active' : '') + '" data-eas-growth-topic-filter="' + tf.id + '">' + esc(tf.label) + '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+        topicTableHtml +
+      '</div>';
+
+    // Section 5: 2-Column Question Type/Difficulty & Pacing/Flagging Calibration
+    var qtBarsHtml = qtList.length === 0
+      ? '<div style="font-size:0.78rem;color:#64748b;">No item type records yet.</div>'
+      : qtList.map(function (q) {
+          var shift = Math.round(((Number(q.latestPct) || 0) - (Number(q.earliestPct) || 0)) * 10) / 10;
+          return (
+            '<div class="pb-eas-growth-bar-row">' +
+              '<div class="pb-eas-growth-bar-head">' +
+                '<span>' + esc(formatQuestionTypeLabel(q.questionType)) + ' <span style="color:#64748b;font-weight:600;">(' + q.totalItems + ' items)</span></span>' +
+                '<span style="font-variant-numeric:tabular-nums;">' + fmtNum(q.overallPct, 1) + '% <span style="color:' + (shift >= 0 ? '#047857' : '#be123c') + ';font-size:0.71rem;">(' + fmtNum(q.earliestPct, 0) + '% &rarr; ' + fmtNum(q.latestPct, 0) + '%)</span></span>' +
+              '</div>' +
+              '<div class="pb-eas-growth-track"><div style="width:' + Math.max(0, Math.min(100, q.overallPct)) + '%;background:#0f766e;"></div></div>' +
+            '</div>'
+          );
+        }).join('');
+
+    var diffBarsHtml = diffList.map(function (df) {
+      var lbl = df.bucket === 'EASY' ? 'Easy (>=75% class)' : (df.bucket === 'MEDIUM' ? 'Medium (45-74%)' : 'Hard (<45%)');
+      return (
+        '<div class="pb-eas-growth-bar-row">' +
+          '<div class="pb-eas-growth-bar-head">' +
+            '<span>' + esc(lbl) + ' <span style="color:#64748b;font-weight:600;">(' + df.itemCount + ')</span></span>' +
+            '<span style="font-variant-numeric:tabular-nums;">Student ' + fmtNum(df.studentPct, 0) + '% vs Class ' + fmtNum(df.classPct, 0) + '%</span>' +
+          '</div>' +
+          '<div class="pb-eas-growth-track is-relative">' +
+            '<div style="width:' + Math.max(0, Math.min(100, df.studentPct)) + '%;background:' + (df.studentPct >= df.classPct ? '#10b981' : '#f59e0b') + ';"></div>' +
+            '<span class="pb-eas-growth-marker" style="left:' + Math.max(0, Math.min(100, df.classPct)) + '%;" title="Class Avg ' + fmtNum(df.classPct, 1) + '%"></span>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    var calibHtml =
+      '<div class="pb-eas-growth-2col">' +
+        '<div class="pb-eas-card">' +
+          '<h4 class="pb-eas-card-title">' + icon('distractor-alert', 16) + '<span>Question Type &amp; Difficulty Profile</span></h4>' +
+          '<div class="pb-eas-growth-subhead">By Question Type (Earliest &rarr; Latest Shift)</div>' +
+          qtBarsHtml +
+          '<div class="pb-eas-growth-subhead" style="margin-top:10px;">By Class Item Difficulty (Line = Class Avg)</div>' +
+          diffBarsHtml +
+        '</div>' +
+        '<div class="pb-eas-card">' +
+          '<h4 class="pb-eas-card-title">' + icon('flag-review', 16) + '<span>Pacing &amp; Flagging Calibration</span></h4>' +
+          '<div class="pb-eas-growth-quad-shift">' +
+            '<div><div class="q-lbl">First Exam</div><div class="q-val">' + esc(formatQuadrantLabel(bp.earliestQuadrant)) + '</div></div>' +
+            '<div class="q-arrow">&rarr;</div>' +
+            '<div><div class="q-lbl">Latest Exam</div><div class="q-val is-accent">' + esc(formatQuadrantLabel(bp.latestQuadrant)) + '</div></div>' +
+          '</div>' +
+          '<div class="pb-eas-growth-cal-pills">' +
+            '<div class="pb-eas-growth-cal-item"><span>Flagged &amp; Correct</span><strong>' + (bp.flaggedCorrectPct !== null && bp.flaggedCorrectPct !== undefined ? (fmtNum(bp.flaggedCorrectPct, 1) + '%') : '-') + '</strong><small>' + (bp.flaggedTotal || 0) + ' total flagged items (hesitation check)</small></div>' +
+            '<div class="pb-eas-growth-cal-item"><span>Unflagged &amp; Wrong</span><strong>' + (bp.unflaggedWrongPct !== null && bp.unflaggedWrongPct !== undefined ? (fmtNum(bp.unflaggedWrongPct, 1) + '%') : '-') + '</strong><small>Overconfidence / careless error check</small></div>' +
+            '<div class="pb-eas-growth-cal-item"><span>Avg Unanswered</span><strong>' + fmtNum(bp.avgUnansweredPct, 1) + '%</strong><small>Time pressure indicator across exams</small></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    // Section 6: Teacher Private Coaching Notes & Next Focus
+    var suggestedTopics = tMatrix.slice(0, 8).map(function (t) { return t.topicName; });
+    var topicTagsHtml = suggestedTopics.length > 0
+      ? '<div class="pb-eas-growth-chips">' +
+          suggestedTopics.map(function (tn) {
+            var active = state.growthSelectedTopics.indexOf(tn) !== -1;
+            return '<button type="button" class="pb-eas-chip' + (active ? ' is-active' : '') + '" data-eas-growth-note-topic="' + esc(tn) + '">' + esc(tn) + '</button>';
+          }).join('') +
+        '</div>'
+      : '';
+
+    var notesListHtml = notes.length === 0
+      ? '<div style="font-size:0.78rem;color:#64748b;padding:8px 0;">No coaching notes saved for this student yet.</div>'
+      : '<div class="pb-eas-growth-notes-list">' +
+          notes.map(function (n) {
+            return (
+              '<div class="pb-eas-growth-note-card">' +
+                '<div class="pb-eas-growth-note-head">' +
+                  '<div class="pb-eas-growth-note-meta">' + esc(n.createdAtBangkok || n.createdAtUtc || '') + '</div>' +
+                  '<button type="button" class="pb-eas-growth-note-del" data-eas-delete-note="' + esc(n.noteId) + '" title="Delete coaching note" aria-label="Delete coaching note">' + icon('delete', 14) + '</button>' +
+                '</div>' +
+                (n.nextGoal ? '<div class="pb-eas-growth-note-goal"><strong>Next Study Goal:</strong> ' + esc(n.nextGoal) + '</div>' : '') +
+                '<div class="pb-eas-growth-note-body">' + esc(n.noteText || '') + '</div>' +
+                (Array.isArray(n.focusTopics) && n.focusTopics.length > 0
+                  ? '<div class="pb-eas-growth-note-tags">' + n.focusTopics.map(function (ft) { return '<span class="pb-eas-growth-tag">' + esc(ft) + '</span>'; }).join('') + '</div>'
+                  : '') +
+              '</div>'
+            );
+          }).join('') +
+        '</div>';
+
+    var notesHtml =
+      '<div class="pb-eas-card">' +
+        '<div class="pb-eas-card-head">' +
+          '<h4 class="pb-eas-card-title">' + icon('edit', 16) + '<span>Teacher Coaching Notes &amp; Next Focus</span></h4>' +
+          '<span class="pb-eas-growth-lock-badge">' + icon('modal-locked', 13) + '<span>Admin Only &mdash; Hidden from Students</span></span>' +
+        '</div>' +
+        '<div class="pb-eas-growth-note-composer">' +
+          '<input type="text" id="pb-eas-growth-next-goal" class="form-input" maxlength="500" placeholder="Next Study Goal (optional — e.g., Review cellular respiration ATP tally before next mock)" value="' + esc(state.growthNextGoal) + '"/>' +
+          '<textarea id="pb-eas-growth-note-text" class="form-input" rows="3" maxlength="4000" placeholder="Private coaching observation, strengths, or action plan for this student...">' + esc(state.growthNoteText) + '</textarea>' +
+          (topicTagsHtml ? '<div class="pb-eas-growth-subhead">Tag Focus Topics:</div>' + topicTagsHtml : '') +
+          '<div style="display:flex;justify-content:flex-end;">' +
+            '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="save-growth-note"' + (state.growthSavingNote ? ' disabled' : '') + '>' + icon('check', 14) + '<span>' + (state.growthSavingNote ? 'Saving...' : 'Save Note') + '</span></button>' +
+          '</div>' +
+        '</div>' +
+        notesListHtml +
+      '</div>';
+
+    return '<div class="pb-eas-growth-wrap">' + topBar + kpiHtml + chartHtml + heatmapHtml + calibHtml + notesHtml + '</div>';
+  }
+
+  function printStudentGrowthReportPdf(d, gd, includeGoal) {
+    if (!d || !gd || !gd.student) return;
+    var sm = gd.summary || {};
+    var tMatrix = Array.isArray(gd.topicMatrix) ? gd.topicMatrix : [];
+    var qtList = Array.isArray(gd.questionTypeProfile) ? gd.questionTypeProfile : [];
+    var bp = gd.behaviorProfile || {};
+    var notes = Array.isArray(gd.coachingNotes) ? gd.coachingNotes : [];
+    var trMeta = formatTrendStatusMeta(sm.trendStatus);
+
+    var improvingTopics = tMatrix.filter(function (t) { return t.status === 'IMPROVING' || t.status === 'MASTERED'; }).slice(0, 4);
+    var priorityTopics = tMatrix.filter(function (t) { return t.status === 'PRIORITY_RETEACH' || t.status === 'SLIPPING'; }).slice(0, 4);
+    var latestGoal = '';
+    if (includeGoal) {
+      for (var ni = 0; ni < notes.length; ni++) {
+        if (notes[ni] && notes[ni].nextGoal) { latestGoal = String(notes[ni].nextGoal); break; }
+      }
+      if (!latestGoal && state.growthNextGoal) latestGoal = String(state.growthNextGoal).trim();
+    }
+
+    var scopeLbl = gd.scope === 'ALL' ? 'All Published Courses' : ('Course: ' + (d.courseName || d.examCode || 'Current Course'));
+    // STRICT PRIVACY: Zero other students' names, IDs, or individual scores; NEVER print confidential teacher noteText.
+    var html =
+      '<div class="pb-eas-print-page">' +
+        '<div class="pb-eas-print-header">' +
+          '<div class="pb-eas-print-brand">' +
+            '<img src="assets/logo.webp" alt="Pattanabhumi Biology" class="pb-eas-print-logo"/>' +
+            '<div>' +
+              '<div class="pb-eas-print-kicker">Pattanabhumi Biology &middot; Longitudinal Student Growth Report</div>' +
+              '<h1 class="pb-eas-print-h1">' + esc(gd.student.studentName) + (gd.student.username ? ' (' + esc(gd.student.username) + ')' : '') + '</h1>' +
+              '<div class="pb-eas-print-sub">' + esc(scopeLbl) + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pb-eas-print-meta">Exams Analyzed: ' + (sm.examsTaken || 0) + '<br/>Generated: ' + esc(formatNowBkkLabel()) + '</div>' +
+        '</div>' +
+
+        '<div class="pb-eas-print-kpi-grid">' +
+          '<div class="pb-eas-print-kpi"><div class="k-lbl">Cumulative Average</div><div class="k-val" style="color:#0f766e;">' + fmtNum(sm.avgScorePct, 1) + '%</div><div class="k-sub">' + (sm.examsTaken || 0) + ' exams taken</div></div>' +
+          '<div class="pb-eas-print-kpi"><div class="k-lbl">Growth Momentum</div><div class="k-val">' + esc(trMeta.label) + '</div><div class="k-sub">' + (sm.latestDeltaPct !== null ? ((Number(sm.latestDeltaPct) >= 0 ? '+' : '') + fmtNum(sm.latestDeltaPct, 1) + '% vs prior') : 'Single exam') + '</div></div>' +
+          '<div class="pb-eas-print-kpi"><div class="k-lbl">Avg Class Percentile</div><div class="k-val" style="color:#4338ca;">' + fmtNum(sm.avgPercentile, 0) + 'th</div><div class="k-sub">Avg Z-Score ' + (Number(sm.avgZScore) >= 0 ? '+' : '') + fmtNum(sm.avgZScore, 2) + '</div></div>' +
+          '<div class="pb-eas-print-kpi"><div class="k-lbl">Pacing Profile</div><div class="k-val">' + esc(formatQuadrantLabel(bp.latestQuadrant)) + '</div><div class="k-sub">Avg Unanswered ' + fmtNum(bp.avgUnansweredPct, 1) + '%</div></div>' +
+        '</div>' +
+
+        '<div class="pb-eas-print-section">' +
+          '<h2 class="pb-eas-print-h2">Score &amp; Percentile Progression</h2>' +
+          buildStudentGrowthSvg(gd, true) +
+        '</div>' +
+
+        '<div class="pb-eas-print-section" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+          '<div class="pb-eas-print-focus-box">' +
+            '<h2 class="pb-eas-print-h2" style="margin-top:0;">Strong &amp; Improving Topics</h2>' +
+            (improvingTopics.length > 0
+              ? '<ul style="margin:4px 0 0 16px;padding:0;font-size:10px;line-height:1.5;">' + improvingTopics.map(function (t) { return '<li><strong>' + esc(t.topicName) + '</strong>: ' + fmtNum(t.overallPct, 1) + '% (' + esc(formatTopicStatusMeta(t.status).label) + ')</li>'; }).join('') + '</ul>'
+              : '<div style="font-size:10px;color:#475569;">Continue building consistency across core topics.</div>') +
+          '</div>' +
+          '<div class="pb-eas-print-focus-box" style="background:#fff1f2;border-color:#fecdd3;">' +
+            '<h2 class="pb-eas-print-h2" style="margin-top:0;color:#9f1239;">Priority Review Topics</h2>' +
+            (priorityTopics.length > 0
+              ? '<ul style="margin:4px 0 0 16px;padding:0;font-size:10px;line-height:1.5;">' + priorityTopics.map(function (t) { return '<li><strong>' + esc(t.topicName) + '</strong>: ' + fmtNum(t.overallPct, 1) + '% (' + esc(formatTopicStatusMeta(t.status).label) + ')</li>'; }).join('') + '</ul>'
+              : '<div style="font-size:10px;color:#475569;">No priority review flags at this time.</div>') +
+          '</div>' +
+        '</div>' +
+
+        (qtList.length > 0
+          ? '<div class="pb-eas-print-section">' +
+              '<h2 class="pb-eas-print-h2">Question Type Mastery &amp; Pacing Guidance</h2>' +
+              '<table class="pb-eas-print-table"><thead><tr><th>Question Type</th><th>Items</th><th>Earliest %</th><th>Latest %</th><th>Overall %</th></tr></thead><tbody>' +
+                qtList.map(function (q) {
+                  return '<tr><td><strong>' + esc(formatQuestionTypeLabel(q.questionType)) + '</strong></td><td>' + q.totalItems + '</td><td>' + fmtNum(q.earliestPct, 1) + '%</td><td>' + fmtNum(q.latestPct, 1) + '%</td><td>' + fmtNum(q.overallPct, 1) + '%</td></tr>';
+                }).join('') +
+              '</tbody></table>' +
+            '</div>'
+          : '') +
+
+        (latestGoal
+          ? '<div class="pb-eas-print-section pb-eas-print-focus-box">' +
+              '<h2 class="pb-eas-print-h2" style="margin-top:0;">Next Study Goal</h2>' +
+              '<div style="font-size:10.5px;line-height:1.5;color:#0f172a;">' + esc(latestGoal) + '</div>' +
+            '</div>'
+          : '') +
+      '</div>';
+
+    invokeScopedNativePrint(
+      'pb-print-student-report',
+      safeFilenamePart(gd.student.studentName) + '_Growth_Report',
+      html
     );
   }
 
@@ -1640,6 +2173,7 @@
           '<div class="pb-eas-drawer-body">' +
             '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
               '<button type="button" class="pb-eas-btn pb-eas-btn--primary pb-vbtn" data-eas-action="print-student-report">' + icon('student-report', 14) + '<span>Print Individual Report (PDF)</span></button>' +
+              '<button type="button" class="pb-eas-btn pb-eas-btn--indigo pb-vbtn" data-eas-open-growth="' + esc(stu.userId) + '">' + icon('cross-exam-trend', 14) + '<span>Open Growth Tab</span></button>' +
               '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="inspect-attempt" data-attempt-id="' + esc(stu.attemptId) + '">' + icon('inspect-grade', 14) + '<span>Inspect / Manual Grade</span></button>' +
             '</div>' +
             '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">' +
@@ -2307,6 +2841,7 @@
     if (state.activeTab === 'overview') tabBody = renderOverviewTab(d);
     else if (state.activeTab === 'questions') tabBody = renderQuestionsTab(d);
     else if (state.activeTab === 'topics') tabBody = renderTopicsTab(d);
+    else if (state.activeTab === 'growth') tabBody = renderStudentGrowthTab(d);
     else tabBody = renderStudentsAndCompareTab(d);
 
     state.rootEl.innerHTML =
@@ -2350,7 +2885,92 @@
       var tabBtn = t.closest('[data-eas-tab]');
       if (tabBtn) {
         state.activeTab = tabBtn.getAttribute('data-eas-tab') || 'overview';
+        if (state.activeTab === 'growth' && !state.growthData && !state.growthLoading) {
+          var initRoster = getGrowthRoster(state.data);
+          var defaultUid = state.growthUserId || (initRoster[0] ? initRoster[0].userId : '');
+          if (defaultUid) {
+            loadStudentGrowth(defaultUid, state.growthScope);
+            return;
+          }
+        }
         paint();
+        return;
+      }
+
+      // Deep-link to Student Growth tab
+      var openGrowthBtn = t.closest('[data-eas-open-growth]');
+      if (openGrowthBtn) {
+        var gUid = openGrowthBtn.getAttribute('data-eas-open-growth') || '';
+        state.selectedStudentIndex = -1;
+        state.activeTab = 'growth';
+        state.growthSelectedTopics = [];
+        loadStudentGrowth(gUid, state.growthScope);
+        return;
+      }
+
+      // Growth Prev / Next student
+      var gNavBtn = t.closest('[data-eas-growth-nav]');
+      if (gNavBtn) {
+        var gDelta = parseInt(gNavBtn.getAttribute('data-eas-growth-nav'), 10) || 0;
+        var gRoster = getGrowthRoster(state.data);
+        var curGIdx = 0;
+        for (var gi = 0; gi < gRoster.length; gi++) {
+          if (gRoster[gi].userId === state.growthUserId) { curGIdx = gi; break; }
+        }
+        var nextGIdx = Math.max(0, Math.min(gRoster.length - 1, curGIdx + gDelta));
+        if (gRoster[nextGIdx] && gRoster[nextGIdx].userId !== state.growthUserId) {
+          state.growthSelectedTopics = [];
+          loadStudentGrowth(gRoster[nextGIdx].userId, state.growthScope);
+        }
+        return;
+      }
+
+      // Growth Scope toggle
+      var gScopeBtn = t.closest('[data-eas-growth-scope]');
+      if (gScopeBtn) {
+        var gScope = gScopeBtn.getAttribute('data-eas-growth-scope') || 'COURSE';
+        if (gScope !== state.growthScope) {
+          loadStudentGrowth(state.growthUserId, gScope);
+        }
+        return;
+      }
+
+      // Growth Topic Heatmap Filter chips
+      var gTfBtn = t.closest('[data-eas-growth-topic-filter]');
+      if (gTfBtn) {
+        state.growthTopicFilter = gTfBtn.getAttribute('data-eas-growth-topic-filter') || 'ALL';
+        paint();
+        return;
+      }
+
+      // Growth Note focus topic chips
+      var gNtBtn = t.closest('[data-eas-growth-note-topic]');
+      if (gNtBtn) {
+        var ntName = gNtBtn.getAttribute('data-eas-growth-note-topic') || '';
+        var ntIdx = state.growthSelectedTopics.indexOf(ntName);
+        if (ntIdx === -1) state.growthSelectedTopics.push(ntName);
+        else state.growthSelectedTopics.splice(ntIdx, 1);
+        paint();
+        return;
+      }
+
+      // Delete coaching note
+      var delNoteBtn = t.closest('[data-eas-delete-note]');
+      if (delNoteBtn) {
+        var delId = delNoteBtn.getAttribute('data-eas-delete-note') || '';
+        if (delId && typeof state.callbacks.onDeleteCoachingNote === 'function') {
+          delNoteBtn.disabled = true;
+          Promise.resolve(state.callbacks.onDeleteCoachingNote(delId)).then(function () {
+            if (state.growthData && Array.isArray(state.growthData.coachingNotes)) {
+              state.growthData.coachingNotes = state.growthData.coachingNotes.filter(function (n) { return n.noteId !== delId; });
+            }
+            if (global.PBNotify) global.PBNotify.toast('success', 'Note Deleted', 'Private coaching note removed.');
+            paint();
+          }).catch(function (err) {
+            delNoteBtn.disabled = false;
+            if (global.PBNotify) global.PBNotify.toast('danger', 'Delete Failed', (err && err.message) || 'Could not delete note.');
+          });
+        }
         return;
       }
 
@@ -2510,6 +3130,40 @@
           var stuList = (state.data && state.data.studentMatrix && state.data.studentMatrix.students) || [];
           var activeStu = stuList[state.selectedStudentIndex];
           if (activeStu) printStudentReportPdf(state.data, activeStu);
+        } else if (act === 'print-growth-report') {
+          printStudentGrowthReportPdf(state.data, state.growthData, Boolean(state.growthIncludeGoalInPrint));
+        } else if (act === 'save-growth-note') {
+          if (typeof state.callbacks.onSaveCoachingNote !== 'function' || !state.growthData || !state.growthData.student) return;
+          var ntText = String(state.growthNoteText || '').trim();
+          if (!ntText) {
+            if (global.PBNotify) global.PBNotify.toast('warning', 'Note Required', 'Write a coaching observation before saving.');
+            return;
+          }
+          state.growthSavingNote = true;
+          paint();
+          Promise.resolve(state.callbacks.onSaveCoachingNote({
+            studentUserId: state.growthData.student.userId,
+            courseId: (state.data && state.data.courseId) || '',
+            examSetId: (state.data && state.data.examSetId) || '',
+            focusTopics: state.growthSelectedTopics.slice(),
+            noteText: ntText,
+            nextGoal: String(state.growthNextGoal || '').trim()
+          })).then(function (savedEnv) {
+            state.growthSavingNote = false;
+            state.growthNoteText = '';
+            state.growthNextGoal = '';
+            var savedNote = savedEnv && savedEnv.note ? savedEnv.note : null;
+            if (savedNote && state.growthData) {
+              if (!Array.isArray(state.growthData.coachingNotes)) state.growthData.coachingNotes = [];
+              state.growthData.coachingNotes.unshift(savedNote);
+            }
+            if (global.PBNotify) global.PBNotify.toast('success', 'Coaching Note Saved', 'Saved privately for administrators only.');
+            paint();
+          }).catch(function (err) {
+            state.growthSavingNote = false;
+            if (global.PBNotify) global.PBNotify.toast('danger', 'Save Failed', (err && err.message) || 'Could not save note.');
+            paint();
+          });
         }
       }
     });
@@ -2525,6 +3179,15 @@
       if (t.id === 'pb-eas-compare-stu-select') {
         state.compareSelectedUserId = t.value || '';
         paint();
+        return;
+      }
+      if (t.id === 'pb-eas-growth-stu-select') {
+        state.growthSelectedTopics = [];
+        loadStudentGrowth(t.value || '', state.growthScope);
+        return;
+      }
+      if (t.id === 'pb-eas-growth-include-goal') {
+        state.growthIncludeGoalInPrint = Boolean(t.checked);
         return;
       }
       var cmpId = t.getAttribute && t.getAttribute('data-eas-compare-chk');
@@ -2559,6 +3222,10 @@
         paint();
         var ref2 = rootEl.querySelector('#pb-eas-stu-search');
         if (ref2) { ref2.focus(); try { ref2.setSelectionRange(pos2, pos2); } catch (_e) {} }
+      } else if (t.id === 'pb-eas-growth-note-text') {
+        state.growthNoteText = t.value || '';
+      } else if (t.id === 'pb-eas-growth-next-goal') {
+        state.growthNextGoal = t.value || '';
       }
     });
 
@@ -3080,6 +3747,18 @@
     state.compareData = null;
     state.compareLoading = false;
     state.compareSelectedUserId = '';
+    growthReqSeq += 1;
+    state.growthUserId = '';
+    state.growthScope = 'COURSE';
+    state.growthData = null;
+    state.growthLoading = false;
+    state.growthError = '';
+    state.growthTopicFilter = 'ALL';
+    state.growthIncludeGoalInPrint = false;
+    state.growthNoteText = '';
+    state.growthNextGoal = '';
+    state.growthSelectedTopics = [];
+    state.growthSavingNote = false;
     var siblings = Array.isArray(state.data.courseExamsForCompare) ? state.data.courseExamsForCompare : [];
     state.compareExamIds = siblings.slice(-4).map(function (x) { return x.examSetId; });
     ensureGlobalProjectorListeners();

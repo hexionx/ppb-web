@@ -971,6 +971,8 @@
           storageFilename: storageFilename,
           category: driveCategory,
           subFolder: driveSubFolder,
+          purpose: purpose,
+          allowPublicReader: (purpose === 'HERO_SHUFFLE_CARD' || purpose === 'SCHOOL_LOGO'),
           mimeType: req.mimeType || sourceBlob.type,
           skipCompression: Boolean((req._directFileBlob && req._alreadyCompressed) || usedDirectBlobToken)
         });

@@ -820,8 +820,9 @@
       throw new Error('Google Drive upload succeeded but returned no file ID.');
     }
 
-    // Grant viewer-by-link permission if configured so direct image URLs render seamlessly
-    if (cfg.DRIVE_SET_ANYONE_READER !== false) {
+    // Grant viewer-by-link permission ONLY for explicitly allowlisted public branding assets.
+    // Private student/exam/payment files remain private and stream through session-verified Edge Functions.
+    if (opts.allowPublicReader === true) {
       try {
         await fetchWithTimeout(
           'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(driveFile.id) + '/permissions?supportsAllDrives=true',

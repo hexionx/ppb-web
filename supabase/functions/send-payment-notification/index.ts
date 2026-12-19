@@ -1,9 +1,34 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
+const ALLOWED_ORIGIN_EXACT = new Set<string>(["https://hexionx.github.io"]);
+function isAllowedOrigin(origin: string): boolean {
+  const o = String(origin || "").trim();
+  if (!o) return true;
+  if (ALLOWED_ORIGIN_EXACT.has(o)) return true;
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(o);
+}
+function getCorsHeaders(req?: Request): Record<string, string> {
+  const origin = (req?.headers.get("origin") || "").trim();
+  const h: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-pb-session, x-pb-session-token",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  if (origin && isAllowedOrigin(origin)) {
+    h["Access-Control-Allow-Origin"] = origin;
+  }
+  return h;
+}
+function withCors(req: Request, resp: Response): Response {
+  const cors = getCorsHeaders(req);
+  const outHeaders = new Headers(resp.headers);
+  for (const [k, v] of Object.entries(cors)) outHeaders.set(k, v);
+  return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers: outHeaders });
+}
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-pb-session, x-pb-session-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
 };
 
 function jsonResponse(body: Record<string, unknown>, status = 200) {
@@ -96,7 +121,20 @@ function buildBillingEmailHtml(params: {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const origin = (req.headers.get("origin") || "").trim();
+  if (req.method === "OPTIONS") {
+    return new Response("ok", {
+      status: isAllowedOrigin(origin) ? 200 : 403,
+      headers: getCorsHeaders(req),
+    });
+  }
+  if (origin && !isAllowedOrigin(origin)) {
+    return withCors(req, jsonResponse({ ok: false, error: { code: "ERR_ORIGIN_FORBIDDEN", message: "Origin not allowed." } }, 403));
+  }
+  return withCors(req, await handlePaymentNotification(req));
+});
+
+async function handlePaymentNotification(req: Request): Promise<Response> {
   if (req.method !== "POST") {
     return jsonResponse({ ok: false, error: { code: "ERR_METHOD_NOT_ALLOWED", message: "POST required." } }, 405);
   }
@@ -139,6 +177,8 @@ Deno.serve(async (req: Request) => {
     if (!authResp.ok || !authJson?.ok || !authJson?.data?.userId) {
       return jsonResponse({ ok: false, error: { code: "ERR_FORBIDDEN", message: "Unauthorized session." } }, 403);
     }
+    const actorUserId = String(authJson.data.userId || "").trim();
+    const actorRole = String(authJson.data.role || authJson.data?.user?.role || "").trim().toUpperCase();
 
     let gasWebappUrl = (Deno.env.get("GAS_EMAIL_WEBAPP_URL") || "").trim();
     let gasSecret = (Deno.env.get("GAS_EMAIL_SECRET") || "").trim();
@@ -172,6 +212,9 @@ Deno.serve(async (req: Request) => {
     const payRows = payResp.ok ? await payResp.json().catch(() => []) : [];
     const pay = payRows[0];
     if (!pay) return jsonResponse({ ok: false, error: { code: "ERR_NOT_FOUND", message: "Payment not found." } }, 404);
+    if (!isServiceRoleCall && actorRole !== "ADMIN" && String(pay.user_id || "") !== actorUserId) {
+      return jsonResponse({ ok: false, error: { code: "ERR_FORBIDDEN_RESOURCE", message: "You are not authorized to trigger notifications for this payment." } }, 403);
+    }
 
     const [usrResp, setResp] = await Promise.all([
       fetch(`${supabaseUrl}/rest/v1/users?user_id=eq.${encodeURIComponent(pay.user_id)}&select=user_id,username_display,full_name,email`, {
@@ -305,15 +348,15 @@ Deno.serve(async (req: Request) => {
     if (!gasResp.ok || !gasJson || gasJson.ok !== true) {
       return jsonResponse({
         ok: true,
-        data: { status: "FAILED", toEmail, reason: gasJson?.error || `HTTP ${gasResp.status}` },
+        data: { status: "FAILED", eventType, reason: gasJson?.error || `HTTP ${gasResp.status}` },
       });
     }
 
-    return jsonResponse({ ok: true, data: { status: "SENT", toEmail, eventType } });
+    return jsonResponse({ ok: true, data: { status: "SENT", eventType } });
   } catch (err) {
     return jsonResponse({
       ok: false,
       error: { code: "ERR_INTERNAL", message: err instanceof Error ? err.message : "Notification error" },
     }, 500);
   }
-});
+}

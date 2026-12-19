@@ -3071,153 +3071,14 @@
 
   async function gradeSubmittedAttempt(att, exRow, triggerType, actorUserId, opt_token) {
     var activeTok = opt_token || (B().getActiveSessionToken ? B().getActiveSessionToken() : '');
-    var all = await Promise.all([
-      sb().from('attempt_items').select('*').eq('attempt_id', att.attempt_id),
-      sb().from('attempt_responses').select('*').eq('attempt_id', att.attempt_id),
-      sb().from('result_revisions').select('revision_no').eq('attempt_id', att.attempt_id)
-    ]);
-    var attItems = okPg(all[0]) || [], attResps = okPg(all[1]) || [], revs = okPg(all[2]) || [];
-    var qvIds = attItems.map(function (i) { return i.question_version_id; }).filter(Boolean);
-    var qbB = await loadQuestionBankBundle(qvIds, activeTok, att.attempt_id, true);
-    var qvById = qbB.qvById || {};
-    var respByItem = {}; attResps.forEach(function (r) { respByItem[r.attempt_item_id] = r; });
-
-    var autoBp = 0, manualBp = 0, maxBp = 0, pendingManual = false, ansCnt = 0, flagCnt = 0;
-    var now = nowIso();
-    var responseMutations = [];
-
-    for (var i = 0; i < attItems.length; i++) {
-      var ati = attItems[i];
-      if (ati.is_flagged) flagCnt += 1;
-      var qv = qvById[ati.question_version_id];
-      var iMax = resolvePointsBp(ati.points_bp, 100);
-      maxBp += iMax;
-      var resp = respByItem[ati.attempt_item_id];
-      var rawP = resp ? asJsonObj(resp.response_payload_json, {}) : {};
-      var ev = await evaluateSingleItemScore(qv, rawP, iMax, ati.negative_points_bp);
-      if (ev.isAnswered) ansCnt += 1;
-
-      if (resp && resp.grading_source === 'MANUAL_INSTRUCTOR' && triggerType !== 'ADMIN_REGRADE') {
-        manualBp += Number(resp.awarded_points_bp) || 0;
-        continue;
-      }
-      if (ev.requiresManualReview) pendingManual = true;
-      else autoBp += Number(ev.awardedPointsBp) || 0;
-
-      if (resp) {
-        responseMutations.push({
-          mode: 'UPDATE',
-          response_id: resp.response_id,
-          grading_source: triggerType === 'ADMIN_REGRADE' ? 'REGRADE_ENGINE' : ev.gradingSource,
-          awarded_points_bp: ev.awardedPointsBp,
-          max_points_bp: ev.maxPointsBp,
-          correctness_state: ev.correctnessState,
-          graded_by_user_id: actorUserId || 'SYSTEM'
-        });
-      } else {
-        responseMutations.push({
-          mode: 'INSERT',
-          response_id: genId('atr_'),
-          attempt_item_id: ati.attempt_item_id,
-          question_version_id: ati.question_version_id,
-          response_payload_json: {},
-          is_answered: false,
-          grading_source: 'AUTO_ENGINE',
-          awarded_points_bp: 0,
-          max_points_bp: iMax,
-          correctness_state: 'UNANSWERED',
-          graded_by_user_id: actorUserId || 'SYSTEM'
-        });
-      }
-    }
-
-    var totBp = Math.max(0, autoBp + manualBp);
-    var pctBp = maxBp > 0 ? Math.round((totBp / maxBp) * 10000) : 0;
-    var passed = (pctBp / 100) >= (Number(exRow.pass_threshold_pct) || 60);
-    var gradStatus = triggerType === 'ADMIN_REGRADE' ? (pendingManual ? 'AUTO_GRADED_PENDING_MANUAL' : 'REGRADED') : (pendingManual ? 'AUTO_GRADED_PENDING_MANUAL' : 'GRADED');
-    var pubStatus = att.publication_status || 'UNPUBLISHED';
-    var expStatus = att.explanation_status || 'WITHHELD';
-
-    if ((gradStatus === 'GRADED' || gradStatus === 'REGRADED') && pubStatus === 'UNPUBLISHED') {
-      if (exRow.score_release_policy === 'IMMEDIATE_AUTO') pubStatus = 'PUBLISHED';
-      else if (exRow.score_release_policy === 'SCHEDULED') pubStatus = (exRow.score_release_at_utc && Date.parse(exRow.score_release_at_utc) <= Date.now()) ? 'PUBLISHED' : 'SCHEDULED';
-    }
-    if (pubStatus === 'PUBLISHED' && exRow.explanation_release_policy === 'WITH_SCORE') expStatus = 'RELEASED';
-
-    var nextRevNo = revs.reduce(function (m, r) { return Math.max(m, Number(r.revision_no) || 0); }, 0) + 1;
-    var revId = genId('rrv_');
-    var revPayload = {
-      result_revision_id: revId,
-      revision_no: nextRevNo,
-      revision_type: triggerType === 'ADMIN_REGRADE' ? 'ADMIN_REGRADE' : 'INITIAL_AUTO_GRADE',
-      auto_score_bp: autoBp,
-      manual_score_bp: manualBp,
-      total_score_bp: totBp,
-      max_score_bp: maxBp,
-      percentage_bp: pctBp,
-      passed_flag: passed,
-      grading_status: gradStatus,
-      publication_status: pubStatus,
-      explanation_status: expStatus,
-      reason: triggerType === 'ADMIN_REGRADE' ? 'Regraded against answer keys' : 'Initial server auto-grading on submission',
-      actor_user_id: actorUserId || 'SYSTEM'
-    };
-
-    var attemptPatch = {
-      grading_status: gradStatus,
-      publication_status: pubStatus,
-      explanation_status: expStatus,
-      answered_count: ansCnt,
-      flagged_count: flagCnt,
-      auto_score_bp: autoBp,
-      manual_score_bp: manualBp,
-      total_score_bp: totBp,
-      max_score_bp: maxBp,
-      percentage_bp: pctBp,
-      passed_flag: passed,
-      current_result_revision_id: revId
-    };
-
-    var syncScorePayload = null;
-    if (pubStatus === 'PUBLISHED' && (gradStatus === 'GRADED' || gradStatus === 'REGRADED') && exRow && exRow.assessment_id) {
-      var prevPubAtts = (okPg(await sb().from('exam_attempts').select('*').eq('exam_set_id', exRow.exam_set_id).eq('student_user_id', att.student_user_id)) || [])
-        .map(function (a) {
-          return a.attempt_id === att.attempt_id ? Object.assign({}, a, attemptPatch) : a;
-        })
-        .filter(function (a) {
-          return (a.attempt_status === 'SUBMITTED' || a.attempt_status === 'EXPIRED_SUBMITTED') &&
-            (a.grading_status === 'GRADED' || a.grading_status === 'REGRADED') &&
-            resolveEffectiveReleaseState(a, exRow, Date.now()).effectivePublicationStatus === 'PUBLISHED';
-        });
-      if (prevPubAtts.length > 0) {
-        prevPubAtts.sort(function (a, b) { return (Number(a.attempt_number) || 0) - (Number(b.attempt_number) || 0); });
-        var chosen = prevPubAtts[0];
-        if (exRow.aggregation_rule === 'LATEST_PUBLISHED') chosen = prevPubAtts[prevPubAtts.length - 1];
-        else if (exRow.aggregation_rule !== 'FIRST_PUBLISHED') {
-          prevPubAtts.forEach(function (a) { if ((Number(a.total_score_bp) || 0) > (Number(chosen.total_score_bp) || 0)) chosen = a; });
-        }
-        syncScorePayload = {
-          score_id: genId('scr_'),
-          assessment_id: exRow.assessment_id,
-          course_id: exRow.course_id || '',
-          score_points: Math.round(((Number(chosen.total_score_bp) || 0) / 100) * 100) / 100,
-          max_points: Math.max(1, Math.round(((Number(chosen.max_score_bp) || 100) / 100) * 100) / 100),
-          feedback_text: 'Auto-synced from Native Exam (' + exRow.exam_code + ', Attempt #' + chosen.attempt_number + ')',
-          updated_by_user_id: actorUserId || 'SYSTEM'
-        };
-      }
-    }
-
-    var persisted = B().unwrapRpcResult(await sb().rpc('pb_student_persist_auto_grade', {
+    var safeTrigger = triggerType === 'ADMIN_REGRADE' ? 'ADMIN_REGRADE' : 'INITIAL_AUTO_GRADE';
+    var persisted = B().unwrapRpcResult(await sb().rpc('pb_student_finalize_and_grade_attempt', {
       p_session_token: activeTok || '',
       p_attempt_id: att.attempt_id,
-      p_responses: responseMutations,
-      p_revision: revPayload,
-      p_attempt_patch: attemptPatch,
-      p_sync_score: syncScorePayload
+      p_trigger_type: safeTrigger
     })) || {};
 
-    return persisted.attempt || Object.assign({}, att, attemptPatch, { updated_at_utc: now });
+    return persisted.attempt || att;
   }
 
   async function finalizeExpiredAttemptIfNeeded(att, exRow, actorUserId, opt_token) {
@@ -6287,6 +6148,488 @@
     };
   }
 
+  async function handleAdminStudentGrowthProfile(payload, token) {
+    await B().requireSession(token, ['ADMIN']);
+    var req = payload && typeof payload === 'object' ? payload : {};
+    var requestedStudentId = clean(req.studentUserId, 64);
+    var courseId = clean(req.courseId, 64);
+    var scope = String(req.scope || 'COURSE').toUpperCase() === 'ALL' ? 'ALL' : 'COURSE';
+    var limit = Math.max(1, Math.min(25, Math.round(Number(req.limit) || 15)));
+
+    var exQuery = sb().from('exam_sets')
+      .select('*')
+      .in('status', ['PUBLISHED', 'CLOSED']);
+    if (scope === 'COURSE' && courseId) {
+      exQuery = exQuery.eq('course_id', courseId);
+    }
+    var examRows = okPg(
+      await exQuery.order('created_at_utc', { ascending: false }).limit(limit),
+      'Load exams for student growth profile'
+    ) || [];
+    examRows.reverse(); // chronological oldest -> newest
+
+    var examIds = examRows.map(function (e) { return e.exam_set_id; });
+    var sharedCalls = await Promise.all([
+      examIds.length > 0 ? fetchInChunks('exam_attempts', 'exam_set_id', examIds, '*', 50) : Promise.resolve([]),
+      sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 500 }),
+      loadGlobalExcludedUserIds(),
+      courseId ? sb().from('enrollments').select('user_id').eq('course_id', courseId).eq('status', 'ACTIVE') : Promise.resolve({ data: [], error: null })
+    ]);
+    var allAtts = sharedCalls[0] || [];
+    var uMap = {};
+    ((B().unwrapRpcResult(sharedCalls[1]) || {}).users || []).forEach(function (u) {
+      uMap[u.userId] = u;
+    });
+    var globalExcl = sharedCalls[2] || { list: [], map: {} };
+    var enrolledRows = (!sharedCalls[3].error && Array.isArray(sharedCalls[3].data)) ? sharedCalls[3].data : [];
+
+    var attsByExam = {};
+    allAtts.forEach(function (a) {
+      if (!attsByExam[a.exam_set_id]) attsByExam[a.exam_set_id] = [];
+      attsByExam[a.exam_set_id].push(a);
+    });
+
+    // Compute eligible attempts + class distributions per exam
+    var rosterMap = {};
+    enrolledRows.forEach(function (er) {
+      if (!er || !er.user_id || globalExcl.map[er.user_id]) return;
+      var u = uMap[er.user_id] || {};
+      rosterMap[er.user_id] = {
+        userId: er.user_id,
+        studentName: toArabic(u.fullName || u.username || er.user_id),
+        username: String(u.username || '')
+      };
+    });
+
+    var examCalcById = {};
+    var eligibleAttemptsAll = [];
+    examRows.forEach(function (exRow) {
+      var exAtts = attsByExam[exRow.exam_set_id] || [];
+      var lb = computeExamLeaderboardAndClassStats(exRow, exAtts, uMap, {}, globalExcl.map);
+      var elig = [];
+      exAtts.forEach(function (a) {
+        var m = lb.metaById[a.attempt_id];
+        if (m && m.isEligible) {
+          elig.push({ att: a, meta: m });
+          eligibleAttemptsAll.push(a);
+          if (a.student_user_id && !rosterMap[a.student_user_id]) {
+            var u2 = uMap[a.student_user_id] || {};
+            rosterMap[a.student_user_id] = {
+              userId: a.student_user_id,
+              studentName: toArabic(u2.fullName || u2.username || a.student_user_id),
+              username: String(u2.username || '')
+            };
+          }
+        }
+      });
+      var pcts = elig.map(function (r) { return Math.round((Number(r.att.percentage_bp) || 0) / 10) / 10; });
+      var meanPct = pcts.length > 0 ? pcts.reduce(function (s, x) { return s + x; }, 0) / pcts.length : 0;
+      var medPct = pcts.length > 0 ? computeNumericMedian(pcts) : 0;
+      var variance = pcts.length > 1
+        ? pcts.reduce(function (s, x) { return s + Math.pow(x - meanPct, 2); }, 0) / pcts.length
+        : 0;
+      var sdPct = Math.sqrt(variance);
+      var times = elig.map(function (r) { return Number(r.meta.timeSpentSeconds) || 0; }).filter(function (t) { return t > 0; });
+      var medTimeSec = times.length > 0 ? Math.round(computeNumericMedian(times)) : 0;
+      examCalcById[exRow.exam_set_id] = {
+        elig: elig,
+        meanPct: Math.round(meanPct * 10) / 10,
+        medPct: Math.round(medPct * 10) / 10,
+        sdPct: Math.round(sdPct * 100) / 100,
+        medTimeSec: medTimeSec,
+        participantCount: elig.length
+      };
+    });
+
+    var roster = Object.keys(rosterMap).map(function (uid) { return rosterMap[uid]; })
+      .sort(function (a, b) { return a.studentName.localeCompare(b.studentName); });
+
+    var studentUserId = requestedStudentId || (roster[0] ? roster[0].userId : '');
+    if (!studentUserId) {
+      return {
+        student: null,
+        roster: [],
+        scope: scope,
+        summary: { examsTaken: 0, totalExamsInScope: examRows.length, avgScorePct: 0, avgPercentile: 0, avgZScore: 0, latestDeltaPct: null, trendStatus: 'INSUFFICIENT_DATA' },
+        timeline: [],
+        topicMatrix: [],
+        questionTypeProfile: [],
+        difficultyProfile: [],
+        behaviorProfile: { flaggedTotal: 0, flaggedCorrectPct: null, unflaggedWrongPct: null, avgUnansweredPct: 0, latestQuadrant: '', earliestQuadrant: '' },
+        coachingNotes: []
+      };
+    }
+
+    var stuMeta = uMap[studentUserId] || rosterMap[studentUserId] || {};
+    var studentObj = {
+      userId: studentUserId,
+      studentName: toArabic(stuMeta.fullName || stuMeta.studentName || stuMeta.username || studentUserId),
+      username: String(stuMeta.username || '')
+    };
+
+    // Build chronological timeline for exams the target student actually took
+    var timeline = [];
+    var studentAttemptIds = [];
+    var studentExamIdsTaken = [];
+    var studentAttByExamId = {};
+
+    examRows.forEach(function (exRow) {
+      var ec = examCalcById[exRow.exam_set_id];
+      if (!ec) return;
+      var matchRec = null;
+      for (var i = 0; i < ec.elig.length; i++) {
+        if (ec.elig[i].att.student_user_id === studentUserId) {
+          matchRec = ec.elig[i];
+          break;
+        }
+      }
+      if (!matchRec) return;
+      var att = matchRec.att;
+      var scorePct = Math.round((Number(att.percentage_bp) || 0) / 10) / 10;
+      var rankNum = Number(matchRec.meta.rank) || 1;
+      var nPart = ec.participantCount;
+      var pctile = nPart > 1
+        ? Math.round(((nPart - rankNum) / (nPart - 1)) * 1000) / 10
+        : (nPart === 1 ? 100 : 0);
+      var zScore = ec.sdPct > 0 ? Math.round(((scorePct - ec.meanPct) / ec.sdPct) * 100) / 100 : 0;
+      var timeSec = Number(matchRec.meta.timeSpentSeconds) || 0;
+      var passT = Number(exRow.pass_threshold_pct) || 60;
+      var isMaster = scorePct >= passT;
+      var isFast = ec.medTimeSec > 0 ? (timeSec <= ec.medTimeSec) : true;
+      var pacingQuadrant = isMaster
+        ? (isFast ? 'FAST_MASTERY' : 'THOROUGH_MASTERY')
+        : (isFast ? 'FAST_STRUGGLER' : 'SLOW_STRUGGLER');
+
+      studentAttemptIds.push(att.attempt_id);
+      studentExamIdsTaken.push(exRow.exam_set_id);
+      studentAttByExamId[exRow.exam_set_id] = att;
+
+      timeline.push({
+        examSetId: exRow.exam_set_id,
+        examCode: exRow.exam_code,
+        title: toArabic(exRow.title || ''),
+        dateBkk: fmtBkk(att.submitted_at_utc || exRow.open_at_utc || exRow.created_at_utc),
+        scorePct: scorePct,
+        classMeanPct: ec.meanPct,
+        classMedianPct: ec.medPct,
+        percentile: pctile,
+        zScore: zScore,
+        rank: rankNum,
+        participantCount: nPart,
+        timeSpentSec: timeSec,
+        classMedianTimeSec: ec.medTimeSec,
+        flaggedCount: Number(att.flagged_count) || 0,
+        unansweredCount: 0,
+        totalItems: 0,
+        pacingQuadrant: pacingQuadrant
+      });
+    });
+
+    // Fetch coaching notes in parallel with item-level analytics for taken exams
+    var takenExamAttIds = [];
+    studentExamIdsTaken.forEach(function (eid) {
+      var ec = examCalcById[eid];
+      if (!ec) return;
+      ec.elig.forEach(function (r) { takenExamAttIds.push(r.att.attempt_id); });
+    });
+
+    var detailCalls = await Promise.all([
+      takenExamAttIds.length > 0
+        ? fetchInChunks('attempt_items', 'attempt_id', takenExamAttIds, 'attempt_item_id,attempt_id,question_id,question_version_id,is_flagged,points_bp', 100)
+        : Promise.resolve([]),
+      takenExamAttIds.length > 0
+        ? fetchInChunks('attempt_responses', 'attempt_id', takenExamAttIds, 'attempt_item_id,attempt_id,question_version_id,is_answered,correctness_state,awarded_points_bp,max_points_bp', 100)
+        : Promise.resolve([]),
+      sb().rpc('pb_admin_list_student_coaching_notes', { p_session_token: token, p_student_user_id: studentUserId })
+    ]);
+
+    var takenAtis = detailCalls[0] || [];
+    var takenResps = detailCalls[1] || [];
+    var notesEnv = B().unwrapRpcResult(detailCalls[2]) || {};
+    var coachingNotes = Array.isArray(notesEnv.notes) ? notesEnv.notes : [];
+
+    var uniqQids = [];
+    var seenQid = {};
+    var stuAttIdSet = {};
+    studentAttemptIds.forEach(function (aid) { stuAttIdSet[aid] = true; });
+    takenAtis.forEach(function (ati) {
+      if (ati.question_id && !seenQid[ati.question_id]) {
+        seenQid[ati.question_id] = true;
+        uniqQids.push(ati.question_id);
+      }
+    });
+    var qbRows = uniqQids.length > 0
+      ? await fetchInChunks('question_bank', 'question_id', uniqQids, 'question_id,question_type,topic_tags_json', 100)
+      : [];
+    var qbById = {};
+    qbRows.forEach(function (q) { qbById[q.question_id] = q; });
+
+    var respByAti = {};
+    takenResps.forEach(function (r) { respByAti[r.attempt_item_id] = r; });
+
+    var attIdToExamId = {};
+    eligibleAttemptsAll.forEach(function (a) { attIdToExamId[a.attempt_id] = a.exam_set_id; });
+
+    // Compute class item p-values across all eligible attempts of taken exams
+    var classItemAgg = {}; // examSetId::questionId -> { deliv, correctPts, maxPts, correctCnt }
+    takenAtis.forEach(function (ati) {
+      var eid = attIdToExamId[ati.attempt_id];
+      if (!eid || !ati.question_id) return;
+      var k = eid + '::' + ati.question_id;
+      if (!classItemAgg[k]) classItemAgg[k] = { deliv: 0, correctCnt: 0, earnedBp: 0, maxBp: 0 };
+      var r = respByAti[ati.attempt_item_id];
+      var cState = r && r.is_answered ? String(r.correctness_state || 'INCORRECT').toUpperCase() : 'UNANSWERED';
+      var mxBp = Number((r && r.max_points_bp) || ati.points_bp || 100) || 100;
+      var erBp = r && r.is_answered ? Math.max(0, Number(r.awarded_points_bp) || 0) : 0;
+      classItemAgg[k].deliv += 1;
+      classItemAgg[k].maxBp += mxBp;
+      classItemAgg[k].earnedBp += erBp;
+      if (cState === 'CORRECT') classItemAgg[k].correctCnt += 1;
+    });
+
+    // Aggregate student's per-exam topic, question type, difficulty, and behavior calibration
+    var topicByName = {}; // topicName -> { byExam: { eid -> { correct, total, earnedBp, maxBp } }, totalCorrect, totalItems, earnedBp, maxBp }
+    var qTypeMap = {}; // qType -> { byExamOrder: [], totalCorrect, totalItems, earnedBp, maxBp, perExam: {} }
+    var diffMap = {
+      EASY: { bucket: 'EASY', stuEarnedBp: 0, stuMaxBp: 0, clsEarnedBp: 0, clsMaxBp: 0, itemCount: 0 },
+      MEDIUM: { bucket: 'MEDIUM', stuEarnedBp: 0, stuMaxBp: 0, clsEarnedBp: 0, clsMaxBp: 0, itemCount: 0 },
+      HARD: { bucket: 'HARD', stuEarnedBp: 0, stuMaxBp: 0, clsEarnedBp: 0, clsMaxBp: 0, itemCount: 0 }
+    };
+    var flaggedTotal = 0, flaggedCorrect = 0, unflaggedTotal = 0, unflaggedWrong = 0;
+    var examUnansMap = {};
+    var examTotalMap = {};
+
+    takenAtis.forEach(function (ati) {
+      if (!stuAttIdSet[ati.attempt_id]) return;
+      var eid = attIdToExamId[ati.attempt_id];
+      if (!eid) return;
+      var r = respByAti[ati.attempt_item_id];
+      var isAns = Boolean(r && r.is_answered);
+      var cState = isAns ? String(r.correctness_state || 'INCORRECT').toUpperCase() : 'UNANSWERED';
+      var mxBp = Number((r && r.max_points_bp) || ati.points_bp || 100) || 100;
+      var erBp = isAns ? Math.max(0, Number(r.awarded_points_bp) || 0) : 0;
+      var isCorr = cState === 'CORRECT';
+      var isFlag = Boolean(ati.is_flagged);
+
+      examTotalMap[eid] = (examTotalMap[eid] || 0) + 1;
+      if (!isAns) examUnansMap[eid] = (examUnansMap[eid] || 0) + 1;
+
+      if (isFlag) {
+        flaggedTotal += 1;
+        if (isCorr) flaggedCorrect += 1;
+      } else {
+        unflaggedTotal += 1;
+        if (cState === 'INCORRECT' || cState === 'WRONG') unflaggedWrong += 1;
+      }
+
+      var qb = qbById[ati.question_id];
+      var qType = String((qb && qb.question_type) || 'SINGLE_CHOICE').toUpperCase();
+      if (!qTypeMap[qType]) qTypeMap[qType] = { questionType: qType, earnedBp: 0, maxBp: 0, totalItems: 0, perExam: {} };
+      qTypeMap[qType].earnedBp += erBp;
+      qTypeMap[qType].maxBp += mxBp;
+      qTypeMap[qType].totalItems += 1;
+      if (!qTypeMap[qType].perExam[eid]) qTypeMap[qType].perExam[eid] = { earnedBp: 0, maxBp: 0 };
+      qTypeMap[qType].perExam[eid].earnedBp += erBp;
+      qTypeMap[qType].perExam[eid].maxBp += mxBp;
+
+      // Difficulty bucket by class p-value
+      var clsAgg = classItemAgg[eid + '::' + ati.question_id];
+      if (clsAgg && clsAgg.deliv > 0) {
+        var clsPct = clsAgg.maxBp > 0 ? (clsAgg.earnedBp / clsAgg.maxBp) * 100 : (clsAgg.correctCnt / clsAgg.deliv) * 100;
+        var bKey = clsPct >= 75 ? 'EASY' : (clsPct >= 45 ? 'MEDIUM' : 'HARD');
+        diffMap[bKey].stuEarnedBp += erBp;
+        diffMap[bKey].stuMaxBp += mxBp;
+        diffMap[bKey].clsEarnedBp += clsAgg.earnedBp;
+        diffMap[bKey].clsMaxBp += clsAgg.maxBp;
+        diffMap[bKey].itemCount += 1;
+      }
+
+      // Topics (use question_bank.topic_tags_json, default 'General')
+      var tags = qb ? asJsonArr(qb.topic_tags_json, []).map(function (x) { return toArabic(String(x || '').trim()); }).filter(Boolean) : [];
+      if (tags.length === 0) tags = ['General'];
+      tags.forEach(function (tName) {
+        if (!topicByName[tName]) {
+          topicByName[tName] = { topicName: tName, byExam: {}, totalCorrect: 0, totalItems: 0, earnedBp: 0, maxBp: 0 };
+        }
+        var tb = topicByName[tName];
+        tb.totalItems += 1;
+        if (isCorr) tb.totalCorrect += 1;
+        tb.earnedBp += erBp;
+        tb.maxBp += mxBp;
+        if (!tb.byExam[eid]) tb.byExam[eid] = { correct: 0, total: 0, earnedBp: 0, maxBp: 0 };
+        tb.byExam[eid].total += 1;
+        if (isCorr) tb.byExam[eid].correct += 1;
+        tb.byExam[eid].earnedBp += erBp;
+        tb.byExam[eid].maxBp += mxBp;
+      });
+    });
+
+    // Backfill unansweredCount & totalItems on timeline entries
+    var unansPctSum = 0;
+    timeline.forEach(function (t) {
+      t.unansweredCount = examUnansMap[t.examSetId] || 0;
+      t.totalItems = examTotalMap[t.examSetId] || 0;
+      if (t.totalItems > 0) unansPctSum += (t.unansweredCount / t.totalItems) * 100;
+    });
+
+    var topicMatrix = Object.keys(topicByName).map(function (tName) {
+      var tb = topicByName[tName];
+      var cells = timeline.map(function (tl) {
+        var c = tb.byExam[tl.examSetId];
+        if (!c || c.total === 0) {
+          return { examSetId: tl.examSetId, examCode: tl.examCode, pct: null, correct: 0, total: 0 };
+        }
+        var pct = c.maxBp > 0 ? Math.round((c.earnedBp / c.maxBp) * 1000) / 10 : Math.round((c.correct / c.total) * 1000) / 10;
+        return { examSetId: tl.examSetId, examCode: tl.examCode, pct: pct, correct: c.correct, total: c.total };
+      });
+      var validCells = cells.filter(function (c) { return c.pct !== null; });
+      var overallPct = tb.maxBp > 0 ? Math.round((tb.earnedBp / tb.maxBp) * 1000) / 10 : 0;
+      var earliestPct = validCells.length > 0 ? validCells[0].pct : overallPct;
+      var latestPct = validCells.length > 0 ? validCells[validCells.length - 1].pct : overallPct;
+      var prevPct = validCells.length >= 2 ? validCells[validCells.length - 2].pct : null;
+      var deltaPct = validCells.length >= 2 ? Math.round((latestPct - earliestPct) * 10) / 10 : null;
+      var lowCount = validCells.filter(function (c) { return c.pct < 55; }).length;
+      var status = 'DEVELOPING';
+      if (lowCount >= 2 || overallPct < 55) status = 'PRIORITY_RETEACH';
+      else if (prevPct !== null && prevPct >= 70 && (prevPct - latestPct) >= 15) status = 'SLIPPING';
+      else if (validCells.length >= 2 && (latestPct - earliestPct) >= 15) status = 'IMPROVING';
+      else if (overallPct >= 75 && latestPct >= 75) status = 'MASTERED';
+
+      return {
+        topicName: tName,
+        examCells: cells,
+        overallPct: overallPct,
+        deltaPct: deltaPct,
+        status: status
+      };
+    }).sort(function (a, b) {
+      var rankOrder = { PRIORITY_RETEACH: 0, SLIPPING: 1, DEVELOPING: 2, IMPROVING: 3, MASTERED: 4 };
+      var diffR = (rankOrder[a.status] || 5) - (rankOrder[b.status] || 5);
+      return diffR !== 0 ? diffR : (a.overallPct - b.overallPct);
+    });
+
+    var questionTypeProfile = Object.keys(qTypeMap).map(function (qt) {
+      var q = qTypeMap[qt];
+      var seriesPcts = [];
+      timeline.forEach(function (tl) {
+        var pe = q.perExam[tl.examSetId];
+        if (pe && pe.maxBp > 0) {
+          seriesPcts.push(Math.round((pe.earnedBp / pe.maxBp) * 1000) / 10);
+        }
+      });
+      return {
+        questionType: qt,
+        overallPct: q.maxBp > 0 ? Math.round((q.earnedBp / q.maxBp) * 1000) / 10 : 0,
+        earliestPct: seriesPcts.length > 0 ? seriesPcts[0] : 0,
+        latestPct: seriesPcts.length > 0 ? seriesPcts[seriesPcts.length - 1] : 0,
+        totalItems: q.totalItems
+      };
+    }).sort(function (a, b) { return b.totalItems - a.totalItems; });
+
+    var difficultyProfile = ['EASY', 'MEDIUM', 'HARD'].map(function (bk) {
+      var dm = diffMap[bk];
+      return {
+        bucket: bk,
+        studentPct: dm.stuMaxBp > 0 ? Math.round((dm.stuEarnedBp / dm.stuMaxBp) * 1000) / 10 : 0,
+        classPct: dm.clsMaxBp > 0 ? Math.round((dm.clsEarnedBp / dm.clsMaxBp) * 1000) / 10 : 0,
+        itemCount: dm.itemCount
+      };
+    });
+
+    var examsTaken = timeline.length;
+    var avgScorePct = examsTaken > 0
+      ? Math.round((timeline.reduce(function (s, t) { return s + t.scorePct; }, 0) / examsTaken) * 10) / 10
+      : 0;
+    var avgPercentile = examsTaken > 0
+      ? Math.round((timeline.reduce(function (s, t) { return s + t.percentile; }, 0) / examsTaken) * 10) / 10
+      : 0;
+    var avgZScore = examsTaken > 0
+      ? Math.round((timeline.reduce(function (s, t) { return s + t.zScore; }, 0) / examsTaken) * 100) / 100
+      : 0;
+    var latestDeltaPct = examsTaken >= 2
+      ? Math.round((timeline[examsTaken - 1].scorePct - timeline[examsTaken - 2].scorePct) * 10) / 10
+      : null;
+
+    var trendStatus = 'INSUFFICIENT_DATA';
+    if (examsTaken >= 2) {
+      var tail = timeline.slice(-3);
+      var tFirst = tail[0].scorePct;
+      var tLast = tail[tail.length - 1].scorePct;
+      var tDelta = tLast - tFirst;
+      var tVals = tail.map(function (x) { return x.scorePct; });
+      var spread = Math.max.apply(null, tVals) - Math.min.apply(null, tVals);
+      if (tDelta >= 5) trendStatus = 'ACCELERATING';
+      else if (tDelta <= -5) trendStatus = 'NEEDS_ATTENTION';
+      else if (Math.abs(tDelta) < 2 && spread < 4) trendStatus = 'PLATEAU';
+      else trendStatus = 'STEADY';
+    }
+
+    return {
+      student: studentObj,
+      roster: roster,
+      scope: scope,
+      summary: {
+        examsTaken: examsTaken,
+        totalExamsInScope: examRows.length,
+        avgScorePct: avgScorePct,
+        avgPercentile: avgPercentile,
+        avgZScore: avgZScore,
+        latestDeltaPct: latestDeltaPct,
+        trendStatus: trendStatus
+      },
+      timeline: timeline,
+      topicMatrix: topicMatrix,
+      questionTypeProfile: questionTypeProfile,
+      difficultyProfile: difficultyProfile,
+      behaviorProfile: {
+        flaggedTotal: flaggedTotal,
+        flaggedCorrectPct: flaggedTotal > 0 ? Math.round((flaggedCorrect / flaggedTotal) * 1000) / 10 : null,
+        unflaggedWrongPct: unflaggedTotal > 0 ? Math.round((unflaggedWrong / unflaggedTotal) * 1000) / 10 : null,
+        avgUnansweredPct: examsTaken > 0 ? Math.round((unansPctSum / examsTaken) * 10) / 10 : 0,
+        earliestQuadrant: examsTaken > 0 ? timeline[0].pacingQuadrant : '',
+        latestQuadrant: examsTaken > 0 ? timeline[examsTaken - 1].pacingQuadrant : ''
+      },
+      coachingNotes: coachingNotes
+    };
+  }
+
+  async function handleAdminSaveStudentCoachingNote(payload, token) {
+    await B().requireSession(token, ['ADMIN']);
+    var req = payload && typeof payload === 'object' ? payload : {};
+    var studentUserId = clean(req.studentUserId, 64);
+    var noteText = String(req.noteText || '').trim();
+    if (!studentUserId || !noteText) {
+      throw err('ERR_VALIDATION_FAILED', 'studentUserId and noteText are required.');
+    }
+    var focusTopics = Array.isArray(req.focusTopics)
+      ? req.focusTopics.map(function (t) { return String(t || '').trim(); }).filter(Boolean).slice(0, 12)
+      : [];
+    var env = B().unwrapRpcResult(await sb().rpc('pb_admin_upsert_student_coaching_note', {
+      p_session_token: token,
+      p_note_id: clean(req.noteId, 64) || null,
+      p_student_user_id: studentUserId,
+      p_course_id: clean(req.courseId, 64) || null,
+      p_exam_set_id: clean(req.examSetId, 64) || null,
+      p_focus_topics: focusTopics,
+      p_note_text: noteText,
+      p_next_goal: String(req.nextGoal || '').trim() || null
+    })) || {};
+    return env;
+  }
+
+  async function handleAdminDeleteStudentCoachingNote(payload, token) {
+    await B().requireSession(token, ['ADMIN']);
+    var req = payload && typeof payload === 'object' ? payload : {};
+    var noteId = clean(req.noteId, 64);
+    if (!noteId) {
+      throw err('ERR_VALIDATION_FAILED', 'noteId is required.');
+    }
+    return B().unwrapRpcResult(await sb().rpc('pb_admin_delete_student_coaching_note', {
+      p_session_token: token,
+      p_note_id: noteId
+    })) || { deleted: true, noteId: noteId };
+  }
+
   async function handleAdminRunMaintenance(payload, token) {
     var admin = await B().requireSession(token, ['ADMIN']);
     var atts = okPg(await sb().from('exam_attempts').select('*').eq('attempt_status', 'IN_PROGRESS')) || [];
@@ -6778,7 +7121,7 @@
   async function dispatch(action, payload, token) {
     if (
       action &&
-      !/\.(list|preview|getInstructions|getAttempt|analytics|compareAnalytics|getPublishedResult|inspect)$/.test(action)
+      !/\.(list|preview|getInstructions|getAttempt|analytics|compareAnalytics|studentGrowthProfile|getPublishedResult|inspect)$/.test(action)
     ) {
       invalidateQuestionBankBundleCache();
     }
@@ -6802,6 +7145,9 @@
     if (action === 'admin.exams.seedSampleExamSets') return await handleAdminSeedSampleExams(payload, token);
     if (action === 'admin.exams.analytics') return await handleAdminGetAnalytics(payload, token);
     if (action === 'admin.exams.compareAnalytics') return await handleAdminCompareAnalytics(payload, token);
+    if (action === 'admin.exams.studentGrowthProfile') return await handleAdminStudentGrowthProfile(payload, token);
+    if (action === 'admin.exams.saveStudentCoachingNote') return await handleAdminSaveStudentCoachingNote(payload, token);
+    if (action === 'admin.exams.deleteStudentCoachingNote') return await handleAdminDeleteStudentCoachingNote(payload, token);
     if (action === 'admin.exams.setExcludedAttempts') return await handleAdminSetExcludedAttempts(payload, token);
     if (action === 'admin.exams.updateGlobalExcludedUsers') return await handleAdminUpdateGlobalExcludedUsers(payload, token);
     if (action === 'admin.exams.saveExclusionConfig') return await handleAdminSaveExclusionConfig(payload, token);

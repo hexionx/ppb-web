@@ -1917,7 +1917,21 @@
       });
     }
 
-    // Proctoring-Safe Keyboard Shortcuts for CMA CBT Studio
+    function matchShortcutKey(ev, expectedCode, fallbackKeys) {
+      if (!ev) return false;
+      var code = String(ev.code || '');
+      if (code) {
+        if (Array.isArray(expectedCode)) {
+          if (expectedCode.indexOf(code) !== -1) return true;
+        } else if (code === expectedCode) {
+          return true;
+        }
+      }
+      var k = String(ev.key || '');
+      return Array.isArray(fallbackKeys) && fallbackKeys.indexOf(k) !== -1;
+    }
+
+    // Proctoring-Safe Keyboard Shortcuts for CMA CBT Studio (English & Thai Kedmanee layout-agnostic)
     document.addEventListener('keydown', function (ev) {
       if (!st.isOpen || isIntegrityBlockedNow()) return;
       if (!ev || ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -1929,11 +1943,10 @@
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ae.isContentEditable) return;
       }
       var key = String(ev.key || '');
-      var lower = key.toLowerCase();
 
       // When Privacy Curtain is active, only Escape or B may reveal the screen
       if (st.isPrivacyHidden) {
-        if (key === 'Escape' || lower === 'b') {
+        if (key === 'Escape' || matchShortcutKey(ev, 'KeyB', ['b', 'B', '\u0E34', '\u0E3A'])) {
           ev.preventDefault();
           st.isPrivacyHidden = false;
           syncToolButtonsUi();
@@ -1961,48 +1974,48 @@
         return;
       }
 
-      if (lower === 'v') {
+      if (matchShortcutKey(ev, 'KeyV', ['v', 'V', '\u0E2D', '\u0E2E'])) {
         ev.preventDefault();
         st.tool = 'arrow';
         if (st.isRuleOpen) toggleRulePanel(false);
         syncToolButtonsUi();
-      } else if (lower === 'p') {
+      } else if (matchShortcutKey(ev, 'KeyP', ['p', 'P', '\u0E22', '\u0E0D'])) {
         ev.preventDefault();
         st.tool = 'pen';
         if (st.isRuleOpen) toggleRulePanel(false);
         syncToolButtonsUi();
-      } else if (lower === 'h') {
+      } else if (matchShortcutKey(ev, 'KeyH', ['h', 'H', '\u0E49', '\u0E47'])) {
         ev.preventDefault();
         st.tool = 'highlight';
         if (st.isRuleOpen) toggleRulePanel(false);
         syncToolButtonsUi();
-      } else if (lower === 'e') {
+      } else if (matchShortcutKey(ev, 'KeyE', ['e', 'E', '\u0E33', '\u0E0E'])) {
         ev.preventDefault();
         st.tool = 'eraser';
         if (st.isRuleOpen) toggleRulePanel(false);
         syncToolButtonsUi();
-      } else if (key === '+' || key === '=') {
+      } else if (matchShortcutKey(ev, ['Equal', 'NumpadAdd'], ['+', '=', '\u0E0A'])) {
         ev.preventDefault();
         applyZoom(st.zoom + 0.1);
-      } else if (key === '-') {
+      } else if (matchShortcutKey(ev, ['Minus', 'NumpadSubtract'], ['-', '_', '\u0E02'])) {
         ev.preventDefault();
         applyZoom(st.zoom - 0.1);
-      } else if (key === '0') {
+      } else if (matchShortcutKey(ev, ['Digit0', 'Numpad0'], ['0', '\u0E08'])) {
         ev.preventDefault();
         applyZoom(1);
-      } else if (lower === 'r') {
+      } else if (matchShortcutKey(ev, 'KeyR', ['r', 'R', '\u0E1E', '\u0E11'])) {
         ev.preventDefault();
         toggleRulePanel();
-      } else if (lower === 'b') {
+      } else if (matchShortcutKey(ev, 'KeyB', ['b', 'B', '\u0E34', '\u0E3A'])) {
         ev.preventDefault();
         togglePrivacy();
-      } else if (lower === 'o') {
+      } else if (matchShortcutKey(ev, 'KeyO', ['o', 'O', '\u0E19', '\u0E2F'])) {
         ev.preventDefault();
         var asideToggle = document.getElementById('cma-right-omr');
         if (asideToggle) {
           setMobileOmrDrawerOpen(!asideToggle.classList.contains('is-drawer-open'));
         }
-      } else if (lower === 'l') {
+      } else if (matchShortcutKey(ev, 'KeyL', ['l', 'L', '\u0E2A', '\u0E28'])) {
         var labBtn = document.getElementById('cma-btn-jump-lab');
         if (labBtn && labBtn.offsetParent !== null) {
           ev.preventDefault();
