@@ -822,7 +822,7 @@
 
     // Grant viewer-by-link permission ONLY for explicitly allowlisted public branding assets.
     // Private student/exam/payment files remain private and stream through session-verified Edge Functions.
-    if (opts.allowPublicReader === true) {
+    if (meta.allowPublicReader === true) {
       try {
         await fetchWithTimeout(
           'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(driveFile.id) + '/permissions?supportsAllDrives=true',
