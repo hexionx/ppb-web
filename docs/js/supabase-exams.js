@@ -5444,6 +5444,13 @@
       return String(txt || '').replace(/\s*\(See\s+Exam\s+Booklet\s+PDF\)\s*$/i, '').trim();
     }
 
+    function stripPdfStatementBoilerplate(txt) {
+      return String(txt || '')
+        .replace(/\s*\([^)]*See\s+Exam\s+Booklet\s+PDF[^)]*\)\s*$/i, '')
+        .replace(/\s*\(See\s+Exam\s+Booklet\s+PDF\)\s*$/i, '')
+        .trim();
+    }
+
     function buildCorrectAnswerSummary(qType, optMeta, gSpec) {
       var spec = gSpec && typeof gSpec === 'object' ? gSpec : {};
       if (qType === 'SINGLE_CHOICE' || qType === 'TRUE_FALSE' || qType === 'MULTIPLE_SELECT') {
@@ -5459,9 +5466,10 @@
         var truthMap = spec.statementTruthMap && typeof spec.statementTruthMap === 'object' ? spec.statementTruthMap : {};
         var parts = (Array.isArray(optMeta) ? optMeta : []).map(function (o, idx) {
           var expected = truthMap[o.optionId] !== undefined ? Boolean(truthMap[o.optionId]) : Boolean(o.isCorrect);
-          var lbl = String(o.optionLabel || '').trim();
+          var lbl = stripPdfStatementBoilerplate(o.optionLabel);
           var shortKey = o.optionKey || ('S' + (idx + 1));
-          return shortKey + ': ' + (expected ? 'YES' : 'NO') + (lbl && lbl !== shortKey ? (' (' + lbl + ')') : '');
+          var isStub = !lbl || lbl === shortKey || /^(?:item|statement|s)\s*\d+(?:\.\d+)?$/i.test(lbl);
+          return shortKey + ': ' + (expected ? 'YES' : 'NO') + (isStub ? '' : (' (' + lbl + ')'));
         });
         return parts.length > 0 ? parts.join(' | ') : 'Complex Yes/No key configured';
       }
@@ -5570,9 +5578,16 @@
           optionMeta: optMeta,
           optionCountByKey: {},
           optionCountById: {},
+          statementCountsByKey: {},
           shortAnswerCounts: {},
           attemptScores: [] // [{ attemptId, normScore, isCorrect }]
         };
+        if (qType === 'COMPLEX_MULTIPLE_CHOICE') {
+          (optMeta || []).forEach(function (omInit, sInitIdx) {
+            var skInit = String((omInit && omInit.optionKey) || ('S' + (sInitIdx + 1))).trim().toUpperCase();
+            qStats[qid].statementCountsByKey[skInit] = { yesCount: 0, noCount: 0, unansweredCount: 0 };
+          });
+        }
       }
       var st = qStats[qid];
       if (dispNo < st.displayOrder) st.displayOrder = dispNo;
@@ -5660,16 +5675,44 @@
             var normKey = toArabic(rawAns).replace(/\s+/g, ' ').slice(0, 100);
             st.shortAnswerCounts[normKey] = (st.shortAnswerCounts[normKey] || 0) + 1;
           }
-        } else if (qType === 'COMPLEX_MULTIPLE_CHOICE') {
-          var decMap = rp.statementDecisions && typeof rp.statementDecisions === 'object' ? rp.statementDecisions : {};
-          var patternParts = (st.optionMeta || []).map(function (om, sIdx) {
-            var val = String(decMap[om.optionId] || decMap[om.optionKey] || '').trim().toUpperCase();
-            return (om.optionKey || ('S' + (sIdx + 1))) + ':' + (val === 'YES' ? 'Yes' : (val === 'NO' ? 'No' : '-'));
-          });
-          if (patternParts.length > 0) {
-            var patStr = patternParts.join(' / ');
-            st.shortAnswerCounts[patStr] = (st.shortAnswerCounts[patStr] || 0) + 1;
+        }
+      }
+
+      // Version-safe per-statement Yes/No tallying for EVERY delivered COMPLEX_MULTIPLE_CHOICE attempt item
+      if (qType === 'COMPLEX_MULTIPLE_CHOICE') {
+        var rpCmc = (r && r.is_answered) ? asJsonObj(r.response_payload_json, {}) : {};
+        var decMap = rpCmc.statementDecisions && typeof rpCmc.statementDecisions === 'object' ? rpCmc.statementDecisions : {};
+        var decByKey = {};
+        Object.keys(decMap).forEach(function (dk) {
+          var optRef = qoByOptId[dk];
+          var resK = (optRef && optRef.option_key)
+            ? String(optRef.option_key).trim().toUpperCase()
+            : String(dk || '').trim().toUpperCase();
+          if (resK) {
+            decByKey[resK] = String(decMap[dk] || '').trim().toUpperCase();
           }
+        });
+        var patternParts = (st.optionMeta || []).map(function (om, sIdx) {
+          var sk = String(om.optionKey || ('S' + (sIdx + 1))).trim().toUpperCase();
+          if (!st.statementCountsByKey[sk]) {
+            st.statementCountsByKey[sk] = { yesCount: 0, noCount: 0, unansweredCount: 0 };
+          }
+          var rawVal = decByKey[sk] || String(decMap[om.optionId] || decMap[om.optionKey] || decMap[sk] || '').trim().toUpperCase();
+          var normDec = '-';
+          if (rawVal === 'YES' || rawVal === 'TRUE' || rawVal === '1') {
+            st.statementCountsByKey[sk].yesCount += 1;
+            normDec = 'Yes';
+          } else if (rawVal === 'NO' || rawVal === 'FALSE' || rawVal === '2') {
+            st.statementCountsByKey[sk].noCount += 1;
+            normDec = 'No';
+          } else {
+            st.statementCountsByKey[sk].unansweredCount += 1;
+          }
+          return sk + ':' + normDec;
+        });
+        if (r && r.is_answered && patternParts.length > 0) {
+          var patStr = patternParts.join(' / ');
+          st.shortAnswerCounts[patStr] = (st.shortAnswerCounts[patStr] || 0) + 1;
         }
       }
     });
@@ -5787,6 +5830,51 @@
         }
       }
 
+      // Per-Sub-Statement Yes/No Breakdown for COMPLEX_MULTIPLE_CHOICE
+      var resolvedDispOrder = st.displayOrder < 9999 ? st.displayOrder : (qIdx + 1);
+      var statementDistribution = [];
+      if (st.questionType === 'COMPLEX_MULTIPLE_CHOICE' && Array.isArray(st.optionMeta) && st.optionMeta.length > 0) {
+        var cmcTruthMap = (st.gradingSpec && st.gradingSpec.statementTruthMap && typeof st.gradingSpec.statementTruthMap === 'object')
+          ? st.gradingSpec.statementTruthMap
+          : {};
+        statementDistribution = st.optionMeta.map(function (om, sIdx) {
+          var subNumber = String(resolvedDispOrder) + '.' + String(sIdx + 1);
+          var optKey = om.optionKey || ('S' + (sIdx + 1));
+          var normKey = String(optKey).trim().toUpperCase();
+          var cObj = st.statementCountsByKey[normKey] || { yesCount: 0, noCount: 0, unansweredCount: deliv };
+          var isStmtYes = cmcTruthMap[om.optionId] !== undefined ? Boolean(cmcTruthMap[om.optionId]) : Boolean(om.isCorrect);
+          var cleanedLbl = stripPdfStatementBoilerplate(om.optionLabel);
+          var isStubLabel = !cleanedLbl || (isPdfBookletExam && /^(?:item|statement|s)\s*\d+(?:\.\d+)?$/i.test(cleanedLbl));
+          var statementLabel = isStubLabel ? ('Statement ' + subNumber) : cleanedLbl;
+          var statementImages = Array.isArray(om.optionImages) ? om.optionImages : [];
+          var statementRichDoc = (isStubLabel && statementImages.length === 0) ? null : (om.optionRichDoc || null);
+          var yesCount = cObj.yesCount || 0;
+          var noCount = cObj.noCount || 0;
+          var unansweredCount = cObj.unansweredCount || 0;
+          var yesPct = deliv > 0 ? Math.round((yesCount / deliv) * 1000) / 10 : 0;
+          var noPct = deliv > 0 ? Math.round((noCount / deliv) * 1000) / 10 : 0;
+          var unansweredPct = deliv > 0 ? Math.round((unansweredCount / deliv) * 1000) / 10 : 0;
+          var correctCount = isStmtYes ? yesCount : noCount;
+          var correctPct = deliv > 0 ? Math.round((correctCount / deliv) * 1000) / 10 : 0;
+          return {
+            subNumber: subNumber,
+            optionKey: optKey,
+            statementLabel: statementLabel,
+            statementRichDoc: statementRichDoc,
+            statementImages: statementImages,
+            correctDecision: isStmtYes ? 'YES' : 'NO',
+            yesCount: yesCount,
+            yesPct: yesPct,
+            noCount: noCount,
+            noPct: noPct,
+            unansweredCount: unansweredCount,
+            unansweredPct: unansweredPct,
+            correctCount: correctCount,
+            correctPct: correctPct
+          };
+        });
+      }
+
       // Score Buckets + Common Short Answers for non-MCQ / partial-credit items
       var scoreBuckets = [
         { label: 'Full Credit', count: st.correctCount, pct: deliv > 0 ? Math.round((st.correctCount / deliv) * 1000) / 10 : 0 },
@@ -5804,7 +5892,7 @@
         questionCode: st.questionCode,
         title: st.title,
         questionType: st.questionType,
-        displayOrder: st.displayOrder < 9999 ? st.displayOrder : (qIdx + 1),
+        displayOrder: resolvedDispOrder,
         topicTags: st.topicTags,
         partLabel: st.partLabel || '',
         isPdfBookletItem: Boolean(st.isPdfBookletItem),
@@ -5837,6 +5925,7 @@
         pointBiserial: rPb,
         qualityFlag: qFlag,
         choiceDistribution: choiceDistribution,
+        statementDistribution: statementDistribution,
         scoreBuckets: scoreBuckets,
         topCommonAnswers: topCommonAnswers
       };

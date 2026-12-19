@@ -730,6 +730,31 @@
         }
       }
     }
+    var stmtEls = containerEl.querySelectorAll('[data-eas-rt-slot="statement"]');
+    if (stmtEls && stmtEls.length > 0 && Array.isArray(itemObj.statementDistribution)) {
+      var stmtByKey = {};
+      for (var sc = 0; sc < itemObj.statementDistribution.length; sc++) {
+        var sdItem = itemObj.statementDistribution[sc];
+        if (sdItem && sdItem.optionKey !== undefined) stmtByKey[String(sdItem.optionKey)] = sdItem;
+      }
+      for (var si = 0; si < stmtEls.length; si++) {
+        var sEl = stmtEls[si];
+        var sKey = sEl.getAttribute('data-eas-rt-stmt-key') || '';
+        var sdObj = stmtByKey[sKey];
+        if (!sdObj) continue;
+        var hasStmtImgs = Array.isArray(sdObj.statementImages) && sdObj.statementImages.length > 0;
+        var cleanStmtTxt = String(sdObj.statementLabel || '')
+          .replace(/\s*\([^)]*See\s+Exam\s+Booklet\s+PDF[^)]*\)\s*$/i, '')
+          .replace(/\s*\(See\s+Exam\s+Booklet\s+PDF\)\s*$/i, '')
+          .trim();
+        var isStubStmt = !hasStmtImgs && /^(?:statement|item)\s*\d+(?:\.\d+)?$/i.test(cleanStmtTxt);
+        if (sdObj.statementRichDoc && !isStubStmt) {
+          hydrateRichOrMathInto(sEl, sdObj.statementRichDoc, cleanStmtTxt, courseId, true, hasStmtImgs);
+        } else if (!sdObj.statementRichDoc && cleanStmtTxt && !isStubStmt) {
+          hydrateRichOrMathInto(sEl, null, cleanStmtTxt, courseId, true, hasStmtImgs);
+        }
+      }
+    }
   }
 
   function hydrateProjectorRichText(stageHost, itemObj, courseId) {
@@ -1227,6 +1252,55 @@
                 '</div>'
               );
             }).join('') + '</div>';
+          } else if (it.questionType === 'COMPLEX_MULTIPLE_CHOICE' && Array.isArray(it.statementDistribution) && it.statementDistribution.length > 0) {
+            var tab2StmtRows = it.statementDistribution.map(function (sd) {
+              var yesIsCorr = sd.correctDecision === 'YES';
+              var accCls = sd.correctPct >= 80 ? 'is-good' : (sd.correctPct >= 50 ? 'is-warn' : 'is-danger');
+              var wrongIsHigh = (yesIsCorr ? sd.noPct : sd.yesPct) >= 50;
+              var yesSegCls = yesIsCorr ? 'is-correct' : (wrongIsHigh ? 'is-misconception' : 'is-wrong');
+              var noSegCls = !yesIsCorr ? 'is-correct' : (wrongIsHigh ? 'is-misconception' : 'is-wrong');
+              var stmtThumbsHtml = (Array.isArray(sd.statementImages) && sd.statementImages.length > 0)
+                ? '<div class="pb-eas-choice-thumbs">' + sd.statementImages.map(function (im) { return renderImageMarkup(im, d.courseId, 'pb-eas-choice-thumb'); }).join('') + '</div>'
+                : '';
+              return (
+                '<div class="pb-eas-tab2-stmt-row">' +
+                  '<div class="pb-eas-tab2-stmt-top">' +
+                    '<div class="pb-eas-tab2-stmt-lbl">' +
+                      '<span class="pb-eas-tab2-stmt-num">' + esc(sd.subNumber) + '</span>' +
+                      '<span class="pb-eas-tab2-stmt-text" data-eas-rt-slot="statement" data-eas-rt-stmt-key="' + esc(sd.optionKey) + '">' + esc(sd.statementLabel || ('Statement ' + sd.subNumber)) + '</span>' +
+                      stmtThumbsHtml +
+                    '</div>' +
+                    '<div class="pb-eas-tab2-stmt-badges">' +
+                      '<span class="pb-eas-key-tag pb-eas-tab2-stmt-key">' + icon('check', 11) + '<span>Key: ' + (yesIsCorr ? 'Yes' : 'No') + '</span></span>' +
+                      '<span class="pb-eas-mpill ' + accCls + '">' + fmtNum(sd.correctPct, 1) + '%</span>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="pb-eas-tab2-stmt-stats">' +
+                    '<span class="' + (yesIsCorr ? 'is-key-txt' : '') + '">Yes: ' + fmtNum(sd.yesPct, 1) + '% (' + (sd.yesCount || 0) + ')</span>' +
+                    '<span class="' + (!yesIsCorr ? 'is-key-txt' : '') + '">No: ' + fmtNum(sd.noPct, 1) + '% (' + (sd.noCount || 0) + ')</span>' +
+                    ((sd.unansweredCount || 0) > 0 ? '<span class="is-skip-txt">Skipped: ' + fmtNum(sd.unansweredPct, 1) + '% (' + sd.unansweredCount + ')</span>' : '') +
+                  '</div>' +
+                  '<div class="pb-eas-tab2-stmt-seg" role="img" aria-label="Statement ' + esc(sd.subNumber) + ' Yes ' + fmtNum(sd.yesPct, 1) + '% No ' + fmtNum(sd.noPct, 1) + '%">' +
+                    (sd.yesPct > 0 ? '<span class="pb-eas-tab2-seg-fill ' + yesSegCls + '" style="width:' + Math.min(100, Math.max(0, Number(sd.yesPct) || 0)) + '%;"></span>' : '') +
+                    (sd.noPct > 0 ? '<span class="pb-eas-tab2-seg-fill ' + noSegCls + '" style="width:' + Math.min(100, Math.max(0, Number(sd.noPct) || 0)) + '%;"></span>' : '') +
+                    (sd.unansweredPct > 0 ? '<span class="pb-eas-tab2-seg-fill is-skipped" style="width:' + Math.min(100, Math.max(0, Number(sd.unansweredPct) || 0)) + '%;"></span>' : '') +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('');
+            var cmcBuckets = Array.isArray(it.scoreBuckets) ? it.scoreBuckets : [];
+            var cmcSummaryPills = cmcBuckets.map(function (bk) {
+              var bCls = bk.label === 'Full Credit' ? 'is-good' : (bk.label === 'Partial Credit' ? 'is-warn' : (bk.label === 'Zero Credit' ? 'is-danger' : ''));
+              return '<span class="pb-eas-mpill ' + bCls + '">' + esc(bk.label) + ': ' + fmtNum(bk.pct, 1) + '% (' + (bk.count || 0) + ')</span>';
+            }).join('');
+            bodyBars =
+              '<div class="pb-eas-tab2-stmt-list">' + tab2StmtRows + '</div>' +
+              '<div class="pb-eas-tab2-stmt-summary">' + cmcSummaryPills + '</div>';
+            if (Array.isArray(it.topCommonAnswers) && it.topCommonAnswers.length > 0) {
+              bodyBars += '<div style="font-size:0.74rem;color:#475569;margin-top:4px;"><strong>Top Responses:</strong> ' +
+                it.topCommonAnswers.map(function (ca) { return '<code>' + esc(ca.text) + '</code> (' + ca.count + ')'; }).join(' &middot; ') +
+              '</div>';
+            }
           } else {
             var buckets = Array.isArray(it.scoreBuckets) ? it.scoreBuckets : [];
             bodyBars = '<div class="pb-eas-choice-bars">' + buckets.map(function (bk) {
@@ -1850,6 +1924,97 @@
       bodyDistributionHtml =
         '<div class="pb-eas-proj-vchart" role="img" aria-label="Anonymous vertical response distribution chart">' + vColsHtml + '</div>' +
         '<div class="pb-eas-proj-choice-grid">' + choiceCardsHtml + '</div>';
+    } else if (it.questionType === 'COMPLEX_MULTIPLE_CHOICE' && Array.isArray(it.statementDistribution) && it.statementDistribution.length > 0) {
+      var stmtCardsHtml = it.statementDistribution.map(function (sd) {
+        var yesIsCorr = sd.correctDecision === 'YES';
+        var noIsCorr = !yesIsCorr;
+        var wrongPct = yesIsCorr ? (Number(sd.noPct) || 0) : (Number(sd.yesPct) || 0);
+        var hasCommonMistake = revealed && wrongPct >= 50;
+        var accCls = sd.correctPct >= 80 ? 'is-good' : (sd.correctPct >= 50 ? 'is-warn' : 'is-danger');
+
+        var yesBarCls = !revealed
+          ? 'is-yes-neutral'
+          : (yesIsCorr ? 'is-stmt-correct' : (sd.yesPct >= 50 ? 'is-stmt-misconception' : 'is-stmt-wrong-dim'));
+        var noBarCls = !revealed
+          ? 'is-no-neutral'
+          : (noIsCorr ? 'is-stmt-correct' : (sd.noPct >= 50 ? 'is-stmt-misconception' : 'is-stmt-wrong-dim'));
+
+        var stmtThumbsHtml = (Array.isArray(sd.statementImages) && sd.statementImages.length > 0)
+          ? '<div class="pb-eas-choice-thumbs is-projector">' + sd.statementImages.map(function (im) { return renderImageMarkup(im, d.courseId, 'pb-eas-choice-thumb is-projector', renderTok); }).join('') + '</div>'
+          : '';
+
+        var headBadgesHtml = revealed
+          ? '<div class="pb-eas-proj-stmt-badges">' +
+              '<span class="pb-eas-proj-stmt-key-pill">' + icon('check', 13) + '<span>Answer: ' + (yesIsCorr ? 'Yes' : 'No') + '</span></span>' +
+              '<span class="pb-eas-mpill ' + accCls + '">' + fmtNum(sd.correctPct, 1) + '% Correct</span>' +
+              (hasCommonMistake ? '<span class="pb-eas-misc-tag">Common Mistake</span>' : '') +
+            '</div>'
+          : '';
+
+        var skippedHtml = (sd.unansweredCount || 0) > 0
+          ? '<div class="pb-eas-proj-stmt-skipped">Skipped: ' + fmtNum(sd.unansweredPct, 1) + '% (' + sd.unansweredCount + ')</div>'
+          : '';
+
+        return (
+          '<div class="pb-eas-proj-stmt-card' + (hasCommonMistake ? ' is-stmt-card-alert' : '') + '">' +
+            '<div class="pb-eas-proj-stmt-head">' +
+              '<div class="pb-eas-proj-stmt-title-grp">' +
+                '<span class="pb-eas-proj-stmt-num' + (revealed ? (' ' + accCls) : '') + '">' + esc(sd.subNumber) + '</span>' +
+                '<div class="pb-eas-proj-stmt-body">' +
+                  '<span class="pb-eas-proj-stmt-text" data-eas-rt-slot="statement" data-eas-rt-stmt-key="' + esc(sd.optionKey) + '">' + esc(sd.statementLabel || ('Statement ' + sd.subNumber)) + '</span>' +
+                  stmtThumbsHtml +
+                '</div>' +
+              '</div>' +
+              headBadgesHtml +
+            '</div>' +
+            '<div class="pb-eas-proj-stmt-bars">' +
+              '<div class="pb-eas-proj-stmt-bar-box ' + yesBarCls + '">' +
+                '<div class="pb-eas-proj-stmt-bar-top">' +
+                  '<span class="pb-eas-proj-stmt-dec">' + (revealed && yesIsCorr ? icon('check', 13) : '') + '<span>Yes</span></span>' +
+                  '<span class="pb-eas-proj-stmt-val">' + fmtNum(sd.yesPct, 1) + '% <span>(' + (sd.yesCount || 0) + ')</span></span>' +
+                '</div>' +
+                '<div class="pb-eas-proj-stmt-track"><div class="pb-eas-proj-stmt-fill ' + yesBarCls + '" style="width:' + Math.min(100, Math.max(0, Number(sd.yesPct) || 0)) + '%;"></div></div>' +
+              '</div>' +
+              '<div class="pb-eas-proj-stmt-bar-box ' + noBarCls + '">' +
+                '<div class="pb-eas-proj-stmt-bar-top">' +
+                  '<span class="pb-eas-proj-stmt-dec">' + (revealed && noIsCorr ? icon('check', 13) : '') + '<span>No</span></span>' +
+                  '<span class="pb-eas-proj-stmt-val">' + fmtNum(sd.noPct, 1) + '% <span>(' + (sd.noCount || 0) + ')</span></span>' +
+                '</div>' +
+                '<div class="pb-eas-proj-stmt-track"><div class="pb-eas-proj-stmt-fill ' + noBarCls + '" style="width:' + Math.min(100, Math.max(0, Number(sd.noPct) || 0)) + '%;"></div></div>' +
+              '</div>' +
+            '</div>' +
+            skippedHtml +
+          '</div>'
+        );
+      }).join('');
+
+      var projCmcBuckets = Array.isArray(it.scoreBuckets) ? it.scoreBuckets : [];
+      var projCmcBucketPills = projCmcBuckets.filter(function (bk) {
+        return bk.label !== 'Unanswered' || (bk.count || 0) > 0;
+      }).map(function (bk) {
+        var bkTone = '';
+        if (revealed) {
+          bkTone = bk.label === 'Full Credit' ? 'is-good' : (bk.label === 'Partial Credit' ? 'is-warn' : (bk.label === 'Zero Credit' ? 'is-danger' : ''));
+        }
+        return '<span class="pb-eas-mpill ' + bkTone + '">' + esc(bk.label) + ': ' + fmtNum(bk.pct, 1) + '% (' + (bk.count || 0) + ')</span>';
+      }).join('');
+
+      var projCmcCommon = Array.isArray(it.topCommonAnswers) ? it.topCommonAnswers : [];
+      var projCmcCommonHtml = projCmcCommon.length > 0
+        ? '<div class="pb-eas-proj-stmt-patterns">' +
+            '<span class="pb-eas-proj-stmt-pat-lbl">Most Common Patterns:</span>' +
+            projCmcCommon.slice(0, 4).map(function (ca) {
+              return '<span class="pb-eas-proj-common-chip"><span>' + esc(ca.text) + '</span><strong>' + (ca.count || 0) + '</strong></span>';
+            }).join('') +
+          '</div>'
+        : '';
+
+      bodyDistributionHtml =
+        '<div class="pb-eas-proj-stmt-list">' + stmtCardsHtml + '</div>' +
+        '<div class="pb-eas-proj-stmt-summary">' +
+          '<div class="pb-eas-proj-stmt-sum-pills">' + projCmcBucketPills + '</div>' +
+          projCmcCommonHtml +
+        '</div>';
     } else {
       // Non-MCQ items: real scoreBuckets bars + anonymized top common student responses
       var buckets = Array.isArray(it.scoreBuckets) ? it.scoreBuckets : [];
