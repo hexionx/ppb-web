@@ -77,7 +77,11 @@
     stuBandFilter: 'ALL',
     stuSearch: '',
     selectedStudentIndex: -1,
-    projectorIndex: -1,
+    projectorOpen: false,
+    projectorView: 'summary', // 'summary' | 'question'
+    projectorIndex: 0,
+    projectorFilter: 'all', // 'all' | 'hardest'
+    projectorSplitPdf: false,
     projectorRevealAnswer: false,
     projectorReturnFocusEl: null,
     isNativeFullscreen: false,
@@ -92,6 +96,7 @@
   var globalListenersBound = false;
   var projectorPortalEl = null;
   var projectorRenderToken = 0;
+  var projectorPdfLoadToken = 0;
 
   function formatQuestionTypeLabel(qType) {
     var t = String(qType || '').toUpperCase();
@@ -121,6 +126,27 @@
     } catch (_fsExitErr) {}
   }
 
+  function getHardestProjectorInfo(d) {
+    var allItems = Array.isArray(d && d.itemAnalytics) ? d.itemAnalytics : [];
+    var under50 = allItems.filter(function (it) { return (Number(it.correctRatePct) || 0) < 50; });
+    var sortByHardest = function (a, b) {
+      var diff = (Number(a.correctRatePct) || 0) - (Number(b.correctRatePct) || 0);
+      return diff !== 0 ? diff : ((Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0));
+    };
+    if (under50.length > 0) {
+      return { items: under50.slice().sort(sortByHardest), under50Count: under50.length, isFallbackLowest: false };
+    }
+    return { items: allItems.slice().sort(sortByHardest).slice(0, 5), under50Count: 0, isFallbackLowest: true };
+  }
+
+  function getActiveProjectorItems(d) {
+    var allItems = Array.isArray(d && d.itemAnalytics) ? d.itemAnalytics : [];
+    if (state.projectorFilter === 'hardest') {
+      return getHardestProjectorInfo(d).items;
+    }
+    return allItems;
+  }
+
   function ensureProjectorPortal() {
     if (projectorPortalEl && document.body && document.body.contains(projectorPortalEl)) {
       return projectorPortalEl;
@@ -137,7 +163,22 @@
     portal.setAttribute('aria-hidden', 'true');
     portal.innerHTML =
       '<div class="pb-eas-projector-overlay" id="pb-eas-projector-overlay" role="dialog" aria-modal="true" aria-label="Anonymous Classroom Projection Mode">' +
-        '<div class="pb-eas-projector-stage" id="pb-eas-projector-stage-host"></div>' +
+        '<div class="pb-eas-projector-shell" id="pb-eas-projector-shell">' +
+          '<div class="pb-eas-projector-topbar-host" id="pb-eas-projector-topbar-host"></div>' +
+          '<div class="pb-eas-projector-workspace" id="pb-eas-projector-workspace">' +
+            '<aside class="pb-eas-projector-pdf-pane hidden" id="pb-eas-projector-pdf-pane" aria-label="Exam Booklet PDF">' +
+              '<div class="pb-eas-projector-pdf-bar">' +
+                '<span class="pb-eas-projector-pdf-title" id="pb-eas-projector-pdf-title">' + icon('open-exam-paper', 14) + '<span>Exam Booklet PDF</span></span>' +
+                '<button type="button" class="pb-eas-btn pb-eas-btn--proj-ghost" data-eas-action="proj-toggle-split-pdf">Hide PDF</button>' +
+              '</div>' +
+              '<div class="pb-eas-projector-pdf-body">' +
+                '<div class="pb-eas-projector-pdf-status" id="pb-eas-projector-pdf-status">Loading Exam Booklet PDF...</div>' +
+                '<iframe class="pb-eas-projector-pdf-iframe hidden" id="pb-eas-projector-pdf-iframe" title="Exam Booklet PDF"></iframe>' +
+              '</div>' +
+            '</aside>' +
+            '<div class="pb-eas-projector-stage" id="pb-eas-projector-stage-host"></div>' +
+          '</div>' +
+        '</div>' +
         '<div id="pb-eas-projector-zoom-host"></div>' +
       '</div>';
     if (document.body) {
@@ -146,6 +187,66 @@
     projectorPortalEl = portal;
     bindProjectorPortalEventsOnce(portal);
     return portal;
+  }
+
+  function syncProjectorPdfPane(portal, d, forceRetry) {
+    if (!portal) return;
+    var shell = portal.querySelector('#pb-eas-projector-shell');
+    var ws = portal.querySelector('#pb-eas-projector-workspace');
+    var pane = portal.querySelector('#pb-eas-projector-pdf-pane');
+    var statusEl = portal.querySelector('#pb-eas-projector-pdf-status');
+    var iframeEl = portal.querySelector('#pb-eas-projector-pdf-iframe');
+    var pdfFid = String((d && d.examPdfFileId) || '').trim();
+    var showSplit = Boolean(state.projectorOpen && state.projectorSplitPdf && pdfFid);
+    if (shell) shell.classList.toggle('is-split-pdf', showSplit);
+    if (ws) ws.classList.toggle('is-split-pdf', showSplit);
+    if (pane) pane.classList.toggle('hidden', !showSplit);
+    if (!showSplit || !iframeEl || !statusEl) return;
+
+    var loadedFid = iframeEl.getAttribute('data-loaded-fid') || '';
+    if (!forceRetry && loadedFid === pdfFid && iframeEl.getAttribute('src')) {
+      statusEl.classList.add('hidden');
+      iframeEl.classList.remove('hidden');
+      return;
+    }
+
+    var mgr = global.PBObjectUrlManager;
+    if (!mgr || typeof mgr.fetchAndCreateObjectUrl !== 'function') {
+      statusEl.classList.remove('hidden');
+      statusEl.innerHTML = '<span>Exam Booklet PDF preview is unavailable.</span>';
+      iframeEl.classList.add('hidden');
+      return;
+    }
+
+    projectorPdfLoadToken += 1;
+    var tok = projectorPdfLoadToken;
+    statusEl.classList.remove('hidden');
+    statusEl.textContent = 'Loading Exam Booklet PDF...';
+    iframeEl.classList.add('hidden');
+    if (forceRetry) {
+      iframeEl.removeAttribute('data-loaded-fid');
+      iframeEl.src = 'about:blank';
+    }
+    mgr.fetchAndCreateObjectUrl(pdfFid, (d && d.courseId) || '', { skipRevokeCheck: true })
+      .then(function (entry) {
+        if (tok !== projectorPdfLoadToken || !document.body.contains(iframeEl)) return;
+        var objUrl = (entry && entry.objectUrl) ? String(entry.objectUrl) : '';
+        if (!objUrl) throw new Error('Empty PDF URL');
+        iframeEl.src = objUrl;
+        iframeEl.setAttribute('data-loaded-fid', pdfFid);
+        statusEl.classList.add('hidden');
+        iframeEl.classList.remove('hidden');
+      })
+      .catch(function () {
+        if (tok !== projectorPdfLoadToken || !document.body.contains(statusEl)) return;
+        iframeEl.classList.add('hidden');
+        statusEl.classList.remove('hidden');
+        statusEl.innerHTML =
+          '<div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">' +
+            '<span>Could not load Exam Booklet PDF.</span>' +
+            '<button type="button" class="pb-eas-btn pb-eas-btn--proj-ghost" data-eas-action="proj-retry-pdf">Retry PDF</button>' +
+          '</div>';
+      });
   }
 
   function toggleProjectorFullscreen() {
@@ -183,7 +284,32 @@
     var fsBtn = portal.querySelector('[data-eas-action="proj-toggle-fullscreen"]');
     if (fsBtn) {
       fsBtn.setAttribute('aria-pressed', nowFs ? 'true' : 'false');
-      fsBtn.innerHTML = icon('zoom-fit', 14) + '<span>' + (nowFs ? 'Exit Fullscreen' : 'Fullscreen') + '</span>';
+      fsBtn.innerHTML = icon('zoom-fit', 14) + '<span class="pb-eas-proj-long">' + (nowFs ? 'Exit Fullscreen' : 'Fullscreen') + '</span>';
+    }
+  }
+
+  function openProjectorSummary() {
+    var items = (state.data && state.data.itemAnalytics) || [];
+    if (items.length === 0) {
+      if (global.PBNotify) {
+        global.PBNotify.toast('info', 'No Questions to Project', 'No item analytics are available for projection yet.');
+      }
+      return;
+    }
+    if (!state.projectorOpen) {
+      state.projectorReturnFocusEl = document.activeElement || null;
+    }
+    state.projectorOpen = true;
+    state.projectorView = 'summary';
+    state.projectorFilter = 'all';
+    state.projectorIndex = 0;
+    state.projectorRevealAnswer = false;
+    state.zoomImage = null;
+    paintProjector();
+    var portal = ensureProjectorPortal();
+    var firstFocus = portal && portal.querySelector('[data-eas-action="proj-start-hardest"], [data-eas-action="proj-start-all"], [data-eas-action="close-projector"]');
+    if (firstFocus && typeof firstFocus.focus === 'function') {
+      try { firstFocus.focus({ preventScroll: true }); } catch (_fErr) {}
     }
   }
 
@@ -195,9 +321,12 @@
       }
       return;
     }
-    if (state.projectorIndex < 0) {
+    if (!state.projectorOpen) {
       state.projectorReturnFocusEl = document.activeElement || null;
     }
+    state.projectorOpen = true;
+    state.projectorView = 'question';
+    state.projectorFilter = 'all';
     state.projectorIndex = Math.max(0, Math.min(items.length - 1, Number(idx) || 0));
     state.projectorRevealAnswer = false;
     state.zoomImage = null;
@@ -214,12 +343,63 @@
     state.projectorReturnFocusEl = null;
     exitDocumentFullscreenSafe();
     state.zoomImage = null;
-    state.projectorIndex = -1;
+    state.projectorOpen = false;
+    state.projectorView = 'summary';
+    state.projectorIndex = 0;
+    state.projectorSplitPdf = false;
     state.projectorRevealAnswer = false;
     paintProjector();
     if (retEl && typeof retEl.focus === 'function' && document.body && document.body.contains(retEl)) {
       try { retEl.focus({ preventScroll: true }); } catch (_rfErr) {}
     }
+  }
+
+  function navigateProjectorStep(delta) {
+    var activeItems = getActiveProjectorItems(state.data);
+    if (activeItems.length === 0) return;
+    if (delta > 0) {
+      if (state.projectorView === 'summary') {
+        state.projectorView = 'question';
+        state.projectorIndex = 0;
+      } else if (state.projectorIndex < activeItems.length - 1) {
+        state.projectorIndex += 1;
+      } else {
+        return;
+      }
+    } else if (delta < 0) {
+      if (state.projectorView === 'question' && state.projectorIndex > 0) {
+        state.projectorIndex -= 1;
+      } else if (state.projectorView === 'question') {
+        state.projectorView = 'summary';
+      } else {
+        return;
+      }
+    }
+    state.projectorRevealAnswer = false;
+    state.zoomImage = null;
+    paintProjector();
+  }
+
+  function toggleProjectorFilter() {
+    var nextFilter = state.projectorFilter === 'hardest' ? 'all' : 'hardest';
+    var currentItems = getActiveProjectorItems(state.data);
+    var currentQid = (state.projectorView === 'question' && currentItems[state.projectorIndex])
+      ? currentItems[state.projectorIndex].questionId
+      : '';
+    state.projectorFilter = nextFilter;
+    var updatedItems = getActiveProjectorItems(state.data);
+    if (state.projectorView === 'question') {
+      var foundIdx = -1;
+      if (currentQid) {
+        for (var fi = 0; fi < updatedItems.length; fi++) {
+          if (updatedItems[fi].questionId === currentQid) { foundIdx = fi; break; }
+        }
+      }
+      state.projectorIndex = foundIdx >= 0 ? foundIdx : 0;
+    }
+    state.projectorRevealAnswer = false;
+    state.zoomImage = null;
+    paintProjector();
   }
 
   function ensureGlobalProjectorListeners() {
@@ -232,7 +412,7 @@
     document.addEventListener('webkitfullscreenchange', onFsChange);
 
     document.addEventListener('keydown', function (ev) {
-      if (state.projectorIndex < 0) return;
+      if (!state.projectorOpen) return;
       var tag = String((ev.target && ev.target.tagName) || '').toUpperCase();
       var isField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ev.target && ev.target.isContentEditable);
       if (ev.key === 'Escape') {
@@ -250,30 +430,28 @@
         }
         return;
       }
-      if (isField) return;
-      if ((ev.key === 'f' || ev.key === 'F') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      if (isField || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (ev.key === 'f' || ev.key === 'F') {
         ev.preventDefault();
         toggleProjectorFullscreen();
-      } else if ((ev.key === 'k' || ev.key === 'K') && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !state.zoomImage) {
+      } else if ((ev.key === 'k' || ev.key === 'K') && !state.zoomImage && state.projectorView === 'question') {
         ev.preventDefault();
         state.projectorRevealAnswer = !state.projectorRevealAnswer;
         paintProjector();
+      } else if ((ev.key === 's' || ev.key === 'S') && !state.zoomImage) {
+        ev.preventDefault();
+        state.projectorView = state.projectorView === 'summary' ? 'question' : 'summary';
+        state.projectorRevealAnswer = false;
+        paintProjector();
+      } else if ((ev.key === 'h' || ev.key === 'H') && !state.zoomImage) {
+        ev.preventDefault();
+        toggleProjectorFilter();
       } else if (ev.key === 'ArrowLeft' && !state.zoomImage) {
-        var itsL = (state.data && state.data.itemAnalytics) || [];
-        if (state.projectorIndex > 0 && itsL.length > 0) {
-          ev.preventDefault();
-          state.projectorIndex -= 1;
-          state.projectorRevealAnswer = false;
-          paintProjector();
-        }
+        ev.preventDefault();
+        navigateProjectorStep(-1);
       } else if (ev.key === 'ArrowRight' && !state.zoomImage) {
-        var itsR = (state.data && state.data.itemAnalytics) || [];
-        if (state.projectorIndex < itsR.length - 1) {
-          ev.preventDefault();
-          state.projectorIndex += 1;
-          state.projectorRevealAnswer = false;
-          paintProjector();
-        }
+        ev.preventDefault();
+        navigateProjectorStep(1);
       }
     }, true);
   }
@@ -542,9 +720,13 @@
         var chObj = chByKey[key];
         if (!chObj || key === 'UNANSWERED') continue;
         var hasOptImgs = Array.isArray(chObj.optionImages) && chObj.optionImages.length > 0;
-        var fallbackTxt = String(chObj.optionLabel || '').trim();
-        if (chObj.optionRichDoc || fallbackTxt) {
-          hydrateRichOrMathInto(oEl, chObj.optionRichDoc || null, fallbackTxt, courseId, true, hasOptImgs);
+        var rawFallbackTxt = String(chObj.optionLabel || '').trim();
+        var cleanFallbackTxt = rawFallbackTxt.replace(/\s*\(See\s+Exam\s+Booklet\s+PDF\)\s*$/i, '').trim();
+        var isStrippedPdfChoice = !hasOptImgs && /^(?:choice|option)\s*[a-z0-9]+$/i.test(cleanFallbackTxt);
+        if (chObj.optionRichDoc && !isStrippedPdfChoice) {
+          hydrateRichOrMathInto(oEl, chObj.optionRichDoc, cleanFallbackTxt || rawFallbackTxt, courseId, true, hasOptImgs);
+        } else if (!chObj.optionRichDoc && cleanFallbackTxt) {
+          hydrateRichOrMathInto(oEl, null, cleanFallbackTxt, courseId, true, hasOptImgs);
         }
       }
     }
@@ -1410,14 +1592,176 @@
     );
   }
 
-  function buildProjectorStageHtml(d, renderTok) {
-    var items = Array.isArray(d && d.itemAnalytics) ? d.itemAnalytics : [];
-    if (state.projectorIndex < 0 || state.projectorIndex >= items.length) return '';
+  function cleanChoiceLabel(rawLabel, optKey) {
+    var k = String(optKey || '').trim();
+    if (k === 'UNANSWERED') return 'Unanswered / Skipped';
+    var cleaned = String(rawLabel || '').replace(/\s*\(See\s+Exam\s+Booklet\s+PDF\)\s*$/i, '').trim();
+    if (!cleaned || cleaned === k) return 'Choice ' + k;
+    return cleaned;
+  }
+
+  function buildProjectorTopbarHtml(d, activeItems) {
+    var allItems = Array.isArray(d && d.itemAnalytics) ? d.itemAnalytics : [];
+    var isSummary = state.projectorView === 'summary';
+    var isHardest = state.projectorFilter === 'hardest';
+    var isFs = isDocumentFullscreen();
+    state.isNativeFullscreen = isFs;
+    var revealed = Boolean(state.projectorRevealAnswer);
+    var hasPdf = Boolean(d && d.examPdfFileId);
+    var hardestInfo = getHardestProjectorInfo(d);
+    var filterLabelLong = isHardest
+      ? (hardestInfo.isFallbackLowest ? ('Lowest ' + hardestInfo.items.length) : ('Hardest (<50%: ' + hardestInfo.under50Count + ')'))
+      : ('All (' + allItems.length + ')');
+    var filterLabelShort = isHardest
+      ? ('Hardest (' + hardestInfo.items.length + ')')
+      : ('All (' + allItems.length + ')');
+
+    var jumpOptionsHtml =
+      '<option value="summary"' + (isSummary ? ' selected' : '') + '>Slide 0 &middot; Class Summary</option>' +
+      activeItems.map(function (q, qIdx) {
+        var qTag = q.partLabel || ((q.topicTags || [])[0]) || '';
+        var optTxt = 'Q' + q.displayOrder + (qTag ? (' \u00B7 ' + qTag.slice(0, 22)) : '');
+        return '<option value="' + qIdx + '"' + (!isSummary && qIdx === state.projectorIndex ? ' selected' : '') + '>' + esc(optTxt) + '</option>';
+      }).join('');
+
+    return (
+      '<div class="pb-eas-projector-topbar">' +
+        '<div class="pb-eas-projector-brand">' +
+          '<span class="pb-eas-code-pill">PROJECTION</span>' +
+          '<span class="pb-eas-proj-exam-code" title="' + esc(d.examCode || '') + '">' + esc(d.examCode || '') + '</span>' +
+          '<span class="pb-eas-proj-anon-note"> &middot; Anonymous</span>' +
+        '</div>' +
+        '<div class="pb-eas-projector-controls">' +
+          '<button type="button" class="pb-eas-btn pb-vbtn' + (isSummary ? ' is-active' : '') + '" data-eas-action="proj-open-summary" title="Anonymous Class Summary (Shortcut: S)">' + icon('analytics', 13) + '<span>Summary</span></button>' +
+          '<button type="button" class="pb-eas-btn pb-vbtn' + (isHardest ? ' is-active-amber' : '') + '" data-eas-action="proj-toggle-filter" aria-pressed="' + (isHardest ? 'true' : 'false') + '" title="Toggle Hardest Questions Filter (Shortcut: H)">' + icon('filter', 13) + '<span class="pb-eas-proj-long">' + esc(filterLabelLong) + '</span><span class="pb-eas-proj-short">' + esc(filterLabelShort) + '</span></button>' +
+          '<button type="button" class="pb-eas-btn" data-eas-proj-nav="-1"' + (isSummary ? ' disabled' : '') + ' title="Previous Slide (Left Arrow)"><span>Prev</span><span class="pb-eas-proj-long"> Q</span></button>' +
+          '<select id="pb-eas-proj-jump-select" class="pb-eas-proj-jump-select" aria-label="Jump to slide or question">' + jumpOptionsHtml + '</select>' +
+          '<button type="button" class="pb-eas-btn" data-eas-proj-nav="1"' + (!isSummary && state.projectorIndex >= activeItems.length - 1 ? ' disabled' : '') + ' title="Next Slide (Right Arrow)"><span>Next</span><span class="pb-eas-proj-long"> Q</span></button>' +
+          '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="proj-toggle-key"' + (isSummary ? ' disabled' : '') + ' title="Toggle Answer Key (Shortcut: K)"><span>' + (revealed ? 'Hide' : 'Reveal') + '</span><span class="pb-eas-proj-long"> Answer</span><span> Key</span></button>' +
+          (hasPdf
+            ? '<button type="button" class="pb-eas-btn pb-vbtn' + (state.projectorSplitPdf ? ' is-active' : '') + '" data-eas-action="proj-toggle-split-pdf" aria-pressed="' + (state.projectorSplitPdf ? 'true' : 'false') + '" title="Toggle Split-Screen Exam Booklet PDF">' + icon('pdf-annotate', 13) + '<span class="pb-eas-proj-long">Split PDF</span><span class="pb-eas-proj-short">PDF</span></button>'
+            : '') +
+          '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="proj-toggle-fullscreen" aria-pressed="' + (isFs ? 'true' : 'false') + '" title="Toggle Fullscreen (Shortcut: F)">' + icon('zoom-fit', 14) + '<span class="pb-eas-proj-long">' + (isFs ? 'Exit Fullscreen' : 'Fullscreen') + '</span></button>' +
+          '<button type="button" class="pb-eas-btn" data-eas-action="close-projector" title="Exit Projection (Esc)">Exit</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function buildProjectorSummaryHtml(d) {
+    var sm = d.summaryMetrics || {};
+    var sd = d.scoreDistribution || {};
+    var allItems = Array.isArray(d && d.itemAnalytics) ? d.itemAnalytics : [];
+    var meanPct = Math.max(0, Math.min(100, Number(sm.meanPct) || 0));
+    var passRatePct = Math.max(0, Math.min(100, Number(sm.passRatePct) || 0));
+    var avgTimeLabel = sd.averageTimeSpentFormatted || fmtDur(sm.meanTimeSec);
+    var bandClr = meanPct >= 80 ? '#059669' : (meanPct >= 50 ? '#d97706' : '#e11d48');
+    var bandCls = meanPct >= 80 ? 'is-good' : (meanPct >= 50 ? 'is-warn' : 'is-danger');
+    var radius = 58;
+    var circ = 2 * Math.PI * radius;
+    var dashOffset = circ * (1 - (meanPct / 100));
+
+    var donutSvg =
+      '<svg class="pb-eas-proj-donut-svg" viewBox="0 0 148 148" width="148" height="148" role="img" aria-label="Class Average ' + fmtNum(meanPct, 1) + '%">' +
+        '<circle cx="74" cy="74" r="' + radius + '" fill="none" stroke="#e2e8f0" stroke-width="14"></circle>' +
+        '<circle cx="74" cy="74" r="' + radius + '" fill="none" stroke="' + bandClr + '" stroke-width="14" stroke-linecap="round" ' +
+          'stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + dashOffset.toFixed(2) + '" ' +
+          'transform="rotate(-90 74 74)" class="pb-eas-proj-donut-arc"></circle>' +
+        '<text x="74" y="69" text-anchor="middle" font-size="28" font-weight="800" fill="#0f172a" style="font-variant-numeric:tabular-nums;">' + fmtNum(meanPct, 1) + '%</text>' +
+        '<text x="74" y="90" text-anchor="middle" font-size="11.5" font-weight="700" fill="#475569">Class Average</text>' +
+      '</svg>';
+
+    var highlights = sm.teachingHighlights || {};
+    var topicPillsHtml = '';
+    if (highlights.weakestTopic || highlights.strongestTopic) {
+      topicPillsHtml =
+        '<div class="pb-eas-proj-topic-strip">' +
+          (highlights.weakestTopic
+            ? '<div class="pb-eas-proj-topic-pill is-weak"><span class="t-lbl">Weakest Topic</span><span class="t-val">' + esc(highlights.weakestTopic.topicName) + ' &middot; ' + fmtNum(highlights.weakestTopic.avgCorrectPct, 1) + '%</span></div>'
+            : '') +
+          (highlights.strongestTopic
+            ? '<div class="pb-eas-proj-topic-pill is-strong"><span class="t-lbl">Strongest Topic</span><span class="t-val">' + esc(highlights.strongestTopic.topicName) + ' &middot; ' + fmtNum(highlights.strongestTopic.avgCorrectPct, 1) + '%</span></div>'
+            : '') +
+        '</div>';
+    }
+
+    var hardestInfo = getHardestProjectorInfo(d);
+    var priorityList = hardestInfo.items.slice(0, 6);
+    var badgeTxt = hardestInfo.under50Count > 0
+      ? (hardestInfo.under50Count + ' Difficult Item' + (hardestInfo.under50Count === 1 ? '' : 's') + ' (<50%)')
+      : ('Lowest ' + priorityList.length + ' Item' + (priorityList.length === 1 ? '' : 's'));
+
+    var diffRowsHtml = priorityList.map(function (it) {
+      var acc = Math.max(0, Math.min(100, Number(it.correctRatePct) || 0));
+      var rCls = acc >= 80 ? 'is-good' : (acc >= 50 ? 'is-warn' : 'is-danger');
+      var rClr = acc >= 80 ? '#059669' : (acc >= 50 ? '#d97706' : '#e11d48');
+      var tag = String(it.partLabel || ((it.topicTags || [])[0]) || formatQuestionTypeLabel(it.questionType)).trim();
+      return (
+        '<button type="button" class="pb-eas-proj-diff-item" data-eas-proj-jump-qid="' + esc(it.questionId) + '">' +
+          '<span class="pb-eas-proj-diff-q">Q' + it.displayOrder + '</span>' +
+          '<span class="pb-eas-proj-diff-meta">' +
+            '<span class="pb-eas-proj-diff-tag">' + esc(tag) + '</span>' +
+            '<span class="pb-eas-proj-diff-track"><span class="pb-eas-proj-diff-fill" style="width:' + acc.toFixed(1) + '%;background:' + rClr + ';"></span></span>' +
+          '</span>' +
+          '<span class="pb-eas-mpill ' + rCls + ' pb-eas-proj-diff-pct">' + fmtNum(acc, 1) + '%</span>' +
+        '</button>'
+      );
+    }).join('');
+
+    return (
+      '<div class="pb-eas-projector-card pb-eas-proj-summary-card">' +
+        '<div class="pb-eas-proj-summary-head">' +
+          '<div style="min-width:0;">' +
+            '<div class="pb-eas-proj-summary-kicker">Slide 0 &middot; Anonymous Class Overview</div>' +
+            '<h2 class="pb-eas-proj-summary-title">' + esc(d.examTitle || d.examCode || 'Exam Review Summary') + '</h2>' +
+            '<div class="pb-eas-proj-meta-strip">' +
+              '<span class="pb-eas-proj-meta-pill">' + esc(d.examCode || '') + '</span>' +
+              '<span class="pb-eas-proj-meta-pill">' + (sm.participantCount || 0) + ' Graded Participants</span>' +
+              '<span class="pb-eas-proj-meta-pill">' + allItems.length + ' Questions</span>' +
+              (d.isPdfBookletExam ? '<span class="pb-eas-proj-meta-pill is-pdf-badge">PDF Booklet / OMR</span>' : '') +
+            '</div>' +
+          '</div>' +
+          '<span class="pb-eas-mpill ' + bandCls + '" style="font-size:0.86rem;padding:6px 14px;white-space:nowrap;">Zero Student Names Shown</span>' +
+        '</div>' +
+        '<div class="pb-eas-proj-summary-grid">' +
+          '<section class="pb-eas-proj-hero-band">' +
+            '<div class="pb-eas-proj-donut-row">' +
+              '<div class="pb-eas-proj-donut-wrap">' + donutSvg + '</div>' +
+              '<div class="pb-eas-proj-kpi-grid">' +
+                '<div class="pb-eas-proj-kpi-tile"><span class="k-lbl">Participants</span><strong class="k-val">' + (sm.participantCount || 0) + '</strong></div>' +
+                '<div class="pb-eas-proj-kpi-tile"><span class="k-lbl">Questions</span><strong class="k-val">' + allItems.length + '</strong></div>' +
+                '<div class="pb-eas-proj-kpi-tile"><span class="k-lbl">Pass Rate</span><strong class="k-val" style="color:' + (passRatePct >= 80 ? '#059669' : (passRatePct >= 50 ? '#d97706' : '#e11d48')) + ';">' + fmtNum(passRatePct, 1) + '%</strong></div>' +
+                '<div class="pb-eas-proj-kpi-tile"><span class="k-lbl">Avg. Time</span><strong class="k-val">' + esc(avgTimeLabel) + '</strong></div>' +
+              '</div>' +
+            '</div>' +
+            topicPillsHtml +
+          '</section>' +
+          '<section class="pb-eas-proj-diff-panel">' +
+            '<div class="pb-eas-proj-diff-head">' +
+              '<h3>' + icon('distractor-alert', 15) + '<span>Priority Reteach Questions</span></h3>' +
+              '<span class="pb-eas-mpill ' + (hardestInfo.under50Count > 0 ? 'is-danger' : 'is-warn') + '">' + esc(badgeTxt) + '</span>' +
+            '</div>' +
+            '<div class="pb-eas-proj-diff-list">' + diffRowsHtml + '</div>' +
+          '</section>' +
+        '</div>' +
+        '<div class="pb-eas-proj-summary-cta">' +
+          '<button type="button" class="pb-eas-btn pb-eas-btn--primary pb-vbtn pb-eas-proj-cta-btn" data-eas-action="proj-start-hardest">' + icon('filter', 14) + '<span>Start Reviewing Hardest First</span></button>' +
+          '<button type="button" class="pb-eas-btn pb-vbtn pb-eas-proj-cta-btn is-secondary" data-eas-action="proj-start-all">' + icon('apply', 14) + '<span>Review From Question 1</span></button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function buildProjectorStageHtml(d, activeItems, renderTok) {
+    if (state.projectorView === 'summary') {
+      return buildProjectorSummaryHtml(d);
+    }
+    var items = Array.isArray(activeItems) ? activeItems : [];
+    var allCount = (d && Array.isArray(d.itemAnalytics)) ? d.itemAnalytics.length : items.length;
+    if (state.projectorIndex < 0 || state.projectorIndex >= items.length) return buildProjectorSummaryHtml(d);
     var it = items[state.projectorIndex];
     var pAcc = Number(it.correctRatePct) || 0;
     var pAccCls = pAcc >= 80 ? 'is-good' : (pAcc >= 50 ? 'is-warn' : 'is-danger');
-    var isFs = isDocumentFullscreen();
-    state.isNativeFullscreen = isFs;
     var revealed = Boolean(state.projectorRevealAnswer);
 
     var stemText = String(it.stemFull || it.stemPreview || '').trim();
@@ -1426,12 +1770,6 @@
     var partOrTopic = String(it.partLabel || ((it.topicTags || [])[0]) || '').trim();
     var isPdfItem = Boolean(it.isPdfBookletItem || (d.isPdfBookletExam && !stemText));
     var responseCountTxt = String(it.answeredCount || 0) + '/' + String(it.deliveredCount || 0) + ' Responses';
-
-    var jumpOptionsHtml = items.map(function (q, qIdx) {
-      var qTag = q.partLabel || ((q.topicTags || [])[0]) || '';
-      var optTxt = 'Q' + q.displayOrder + (qTag ? (' · ' + qTag.slice(0, 26)) : '');
-      return '<option value="' + qIdx + '"' + (qIdx === state.projectorIndex ? ' selected' : '') + '>' + esc(optTxt) + '</option>';
-    }).join('');
 
     var stemImgsHtml = (Array.isArray(it.stemImages) && it.stemImages.length > 0)
       ? '<div class="pb-eas-proj-media-strip">' +
@@ -1442,43 +1780,76 @@
 
     var bodyDistributionHtml = '';
     if (Array.isArray(it.choiceDistribution) && it.choiceDistribution.length > 0) {
+      var choices = it.choiceDistribution;
+      var maxCount = 1;
+      for (var mc = 0; mc < choices.length; mc++) {
+        var cVal = Number(choices[mc].count) || 0;
+        if (cVal > maxCount) maxCount = cVal;
+      }
+
+      var vColsHtml = choices.map(function (ch) {
+        var isUnans = ch.optionKey === 'UNANSWERED';
+        var showKey = revealed && Boolean(ch.isCorrect);
+        var showMisc = revealed && Boolean(ch.isTopMisconception);
+        var barCls = isUnans
+          ? 'is-unanswered'
+          : (revealed
+              ? (showKey ? 'is-correct' : (showMisc ? 'is-misconception' : 'is-dimmed'))
+              : 'is-neutral');
+        var cnt = Number(ch.count) || 0;
+        var hPct = cnt > 0 ? Math.max(10, Math.round((cnt / maxCount) * 100)) : 0;
+        var keyCls = showKey ? ' is-correct' : (showMisc ? ' is-misconception' : (revealed && !isUnans ? ' is-dimmed' : ''));
+        var checkHtml = showKey ? '<span class="pb-eas-proj-vcheck" aria-label="Correct">' + icon('check', 13) + '</span>' : '';
+        return (
+          '<div class="pb-eas-proj-vcol' + (isUnans ? ' is-unanswered-col' : '') + '">' +
+            '<div class="pb-eas-proj-vval' + (showKey ? ' is-correct' : (showMisc ? ' is-misconception' : '')) + '">' +
+              checkHtml +
+              '<span>' + fmtNum(ch.pct, 1) + '%</span>' +
+              '<span class="pb-eas-proj-vcnt">(' + cnt + ')</span>' +
+            '</div>' +
+            '<div class="pb-eas-proj-vtrack">' +
+              '<div class="pb-eas-proj-vbar ' + barCls + (cnt === 0 ? ' is-zero' : '') + '" style="height:' + hPct + '%;"></div>' +
+            '</div>' +
+            '<div class="pb-eas-proj-vkey' + keyCls + '">' + esc(isUnans ? '\u2014' : ch.optionKey) + '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      var choiceCardsHtml = choices.map(function (ch) {
+        var isUnans = ch.optionKey === 'UNANSWERED';
+        var showKey = revealed && Boolean(ch.isCorrect);
+        var showMisc = revealed && Boolean(ch.isTopMisconception);
+        var cardCls = isUnans
+          ? ' is-unanswered-choice'
+          : (revealed
+              ? (showKey ? ' is-correct-choice' : (showMisc ? ' is-misconception-choice' : ' is-dimmed-choice'))
+              : '');
+        var inlineTags = (showKey || showMisc)
+          ? '<span class="pb-eas-choice-badges-inline">' +
+              (showKey ? '<span class="pb-eas-key-tag">Correct Key</span>' : '') +
+              (showMisc ? '<span class="pb-eas-misc-tag">Top Misconception</span>' : '') +
+            '</span>'
+          : '';
+        var chThumbsHtml = (Array.isArray(ch.optionImages) && ch.optionImages.length > 0)
+          ? '<div class="pb-eas-choice-thumbs is-projector">' + ch.optionImages.map(function (im) { return renderImageMarkup(im, d.courseId, 'pb-eas-choice-thumb is-projector', renderTok); }).join('') + '</div>'
+          : '';
+        var displayOptLabel = cleanChoiceLabel(ch.optionLabel, ch.optionKey);
+        return (
+          '<div class="pb-eas-proj-choice-card' + cardCls + '">' +
+            '<span class="pb-eas-choice-key-badge' + (showKey ? ' is-correct' : (showMisc ? ' is-misconception' : '')) + '">' + (showKey ? icon('check', 15) : esc(isUnans ? '\u2014' : ch.optionKey)) + '</span>' +
+            '<div class="pb-eas-proj-choice-main">' +
+              '<span class="pb-eas-choice-opt-body" data-eas-rt-slot="option" data-eas-rt-opt-key="' + esc(ch.optionKey) + '">' + esc(displayOptLabel) + '</span>' +
+              inlineTags +
+              chThumbsHtml +
+            '</div>' +
+            '<span class="pb-eas-proj-choice-stat">' + fmtNum(ch.pct, 1) + '% <span>(' + (ch.count || 0) + ')</span></span>' +
+          '</div>'
+        );
+      }).join('');
+
       bodyDistributionHtml =
-        '<div class="pb-eas-choice-bars is-projector">' +
-        it.choiceDistribution.map(function (ch) {
-          // Zero pre-reveal spoilers: hide BOTH Correct Key and Top Misconception until Reveal Answer Key is toggled ON
-          var showKey = revealed && Boolean(ch.isCorrect);
-          var showMisc = revealed && Boolean(ch.isTopMisconception);
-          var fillCls = ch.optionKey === 'UNANSWERED'
-            ? 'is-unanswered'
-            : (revealed
-                ? (showKey ? 'is-correct' : (showMisc ? 'is-misconception' : 'is-neutral-muted'))
-                : 'is-neutral');
-          var itemToneCls = showKey ? ' is-correct-choice' : (showMisc ? ' is-misconception-choice' : '');
-          var inlineTags = (showKey || showMisc)
-            ? '<span class="pb-eas-choice-badges-inline">' +
-                (showKey ? '<span class="pb-eas-key-tag">Correct Key</span>' : '') +
-                (showMisc ? '<span class="pb-eas-misc-tag">Top Misconception</span>' : '') +
-              '</span>'
-            : '';
-          var chThumbsHtml = (Array.isArray(ch.optionImages) && ch.optionImages.length > 0)
-            ? '<div class="pb-eas-choice-thumbs is-projector">' + ch.optionImages.map(function (im) { return renderImageMarkup(im, d.courseId, 'pb-eas-choice-thumb is-projector', renderTok); }).join('') + '</div>'
-            : '';
-          var optText = String(ch.optionLabel || '').trim();
-          var displayOptLabel = optText && optText !== ch.optionKey ? optText : (ch.optionKey === 'UNANSWERED' ? 'Unanswered / Skipped' : ('Choice ' + ch.optionKey));
-          return (
-            '<div class="pb-eas-choice-item' + itemToneCls + '">' +
-              '<div class="pb-eas-choice-top">' +
-                '<div class="pb-eas-choice-lbl">' +
-                  '<span class="pb-eas-choice-key-badge' + (showKey ? ' is-correct' : '') + '">' + esc(ch.optionKey) + '</span>' +
-                  '<span class="pb-eas-choice-lbl-text"><span class="pb-eas-choice-opt-body" data-eas-rt-slot="option" data-eas-rt-opt-key="' + esc(ch.optionKey) + '">' + esc(displayOptLabel) + '</span>' + inlineTags + chThumbsHtml + '</span>' +
-                '</div>' +
-                '<div class="pb-eas-choice-val">' + fmtNum(ch.pct, 1) + '% (' + (ch.count || 0) + ')</div>' +
-              '</div>' +
-              '<div class="pb-eas-choice-track"><div class="pb-eas-choice-fill ' + fillCls + '" style="width:' + Math.min(100, Math.max(0, Number(ch.pct) || 0)) + '%;"></div></div>' +
-            '</div>'
-          );
-        }).join('') +
-        '</div>';
+        '<div class="pb-eas-proj-vchart" role="img" aria-label="Anonymous vertical response distribution chart">' + vColsHtml + '</div>' +
+        '<div class="pb-eas-proj-choice-grid">' + choiceCardsHtml + '</div>';
     } else {
       // Non-MCQ items: real scoreBuckets bars + anonymized top common student responses
       var buckets = Array.isArray(it.scoreBuckets) ? it.scoreBuckets : [];
@@ -1514,9 +1885,14 @@
       bodyDistributionHtml = bucketBarsHtml + commonHtml;
     }
 
+    var filterTagHtml = state.projectorFilter === 'hardest'
+      ? '<span class="pb-eas-proj-meta-pill is-focus-badge">Focus ' + (state.projectorIndex + 1) + ' of ' + items.length + '</span>'
+      : '';
+
     var metaStripHtml =
       '<div class="pb-eas-proj-meta-strip">' +
-        '<span class="pb-eas-proj-meta-pill">Question ' + it.displayOrder + ' of ' + items.length + '</span>' +
+        '<span class="pb-eas-proj-meta-pill">Question ' + it.displayOrder + ' of ' + allCount + '</span>' +
+        filterTagHtml +
         (partOrTopic ? '<span class="pb-eas-proj-meta-pill">' + esc(partOrTopic) + '</span>' : '') +
         '<span class="pb-eas-proj-meta-pill">' + esc(typeLabel) + '</span>' +
         '<span class="pb-eas-proj-meta-pill">' + esc(responseCountTxt) + '</span>' +
@@ -1536,29 +1912,15 @@
       : '';
 
     return (
-      '<div class="pb-eas-projector-topbar">' +
-        '<div class="pb-eas-projector-brand">' +
-          '<span class="pb-eas-code-pill">ANONYMOUS CLASSROOM PROJECTION</span>' +
-          '<span style="font-size:0.88rem;color:#cbd5e1;font-weight:600;">' + esc(d.examCode) + ' &middot; Zero Student Names Shown</span>' +
-        '</div>' +
-        '<div class="pb-eas-projector-controls">' +
-          '<button type="button" class="pb-eas-btn" data-eas-proj-nav="-1"' + (state.projectorIndex <= 0 ? ' disabled' : '') + ' title="Previous Question (Left Arrow)">Prev Q</button>' +
-          '<select id="pb-eas-proj-jump-select" class="pb-eas-proj-jump-select" aria-label="Jump to question">' + jumpOptionsHtml + '</select>' +
-          '<button type="button" class="pb-eas-btn" data-eas-proj-nav="1"' + (state.projectorIndex >= items.length - 1 ? ' disabled' : '') + ' title="Next Question (Right Arrow)">Next Q</button>' +
-          '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="proj-toggle-key" title="Toggle Answer Key (Shortcut: K)">' + (revealed ? 'Hide Answer Key' : 'Reveal Answer Key') + '</button>' +
-          '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="proj-toggle-fullscreen" aria-pressed="' + (isFs ? 'true' : 'false') + '" title="Toggle Fullscreen (Shortcut: F)">' + icon('zoom-fit', 14) + '<span>' + (isFs ? 'Exit Fullscreen' : 'Fullscreen') + '</span></button>' +
-          '<button type="button" class="pb-eas-btn" data-eas-action="close-projector" title="Exit Projection (Esc)">Exit Projection</button>' +
-        '</div>' +
-      '</div>' +
       '<div class="pb-eas-projector-card">' +
         '<div class="pb-eas-proj-card-head">' +
-          '<div>' +
-            '<h2 style="margin:0;font-size:1.38rem;color:#0f172a;">Question ' + it.displayOrder + ' of ' + items.length + ' (' + esc(it.questionCode) + ')</h2>' +
+          '<div style="min-width:0;">' +
+            '<h2 class="pb-eas-proj-q-title">Question ' + it.displayOrder + ' <span class="pb-eas-proj-q-code">(' + esc(it.questionCode) + ')</span></h2>' +
             metaStripHtml +
           '</div>' +
           (revealed
-            ? '<span class="pb-eas-mpill ' + pAccCls + '" style="font-size:0.88rem;padding:5px 13px;">Class Accuracy: ' + fmtNum(it.correctRatePct, 1) + '%</span>'
-            : '<span class="pb-eas-mpill is-neutral-pill" style="font-size:0.84rem;padding:5px 13px;">Answer Key Hidden &middot; Press K to Reveal</span>') +
+            ? '<span class="pb-eas-mpill ' + pAccCls + ' pb-eas-proj-acc-pill">Class Accuracy: ' + fmtNum(it.correctRatePct, 1) + '%</span>'
+            : '<span class="pb-eas-mpill is-neutral-pill pb-eas-proj-acc-pill">Key Hidden &middot; Press K</span>') +
         '</div>' +
         (!isPdfItem && (stemText || it.stemRichDoc) ? '<div class="pb-eas-projector-stem" data-eas-rt-slot="stem">' + esc(stemText) + '</div>' : '') +
         stemImgsHtml +
@@ -1593,25 +1955,43 @@
   function paintProjector() {
     var portal = ensureProjectorPortal();
     if (!portal) return;
-    var items = (state.data && state.data.itemAnalytics) || [];
-    var isOpen = state.projectorIndex >= 0 && state.projectorIndex < items.length;
+    var activeItems = getActiveProjectorItems(state.data);
+    var allItems = (state.data && state.data.itemAnalytics) || [];
+    var isOpen = Boolean(state.projectorOpen && allItems.length > 0);
     portal.classList.toggle('hidden', !isOpen);
     portal.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
     if (document.body && document.body.classList) {
       document.body.classList.toggle('pb-eas-projector-active', isOpen);
     }
+    var topbarHost = portal.querySelector('#pb-eas-projector-topbar-host');
     var stageHost = portal.querySelector('#pb-eas-projector-stage-host');
     if (!isOpen) {
+      if (topbarHost) topbarHost.innerHTML = '';
       if (stageHost) stageHost.innerHTML = '';
+      syncProjectorPdfPane(portal, state.data, false);
       paintProjectorZoom();
       return;
     }
+    if (state.projectorView === 'question') {
+      if (activeItems.length === 0) {
+        state.projectorView = 'summary';
+        state.projectorIndex = 0;
+      } else if (state.projectorIndex < 0 || state.projectorIndex >= activeItems.length) {
+        state.projectorIndex = 0;
+      }
+    }
     projectorRenderToken += 1;
     var thisToken = projectorRenderToken;
+    if (topbarHost) {
+      topbarHost.innerHTML = buildProjectorTopbarHtml(state.data, activeItems);
+    }
+    syncProjectorPdfPane(portal, state.data, false);
     if (stageHost) {
-      stageHost.innerHTML = buildProjectorStageHtml(state.data, thisToken);
-      hydrateProjectorRichText(stageHost, items[state.projectorIndex], state.data.courseId);
-      hydrateAnalyticsImages(stageHost, thisToken);
+      stageHost.innerHTML = buildProjectorStageHtml(state.data, activeItems, thisToken);
+      if (state.projectorView === 'question' && activeItems[state.projectorIndex]) {
+        hydrateProjectorRichText(stageHost, activeItems[state.projectorIndex], state.data.courseId);
+        hydrateAnalyticsImages(stageHost, thisToken);
+      }
     }
     paintProjectorZoom();
   }
@@ -1661,13 +2041,18 @@
         return;
       }
 
-      var projNavBtn = t.closest('[data-eas-proj-nav]');
-      if (projNavBtn) {
-        var pDelta = parseInt(projNavBtn.getAttribute('data-eas-proj-nav'), 10) || 0;
-        var its = (state.data && state.data.itemAnalytics) || [];
-        var nextIdx = Math.max(0, Math.min(its.length - 1, state.projectorIndex + pDelta));
-        if (nextIdx !== state.projectorIndex) {
-          state.projectorIndex = nextIdx;
+      var jumpQBtn = t.closest('[data-eas-proj-jump-qid]');
+      if (jumpQBtn) {
+        var targetQid = jumpQBtn.getAttribute('data-eas-proj-jump-qid') || '';
+        var allForJump = (state.data && state.data.itemAnalytics) || [];
+        var fIdx = -1;
+        for (var jqi = 0; jqi < allForJump.length; jqi++) {
+          if (String(allForJump[jqi].questionId) === targetQid) { fIdx = jqi; break; }
+        }
+        if (fIdx >= 0) {
+          state.projectorFilter = 'all';
+          state.projectorView = 'question';
+          state.projectorIndex = fIdx;
           state.projectorRevealAnswer = false;
           state.zoomImage = null;
           paintProjector();
@@ -1675,12 +2060,47 @@
         return;
       }
 
+      var projNavBtn = t.closest('[data-eas-proj-nav]');
+      if (projNavBtn) {
+        var pDelta = parseInt(projNavBtn.getAttribute('data-eas-proj-nav'), 10) || 0;
+        navigateProjectorStep(pDelta);
+        return;
+      }
+
       var actBtn = t.closest('[data-eas-action]');
       if (actBtn) {
         var act = actBtn.getAttribute('data-eas-action');
-        if (act === 'proj-toggle-key') {
-          state.projectorRevealAnswer = !state.projectorRevealAnswer;
+        if (act === 'proj-open-summary') {
+          state.projectorView = 'summary';
+          state.projectorRevealAnswer = false;
+          state.zoomImage = null;
           paintProjector();
+        } else if (act === 'proj-toggle-filter') {
+          toggleProjectorFilter();
+        } else if (act === 'proj-start-hardest') {
+          state.projectorFilter = 'hardest';
+          state.projectorView = 'question';
+          state.projectorIndex = 0;
+          state.projectorRevealAnswer = false;
+          state.zoomImage = null;
+          paintProjector();
+        } else if (act === 'proj-start-all') {
+          state.projectorFilter = 'all';
+          state.projectorView = 'question';
+          state.projectorIndex = 0;
+          state.projectorRevealAnswer = false;
+          state.zoomImage = null;
+          paintProjector();
+        } else if (act === 'proj-toggle-split-pdf') {
+          state.projectorSplitPdf = !state.projectorSplitPdf;
+          paintProjector();
+        } else if (act === 'proj-retry-pdf') {
+          syncProjectorPdfPane(portalEl, state.data, true);
+        } else if (act === 'proj-toggle-key') {
+          if (state.projectorView === 'question') {
+            state.projectorRevealAnswer = !state.projectorRevealAnswer;
+            paintProjector();
+          }
         } else if (act === 'proj-toggle-fullscreen') {
           toggleProjectorFullscreen();
         } else if (act === 'close-projector') {
@@ -1692,9 +2112,17 @@
     portalEl.addEventListener('change', function (ev) {
       var t = ev.target;
       if (t && t.id === 'pb-eas-proj-jump-select') {
+        if (t.value === 'summary') {
+          state.projectorView = 'summary';
+          state.projectorRevealAnswer = false;
+          state.zoomImage = null;
+          paintProjector();
+          return;
+        }
         var idx = parseInt(t.value, 10);
-        var its = (state.data && state.data.itemAnalytics) || [];
+        var its = getActiveProjectorItems(state.data);
         if (isFinite(idx) && idx >= 0 && idx < its.length) {
+          state.projectorView = 'question';
           state.projectorIndex = idx;
           state.projectorRevealAnswer = false;
           state.zoomImage = null;
@@ -1727,7 +2155,7 @@
       hydrateQuestionsTabRichText(state.rootEl, d);
     }
     hydrateAnalyticsImages(state.rootEl);
-    if (state.projectorIndex >= 0) {
+    if (state.projectorOpen) {
       paintProjector();
     }
   }
@@ -1888,7 +2316,7 @@
         if (act === 'refresh' && typeof state.callbacks.onRefresh === 'function') {
           state.callbacks.onRefresh();
         } else if (act === 'open-projector') {
-          openProjectorAt(0);
+          openProjectorSummary();
         } else if (act === 'proj-toggle-key') {
           state.projectorRevealAnswer = !state.projectorRevealAnswer;
           paintProjector();
@@ -2475,7 +2903,11 @@
     state.data = analyticsData || {};
     state.callbacks = callbacks && typeof callbacks === 'object' ? callbacks : {};
     state.selectedStudentIndex = -1;
-    state.projectorIndex = -1;
+    state.projectorOpen = false;
+    state.projectorView = 'summary';
+    state.projectorIndex = 0;
+    state.projectorFilter = 'all';
+    state.projectorSplitPdf = false;
     state.projectorRevealAnswer = false;
     state.projectorReturnFocusEl = null;
     state.zoomImage = null;

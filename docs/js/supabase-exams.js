@@ -5228,6 +5228,23 @@
     var activeOrDraftVerId = ex.active_exam_version_id || ex.draft_exam_version_id || '';
     var exPdfCfg = asJsonObj(ex.pdf_config, {});
     var isPdfBookletExam = Boolean(exPdfCfg && (exPdfCfg.paperSourceMode === 'pdf' || exPdfCfg.paperSourceMode === 'PDF'));
+    var examPdfFileId = clean(exPdfCfg.paperPdfFileId || exPdfCfg.examPaperPdfFileId || '', 96);
+    if (!examPdfFileId && ex.description_richtext_json) {
+      var descDocForPdf = asRichDoc(ex.description_richtext_json);
+      var descBlocks = (descDocForPdf && Array.isArray(descDocForPdf.blocks)) ? descDocForPdf.blocks : [];
+      for (var dbi = 0; dbi < descBlocks.length; dbi++) {
+        var db = descBlocks[dbi];
+        if (!db || typeof db !== 'object' || db.type !== 'pdf_attachment' || !db.fileId) continue;
+        var dbt = String(db.title || '').trim();
+        if (dbt.indexOf('[PB_EXAM_PAPER_PDF]') === 0) {
+          examPdfFileId = clean(db.fileId, 96);
+          break;
+        }
+        if (isPdfBookletExam && dbt.indexOf('[PB_ANSWER_SHEET_PDF:') !== 0 && !examPdfFileId) {
+          examPdfFileId = clean(db.fileId, 96);
+        }
+      }
+    }
 
     // Step 3: Filtered chunked queries — ZERO unfiltered full-table scans
     var step3 = await Promise.all([
@@ -5423,13 +5440,17 @@
         .trim();
     }
 
+    function stripPdfChoiceSuffix(txt) {
+      return String(txt || '').replace(/\s*\(See\s+Exam\s+Booklet\s+PDF\)\s*$/i, '').trim();
+    }
+
     function buildCorrectAnswerSummary(qType, optMeta, gSpec) {
       var spec = gSpec && typeof gSpec === 'object' ? gSpec : {};
       if (qType === 'SINGLE_CHOICE' || qType === 'TRUE_FALSE' || qType === 'MULTIPLE_SELECT') {
         var corrOpts = (Array.isArray(optMeta) ? optMeta : []).filter(function (o) { return o && o.isCorrect; });
         if (corrOpts.length === 0) return 'No answer key configured';
         return corrOpts.map(function (o) {
-          var lbl = String(o.optionLabel || '').trim();
+          var lbl = stripPdfChoiceSuffix(o.optionLabel);
           var isPlaceholder = !lbl || lbl.toUpperCase() === String(o.optionKey || '').toUpperCase() || /^option\s+[a-z0-9]+$/i.test(lbl);
           return isPlaceholder ? String(o.optionKey) : (String(o.optionKey) + ' — ' + lbl);
         }).join(' | ');
@@ -5497,18 +5518,26 @@
           var optImages = extractRichTextImages(optDoc);
           var lblPlainRaw = optDoc ? toArabic(extractMultilineRichText(optDoc)) : '';
           var lblPlain = stripInlineImageTagMarkers(lblPlainRaw, optImages.length > 0);
+          var lblClean = stripPdfChoiceSuffix(lblPlain);
+          var hadPdfChoiceSuffix = lblClean !== String(lblPlain || '').trim();
+          var finalOptDoc = (hadPdfChoiceSuffix && optImages.length === 0 && /^(?:choice|option)\s*[a-z0-9]+$/i.test(lblClean))
+            ? null
+            : optDoc;
           return {
             optionId: o.option_id,
             optionKey: o.option_key || String.fromCharCode(65 + oi),
-            optionLabel: lblPlain,
-            optionRichDoc: optDoc,
+            optionLabel: lblClean || lblPlain,
+            optionRichDoc: finalOptDoc,
             optionImages: optImages,
             isCorrect: Boolean(o.is_correct_private),
             count: 0
           };
         });
         var resolvedPartLabel = (ati.section_id && secTitleById[ati.section_id]) || partLabelByQid[qid] || (tagsArr[0] || '');
-        var isPdfStubStem = isPdfBookletExam && (!stemFull || /^(pdf\s+booklet\s+)?(question|item|q)\s*#?\d+(\s*\(pdf[^)]*\))?\.?$/i.test(stemPlainFlat));
+        var isPdfStubStem = Boolean(
+          (isPdfBookletExam && !stemFull) ||
+          /^(?:pdf\s+booklet\s+)?(?:question|item|q)\s*#?\d+(?:\s*(?:—|-|:|\()\s*(?:refer\s+to\s+(?:item|question)\s*#?\d+\s+in\s+the\s+exam\s+booklet\s+pdf|see\s+exam\s+booklet\s+pdf|pdf[^)]*\)))?\.?$/i.test(stemPlainFlat)
+        );
         qStats[qid] = {
           questionId: qid,
           questionCode: qb ? qb.question_code : qid,
@@ -5583,26 +5612,48 @@
         var rp = asJsonObj(r.response_payload_json, {});
         if (qType === 'SINGLE_CHOICE' || qType === 'TRUE_FALSE') {
           var sid = String(rp.selectedOptionId || '').trim();
+          var resolvedKey = '';
           if (sid) {
             st.optionCountById[sid] = (st.optionCountById[sid] || 0) + 1;
             var optObj = qoByOptId[sid];
             if (optObj && optObj.option_key) {
-              st.optionCountByKey[optObj.option_key] = (st.optionCountByKey[optObj.option_key] || 0) + 1;
+              resolvedKey = String(optObj.option_key).trim().toUpperCase();
             }
+          }
+          if (!resolvedKey && rp.selectedOptionKey) {
+            resolvedKey = String(rp.selectedOptionKey).trim().toUpperCase();
+          }
+          if (resolvedKey) {
+            st.optionCountByKey[resolvedKey] = (st.optionCountByKey[resolvedKey] || 0) + 1;
           }
         } else if (qType === 'MULTIPLE_SELECT') {
           var sArr = Array.isArray(rp.selectedOptionIds) ? rp.selectedOptionIds : [];
+          var sKeysArr = Array.isArray(rp.selectedOptionKeys) ? rp.selectedOptionKeys : [];
           var seenChoice = {};
-          sArr.forEach(function (sid2) {
+          var seenKeys = {};
+          sArr.forEach(function (sid2, sIdx2) {
             var s2 = String(sid2 || '').trim();
             if (!s2 || seenChoice[s2]) return;
             seenChoice[s2] = true;
             st.optionCountById[s2] = (st.optionCountById[s2] || 0) + 1;
             var optObj2 = qoByOptId[s2];
-            if (optObj2 && optObj2.option_key) {
-              st.optionCountByKey[optObj2.option_key] = (st.optionCountByKey[optObj2.option_key] || 0) + 1;
+            var rk2 = (optObj2 && optObj2.option_key)
+              ? String(optObj2.option_key).trim().toUpperCase()
+              : String(sKeysArr[sIdx2] || '').trim().toUpperCase();
+            if (rk2 && !seenKeys[rk2]) {
+              seenKeys[rk2] = true;
+              st.optionCountByKey[rk2] = (st.optionCountByKey[rk2] || 0) + 1;
             }
           });
+          if (sArr.length === 0 && sKeysArr.length > 0) {
+            sKeysArr.forEach(function (sk2) {
+              var rkFallback = String(sk2 || '').trim().toUpperCase();
+              if (rkFallback && !seenKeys[rkFallback]) {
+                seenKeys[rkFallback] = true;
+                st.optionCountByKey[rkFallback] = (st.optionCountByKey[rkFallback] || 0) + 1;
+              }
+            });
+          }
         } else if (qType === 'SHORT_ANSWER' || qType === 'NUMERIC_RESPONSE' || qType === 'ESSAY' || qType === 'WRITTEN') {
           var rawAns = qType === 'NUMERIC_RESPONSE' ? String(rp.numericText || '').trim() : String(rp.textResponse || '').trim();
           if (rawAns) {
@@ -5700,7 +5751,10 @@
       if (st.optionMeta.length > 0 && (st.questionType === 'SINGLE_CHOICE' || st.questionType === 'MULTIPLE_SELECT' || st.questionType === 'TRUE_FALSE')) {
         var maxWrongCnt = 0;
         var rawChoices = st.optionMeta.map(function (om) {
-          var cnt = st.optionCountById[om.optionId] || st.optionCountByKey[om.optionKey] || 0;
+          var normOmKey = om.optionKey ? String(om.optionKey).trim().toUpperCase() : '';
+          var cnt = (normOmKey && st.optionCountByKey[normOmKey] !== undefined)
+            ? st.optionCountByKey[normOmKey]
+            : (st.optionCountById[om.optionId] || 0);
           var cPct = deliv > 0 ? Math.round((cnt / deliv) * 1000) / 10 : 0;
           if (!om.isCorrect && cnt > maxWrongCnt) maxWrongCnt = cnt;
           return {
@@ -5979,6 +6033,7 @@
       examCode: ex.exam_code,
       examTitle: ex.title,
       isPdfBookletExam: isPdfBookletExam,
+      examPdfFileId: examPdfFileId || '',
       statusCounts: statusCounts,
       classStats: cs,
       scoreDistribution: {
