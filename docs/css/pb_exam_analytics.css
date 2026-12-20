@@ -30,6 +30,11 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   display: none !important;
 }
 
+#admin-panel-exam-analytics .pb-eas-root {
+  width: 100%;
+  max-width: 100%;
+}
+
 .pb-eas-root {
   font-family: var(--pb-font-sans, 'Sarabun', system-ui, sans-serif);
   color: #0f172a;
@@ -2725,7 +2730,21 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   }
 
   body.pb-print-analytics-brief > *:not(#pb-eas-print-root),
-  body.pb-print-student-report > *:not(#pb-eas-print-root) {
+  body.pb-print-student-report > *:not(#pb-eas-print-root),
+  body.pb-print-analytics-brief .site-header,
+  body.pb-print-student-report .site-header,
+  body.pb-print-analytics-brief #admin-exams-studio-header-card,
+  body.pb-print-student-report #admin-exams-studio-header-card,
+  body.pb-print-analytics-brief #admin-exams-studio-subnav,
+  body.pb-print-student-report #admin-exams-studio-subnav,
+  body.pb-print-analytics-brief .pb-analytics-page-bar,
+  body.pb-print-student-report .pb-analytics-page-bar,
+  body.pb-print-analytics-brief #pb-analytics-pub-regrade-drawer,
+  body.pb-print-student-report #pb-analytics-pub-regrade-drawer,
+  body.pb-print-analytics-brief #pb-analytics-legacy-table-drawer,
+  body.pb-print-student-report #pb-analytics-legacy-table-drawer,
+  body.pb-print-analytics-brief #pb-floating-toc-dock,
+  body.pb-print-student-report #pb-floating-toc-dock {
     display: none !important;
   }
 

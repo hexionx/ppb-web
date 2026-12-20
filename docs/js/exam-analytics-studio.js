@@ -3540,7 +3540,7 @@
         child.style.setProperty('display', 'none', 'important');
       }
       // Explicitly guard portaled modal / backdrop / drawer if nested anywhere
-      var explicitOverlays = document.querySelectorAll('#admin-exam-regrade-analytics-modal-card, .pb-admin-modal-card, .pb-admin-modal-backdrop, #pb-eas-student-drawer, #pb-eas-student-drawer-bd, .pb-eas-drawer-backdrop');
+      var explicitOverlays = document.querySelectorAll('#admin-exam-regrade-analytics-modal-card, .pb-admin-modal-card, .pb-admin-modal-backdrop, #pb-eas-student-drawer, #pb-eas-student-drawer-bd, .pb-eas-drawer-backdrop, #admin-exams-studio-header-card, #admin-exams-studio-subnav, .pb-analytics-page-bar, #pb-analytics-pub-regrade-drawer, #pb-analytics-legacy-table-drawer, #pb-floating-toc-dock');
       for (var j = 0; j < explicitOverlays.length; j++) {
         var ov = explicitOverlays[j];
         if (!ov || ov === root || root.contains(ov)) continue;

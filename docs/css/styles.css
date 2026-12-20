@@ -132,7 +132,21 @@
     body.pb-print-analytics-brief #pb-eas-student-drawer-bd,
     body.pb-print-student-report #pb-eas-student-drawer-bd,
     body.pb-print-analytics-brief .pb-eas-drawer-backdrop,
-    body.pb-print-student-report .pb-eas-drawer-backdrop {
+    body.pb-print-student-report .pb-eas-drawer-backdrop,
+    body.pb-print-analytics-brief .site-header,
+    body.pb-print-student-report .site-header,
+    body.pb-print-analytics-brief #admin-exams-studio-header-card,
+    body.pb-print-student-report #admin-exams-studio-header-card,
+    body.pb-print-analytics-brief #admin-exams-studio-subnav,
+    body.pb-print-student-report #admin-exams-studio-subnav,
+    body.pb-print-analytics-brief .pb-analytics-page-bar,
+    body.pb-print-student-report .pb-analytics-page-bar,
+    body.pb-print-analytics-brief #pb-analytics-pub-regrade-drawer,
+    body.pb-print-student-report #pb-analytics-pub-regrade-drawer,
+    body.pb-print-analytics-brief #pb-analytics-legacy-table-drawer,
+    body.pb-print-student-report #pb-analytics-legacy-table-drawer,
+    body.pb-print-analytics-brief #pb-floating-toc-dock,
+    body.pb-print-student-report #pb-floating-toc-dock {
       display: none !important;
       visibility: hidden !important;
     }
@@ -22763,16 +22777,47 @@
     animation: pbBtnShake 420ms ease-in-out !important;
   }
 
-  /* Standout Async Action States (Progress Fill -> Checkmark Draw + Emerald Glow) */
+  /* Standout Async Action States (Feathered Shimmer -> Checkmark Draw + Emerald Glow) */
+  .btn.is-pb-async-progress {
+    position: relative;
+    overflow: hidden;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+    gap: 8px !important;
+    border-color: rgba(16, 185, 129, 0.52) !important;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+  }
+
   .btn.is-pb-async-progress::after {
     content: "";
     position: absolute;
     inset: 0;
-    width: var(--pb-btn-progress, 84%);
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, rgba(16, 185, 129, 0.30) 100%);
-    transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    width: 100%;
+    border-radius: inherit;
+    background: linear-gradient(
+      105deg,
+      rgba(16, 185, 129, 0.08) 0%,
+      rgba(16, 185, 129, 0.14) 30%,
+      rgba(16, 185, 129, 0.32) 50%,
+      rgba(16, 185, 129, 0.14) 70%,
+      rgba(16, 185, 129, 0.08) 100%
+    );
+    background-size: 220% 100%;
+    animation: pbStandoutShimmer 1.35s ease-in-out infinite;
     pointer-events: none;
     z-index: 0;
+  }
+
+  @keyframes pbStandoutShimmer {
+    0% { background-position: 120% 0; }
+    100% { background-position: -120% 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn.is-pb-async-progress::after {
+      animation: none !important;
+      background: rgba(16, 185, 129, 0.16) !important;
+    }
   }
 
   .btn > *:not(.pb-click-ripple):not(.pb-spark-dot) {
@@ -26468,8 +26513,136 @@
     overflow: visible !important;
   }
   #view-admin,
-  #view-admin-exams-studio {
+  #view-admin-exams-studio,
+  #admin-panel-exam-analytics {
     padding-bottom: 84px;
+  }
+
+  /* 5-Tab Exam Studio Subnav Fit & Full-Screen Analytics Page Bar */
+  #admin-exams-studio-subnav {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  #admin-exams-studio-subnav .admin-subnav-btn {
+    white-space: nowrap;
+    flex: 0 0 auto;
+    font-size: 0.84rem;
+    padding: 8px 13px;
+  }
+  @media (max-width: 1180px) {
+    #admin-exams-studio-subnav {
+      gap: 4px;
+    }
+    #admin-exams-studio-subnav .admin-subnav-btn {
+      font-size: 0.74rem;
+      padding: 6px 8px;
+    }
+  }
+
+  .pb-analytics-page-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    box-shadow: 0 6px 18px -12px rgba(15, 23, 42, 0.12);
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 1;
+    overflow-x: clip;
+  }
+  .pb-analytics-return-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    gap: 6px;
+  }
+  .pb-analytics-switcher-group {
+    flex: 1 1 280px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .pb-analytics-switcher-label {
+    flex: 0 0 auto;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #475569;
+    white-space: nowrap;
+  }
+  .pb-analytics-exam-select {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: 38px;
+    padding: 0 32px 0 12px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pb-analytics-switcher-group > .pb-select-wrap {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  .pb-analytics-switcher-group > .pb-select-wrap .pb-select-trigger {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden;
+  }
+  .pb-analytics-switcher-group > .pb-select-wrap .pb-select-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pb-analytics-reload-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    gap: 6px;
+  }
+  .pb-analytics-fullscreen-mount {
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 14px;
+    position: relative;
+    z-index: 1;
+  }
+  @media (max-width: 640px) {
+    .pb-analytics-page-bar {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 12px;
+      gap: 8px;
+    }
+    .pb-analytics-switcher-group {
+      flex: 0 0 auto;
+      width: 100%;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+    }
+    .pb-analytics-return-btn,
+    .pb-analytics-reload-btn {
+      justify-content: center;
+    }
   }
   #view-calendar {
     padding-bottom: 96px;
@@ -30299,7 +30472,21 @@
     body.pb-print-analytics-brief #pb-eas-student-drawer-bd,
     body.pb-print-student-report #pb-eas-student-drawer-bd,
     body.pb-print-analytics-brief .pb-eas-drawer-backdrop,
-    body.pb-print-student-report .pb-eas-drawer-backdrop {
+    body.pb-print-student-report .pb-eas-drawer-backdrop,
+    body.pb-print-analytics-brief .site-header,
+    body.pb-print-student-report .site-header,
+    body.pb-print-analytics-brief #admin-exams-studio-header-card,
+    body.pb-print-student-report #admin-exams-studio-header-card,
+    body.pb-print-analytics-brief #admin-exams-studio-subnav,
+    body.pb-print-student-report #admin-exams-studio-subnav,
+    body.pb-print-analytics-brief .pb-analytics-page-bar,
+    body.pb-print-student-report .pb-analytics-page-bar,
+    body.pb-print-analytics-brief #pb-analytics-pub-regrade-drawer,
+    body.pb-print-student-report #pb-analytics-pub-regrade-drawer,
+    body.pb-print-analytics-brief #pb-analytics-legacy-table-drawer,
+    body.pb-print-student-report #pb-analytics-legacy-table-drawer,
+    body.pb-print-analytics-brief #pb-floating-toc-dock,
+    body.pb-print-student-report #pb-floating-toc-dock {
       display: none !important;
       visibility: hidden !important;
     }

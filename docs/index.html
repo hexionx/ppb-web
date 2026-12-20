@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="8c59fa46" />
+    <meta name="pb-build-version" content="8aa06c30" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,7 +56,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=1b995fe1" />
+    <link rel="stylesheet" href="css/styles.min.css?v=3e4a7cda" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=6db28c0f" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" onload="this.media='all'" />
@@ -5516,6 +5516,9 @@
       <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-qbank" data-exam-studio-tab="qbank" role="tab" aria-selected="false">
         4. Question Bank Library
       </button>
+      <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-analytics" data-exam-studio-tab="analytics" role="tab" aria-selected="false">
+        5. Analytics &amp; Student Growth
+      </button>
     </div>
   </div>
 
@@ -8695,129 +8698,145 @@
     </div>
 
 
-    <!-- Phase 7 & 6B Admin Modal Card: 4-Tab Exam Analytics Studio + Collapsible Publication & Audited Regrade (#admin-exam-regrade-analytics-modal-card) -->
-    <div class="card pb-admin-modal-target pb-admin-modal-card" id="admin-exam-regrade-analytics-modal-card">
-      <div class="pb-regrade-legacy-header" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
-        <div>
-          <span class="badge badge-ok" id="regrade-modal-code-badge">EXAMINATION ANALYTICS &amp; REGRADE</span>
-          <h3 style="margin: 6px 0 0 0; font-size: 1.12rem; color: var(--color-brand-deep);" id="regrade-modal-heading">
-            Exam Analytics Studio, Publication &amp; Audited Regrade
-          </h3>
-        </div>
+  </div>
+
+  <!-- ======================================================================
+       ADMIN TAB PANEL: FULL-SCREEN EXAM ANALYTICS & STUDENT GROWTH (#/admin-exams/analytics)
+       ====================================================================== -->
+  <div
+    id="admin-panel-exam-analytics"
+    class="hidden"
+    role="tabpanel"
+    aria-labelledby="btn-exam-studio-tab-analytics"
+  >
+    <div class="pb-analytics-page-bar" role="region" aria-label="Exam Analytics context and switcher">
+      <button type="button" class="btn btn-outline btn-sm pb-analytics-return-btn hidden" id="btn-analytics-return-origin" title="Return to previous view">
+        <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        <span id="analytics-return-origin-label">Back</span>
+      </button>
+      <div class="pb-analytics-switcher-group">
+        <label for="select-analytics-exam-switcher" class="pb-analytics-switcher-label">Examination</label>
+        <select id="select-analytics-exam-switcher" class="form-input pb-analytics-exam-select" aria-label="Select examination for analytics">
+          <option value="">Loading examinations...</option>
+        </select>
       </div>
+      <button type="button" class="btn btn-outline btn-sm pb-analytics-reload-btn" id="btn-analytics-page-refresh" title="Reload examination list and current analytics">
+        <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        <span>Reload List</span>
+      </button>
+    </div>
 
-      <!-- Primary 4-Tab Interactive Analytics Studio Mount Point (Lazy-Loaded) -->
-      <div id="pb-exam-analytics-studio-root" style="margin-bottom: 14px;"></div>
+    <!-- Full-Width 5-Tab Interactive Analytics Studio Mount Point (Lazy-Loaded) -->
+    <div id="pb-exam-analytics-studio-root" class="pb-analytics-fullscreen-mount"></div>
 
-      <!-- Collapsible Score Publication & Audited Regrade Controls -->
-      <details id="pb-analytics-pub-regrade-drawer" class="pb-eas-admin-drawer" style="margin-bottom: 12px;">
-        <summary>
-          <span>Score Publication &amp; Audited Regrade Controls</span>
-          <span style="font-size: 0.74rem; color: #64748b; font-weight: 600;">Expand / Collapse</span>
-        </summary>
-        <div style="margin-top: 12px;">
-          <div class="status-item" style="margin-bottom: 14px;">
-            <div class="status-label">Batch Score &amp; Explanation Publication Controls</div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-admin-batch-publish-scores">
-                Publish All Graded Scores
-              </button>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-admin-batch-withhold-scores">
-                Withhold Scores
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-batch-release-explanations">
-                Release Explanations &amp; Keys
-              </button>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-admin-batch-withhold-explanations">
-                Withhold Explanations
-              </button>
-            </div>
+    <!-- Collapsible Score Publication & Audited Regrade Controls -->
+    <details id="pb-analytics-pub-regrade-drawer" class="pb-eas-admin-drawer" style="margin-bottom: 12px;">
+      <summary>
+        <span>Score Publication &amp; Audited Regrade Controls</span>
+        <span style="font-size: 0.74rem; color: #64748b; font-weight: 600;">Expand / Collapse</span>
+      </summary>
+      <div style="margin-top: 12px;">
+        <div class="status-item" style="margin-bottom: 14px;">
+          <div class="status-label">Batch Score &amp; Explanation Publication Controls</div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-admin-batch-publish-scores">
+              Publish All Graded Scores
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-admin-batch-withhold-scores">
+              Withhold Scores
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-batch-release-explanations">
+              Release Explanations &amp; Keys
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-admin-batch-withhold-explanations">
+              Withhold Explanations
+            </button>
           </div>
+        </div>
 
-          <form id="form-admin-exam-regrade" class="status-item" style="margin-bottom: 0;" onsubmit="return false;">
-            <input type="hidden" id="input-regrade-exam-id" value="" />
-            <div class="status-label">Audited Regrade Engine (Requires Mandatory Audit Reason)</div>
-            <div class="form-grid-2col" style="margin-top: 8px;">
-              <div class="form-group">
-                <label for="select-regrade-mode" class="form-label">Regrade Mode</label>
-                <select id="select-regrade-mode" class="form-input">
-                  <option value="RE_EVALUATE_CURRENT_KEYS">Re-score Against Current Answer Keys</option>
-                  <option value="FULL_CREDIT_ITEM">Award Full Points on Target Question</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="select-regrade-question" class="form-label">Target Question (Optional for Full Re-Evaluate)</label>
-                <select id="select-regrade-question" class="form-input">
-                  <option value="">-- All Questions in Exam --</option>
-                </select>
-              </div>
-            </div>
-            <div style="margin: 6px 0;">
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.84rem;">
-                <input type="checkbox" id="chk-regrade-upgrade-version" checked />
-                Upgrade affected attempt items to latest QuestionBank active version before regrading
-              </label>
+        <form id="form-admin-exam-regrade" class="status-item" style="margin-bottom: 0;" onsubmit="return false;">
+          <input type="hidden" id="input-regrade-exam-id" value="" />
+          <div class="status-label">Audited Regrade Engine (Requires Mandatory Audit Reason)</div>
+          <div class="form-grid-2col" style="margin-top: 8px;">
+            <div class="form-group">
+              <label for="select-regrade-mode" class="form-label">Regrade Mode</label>
+              <select id="select-regrade-mode" class="form-input">
+                <option value="RE_EVALUATE_CURRENT_KEYS">Re-score Against Current Answer Keys</option>
+                <option value="FULL_CREDIT_ITEM">Award Full Points on Target Question</option>
+              </select>
             </div>
             <div class="form-group">
-              <label for="input-regrade-reason" class="form-label">Mandatory Regrade Audit Reason (Min 5 characters)</label>
-              <input type="text" id="input-regrade-reason" class="form-input" placeholder="e.g., Updated accepted numeric range on Question 3 after post-exam review" required />
+              <label for="select-regrade-question" class="form-label">Target Question (Optional for Full Re-Evaluate)</label>
+              <select id="select-regrade-question" class="form-input">
+                <option value="">-- All Questions in Exam --</option>
+              </select>
             </div>
-            <div id="regrade-modal-status-text" style="font-size: 0.84rem; margin: 6px 0; color: var(--color-text-secondary);"></div>
-            <div style="display: flex; justify-content: flex-end;">
-              <button type="submit" class="btn btn-primary btn-sm" id="btn-admin-execute-regrade">
-                Execute Audited Regrade
-              </button>
-            </div>
-          </form>
-        </div>
-      </details>
+          </div>
+          <div style="margin: 6px 0;">
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.84rem;">
+              <input type="checkbox" id="chk-regrade-upgrade-version" checked />
+              Upgrade affected attempt items to latest QuestionBank active version before regrading
+            </label>
+          </div>
+          <div class="form-group">
+            <label for="input-regrade-reason" class="form-label">Mandatory Regrade Audit Reason (Min 5 characters)</label>
+            <input type="text" id="input-regrade-reason" class="form-input" placeholder="e.g., Updated accepted numeric range on Question 3 after post-exam review" required />
+          </div>
+          <div id="regrade-modal-status-text" style="font-size: 0.84rem; margin: 6px 0; color: var(--color-text-secondary);"></div>
+          <div style="display: flex; justify-content: flex-end;">
+            <button type="submit" class="btn btn-primary btn-sm" id="btn-admin-execute-regrade">
+              Execute Audited Regrade
+            </button>
+          </div>
+        </form>
+      </div>
+    </details>
 
-      <!-- Backwards-Compatible Raw Summary & Item Table (DOM IDs Preserved 100%) -->
-      <details id="pb-analytics-legacy-table-drawer" class="pb-eas-admin-drawer">
-        <summary>
-          <span>Compact Summary KPIs &amp; Raw Item Table</span>
-          <span style="font-size: 0.74rem; color: #64748b; font-weight: 600;">Expand / Collapse</span>
-        </summary>
-        <div style="margin-top: 12px;">
-          <div class="pb-exam-summary-kpi-grid" style="margin-bottom: 12px;">
-            <div class="status-item">
-              <div class="status-label">Graded Attempts</div>
-              <div class="status-value" id="analytics-kpi-graded">0</div>
-            </div>
-            <div class="status-item">
-              <div class="status-label">Mean / Median</div>
-              <div class="status-value" id="analytics-kpi-mean-median">-</div>
-            </div>
-            <div class="status-item">
-              <div class="status-label">Pass Rate</div>
-              <div class="status-value" id="analytics-kpi-pass-rate">-</div>
-            </div>
-            <div class="status-item">
-              <div class="status-label">High / Low Score</div>
-              <div class="status-value" id="analytics-kpi-high-low">-</div>
-            </div>
+    <!-- Backwards-Compatible Raw Summary & Item Table (DOM IDs Preserved 100%) -->
+    <details id="pb-analytics-legacy-table-drawer" class="pb-eas-admin-drawer">
+      <summary>
+        <span>Compact Summary KPIs &amp; Raw Item Table</span>
+        <span style="font-size: 0.74rem; color: #64748b; font-weight: 600;">Expand / Collapse</span>
+      </summary>
+      <div style="margin-top: 12px;">
+        <div class="pb-exam-summary-kpi-grid" style="margin-bottom: 12px;">
+          <div class="status-item">
+            <div class="status-label">Graded Attempts</div>
+            <div class="status-value" id="analytics-kpi-graded">0</div>
           </div>
           <div class="status-item">
-            <div class="status-label">Per-Question Item Performance Analytics</div>
-            <div class="pb-scores-table-wrap" style="margin-top: 8px;">
-              <table class="pb-scores-table" aria-label="Per-question item performance analytics">
-                <thead>
-                  <tr>
-                    <th scope="col">Question</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Delivered / Answered</th>
-                    <th scope="col">Correct Rate</th>
-                    <th scope="col">Flagged Rate</th>
-                    <th scope="col">Average Score</th>
-                  </tr>
-                </thead>
-                <tbody id="admin-exam-analytics-tbody"></tbody>
-              </table>
-            </div>
+            <div class="status-label">Mean / Median</div>
+            <div class="status-value" id="analytics-kpi-mean-median">-</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">Pass Rate</div>
+            <div class="status-value" id="analytics-kpi-pass-rate">-</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">High / Low Score</div>
+            <div class="status-value" id="analytics-kpi-high-low">-</div>
           </div>
         </div>
-      </details>
-    </div>
+        <div class="status-item">
+          <div class="status-label">Per-Question Item Performance Analytics</div>
+          <div class="pb-scores-table-wrap" style="margin-top: 8px;">
+            <table class="pb-scores-table" aria-label="Per-question item performance analytics">
+              <thead>
+                <tr>
+                  <th scope="col">Question</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Delivered / Answered</th>
+                  <th scope="col">Correct Rate</th>
+                  <th scope="col">Flagged Rate</th>
+                  <th scope="col">Average Score</th>
+                </tr>
+              </thead>
+              <tbody id="admin-exam-analytics-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </details>
   </div>
 
   <!-- ======================================================================
@@ -14596,7 +14615,7 @@
     </footer>
 
     <!-- Core boot scripts (deferred, exact execution order) + on-demand lazy asset manifest -->
-    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=b21254a0",cmaModule:"js/cma-exam-module.min.js?v=924e5265",tuitionInvoice:"js/tuition-invoice.min.js?v=454b62e7",examAnalyticsJs:"js/exam-analytics-studio.min.js?v=9ad9c9a2",examAnalyticsCss:"css/pb_exam_analytics.min.css?v=23c08dfa",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",qrCodeIntegrity:"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"};</script>
+    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=b21254a0",cmaModule:"js/cma-exam-module.min.js?v=924e5265",tuitionInvoice:"js/tuition-invoice.min.js?v=454b62e7",examAnalyticsJs:"js/exam-analytics-studio.min.js?v=29227212",examAnalyticsCss:"css/pb_exam_analytics.min.css?v=aae9e60d",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",qrCodeIntegrity:"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"};</script>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
     <script defer src="js/pb-utils.min.js?v=cea5bf05"></script>
     <script defer src="js/icons.min.js?v=aaaa0f05"></script>
@@ -14606,6 +14625,6 @@
     <script defer src="js/supabase-backend.min.js?v=e3542461"></script>
     <script defer src="js/supabase-exams.min.js?v=f7c64ccd"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=d30bf5a2"></script>
+    <script defer src="js/app.min.js?v=c4c15b45"></script>
   </body>
 </html>
