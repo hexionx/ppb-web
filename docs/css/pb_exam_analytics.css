@@ -30,9 +30,14 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   display: none !important;
 }
 
-#admin-panel-exam-analytics .pb-eas-root {
+#admin-panel-exam-analytics .pb-eas-root,
+#admin-panel-exam-student-growth .pb-eas-root {
   width: 100%;
   max-width: 100%;
+}
+
+.pb-eas-header--growth {
+  margin-bottom: 14px;
 }
 
 .pb-eas-root {

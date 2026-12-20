@@ -65,6 +65,8 @@
   }
 
   var state = {
+    mode: 'exam', // 'exam' | 'standalone-growth'
+    standaloneReturnExamSetId: '',
     rootEl: null,
     data: null,
     callbacks: {},
@@ -1085,6 +1087,29 @@
     );
   }
 
+  function renderStandaloneGrowthHeader(d) {
+    var roster = getGrowthRoster(d);
+    var nS = roster.length;
+    var hasReturnExam = Boolean(state.standaloneReturnExamSetId);
+    return (
+      '<div class="pb-eas-header pb-eas-header--growth">' +
+        '<div class="pb-eas-header-id">' +
+          '<div class="pb-eas-header-badges">' +
+            '<span class="pb-eas-code-pill">LONGITUDINAL</span>' +
+            '<span class="pb-eas-count-pill">' + icon('admin-users', 13) + ' ' + nS + ' Student' + (nS === 1 ? '' : 's') + '</span>' +
+          '</div>' +
+          '<h3 class="pb-eas-title">Student Growth &amp; Coaching</h3>' +
+        '</div>' +
+        '<div class="pb-eas-header-actions">' +
+          (hasReturnExam
+            ? '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="back-to-exam-analytics" title="Return to Exam Analytics">' + icon('back', 14) + '<span>Back to Exam Analytics</span></button>'
+            : '') +
+          '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="refresh-growth" title="Refresh Student Growth Data">' + icon('refresh-sync', 14) + '<span>Refresh</span></button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
   function renderTabsBar(d) {
     var qCnt = (d.itemAnalytics || []).length;
     var tCnt = (d.topicAnalytics || []).length;
@@ -1093,8 +1118,7 @@
       { id: 'overview', label: 'Overview', ic: 'score-histogram', badge: '' },
       { id: 'questions', label: 'Questions', ic: 'distractor-alert', badge: String(qCnt) },
       { id: 'topics', label: 'Topics (Blueprint)', ic: 'topic-blueprint', badge: String(tCnt) },
-      { id: 'students', label: 'Class Matrix', ic: 'matrix-heatmap', badge: String(sCnt) },
-      { id: 'growth', label: 'Student Growth', ic: 'cross-exam-trend', badge: '' }
+      { id: 'students', label: 'Class Matrix', ic: 'matrix-heatmap', badge: String(sCnt) }
     ];
     return (
       '<div class="pb-eas-tabs" role="tablist" aria-label="Exam Analytics Sections">' +
@@ -1815,6 +1839,9 @@
       state.growthData = gd || null;
       if (gd && gd.student && gd.student.userId) {
         state.growthUserId = gd.student.userId;
+        if (state.mode === 'standalone-growth' && typeof state.callbacks.onStudentChange === 'function') {
+          state.callbacks.onStudentChange(gd.student.userId);
+        }
       }
       state.growthTopicFilter = 'ALL';
       // Pre-suggest priority reteach/slipping topics in composer only when empty
@@ -1857,6 +1884,14 @@
         }).join('')
       : '<option value="">No students available</option>';
 
+    var hasCourseCtx = Boolean(state.data && state.data.courseId);
+    var scopeCtrlHtml = (state.mode === 'standalone-growth' && !hasCourseCtx)
+      ? '<div class="pb-eas-seg" role="group" aria-label="Growth scope"><button type="button" class="pb-eas-seg-btn is-active" data-eas-growth-scope="ALL">All Courses</button></div>'
+      : '<div class="pb-eas-seg" role="group" aria-label="Growth scope">' +
+          '<button type="button" class="pb-eas-seg-btn' + (state.growthScope === 'COURSE' ? ' is-active' : '') + '" data-eas-growth-scope="COURSE">This Course</button>' +
+          '<button type="button" class="pb-eas-seg-btn' + (state.growthScope === 'ALL' ? ' is-active' : '') + '" data-eas-growth-scope="ALL">All Courses</button>' +
+        '</div>';
+
     var topBar =
       '<div class="pb-eas-card pb-eas-growth-toolbar">' +
         '<div class="pb-eas-growth-sel-group">' +
@@ -1865,10 +1900,7 @@
           '<button type="button" class="pb-eas-btn" data-eas-growth-nav="1"' + (activeIdx < 0 || activeIdx >= roster.length - 1 || state.growthLoading ? ' disabled' : '') + ' aria-label="Next student" title="Next student">Next</button>' +
         '</div>' +
         '<div class="pb-eas-growth-actions">' +
-          '<div class="pb-eas-seg" role="group" aria-label="Growth scope">' +
-            '<button type="button" class="pb-eas-seg-btn' + (state.growthScope === 'COURSE' ? ' is-active' : '') + '" data-eas-growth-scope="COURSE">This Course</button>' +
-            '<button type="button" class="pb-eas-seg-btn' + (state.growthScope === 'ALL' ? ' is-active' : '') + '" data-eas-growth-scope="ALL">All Courses</button>' +
-          '</div>' +
+          scopeCtrlHtml +
           '<label class="pb-eas-growth-goal-chk" title="Include the latest Next Study Goal line in the printed report (private teacher notes are never printed)">' +
             '<input type="checkbox" id="pb-eas-growth-include-goal"' + (state.growthIncludeGoalInPrint ? ' checked' : '') + '/>' +
             '<span>Include Next Study Goal</span>' +
@@ -2930,11 +2962,18 @@
     if (!state.rootEl || !state.data) return;
     hideTip();
     var d = state.data;
+    if (state.mode === 'standalone-growth') {
+      state.rootEl.innerHTML =
+        '<div class="pb-eas-root pb-eas-root--standalone-growth">' +
+          renderStandaloneGrowthHeader(d) +
+          '<div class="pb-eas-panel">' + renderStudentGrowthTab(d) + '</div>' +
+        '</div>';
+      return;
+    }
     var tabBody = '';
     if (state.activeTab === 'overview') tabBody = renderOverviewTab(d);
     else if (state.activeTab === 'questions') tabBody = renderQuestionsTab(d);
     else if (state.activeTab === 'topics') tabBody = renderTopicsTab(d);
-    else if (state.activeTab === 'growth') tabBody = renderStudentGrowthTab(d);
     else tabBody = renderStudentsAndCompareTab(d);
 
     state.rootEl.innerHTML =
@@ -2990,11 +3029,19 @@
         return;
       }
 
-      // Deep-link to Student Growth tab
+      // Deep-link to standalone Student Growth tab
       var openGrowthBtn = t.closest('[data-eas-open-growth]');
       if (openGrowthBtn) {
         var gUid = openGrowthBtn.getAttribute('data-eas-open-growth') || '';
         state.selectedStudentIndex = -1;
+        if (typeof state.callbacks.onOpenStandaloneGrowth === 'function') {
+          state.callbacks.onOpenStandaloneGrowth(
+            gUid,
+            (state.data && state.data.examSetId) || '',
+            (state.data && state.data.courseId) || ''
+          );
+          return;
+        }
         state.activeTab = 'growth';
         state.growthSelectedTopics = [];
         loadStudentGrowth(gUid, state.growthScope);
@@ -3193,6 +3240,10 @@
         var act = actBtn.getAttribute('data-eas-action');
         if (act === 'refresh' && typeof state.callbacks.onRefresh === 'function') {
           state.callbacks.onRefresh();
+        } else if (act === 'refresh-growth') {
+          loadStudentGrowth(state.growthUserId, state.growthScope);
+        } else if (act === 'back-to-exam-analytics' && typeof state.callbacks.onBackToExamAnalytics === 'function') {
+          state.callbacks.onBackToExamAnalytics(state.standaloneReturnExamSetId);
         } else if (act === 'open-projector') {
           openProjectorSummary();
         } else if (act === 'proj-toggle-key') {
@@ -3824,6 +3875,9 @@
     if (!containerEl) return;
     var modalCard = containerEl.closest ? containerEl.closest('#admin-exam-regrade-analytics-modal-card') : null;
     if (modalCard) modalCard.classList.add('is-analytics-studio-mounted');
+    state.mode = 'exam';
+    state.standaloneReturnExamSetId = '';
+    if (state.activeTab === 'growth') state.activeTab = 'overview';
     state.rootEl = containerEl;
     state.data = analyticsData || {};
     state.callbacks = callbacks && typeof callbacks === 'object' ? callbacks : {};
@@ -3859,8 +3913,40 @@
     paint();
   }
 
+  function mountStandaloneStudentGrowth(hostEl, options) {
+    if (!hostEl) return;
+    var opts = options && typeof options === 'object' ? options : {};
+    closeProjector();
+    state.mode = 'standalone-growth';
+    state.standaloneReturnExamSetId = String(opts.returnExamSetId || '');
+    state.rootEl = hostEl;
+    state.data = {
+      courseId: String(opts.courseId || ''),
+      examSetId: state.standaloneReturnExamSetId,
+      examCode: '',
+      title: 'Student Growth & Coaching',
+      studentMatrix: { students: [] }
+    };
+    state.callbacks = opts.callbacks && typeof opts.callbacks === 'object' ? opts.callbacks : {};
+    state.activeTab = 'growth';
+    state.selectedStudentIndex = -1;
+    state.growthScope = opts.scope || (opts.courseId ? 'COURSE' : 'ALL');
+    state.growthUserId = String(opts.studentUserId || '');
+    state.growthData = null;
+    state.growthLoading = false;
+    state.growthError = '';
+    state.growthTopicFilter = 'ALL';
+    state.growthNoteText = '';
+    state.growthNextGoal = '';
+    state.growthSelectedTopics = [];
+    state.growthSavingNote = false;
+    bindEventsOnce(hostEl);
+    loadStudentGrowth(state.growthUserId, state.growthScope);
+  }
+
   global.PBExamAnalyticsStudio = {
     render: render,
+    mountStandaloneStudentGrowth: mountStandaloneStudentGrowth,
     closeProjector: closeProjector,
     exportStudentMatrixCsv: function () { return exportStudentMatrixCsv(state.data); },
     exportItemAnalysisCsv: function () { return exportItemAnalysisCsv(state.data); },

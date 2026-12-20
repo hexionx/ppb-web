@@ -145,6 +145,8 @@
     body.pb-print-student-report #pb-analytics-pub-regrade-drawer,
     body.pb-print-analytics-brief #pb-analytics-legacy-table-drawer,
     body.pb-print-student-report #pb-analytics-legacy-table-drawer,
+    body.pb-print-analytics-brief #admin-panel-exam-student-growth,
+    body.pb-print-student-report #admin-panel-exam-student-growth,
     body.pb-print-analytics-brief #pb-floating-toc-dock,
     body.pb-print-student-report #pb-floating-toc-dock {
       display: none !important;
@@ -30458,6 +30460,181 @@
     }
   }
 
+  /* ===================================================================== */
+  /* CONSOLIDATED SUBNAV, TABLE ACTIONS, STANDALONE GROWTH & INTEGRITY UI  */
+  /* ===================================================================== */
+  #admin-panel-exam-student-growth {
+    padding-bottom: 84px;
+  }
+
+  @media (min-width: 768px) {
+    .admin-subnav,
+    #admin-exams-studio-subnav,
+    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"],
+    #admin-integrity-subnav,
+    #admin-assessments-subnav,
+    #admin-exam-creation-subnav {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      overflow-x: visible !important;
+      overflow-y: visible !important;
+      gap: 8px !important;
+      padding: 10px 14px !important;
+      box-sizing: border-box !important;
+      max-width: 100% !important;
+    }
+    .admin-subnav > .admin-subnav-btn:not(.hidden),
+    #admin-exams-studio-subnav > .admin-subnav-btn:not(.hidden),
+    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] > .admin-subnav-btn:not(.hidden) {
+      flex: 0 0 auto !important;
+      width: auto !important;
+      max-width: 100% !important;
+      white-space: nowrap !important;
+      min-height: 38px !important;
+      padding: 7px 14px !important;
+      font-size: 0.84rem !important;
+    }
+    .pb-pay-subview-tabs {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      gap: 8px !important;
+    }
+  }
+  @media (min-width: 768px) and (max-width: 1180px) {
+    .admin-subnav,
+    #admin-exams-studio-subnav,
+    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] {
+      gap: 6px !important;
+      padding: 8px 10px !important;
+    }
+    .admin-subnav > .admin-subnav-btn:not(.hidden),
+    #admin-exams-studio-subnav > .admin-subnav-btn:not(.hidden),
+    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] > .admin-subnav-btn:not(.hidden) {
+      padding: 6px 11px !important;
+      font-size: 0.8rem !important;
+      min-height: 36px !important;
+    }
+  }
+  @media (max-width: 767px) {
+    .admin-subnav,
+    .pb-inpage-toc-bar {
+      padding-inline: 12px 28px !important;
+      scroll-padding-inline: 14px !important;
+      transition: box-shadow 180ms ease;
+    }
+    .admin-subnav.is-scrollable-left,
+    .pb-inpage-toc-bar.is-scrollable-left {
+      box-shadow: inset 18px 0 14px -14px rgba(15, 23, 42, 0.22);
+    }
+    .admin-subnav.is-scrollable-right,
+    .pb-inpage-toc-bar.is-scrollable-right {
+      box-shadow: inset -18px 0 14px -14px rgba(15, 23, 42, 0.22);
+    }
+    .admin-subnav.is-scrollable-left.is-scrollable-right,
+    .pb-inpage-toc-bar.is-scrollable-left.is-scrollable-right {
+      box-shadow: inset 18px 0 14px -14px rgba(15, 23, 42, 0.22), inset -18px 0 14px -14px rgba(15, 23, 42, 0.22);
+    }
+  }
+  @media (max-width: 640px) {
+    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 6px !important;
+      padding: 8px !important;
+      overflow-x: visible !important;
+      box-shadow: none !important;
+    }
+    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] > .admin-subnav-btn:not(.hidden) {
+      width: 100% !important;
+      min-width: 0 !important;
+      justify-content: center;
+      text-align: center;
+      white-space: normal !important;
+      padding: 7px 8px !important;
+      font-size: 0.78rem !important;
+    }
+  }
+
+  /* Tightened Exam Management ACTIONS column */
+  table[aria-label="Native examination sets"] th:last-child,
+  table[aria-label="Native examination sets"] td:last-child {
+    width: 1% !important;
+    white-space: nowrap !important;
+    text-align: right;
+    padding-right: 16px !important;
+  }
+  table[aria-label="Native examination sets"] td:last-child .pb-row-act-bar {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  @media (min-width: 1024px) {
+    table[aria-label="Native examination sets"] th.pb-th-primary,
+    table[aria-label="Native examination sets"] td.pb-table-primary-col {
+      min-width: 240px !important;
+      max-width: none !important;
+    }
+  }
+
+  /* Integrity Review Modal: quick-reason chips & collapsible raw IDs */
+  #admin-integrity-review-modal-card .pb-select-wrap {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .pb-integrity-reason-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .pb-integrity-reason-chip {
+    appearance: none;
+    border: 1px solid #CBD5E1;
+    background: #F8FAFC;
+    color: #334155;
+    border-radius: 9999px;
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.35;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+  .pb-integrity-reason-chip:hover,
+  .pb-integrity-reason-chip:focus-visible {
+    background: #ECFDF5;
+    border-color: #10B981;
+    color: #065F46;
+    outline: none;
+  }
+  .pb-integrity-advanced-ids {
+    margin: 10px 0 6px 0;
+    padding: 8px 12px;
+    border: 1px dashed #CBD5E1;
+    border-radius: 12px;
+    background: #F8FAFC;
+  }
+  .pb-integrity-advanced-ids > summary {
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #475569;
+    user-select: none;
+  }
+  .pb-integrity-advanced-ids[open] > summary {
+    color: #0F172A;
+    margin-bottom: 4px;
+  }
+
 @media print {
     body.pb-print-analytics-brief > *:not(#pb-eas-print-root),
     body.pb-print-student-report > *:not(#pb-eas-print-root),
@@ -30485,6 +30662,8 @@
     body.pb-print-student-report #pb-analytics-pub-regrade-drawer,
     body.pb-print-analytics-brief #pb-analytics-legacy-table-drawer,
     body.pb-print-student-report #pb-analytics-legacy-table-drawer,
+    body.pb-print-analytics-brief #admin-panel-exam-student-growth,
+    body.pb-print-student-report #admin-panel-exam-student-growth,
     body.pb-print-analytics-brief #pb-floating-toc-dock,
     body.pb-print-student-report #pb-floating-toc-dock {
       display: none !important;
