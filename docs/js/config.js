@@ -54,19 +54,43 @@ window.PB_CONFIG = {
 
 /**
  * PBModuleLoader — Cached on-demand lazy loader for heavy non-landing modules
- * (`exam-pdf-export.min.js`, `cma-exam-module.min.js`, `tuition-invoice.min.js`, `qrcode.min.js`).
+ * (`supabase-exams.min.js`, `exam-pdf-export.min.js`, `cma-exam-module.min.js`, `tuition-invoice.min.js`, `exam-analytics-studio.min.js`, `qrcode.js`).
  */
 (function (global) {
   var inFlightScripts = Object.create(null);
+  var parsedManifestDone = false;
+
+  function hydrateLazyManifest() {
+    if (parsedManifestDone && global && global.PB_LAZY_ASSETS && typeof global.PB_LAZY_ASSETS === 'object') {
+      return global.PB_LAZY_ASSETS;
+    }
+    if (typeof document !== 'undefined') {
+      try {
+        var el = document.getElementById('pb-lazy-assets-manifest');
+        if (el && el.textContent) {
+          var parsed = JSON.parse(el.textContent);
+          if (parsed && typeof parsed === 'object') {
+            global.PB_LAZY_ASSETS = parsed;
+            parsedManifestDone = true;
+            return parsed;
+          }
+        }
+      } catch (_eManifest) {}
+    }
+    return (global && global.PB_LAZY_ASSETS && typeof global.PB_LAZY_ASSETS === 'object') ? global.PB_LAZY_ASSETS : {};
+  }
+
+  hydrateLazyManifest();
 
   function getLazyUrls() {
-    var cfg = (global && global.PB_LAZY_ASSETS) || {};
+    var cfg = hydrateLazyManifest() || {};
     return {
       pdfExport: cfg.pdfExport || 'js/exam-pdf-export.min.js',
       cmaModule: cfg.cmaModule || 'js/cma-exam-module.min.js',
       tuitionInvoice: cfg.tuitionInvoice || 'js/tuition-invoice.min.js',
       examAnalyticsJs: cfg.examAnalyticsJs || 'js/exam-analytics-studio.min.js',
       examAnalyticsCss: cfg.examAnalyticsCss || 'css/pb_exam_analytics.min.css',
+      supabaseExamsJs: cfg.supabaseExamsJs || 'js/supabase-exams.min.js',
       qrCode: cfg.qrCode || 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
       qrCodeIntegrity: cfg.qrCodeIntegrity || 'sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k'
     };
@@ -174,6 +198,16 @@ window.PB_CONFIG = {
     ]);
   }
 
+  function ensureSupabaseExams() {
+    if (global.PBSupabaseExams && typeof global.PBSupabaseExams.dispatch === 'function') {
+      return Promise.resolve();
+    }
+    var urls = getLazyUrls();
+    return loadScriptOnce(urls.supabaseExamsJs, function () {
+      return Boolean(global.PBSupabaseExams && typeof global.PBSupabaseExams.dispatch === 'function');
+    });
+  }
+
   global.PBModuleLoader = {
     loadScriptOnce: loadScriptOnce,
     loadStyleOnce: loadStyleOnce,
@@ -181,6 +215,7 @@ window.PB_CONFIG = {
     ensurePdfExport: ensurePdfExport,
     ensureCmaModule: ensureCmaModule,
     ensureTuitionInvoice: ensureTuitionInvoice,
-    ensureExamAnalytics: ensureExamAnalytics
+    ensureExamAnalytics: ensureExamAnalytics,
+    ensureSupabaseExams: ensureSupabaseExams
   };
 })(typeof window !== 'undefined' ? window : this);

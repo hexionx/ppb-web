@@ -1,0 +1,117 @@
+/**
+ * docs/js/boot-early.js — Synchronous Strict-CSP Boot Helper (Pattanabhumi Biology LMS)
+ * Hand-maintained (minified to docs/js/boot-early.min.js by tools/minify-assets.mjs).
+ *
+ * Responsibilities (zero inline scripts or on* HTML handlers required):
+ *   1. Instant unauthenticated landing reveal (zero loading-spinner flash on /#/landing).
+ *   2. Async CSS activation for <link media="print" data-pb-async-css="1">.
+ *   3. Capture-phase image fallback for <img data-pb-fallback-show="<fallbackId>">.
+ *   4. Delegated submit prevention for <form data-pb-prevent-submit="1">.
+ */
+(function () {
+  'use strict';
+
+  // 1. Instant unauthenticated landing reveal (runs synchronously right after #view-landing)
+  try {
+    var keys = ['pb_lms_session_token_v1', 'pb_portal_session_token_v1', 'pb_session_token_v1'];
+    var hasTok = false;
+    for (var i = 0; i < keys.length; i++) {
+      try {
+        if ((window.localStorage && window.localStorage.getItem(keys[i])) ||
+            (window.sessionStorage && window.sessionStorage.getItem(keys[i]))) {
+          hasTok = true;
+          break;
+        }
+      } catch (_eSt) {}
+    }
+    var loadEl = document.getElementById('view-loading');
+    var landEl = document.getElementById('view-landing');
+    if (!hasTok && loadEl && landEl) {
+      loadEl.classList.add('hidden');
+      loadEl.hidden = true;
+      loadEl.setAttribute('aria-hidden', 'true');
+      loadEl.setAttribute('aria-busy', 'false');
+      landEl.classList.remove('hidden');
+      landEl.hidden = false;
+      landEl.removeAttribute('aria-hidden');
+    } else if (hasTok && landEl) {
+      landEl.classList.add('hidden');
+      landEl.hidden = true;
+      landEl.setAttribute('aria-hidden', 'true');
+    }
+  } catch (_eBootView) {}
+
+  // 2. Activate async stylesheets (replaces inline onload="this.media='all'")
+  function activateAsyncCss(forceAll) {
+    try {
+      var links = document.querySelectorAll('link[data-pb-async-css="1"]');
+      for (var i = 0; i < links.length; i++) {
+        (function (lnk) {
+          if (!lnk || lnk.media === 'all') return;
+          var hasSheet = false;
+          try {
+            hasSheet = Boolean(lnk.sheet);
+          } catch (_eSheet) {
+            hasSheet = false;
+          }
+          if (forceAll || hasSheet) {
+            lnk.media = 'all';
+            return;
+          }
+          if (!lnk.dataset || lnk.dataset.pbAsyncBound !== '1') {
+            if (lnk.dataset) lnk.dataset.pbAsyncBound = '1';
+            lnk.addEventListener('load', function () {
+              lnk.media = 'all';
+            }, { once: true });
+          }
+        })(links[i]);
+      }
+    } catch (_eCss) {}
+  }
+  activateAsyncCss(false);
+  document.addEventListener('DOMContentLoaded', function () {
+    activateAsyncCss(false);
+  }, { once: true });
+  window.addEventListener('load', function () {
+    activateAsyncCss(true);
+  }, { once: true });
+
+  // 3. Logo / image error fallback handler (replaces inline onerror="...")
+  function applyImgFallback(img) {
+    if (!img || img.tagName !== 'IMG') return;
+    var fallbackId = img.getAttribute('data-pb-fallback-show');
+    if (!fallbackId) return;
+    img.classList.add('hidden');
+    var fb = document.getElementById(fallbackId);
+    if (fb) fb.classList.remove('hidden');
+  }
+
+  document.addEventListener('error', function (e) {
+    var img = e && e.target;
+    if (img && img.tagName === 'IMG' && img.getAttribute('data-pb-fallback-show')) {
+      applyImgFallback(img);
+    }
+  }, true);
+
+  function scanFailedFallbackImages() {
+    try {
+      var imgs = document.querySelectorAll('img[data-pb-fallback-show]');
+      for (var i = 0; i < imgs.length; i++) {
+        var img = imgs[i];
+        if (img && img.getAttribute('src') && img.complete && img.naturalWidth === 0) {
+          applyImgFallback(img);
+        }
+      }
+    } catch (_eImg) {}
+  }
+  scanFailedFallbackImages();
+  document.addEventListener('DOMContentLoaded', scanFailedFallbackImages, { once: true });
+
+  // 4. Delegated form submit guard (replaces inline onsubmit="return false;")
+  document.addEventListener('submit', function (e) {
+    var form = e && e.target;
+    if (form && typeof form.matches === 'function' && form.matches('form[data-pb-prevent-submit="1"]')) {
+      e.preventDefault();
+    }
+  });
+})();

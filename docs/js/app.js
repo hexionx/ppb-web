@@ -4949,6 +4949,7 @@
         var zoomImg = document.getElementById('img-pb-image-zoom-target');
         if (zoomImg) {
           zoomImg.removeAttribute('src');
+          zoomImg.classList.add('hidden');
         }
       }
       if (modalId === 'modal-login' && typeof PBLoginSessionGuard === 'object' && PBLoginSessionGuard && PBLoginSessionGuard.isActive()) {
@@ -6000,6 +6001,9 @@
         if (el) {
           var isMatch = key === viewName;
           if (!isMatch) {
+            if (document.activeElement && el.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+              document.activeElement.blur();
+            }
             unloadEmbeddedPdfFramesInElement(el);
           }
           el.classList.toggle('hidden', !isMatch);
@@ -6017,6 +6021,9 @@
       }
       if (viewName === 'payments' && window.PBModuleLoader && typeof window.PBModuleLoader.ensureTuitionInvoice === 'function') {
         window.PBModuleLoader.ensureTuitionInvoice().catch(function () {});
+      }
+      if ((viewName === 'admin-exams' || viewName === 'courseDetail' || viewName === 'exams') && window.PBModuleLoader && typeof window.PBModuleLoader.ensureSupabaseExams === 'function') {
+        window.PBModuleLoader.ensureSupabaseExams().catch(function () {});
       }
 
       /* Update active state on desktop and mobile navigation buttons across all views */
@@ -11124,9 +11131,9 @@
         window.__pbAdminHeroLiveCardsBySlot = window.__pbAdminHeroLiveCardsBySlot || {};
       }
       var defaultHeroSvgs = [
-        'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#CCFBF1"/><stop offset="100%" stop-color="#E0F2FE"/></linearGradient></defs><rect width="320" height="240" rx="14" fill="url(#g1)"/><circle cx="160" cy="108" r="52" fill="#99F6E4" stroke="#0D9488" stroke-width="3.5"/><circle cx="160" cy="108" r="32" fill="#F0FDFA" stroke="#14B8A6" stroke-width="2" stroke-dasharray="5 4"/><circle cx="146" cy="98" r="6" fill="#0F766E"/><circle cx="174" cy="114" r="5" fill="#0284C7"/><circle cx="156" cy="120" r="4" fill="#10B981"/><text x="160" y="198" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#0F766E">Default Vesicle Illustration</text></svg>'),
-        'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#E0F2FE"/><stop offset="100%" stop-color="#DCFCE7"/></linearGradient></defs><rect width="320" height="240" rx="14" fill="url(#g2)"/><path d="M88 72 C135 72, 135 142, 182 142 C212 142, 212 72, 238 72" fill="none" stroke="#0D9488" stroke-width="4" stroke-linecap="round"/><path d="M88 142 C135 142, 135 72, 182 72 C212 72, 212 142, 238 142" fill="none" stroke="#0284C7" stroke-width="4" stroke-linecap="round"/><line x1="112" y1="80" x2="112" y2="134" stroke="#14B8A6" stroke-width="2.5"/><line x1="160" y1="80" x2="160" y2="134" stroke="#14B8A6" stroke-width="2.5"/><line x1="208" y1="80" x2="208" y2="134" stroke="#14B8A6" stroke-width="2.5"/><text x="160" y="198" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#0F766E">Default DNA Helix Illustration</text></svg>'),
-        'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#DCFCE7"/><stop offset="100%" stop-color="#CCFBF1"/></linearGradient></defs><rect width="320" height="240" rx="14" fill="url(#g3)"/><ellipse cx="160" cy="108" rx="72" ry="42" fill="#99F6E4" stroke="#0D9488" stroke-width="3.5"/><path d="M104 108 Q120 82 134 108 T160 108 T186 108 T216 108" fill="none" stroke="#0F766E" stroke-width="3" stroke-linecap="round"/><text x="160" y="198" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#0F766E">Default Mitochondrion Illustration</text></svg>')
+        'assets/hero-default-1.svg',
+        'assets/hero-default-2.svg',
+        'assets/hero-default-3.svg'
       ];
       for (var hcSlot = 1; hcSlot <= 3; hcSlot++) {
         var cardItem = null;
@@ -14693,6 +14700,7 @@
           zoomImg.referrerPolicy = 'no-referrer';
           PBObjectUrlManager.attachDriveImageFallback(zoomImg, entry);
           zoomImg.src = entry.objectUrl;
+          zoomImg.classList.remove('hidden');
           zoomImg.alt = safeTitle;
         }
         if (dlLink) {
@@ -36304,6 +36312,9 @@ var qrcode = (function() {
     }
 
     function enterAdminExamsStudioMode(opt_studioTab, opt_opts) {
+      if (window.PBModuleLoader && typeof window.PBModuleLoader.ensureSupabaseExams === 'function') {
+        window.PBModuleLoader.ensureSupabaseExams().catch(function () {});
+      }
       isExamStudioModeActive = true;
       var adminHeader = document.getElementById('admin-header-overview-card');
       var studioHeader = document.getElementById('admin-exams-studio-header-card');

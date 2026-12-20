@@ -3890,12 +3890,19 @@
       } else if (action === 'admin.spreadsheet.parseGsheet') {
         data = await handleParseGsheetUrl(payload, token);
       } else if (
-        (DOMAIN_EXAM_ACTIONS_PREFIX.test(action) ||
-          action === 'payment.seedSampleInstallments' ||
-          /^admin\.seedStep(6|7|9|13)/.test(action) ||
-          /^admin\.runStep\d+VerificationSuite$/.test(action)) &&
-        global.PBSupabaseExams
+        DOMAIN_EXAM_ACTIONS_PREFIX.test(action) ||
+        action === 'payment.seedSampleInstallments' ||
+        /^admin\.seedStep(6|7|9|13)/.test(action) ||
+        /^admin\.runStep\d+VerificationSuite$/.test(action)
       ) {
+        if (!global.PBSupabaseExams || typeof global.PBSupabaseExams.dispatch !== 'function') {
+          if (global.PBModuleLoader && typeof global.PBModuleLoader.ensureSupabaseExams === 'function') {
+            await global.PBModuleLoader.ensureSupabaseExams();
+          }
+        }
+        if (!global.PBSupabaseExams || typeof global.PBSupabaseExams.dispatch !== 'function') {
+          throw pbError('ERR_MODULE_LOAD', 'Examination module failed to load. Please check your connection and try again.');
+        }
         data = await global.PBSupabaseExams.dispatch(action, payload, token);
       } else {
         throw pbError('ERR_INVALID_ACTION', 'Action "' + action + '" is not implemented on the Supabase backend yet.');

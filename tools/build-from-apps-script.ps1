@@ -113,6 +113,7 @@ $iconsCssHash  = Get-ShortAssetHash (Join-Path $docs 'css\pb_icons_and_animation
 $notifyCssHash = Get-ShortAssetHash (Join-Path $docs 'css\pb_notifications.min.css')
 $cmaCssHash    = Get-ShortAssetHash (Join-Path $docs 'css\pb_cma_cbt.min.css')
 $easCssHash    = Get-ShortAssetHash (Join-Path $docs 'css\pb_exam_analytics.min.css')
+$bootEarlyHash = Get-ShortAssetHash (Join-Path $docs 'js\boot-early.min.js')
 $pbUtilsHash   = Get-ShortAssetHash (Join-Path $docs 'js\pb-utils.min.js')
 $iconsJsHash   = Get-ShortAssetHash (Join-Path $docs 'js\icons.min.js')
 $notifyJsHash  = Get-ShortAssetHash (Join-Path $docs 'js\pb_notifications.min.js')
@@ -137,18 +138,32 @@ $index = $index.Replace($tagStyles, (@(
   "<link rel=`"stylesheet`" href=`"css/styles.min.css?v=$stylesHash`" />",
   "    <link rel=`"stylesheet`" href=`"css/pb_icons_and_animations.min.css?v=$iconsCssHash`" />",
   "    <link rel=`"preload`" as=`"style`" href=`"css/pb_notifications.min.css?v=$notifyCssHash`" />",
-  "    <link rel=`"stylesheet`" href=`"css/pb_notifications.min.css?v=$notifyCssHash`" media=`"print`" onload=`"this.media='all'`" />",
+  "    <link rel=`"stylesheet`" href=`"css/pb_notifications.min.css?v=$notifyCssHash`" media=`"print`" data-pb-async-css=`"1`" />",
   "    <link rel=`"preload`" as=`"style`" href=`"css/pb_cma_cbt.min.css?v=$cmaCssHash`" />",
-  "    <link rel=`"stylesheet`" href=`"css/pb_cma_cbt.min.css?v=$cmaCssHash`" media=`"print`" onload=`"this.media='all'`" />",
+  "    <link rel=`"stylesheet`" href=`"css/pb_cma_cbt.min.css?v=$cmaCssHash`" media=`"print`" data-pb-async-css=`"1`" />",
   '    <noscript>',
   "      <link rel=`"stylesheet`" href=`"css/pb_notifications.min.css?v=$notifyCssHash`" />",
   "      <link rel=`"stylesheet`" href=`"css/pb_cma_cbt.min.css?v=$cmaCssHash`" />",
   '    </noscript>'
 ) -join "`r`n"))
+if (-not $statusView.Contains('<!-- PB_BOOT_EARLY_SCRIPT -->')) {
+  throw 'StatusView.html is missing expected <!-- PB_BOOT_EARLY_SCRIPT --> marker.'
+}
+$statusView = $statusView.Replace('<!-- PB_BOOT_EARLY_SCRIPT -->', "<script src=`"js/boot-early.min.js?v=$bootEarlyHash`"></script>")
 $index = $index.Replace($tagStatus, $statusView)
+$lazyManifestJson = ([ordered]@{
+  pdfExport         = "js/exam-pdf-export.min.js?v=$examPdfHash"
+  cmaModule         = "js/cma-exam-module.min.js?v=$cmaJsHash"
+  tuitionInvoice    = "js/tuition-invoice.min.js?v=$tuitionInvHash"
+  examAnalyticsJs   = "js/exam-analytics-studio.min.js?v=$easJsHash"
+  examAnalyticsCss  = "css/pb_exam_analytics.min.css?v=$easCssHash"
+  supabaseExamsJs   = "js/supabase-exams.min.js?v=$sbExamsHash"
+  qrCode            = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"
+  qrCodeIntegrity   = "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"
+} | ConvertTo-Json -Compress)
 $index = $index.Replace($tagCore, (@(
-  '<!-- Core boot scripts (deferred, exact execution order) + on-demand lazy asset manifest -->',
-  "    <script>window.PB_LAZY_ASSETS={pdfExport:`"js/exam-pdf-export.min.js?v=$examPdfHash`",cmaModule:`"js/cma-exam-module.min.js?v=$cmaJsHash`",tuitionInvoice:`"js/tuition-invoice.min.js?v=$tuitionInvHash`",examAnalyticsJs:`"js/exam-analytics-studio.min.js?v=$easJsHash`",examAnalyticsCss:`"css/pb_exam_analytics.min.css?v=$easCssHash`",qrCode:`"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js`",qrCodeIntegrity:`"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k`"};</script>",
+  '<!-- Core boot scripts (deferred, exact execution order) + strict-CSP JSON lazy asset manifest -->',
+  "    <script id=`"pb-lazy-assets-manifest`" type=`"application/json`">$lazyManifestJson</script>",
   '    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>',
   "    <script defer src=`"js/pb-utils.min.js?v=$pbUtilsHash`"></script>",
   "    <script defer src=`"js/icons.min.js?v=$iconsJsHash`"></script>",
@@ -156,7 +171,6 @@ $index = $index.Replace($tagCore, (@(
   "    <script defer src=`"js/config.min.js?v=$configHash`"></script>",
   "    <script defer src=`"js/drive-storage.min.js?v=$driveHash`"></script>",
   "    <script defer src=`"js/supabase-backend.min.js?v=$sbBackendHash`"></script>",
-  "    <script defer src=`"js/supabase-exams.min.js?v=$sbExamsHash`"></script>",
   "    <script defer src=`"js/api.min.js?v=$apiHash`"></script>",
   "    <script defer src=`"js/app.min.js?v=$appHash`"></script>"
 ) -join "`r`n"))
@@ -186,6 +200,7 @@ $verSourceFiles = @(
   'fonts\THSarabunPSK-Bold.ttf',
   'fonts\THSarabunPSK-Italic.ttf',
   'fonts\THSarabunPSK-BoldItalic.ttf',
+  'js\boot-early.min.js',
   'js\pb-utils.min.js',
   'js\icons.min.js',
   'js\pb_notifications.min.js',

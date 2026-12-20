@@ -25,6 +25,7 @@ const CSS_FILES = [
 ];
 
 const JS_FILES = [
+  'boot-early.js',
   'pb-utils.js',
   'icons.js',
   'pb_notifications.js',

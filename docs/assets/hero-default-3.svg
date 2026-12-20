@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <defs>
+    <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#DCFCE7"/>
+      <stop offset="100%" stop-color="#CCFBF1"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="240" rx="14" fill="url(#g3)"/>
+  <ellipse cx="160" cy="108" rx="72" ry="42" fill="#99F6E4" stroke="#0D9488" stroke-width="3.5"/>
+  <path d="M104 108 Q120 82 134 108 T160 108 T186 108 T216 108" fill="none" stroke="#0F766E" stroke-width="3" stroke-linecap="round"/>
+  <text x="160" y="198" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#0F766E">Default Mitochondrion Illustration</text>
+</svg>
