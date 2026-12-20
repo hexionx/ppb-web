@@ -34484,9 +34484,11 @@ var qrcode = (function() {
       }
     }
 
+    var studentExamCatalogReqSeq = 0;
     function loadStudentCourseExamsCatalogPhase3(opt_courseId) {
       var targetCourseId = opt_courseId || currentStudentCourseId || '';
       if (!targetCourseId) return Promise.resolve(null);
+      var reqSeq = ++studentExamCatalogReqSeq;
 
       var sInp = document.getElementById('input-student-exam-search');
       var mSel = document.getElementById('select-student-exam-mode-filter');
@@ -34504,6 +34506,9 @@ var qrcode = (function() {
 
       return rpcCallEnvelope('exams.list', payload)
         .then(function (env) {
+          if (reqSeq !== studentExamCatalogReqSeq) {
+            return null;
+          }
           if (currentStudentCourseId && currentStudentCourseId !== targetCourseId) {
             return null;
           }
@@ -34511,6 +34516,7 @@ var qrcode = (function() {
           return env.data;
         })
         .catch(function (err) {
+          if (reqSeq !== studentExamCatalogReqSeq) return;
           setText(
             'student-course-exams-empty-text',
             'Unable to load examination catalog: ' + ((err && err.message) || 'Error')
