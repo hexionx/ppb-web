@@ -3945,21 +3945,6 @@
           nl.removeAttribute('aria-current');
         }
       }
-      var badgeEl = document.getElementById('floating-toc-active-label');
-      if (badgeEl) {
-        var secMap = {
-          'landing-section-hero': 'Home',
-          'landing-section-benefits': 'Benefits',
-          'landing-section-how-to-login': 'How to Log In',
-          'landing-why-pattanabhumi-pillars': 'Why Us',
-          'landing-section-about': 'About Us',
-          'landing-section-instructor': 'Instructor',
-          'landing-section-contact-cta': 'Contact'
-        };
-        if (secMap[sectionId]) {
-          badgeEl.textContent = secMap[sectionId];
-        }
-      }
       var reduceMotion = false;
       try {
         if (typeof window.matchMedia === 'function') {
@@ -5007,11 +4992,6 @@
      */
 
     /* ========================================================================
-     * FLOATING QUICK-JUMP TABLE OF CONTENTS (TOC) MODULE (PBFloatingToc)
-     * Provides a collapsible floating TOC menu (#pb-floating-toc-dock) and
-     * in-page quick-jump pill navigation for Student, Admin, and Public views.
-     * ======================================================================== */
-    /* ========================================================================
      * ADMIN DASHBOARD MODAL CARD CONTROLLER (PBAdminActionModal)
      * Opens stacked Admin Dashboard editor cards/forms as centered/sheet modal
      * cards on demand so administrators never have to scroll through long
@@ -5423,501 +5403,26 @@
       return Object.freeze({ run: run, close: close });
     })();
 
-    var PBFloatingToc = (function () {
-      var isOpen = false;
-
-      var ADMIN_TAB_LABELS = {
-        settings: '1. Settings & CMS',
-        users: '2. Users & Courses',
-        courses: '3. Courses & Cards',
-        assessments: '4. Assessments & Scores',
-        'exam-creation': '5. Exam Creation & Q-Bank',
-        'exam-integrity': '6. Exam Integrity & Appeals',
-        'exam-analytics': 'Exam Analytics',
-        'exam-student-growth': 'Student Growth',
-        invoices: '7. Invoices & Payments',
-        overview: '8. Files & Storage',
-        unavailability: '9. Absence Reports'
-      };
-
-      var VIEW_TOC_CONFIG = {
-        landing: {
-          badge: 'Home',
-          title: 'Home Page Sections',
-          items: [
-            { label: 'Hero & 3-Card Biology Deck', targetId: 'landing-section-hero' },
-            { label: 'Platform Benefits', targetId: 'landing-section-benefits' },
-            { label: 'How to Log In (6 Steps)', targetId: 'landing-section-how-to-login' },
-            { label: 'Why Learn with Pattanabhumi', targetId: 'landing-why-pattanabhumi-pillars' },
-            { label: 'About Us (Since 2025)', targetId: 'landing-section-about' },
-            { label: 'Instructor Profile & Awards', targetId: 'landing-section-instructor' },
-            { label: 'Contact & Inquiry Channels', targetId: 'landing-section-contact-cta' }
-          ]
-        },
-        profile: {
-          badge: 'My Profile',
-          title: 'My Profile Contents',
-          items: [
-            { label: 'Greeting & Account Details', targetId: 'profile-overview-card' },
-            { label: 'Assigned Biology Courses', targetId: 'profile-assigned-courses-card' },
-            { label: 'Published Assessment Scores', targetId: 'profile-published-scores-card' },
-            { label: 'Go to Tuition Payments', navView: 'payments' },
-            { label: 'Go to Class Calendar', navView: 'calendar' }
-          ]
-        },
-        courseDetail: {
-          badge: 'Course Materials',
-          title: 'Course Materials Contents',
-          items: [
-            { label: 'Course Overview & Header', targetId: 'student-course-header-card' },
-            { label: 'Course Section Filter', targetId: 'student-course-section-cards-card' },
-            { label: 'Objectives & Learning Outcomes', targetId: 'student-course-assessment-overview' },
-            { label: 'Course Examinations & Practice Sets', targetId: 'student-course-exams-catalog-section' },
-            { label: 'My Published Assessment Scores', targetId: 'student-course-published-scores-card' },
-            { label: 'Reading Materials & Class Recordings', targetId: 'student-course-sections-container' },
-            { label: 'Back to My Profile', navView: 'profile' }
-          ]
-        },
-        payments: {
-          badge: 'Tuition Payments',
-          title: 'Tuition Payments Contents',
-          items: [
-            { label: '5-Step Checkout Progress', targetId: 'student-payment-stepper' },
-            { label: 'Active Checkout Step', targetId: 'payment-step-panel-select' },
-            { label: 'Payment Session History', targetId: 'student-payment-history-card' },
-            { label: 'All Assigned Installments', targetId: 'student-all-invoices-card' }
-          ]
-        },
-        calendar: {
-          badge: 'Class Calendar',
-          title: 'Class Calendar Contents',
-          items: [
-            { label: 'Month Selector & Controls', targetId: 'calendar-controls-overview-card' },
-            { label: 'Monthly Schedule Grid', targetId: 'calendar-grid-section' },
-            { label: 'Class Event Agenda List', targetId: 'calendar-list-section' },
-            { label: 'My Absence / Unavailability Reports', targetId: 'calendar-student-unavailability-card' }
-          ]
-        },
-        contact: {
-          badge: 'Contact School',
-          title: 'Official Contact Channels',
-          items: [
-            { label: 'Telephone (0966821528)', targetId: 'contact-phone-card' },
-            { label: 'LINE Official (poowadatch)', targetId: 'contact-line-card' },
-            { label: 'School Email (Mahidol)', targetId: 'contact-email-card' }
-          ]
-        },
-        admin: {
-          badge: 'Admin Dashboard',
-          title: 'Admin Dashboard Contents',
-          items: [
-            { label: 'Settings & Website', adminTab: 'settings', targetId: 'admin-panel-settings' },
-            { label: 'Users & Enrollments', adminTab: 'users', targetId: 'admin-panel-users' },
-            { label: 'Courses & Lessons', adminTab: 'courses', targetId: 'admin-panel-courses' },
-            { label: 'Announcements', adminTab: 'announcements', targetId: 'admin-panel-announcements' },
-            { label: 'Billing & Payments', adminTab: 'invoices', targetId: 'admin-panel-invoices' },
-            { label: 'Portal Overview', adminTab: 'overview', targetId: 'admin-panel-overview' },
-            { label: 'Absence Requests', adminTab: 'unavailability', targetId: 'admin-panel-unavailability' }
-          ]
-        }
-      };
-      VIEW_TOC_CONFIG['course-detail'] = VIEW_TOC_CONFIG.courseDetail;
-
-      var ADMIN_SUBTAB_SECTIONS = {
-        settings: [
-          { label: 'School & Payment Configuration', targetId: 'form-admin-settings' },
-          { label: 'Public Website & Hero CMS', targetId: 'admin-public-website-cms-card' },
-          { label: 'System Reset (Modal)', modalId: 'admin-factory-reset-card', modalTitle: 'System Reset (Selective or Full)' }
-        ],
-        users: [
-          { label: 'User Directory & Search Filter', targetId: 'form-admin-users-filter' },
-          { label: '+ Create / Edit User Account (Modal)', modalId: 'admin-user-editor-card', modalTitle: 'User Account & Course Assignments' },
-          { label: 'Reset User Password (Modal)', modalId: 'admin-password-reset-card', modalTitle: 'Reset User Password' }
-        ],
-        courses: [
-          { label: 'Courses Catalog Table', targetId: 'admin-panel-courses' },
-          { label: '+ Create / Edit Course (Modal)', modalId: 'admin-course-editor-card', modalTitle: 'Course Details, Objectives & Outcomes' },
-          { label: 'Course Sections & Cards Workspace', targetId: 'admin-selected-course-workspace' },
-          { label: '+ Create / Edit Card (Modal)', modalId: 'admin-card-editor-container', modalTitle: 'Course Lesson / Recording Card Editor' }
-        ],
-        assessments: [
-          { label: '1. Assessment Library Table', subCategory: 'library', targetId: 'admin-assessment-library-card' },
-          { label: '+ Create / Edit Assessment (Modal)', subCategory: 'library', modalId: 'admin-assessment-editor-card', modalTitle: 'Assessment Library Item Editor' },
-          { label: '2. Exam Attempts & Manual Grading', subCategory: 'attempts', targetId: 'admin-exam-attempts-grading-card' },
-          { label: 'Exam Analytics & Student Growth', subCategory: 'attempts', examStudioTab: 'analytics' },
-          { label: '3. Student Score Publishing', subCategory: 'scores', targetId: 'admin-score-publishing-card' },
-          { label: '+ Record / Publish Score (Modal)', subCategory: 'scores', modalId: 'form-admin-score-editor', modalTitle: 'Record / Publish Student Score' }
-        ],
-        'exam-creation': [
-          { label: '1. Examination Sets Catalog', subCategory: 'sets', targetId: 'admin-exam-builder-catalog-card' },
-          { label: '+ Create Examination Set & Section Builder (Modal)', subCategory: 'sets', modalId: 'admin-exam-editor-card', modalTitle: 'Create / Edit Examination Set & Section Builder' },
-          { label: 'Student Assignments & Accommodations (Modal)', subCategory: 'sets', modalId: 'admin-exam-assign-modal-card', modalTitle: 'Student Assignments & Time Accommodations' },
-          { label: '2. Question Bank & Shared Passages', subCategory: 'qbank', targetId: 'admin-question-bank-card' },
-          { label: '+ Create Biology Question (Modal)', subCategory: 'qbank', modalId: 'admin-question-editor-card', modalTitle: 'Create / Edit Biology Question' },
-          { label: '+ Create Shared Passage / Diagram (Modal)', subCategory: 'qbank', modalId: 'admin-stimulus-editor-card', modalTitle: 'Create / Edit Shared Biology Stimulus' }
-        ],
-        'exam-integrity': [
-          { label: '1. Student Appeals, Strike Profiles & Locks', subCategory: 'profiles', targetId: 'admin-integrity-profiles-section' },
-          { label: '2. Copy-Restriction Monitoring Log', subCategory: 'events', targetId: 'admin-integrity-events-section' },
-          { label: '+ Audited Integrity Review & Unlock (Modal)', subCategory: 'profiles', modalId: 'admin-integrity-review-modal-card', modalTitle: 'Student Appeals, Integrity Review & Account Unlock' }
-        ],
-        invoices: [
-          { label: 'Student Invoices History', targetId: 'admin-panel-invoices' },
-          { label: '+ Create Unpaid Invoice (Modal)', modalId: 'form-admin-create-invoice', modalTitle: 'Create Unpaid Student Invoice' },
-          { label: 'Receipt Verification Queue', targetId: 'admin-payment-verification-card' }
-        ],
-        overview: [
-          { label: 'Private File Storage & Orphan Cleanup', targetId: 'admin-step8-file-storage-card' }
-        ],
-        announcements: [
-          { label: 'Compose & Select Recipients', targetId: 'form-admin-announcement' },
-          { label: 'Published Announcements Log', targetId: 'admin-ann-history-list' }
-        ],
-        unavailability: [
-          { label: 'Absence Filter & Search', targetId: 'form-admin-unavail-filter' },
-          { label: 'Student Absence Reports Queue', targetId: 'admin-unavailability-tbody' }
-        ]
-      };
-
-      function resolveActivePaymentStepTargetAndLabel() {
-        var steps = [
-          { id: 'payment-step-panel-select', label: 'Step 1: Select Installments', shortBadge: 'Payments: Step 1' },
-          { id: 'payment-step-panel-transfer', label: 'Step 2: PromptPay / Bank Transfer', shortBadge: 'Payments: Step 2' },
-          { id: 'payment-step-panel-upload', label: 'Step 3: Upload Receipt Slip', shortBadge: 'Payments: Step 3' },
-          { id: 'payment-step-panel-review', label: 'Step 4: Awaiting Verification', shortBadge: 'Payments: Step 4' },
-          { id: 'payment-step-panel-paid', label: 'Step 5: Verified Paid', shortBadge: 'Payments: Step 5' }
-        ];
-        for (var i = 0; i < steps.length; i++) {
-          var cand = document.getElementById(steps[i].id);
-          if (cand && !cand.classList.contains('hidden')) {
-            return steps[i];
-          }
-        }
-        return steps[0];
-      }
-
-      function jumpToTargetElement(targetId) {
-        if (!targetId) return false;
-        var resolvedId = targetId;
-        if (targetId === 'payment-step-panel-select') {
-          resolvedId = resolveActivePaymentStepTargetAndLabel().id;
-        }
-        var el = document.getElementById(resolvedId) || document.getElementById(targetId);
-        if (!el) return false;
-        var reduced =
-          PBDekRotator &&
-          typeof PBDekRotator.getState === 'function' &&
-          PBDekRotator.getState().reducedMotion;
+    function scrollToTargetElement(targetId) {
+      if (!targetId) return false;
+      var el = document.getElementById(targetId);
+      if (!el) return false;
+      var reduced =
+        PBDekRotator &&
+        typeof PBDekRotator.getState === 'function' &&
+        PBDekRotator.getState().reducedMotion;
+      try {
+        el.scrollIntoView({
+          behavior: reduced ? 'auto' : 'smooth',
+          block: 'start'
+        });
+      } catch (_scrollErr) {
         try {
-          el.scrollIntoView({
-            behavior: reduced ? 'auto' : 'smooth',
-            block: 'start'
-          });
-        } catch (scrollErr) {
-          try {
-            el.scrollIntoView(true);
-          } catch (ignoreScrollErr) {}
-        }
-        el.classList.remove('pb-toc-highlight-pulse');
-        void el.offsetWidth;
-        el.classList.add('pb-toc-highlight-pulse');
-        return true;
+          el.scrollIntoView(true);
+        } catch (_ignoreScrollErr) {}
       }
-
-      function setOpen(nextOpen) {
-        isOpen = Boolean(nextOpen);
-        var panel = document.getElementById('pb-floating-toc-panel');
-        var btn = document.getElementById('btn-toggle-floating-toc');
-        if (panel) {
-          panel.classList.toggle('hidden', !isOpen);
-        }
-        if (btn) {
-          btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-        }
-      }
-
-      function syncForActiveView(opt_viewName, opt_adminTab) {
-        var rawViewKey = opt_viewName || currentActiveViewName || 'landing';
-        var viewKey = rawViewKey === 'course-detail' ? 'courseDetail' : rawViewKey;
-        var dock = document.getElementById('pb-floating-toc-dock');
-        var fbWs = document.getElementById('pb-forms-builder-workspace');
-        var isFormsOpen = Boolean(fbWs && fbWs.classList && !fbWs.classList.contains('hidden'));
-        var isExamActive =
-          viewKey === 'exam-workspace' ||
-          viewKey === 'examWorkspace' ||
-          Boolean(isFormsOpen);
-        if (document.body && document.body.classList) {
-          document.body.classList.toggle('pb-hide-toc-dock', isExamActive);
-        }
-        if (!dock) return;
-        if (
-          isExamActive ||
-          viewKey === 'loading' ||
-          viewKey === 'fatal' ||
-          viewKey === 'landing' ||
-          viewKey === 'profile' ||
-          viewKey === 'contact'
-        ) {
-          setOpen(false);
-          dock.classList.add('hidden');
-          if (dock.style) {
-            dock.style.display = 'none';
-          }
-          return;
-        }
-        if (dock.style) {
-          dock.style.display = '';
-        }
-        dock.classList.remove('hidden');
-
-        var cfg = VIEW_TOC_CONFIG[viewKey] || VIEW_TOC_CONFIG.landing;
-        var badgeEl = document.getElementById('floating-toc-active-label');
-        var titleEl = document.getElementById('floating-toc-title');
-        var overlineEl = document.getElementById('floating-toc-overline');
-        var listEl = document.getElementById('pb-floating-toc-list');
-
-        var isAdminUser = Boolean(
-          currentSessionMeta &&
-            currentSessionMeta.user &&
-            currentSessionMeta.user.role === 'ADMIN'
-        );
-        var activeTabKey = opt_adminTab || currentAdminTab || 'settings';
-
-        /* Compute accurate, context-aware badge & title for the currently displayed page */
-        var dynamicBadge = cfg.badge;
-        var dynamicTitle = cfg.title;
-        var items = cfg.items.slice();
-
-        if (viewKey === 'profile') {
-          dynamicBadge = isAdminUser ? 'Admin Profile' : 'My Profile';
-          dynamicTitle = isAdminUser ? 'Administrator Profile Contents' : 'Student Profile Contents';
-          if (isAdminUser) {
-            items = [
-              { label: 'Greeting & Account Details', targetId: 'profile-overview-card', isCurrent: true },
-              { label: 'Open Admin Dashboard', navView: 'admin' },
-              { label: 'Open Class Calendar', navView: 'calendar' }
-            ];
-          } else {
-            items = [
-              { label: 'Greeting & Account Details', targetId: 'profile-overview-card', isCurrent: true },
-              { label: 'Assigned Biology Courses', targetId: 'profile-assigned-courses-card' },
-              { label: 'Published Assessment Scores', targetId: 'profile-published-scores-card' },
-              { label: 'Go to Tuition Payments', navView: 'payments' },
-              { label: 'Go to Class Calendar', navView: 'calendar' }
-            ];
-          }
-        } else if (viewKey === 'courseDetail') {
-          var cObj =
-            currentStudentCourseDetailBundle && currentStudentCourseDetailBundle.course
-              ? currentStudentCourseDetailBundle.course
-              : null;
-          dynamicBadge = cObj && cObj.courseCode ? cObj.courseCode : 'Course View';
-          dynamicTitle =
-            cObj && cObj.title ? cObj.title : 'Course Materials Contents';
-          items = [
-            { label: 'Course Overview & Header', targetId: 'student-course-header-card', isCurrent: true },
-            { label: 'Course Section Filter', targetId: 'student-course-section-cards-card' },
-            { label: 'Objectives & Learning Outcomes', targetId: 'student-course-assessment-overview' },
-            { label: 'Course Examinations & Practice Sets', targetId: 'student-course-exams-catalog-section' },
-            { label: 'My Published Assessment Scores', targetId: 'student-course-published-scores-card' },
-            { label: 'Reading Materials & Class Recordings', targetId: 'student-course-sections-container' },
-            {
-              label: isAdminUser && currentStudentCourseFromAdminPreview ? 'Back to Admin Courses' : 'Back to My Profile',
-              navView: isAdminUser && currentStudentCourseFromAdminPreview ? 'admin' : 'profile'
-            }
-          ];
-        } else if (viewKey === 'payments') {
-          var adminStudioEl = document.getElementById('admin-panel-invoices');
-          var isAdminBillingStudio = Boolean(
-            isAdminUser && adminStudioEl && !adminStudioEl.classList.contains('hidden')
-          );
-          if (isAdminBillingStudio) {
-            var bMode =
-              typeof currentAdminBillingSubView === 'string' && currentAdminBillingSubView
-                ? currentAdminBillingSubView
-                : 'queue';
-            var ADMIN_BILLING_BADGES = {
-              queue: 'Billing: Queue',
-              invoices: 'Billing: Invoices',
-              analytics: 'Billing: Analytics',
-              all: 'Billing: All Views'
-            };
-            var ADMIN_BILLING_TITLES = {
-              queue: 'Admin Billing: Receipt Verification Queue',
-              invoices: 'Admin Billing: Student Tuition Invoices',
-              analytics: 'Admin Billing: Income & Revenue Analytics',
-              all: 'Admin Billing: All-in-One Studio'
-            };
-            dynamicBadge = ADMIN_BILLING_BADGES[bMode] || 'Admin Billing';
-            dynamicTitle = ADMIN_BILLING_TITLES[bMode] || 'Admin Billing & Verification Studio';
-            items = [
-              { label: 'Overview & Financial KPIs', targetId: 'admin-panel-invoices' },
-              {
-                label: '1. Receipt Verification Queue',
-                billingSubView: 'queue',
-                targetId: 'admin-payment-verification-card',
-                isCurrent: bMode === 'queue'
-              },
-              {
-                label: '2. Student Tuition Invoices',
-                billingSubView: 'invoices',
-                targetId: 'admin-invoices-management-card',
-                isCurrent: bMode === 'invoices'
-              },
-              {
-                label: '3. Income & Analytics Dashboard',
-                billingSubView: 'analytics',
-                targetId: 'admin-financial-dashboard-card',
-                isCurrent: bMode === 'analytics'
-              },
-              {
-                label: '+ Assign Unpaid Invoice (Modal)',
-                modalId: 'form-admin-create-invoice',
-                modalTitle: 'Create Unpaid Student Invoice'
-              },
-              { label: 'Back to Admin Dashboard', navView: 'admin' }
-            ];
-          } else {
-            var activeStep = resolveActivePaymentStepTargetAndLabel();
-            dynamicBadge = activeStep.shortBadge || 'Tuition Payments';
-            dynamicTitle = 'Tuition Payments (' + activeStep.label + ')';
-            items = [
-              { label: '5-Step Checkout Progress', targetId: 'student-payment-stepper' },
-              { label: activeStep.label + ' (Active)', targetId: activeStep.id, isCurrent: true },
-              { label: 'Payment Session History', targetId: 'student-payment-history-card' },
-              { label: 'All Assigned Installments', targetId: 'student-all-invoices-card' }
-            ];
-          }
-        } else if (viewKey === 'admin') {
-          dynamicBadge = ADMIN_TAB_LABELS[activeTabKey] || 'Admin Dashboard';
-          dynamicTitle = 'Admin: ' + (ADMIN_TAB_LABELS[activeTabKey] || 'Dashboard');
-        }
-
-        if (badgeEl) badgeEl.textContent = dynamicBadge;
-        if (titleEl) titleEl.textContent = dynamicTitle;
-        if (overlineEl) {
-          var isAdminStudioForOverline = Boolean(
-            viewKey === 'payments' &&
-              isAdminUser &&
-              document.getElementById('admin-panel-invoices') &&
-              !document.getElementById('admin-panel-invoices').classList.contains('hidden')
-          );
-          overlineEl.textContent =
-            viewKey === 'admin'
-              ? 'ADMIN WORKSPACE NAVIGATION'
-              : isAdminStudioForOverline
-              ? 'ADMIN BILLING NAVIGATION'
-              : 'CURRENT PAGE CONTENTS';
-        }
-        if (!listEl) return;
-
-        clearChildren(listEl);
-
-        for (var i = 0; i < items.length; i++) {
-          (function (item, indexNum) {
-            var li = document.createElement('li');
-            var btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'pb-floating-toc-item-btn';
-            if ((item.adminTab && item.adminTab === activeTabKey) || item.isCurrent) {
-              btn.classList.add('is-active');
-            }
-            var numSpan = document.createElement('span');
-            numSpan.className = 'pb-floating-toc-num';
-            numSpan.setAttribute('aria-hidden', 'true');
-            numSpan.textContent = String(indexNum);
-
-            var lblSpan = document.createElement('span');
-            lblSpan.textContent = item.label;
-
-            btn.appendChild(numSpan);
-            btn.appendChild(lblSpan);
-
-            btn.addEventListener('click', function () {
-              setOpen(false);
-              if (item.navView) {
-                handleNavigateToView(item.navView);
-                return;
-              }
-              if (item.billingSubView && typeof switchAdminBillingSubView === 'function') {
-                switchAdminBillingSubView(item.billingSubView);
-              }
-              if (item.adminTab) {
-                switchAdminSubTab(item.adminTab, false, true);
-              }
-              if (item.modalId && typeof PBAdminActionModal === 'object' && PBAdminActionModal) {
-                PBAdminActionModal.open(item.modalId, item.modalTitle || item.label);
-              } else if (item.targetId) {
-                jumpToTargetElement(item.targetId);
-              }
-            });
-
-            li.appendChild(btn);
-            listEl.appendChild(li);
-          })(items[i], i + 1);
-        }
-
-        if (viewKey === 'admin' && ADMIN_SUBTAB_SECTIONS[activeTabKey]) {
-          var subItems = ADMIN_SUBTAB_SECTIONS[activeTabKey];
-          var groupLi = document.createElement('li');
-          groupLi.className = 'pb-floating-toc-group-label';
-          groupLi.textContent = 'Actions on ' + (ADMIN_TAB_LABELS[activeTabKey] || activeTabKey);
-          listEl.appendChild(groupLi);
-
-          for (var s = 0; s < subItems.length; s++) {
-            (function (subItem, subIdx) {
-              var liSub = document.createElement('li');
-              var btnSub = document.createElement('button');
-              btnSub.type = 'button';
-              btnSub.className = 'pb-floating-toc-item-btn';
-
-              var numSub = document.createElement('span');
-              numSub.className = 'pb-floating-toc-num';
-              numSub.setAttribute('aria-hidden', 'true');
-              numSub.textContent = String.fromCharCode(65 + subIdx);
-
-              var lblSub = document.createElement('span');
-              lblSub.textContent = subItem.label;
-
-              btnSub.appendChild(numSub);
-              btnSub.appendChild(lblSub);
-              btnSub.addEventListener('click', function () {
-                setOpen(false);
-                if (activeTabKey === 'assessments' && subItem.subCategory && typeof switchAdminAssessmentsSubCategory === 'function') {
-                  switchAdminAssessmentsSubCategory(subItem.subCategory);
-                } else if (activeTabKey === 'exam-creation' && subItem.subCategory && typeof switchAdminExamCreationSubCategory === 'function') {
-                  switchAdminExamCreationSubCategory(subItem.subCategory);
-                } else if (activeTabKey === 'exam-integrity' && subItem.subCategory && typeof switchAdminIntegritySubCategory === 'function') {
-                  switchAdminIntegritySubCategory(subItem.subCategory);
-                }
-                if (subItem.examStudioTab && typeof enterAdminExamsStudioMode === 'function') {
-                  enterAdminExamsStudioMode(subItem.examStudioTab);
-                } else if (subItem.modalId) {
-                  PBAdminActionModal.open(subItem.modalId, subItem.modalTitle || subItem.label);
-                } else if (subItem.targetId) {
-                  jumpToTargetElement(subItem.targetId);
-                }
-              });
-              liSub.appendChild(btnSub);
-              listEl.appendChild(liSub);
-            })(subItems[s], s);
-          }
-        }
-      }
-
-      return Object.freeze({
-        setOpen: setOpen,
-        toggle: function () {
-          setOpen(!isOpen);
-          return isOpen;
-        },
-        jumpToTargetElement: jumpToTargetElement,
-        syncForActiveView: syncForActiveView,
-        isOpen: function () {
-          return isOpen;
-        }
-      });
-    })();
+      return true;
+    }
 
     function showSectionView(viewName) {
       if (viewName === 'admin' && !isCurrentSessionAdminUser()) {
@@ -6089,9 +5594,6 @@
       for (var p = 0; p < pubSecBtns.length; p++) {
         pubSecBtns[p].classList.remove('is-active');
         pubSecBtns[p].removeAttribute('aria-current');
-      }
-      if (typeof PBFloatingToc === 'object' && PBFloatingToc) {
-        PBFloatingToc.syncForActiveView(viewName);
       }
       if (typeof PBPortalRouter === 'object' && PBPortalRouter) {
         PBPortalRouter.syncHashForCurrentState(false);
@@ -10473,9 +9975,6 @@
         switchAdminBillingSubView(currentAdminBillingSubView);
       } else {
         switchStudentPaymentSubView(currentStudentPaymentSubView);
-        if (typeof PBFloatingToc === 'object' && PBFloatingToc && currentActiveViewName === 'payments') {
-          PBFloatingToc.syncForActiveView('payments');
-        }
       }
     }
 
@@ -10520,9 +10019,6 @@
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', active ? 'true' : 'false');
       }
-      if (typeof PBFloatingToc === 'object' && PBFloatingToc && currentActiveViewName === 'payments') {
-        PBFloatingToc.syncForActiveView('payments');
-      }
     }
 
     function switchStudentPaymentSubView(subViewKey) {
@@ -10547,9 +10043,6 @@
         var active = key === mode;
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', active ? 'true' : 'false');
-      }
-      if (typeof PBFloatingToc === 'object' && PBFloatingToc && currentActiveViewName === 'payments') {
-        PBFloatingToc.syncForActiveView('payments');
       }
     }
 
@@ -10648,7 +10141,7 @@
     }
 
     function initSubnavEdgeFadeObservers() {
-      var bars = document.querySelectorAll('.admin-subnav, .pb-inpage-toc-bar');
+      var bars = document.querySelectorAll('.admin-subnav');
       function updateEdges(el) {
         if (!el) return;
         var canLeft = el.scrollLeft > 4;
@@ -10919,12 +10412,8 @@
           window.PBUiUpgradeEngine.syncNavSlider();
         }
       }
-      if (typeof PBFloatingToc === 'object' && PBFloatingToc) {
-        PBFloatingToc.syncForActiveView('admin', currentAdminTab);
-        if (opt_scrollToPanel) {
-          var activePanelId = 'admin-panel-' + String(currentAdminTab);
-          PBFloatingToc.jumpToTargetElement(activePanelId);
-        }
+      if (opt_scrollToPanel) {
+        scrollToTargetElement('admin-panel-' + String(currentAdminTab));
       }
       if (typeof PBPortalRouter === 'object' && PBPortalRouter && currentActiveViewName === 'admin' && !isExamStudioModeActive) {
         PBPortalRouter.syncHashForCurrentState(false);
@@ -19398,12 +18887,12 @@
               populateSectionEditorForm(null);
               populateCardEditorForm(null);
               renderSelectedCourseSectionsAndCards(cached);
-              PBFloatingToc.jumpToTargetElement('admin-selected-course-workspace');
+              scrollToTargetElement('admin-selected-course-workspace');
               loadAdminCourseEditorDetailStep7(c.courseId, true);
               return;
             }
             renderSectionsWorkspaceSkeleton();
-            PBFloatingToc.jumpToTargetElement('admin-selected-course-workspace');
+            scrollToTargetElement('admin-selected-course-workspace');
             withButtonAndAreaLoading(editBtn, tr, function () {
               return loadAdminCourseEditorDetailStep7(c.courseId);
             });
@@ -24410,9 +23899,6 @@ var qrcode = (function() {
       if (progFill) {
         progFill.style.width = String((targetIndex + 1) * 20) + '%';
       }
-      if (typeof PBFloatingToc === 'object' && PBFloatingToc && currentActiveViewName === 'payments') {
-        PBFloatingToc.syncForActiveView('payments');
-      }
       if ((target === 'transfer' || target === 'upload') && typeof window._pbLoadJsQrLazy === 'function') {
         window._pbLoadJsQrLazy();
       }
@@ -28938,9 +28424,6 @@ var qrcode = (function() {
         console.error('Non-fatal course section render error:', renderErr);
       }
       showSectionView('courseDetail');
-      if (typeof PBFloatingToc === 'object' && PBFloatingToc) {
-        PBFloatingToc.syncForActiveView('courseDetail');
-      }
     }
 
     function prefetchStudentCourseDetailQuietly(courseId) {
@@ -29672,9 +29155,6 @@ var qrcode = (function() {
             })(statJumpBtns[sj]);
           }
           showSectionView('courseDetail');
-          if (typeof PBFloatingToc === 'object' && PBFloatingToc) {
-            PBFloatingToc.syncForActiveView('courseDetail');
-          }
           return d;
         })
         .catch(function (err) {
@@ -38409,9 +37889,6 @@ var qrcode = (function() {
       if (workspace) workspace.classList.remove('hidden');
       if (typeof PBDateTimePicker === 'object' && PBDateTimePicker) PBDateTimePicker.syncAll();
       syncFormsStickyToolbarOffset();
-      if (typeof PBFloatingToc === 'object' && PBFloatingToc && typeof PBFloatingToc.syncForActiveView === 'function') {
-        PBFloatingToc.syncForActiveView();
-      }
     }
 
     var FORMS_AUTOSAVE_INTERVAL_MS = 60000;
@@ -39727,9 +39204,6 @@ var qrcode = (function() {
           btnQbank.classList.remove('is-active');
           btnQbank.setAttribute('aria-selected', 'false');
         }
-      }
-      if (typeof PBFloatingToc === 'object' && PBFloatingToc && typeof PBFloatingToc.syncForActiveView === 'function') {
-        PBFloatingToc.syncForActiveView();
       }
     }
 
@@ -48657,47 +48131,6 @@ var qrcode = (function() {
         }
       }
 
-      /* Bind Floating Quick-Jump Table of Contents & In-Page [data-toc-jump] Pills */
-      var btnToggleToc = document.getElementById('btn-toggle-floating-toc');
-      if (btnToggleToc) {
-        btnToggleToc.addEventListener('click', function () {
-          PBFloatingToc.toggle();
-        });
-      }
-      var btnCloseToc = document.getElementById('btn-close-floating-toc');
-      if (btnCloseToc) {
-        btnCloseToc.addEventListener('click', function () {
-          PBFloatingToc.setOpen(false);
-        });
-      }
-      var btnTopToc = document.getElementById('btn-floating-toc-top');
-      if (btnTopToc) {
-        btnTopToc.addEventListener('click', function () {
-          PBFloatingToc.setOpen(false);
-          try {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          } catch (e) {
-            window.scrollTo(0, 0);
-          }
-        });
-      }
-      var inpageTocBtns = document.querySelectorAll('[data-toc-jump]');
-      for (var tj = 0; tj < inpageTocBtns.length; tj++) {
-        inpageTocBtns[tj].addEventListener('click', function () {
-          var barParent = this.parentNode;
-          if (barParent && typeof barParent.querySelectorAll === 'function') {
-            var siblings = barParent.querySelectorAll('.pb-inpage-toc-pill');
-            for (var s = 0; s < siblings.length; s++) {
-              siblings[s].classList.remove('is-active');
-            }
-          }
-          this.classList.add('is-active');
-          var targetId = this.getAttribute('data-toc-jump');
-          PBFloatingToc.jumpToTargetElement(targetId);
-        });
-      }
-      PBFloatingToc.syncForActiveView(currentActiveViewName || 'landing');
-
       var siteHeaderNavbar = document.getElementById('site-header-navbar');
       if (siteHeaderNavbar && typeof window.addEventListener === 'function') {
         var syncFormsOffsetOnNavChange = function () {
@@ -49141,7 +48574,7 @@ var qrcode = (function() {
       var jumpCmsBtn = document.getElementById('btn-admin-jump-cms');
       if (jumpCmsBtn) {
         jumpCmsBtn.addEventListener('click', function () {
-          PBFloatingToc.jumpToTargetElement('admin-public-website-cms-card');
+          scrollToTargetElement('admin-public-website-cms-card');
         });
       }
 
@@ -49431,7 +48864,7 @@ var qrcode = (function() {
       var jumpPendingPayBtn = document.getElementById('btn-admin-jump-pending-payments');
       if (jumpPendingPayBtn) {
         jumpPendingPayBtn.addEventListener('click', function () {
-          PBFloatingToc.jumpToTargetElement('admin-payment-verification-card');
+          scrollToTargetElement('admin-payment-verification-card');
         });
       }
 
@@ -57139,7 +56572,6 @@ var qrcode = (function() {
       notify: PBNotify,
       dekRotator: PBDekRotator,
       heroCardDeck: PBHeroCardDeck,
-      floatingToc: PBFloatingToc,
       scrollToPublicSection: scrollToPublicSectionPhase3,
       setLoginPasswordVisibility: setLoginPasswordVisibilityPhase3,
       setMobileMenuOpen: setMobileMenuOpen,

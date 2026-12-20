@@ -2794,9 +2794,7 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
     body.pb-print-analytics-brief #pb-analytics-legacy-table-drawer,
     body.pb-print-student-report #pb-analytics-legacy-table-drawer,
     body.pb-print-analytics-brief #admin-panel-exam-student-growth,
-    body.pb-print-student-report #admin-panel-exam-student-growth,
-    body.pb-print-analytics-brief #pb-floating-toc-dock,
-    body.pb-print-student-report #pb-floating-toc-dock {
+    body.pb-print-student-report #admin-panel-exam-student-growth {
       display: none !important;
       visibility: hidden !important;
     }
