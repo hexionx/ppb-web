@@ -1,4 +1,4 @@
-/* Pattanabhumi Biology (ppb-web) — Unified 1.85px Vector Icon Registry (136 Unique Icons) */
+/* Pattanabhumi Biology (ppb-web) — Unified 1.85px Vector Icon Registry (137 Unique Icons) */
 window.PB_ICONS = {
   "home": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>",
   "about-us": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>",
@@ -135,7 +135,8 @@ window.PB_ICONS = {
   "student-growth": "<path d=\"M5.5 20h13\"/><path class=\"pb-sg-stem\" d=\"M12 20V9.5\"/><path class=\"pb-sg-leaf-l\" d=\"M12 15.5c-3.8 0-6.5-2.3-6.5-6 3.7 0 6.5 2.2 6.5 6Z\"/><path class=\"pb-sg-leaf-r\" d=\"M12 12c0-4 2.8-6.8 6.8-6.8 0 4-2.7 6.8-6.8 6.8Z\"/>",
   "complex-mc": "<path class=\"pb-cmc-yes\" d=\"M3.5 7.5l2 2 3.5-4\"/><line x1=\"12\" y1=\"7.5\" x2=\"20.5\" y2=\"7.5\"/><g class=\"pb-cmc-no\"><path d=\"M4.4 14.6l4 4\"/><path d=\"M8.4 14.6l-4 4\"/></g><line x1=\"12\" y1=\"16.6\" x2=\"20.5\" y2=\"16.6\"/>",
   "split-pdf": "<g class=\"pb-spdf-l\"><path d=\"M9.5 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20h4\"/><line x1=\"6.5\" y1=\"9.5\" x2=\"8.5\" y2=\"9.5\"/><line x1=\"6.5\" y1=\"13.5\" x2=\"8.5\" y2=\"13.5\"/></g><line class=\"pb-spdf-cut\" x1=\"12\" y1=\"3\" x2=\"12\" y2=\"21\" stroke-dasharray=\"2.4 2.4\"/><g class=\"pb-spdf-r\"><path d=\"M14.5 4h4A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-4\"/><line x1=\"15.5\" y1=\"9.5\" x2=\"17.5\" y2=\"9.5\"/><line x1=\"15.5\" y1=\"13.5\" x2=\"17.5\" y2=\"13.5\"/></g>",
-  "regrade-audit": "<g class=\"pb-rg-ring\"><path d=\"M4.6 10.6A7.6 7.6 0 0 1 18.1 6.7\"/><path d=\"M18.4 3.8v3.3h-3.3\"/><path d=\"M19.4 13.4A7.6 7.6 0 0 1 5.9 17.3\"/><path d=\"M5.6 20.2v-3.3h3.3\"/></g><path class=\"pb-rg-chk\" d=\"M9.1 12.2l2 2 3.8-4\"/>"
+  "regrade-audit": "<g class=\"pb-rg-ring\"><path d=\"M4.6 10.6A7.6 7.6 0 0 1 18.1 6.7\"/><path d=\"M18.4 3.8v3.3h-3.3\"/><path d=\"M19.4 13.4A7.6 7.6 0 0 1 5.9 17.3\"/><path d=\"M5.6 20.2v-3.3h3.3\"/></g><path class=\"pb-rg-chk\" d=\"M9.1 12.2l2 2 3.8-4\"/>",
+  "settings": "<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>"
 };
 
 window.PB_ICON_ANIMS = {

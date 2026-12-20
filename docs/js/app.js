@@ -57326,7 +57326,13 @@ var qrcode = (function() {
         if (PB_ICON_ANIM_BY_KEY[spec.icon]) {
           btn.setAttribute('data-pb-anim', PB_ICON_ANIM_BY_KEY[spec.icon]);
         }
-        if (typeof window !== 'undefined' && window.PB_ICON_ANIMS && window.PB_ICON_ANIMS[spec.icon]) {
+        if (
+          typeof window !== 'undefined' &&
+          window.PB_ICON_ANIMS &&
+          window.PB_ICON_ANIMS[spec.icon] &&
+          !btn.classList.contains('admin-subnav-btn') &&
+          !btn.classList.contains('nav-link')
+        ) {
           btn.classList.add(window.PB_ICON_ANIMS[spec.icon]);
         }
 
@@ -57411,6 +57417,9 @@ var qrcode = (function() {
             }
             if (el.classList.contains('modal-close-btn')) {
               el.classList.add('pb-anim-pop');
+              continue;
+            }
+            if (el.classList.contains('nav-link') || el.classList.contains('admin-subnav-btn')) {
               continue;
             }
             var icKey = el.getAttribute('data-pb-icon') || '';

@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="4a41075d" />
+    <meta name="pb-build-version" content="3c252a27" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,8 +56,8 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=ea79262c" />
-    <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=17bbabc2" />
+    <link rel="stylesheet" href="css/styles.min.css?v=eadc71ea" />
+    <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=8224a826" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" onload="this.media='all'" />
     <link rel="preload" as="style" href="css/pb_cma_cbt.min.css?v=79aabf30" />
@@ -5328,6 +5328,7 @@
         aria-selected="true"
         aria-controls="admin-panel-overview"
         data-admin-tab="overview"
+        data-pb-icon="admin-dashboard"
       >
         Overview
       </button>
@@ -5339,6 +5340,7 @@
         aria-selected="false"
         aria-controls="admin-panel-users"
         data-admin-tab="users"
+        data-pb-icon="admin-users"
       >
         Users &amp; Enrollments
       </button>
@@ -5350,6 +5352,7 @@
         aria-selected="false"
         aria-controls="admin-panel-courses"
         data-admin-tab="courses"
+        data-pb-icon="admin-courses"
       >
         Courses &amp; Lessons
       </button>
@@ -5361,6 +5364,7 @@
         aria-selected="false"
         aria-controls="admin-panel-unavailability"
         data-admin-tab="unavailability"
+        data-pb-icon="report-absence"
       >
         Absences
       </button>
@@ -5372,6 +5376,7 @@
         aria-selected="false"
         aria-controls="admin-panel-announcements"
         data-admin-tab="announcements"
+        data-pb-icon="announcements"
       >
         Announcements
       </button>
@@ -5383,6 +5388,7 @@
         aria-selected="false"
         aria-controls="admin-panel-invoices"
         data-admin-tab="invoices"
+        data-pb-icon="pay-tuition"
       >
         Billing &#8599;
       </button>
@@ -5394,6 +5400,7 @@
         aria-selected="false"
         aria-controls="admin-panel-settings"
         data-admin-tab="settings"
+        data-pb-icon="settings"
       >
         Settings
       </button>
@@ -5507,10 +5514,10 @@
     </div>
 
     <div class="admin-subnav" id="admin-exams-studio-subnav" role="tablist" aria-label="Exams and Quizzes Studio Sections" style="margin: 0;">
-      <button type="button" class="admin-subnav-btn is-active" id="btn-exam-studio-tab-builder" data-exam-studio-tab="builder" role="tab" aria-selected="true" aria-controls="admin-panel-exam-creation">
+      <button type="button" class="admin-subnav-btn is-active" id="btn-exam-studio-tab-builder" data-exam-studio-tab="builder" data-pb-icon="edit" role="tab" aria-selected="true" aria-controls="admin-panel-exam-creation">
         Exam Builder
       </button>
-      <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-grading" data-exam-studio-tab="grading" role="tab" aria-selected="false" aria-controls="admin-panel-assessments">
+      <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-grading" data-exam-studio-tab="grading" data-pb-icon="inspect-grade" role="tab" aria-selected="false" aria-controls="admin-panel-assessments">
         Grading &amp; Scores
       </button>
       <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-analytics" data-exam-studio-tab="analytics" data-pb-icon="analytics" role="tab" aria-selected="false" aria-controls="admin-panel-exam-analytics">
@@ -5519,10 +5526,10 @@
       <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-student-growth" data-exam-studio-tab="student-growth" data-pb-icon="student-growth" role="tab" aria-selected="false" aria-controls="admin-panel-exam-student-growth">
         Student Growth
       </button>
-      <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-qbank" data-exam-studio-tab="qbank" role="tab" aria-selected="false" aria-controls="admin-panel-exam-creation">
+      <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-qbank" data-exam-studio-tab="qbank" data-pb-icon="all-sections" role="tab" aria-selected="false" aria-controls="admin-panel-exam-creation">
         Question Bank
       </button>
-      <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-integrity" data-exam-studio-tab="integrity" role="tab" aria-selected="false" aria-controls="admin-panel-exam-integrity">
+      <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-integrity" data-exam-studio-tab="integrity" data-pb-icon="security" role="tab" aria-selected="false" aria-controls="admin-panel-exam-integrity">
         Integrity
       </button>
     </div>
@@ -14677,13 +14684,13 @@
     <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=b21254a0",cmaModule:"js/cma-exam-module.min.js?v=924e5265",tuitionInvoice:"js/tuition-invoice.min.js?v=454b62e7",examAnalyticsJs:"js/exam-analytics-studio.min.js?v=0f3b8a73",examAnalyticsCss:"css/pb_exam_analytics.min.css?v=9f370327",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",qrCodeIntegrity:"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"};</script>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
     <script defer src="js/pb-utils.min.js?v=cea5bf05"></script>
-    <script defer src="js/icons.min.js?v=afef3d5e"></script>
+    <script defer src="js/icons.min.js?v=bd7dfbc7"></script>
     <script defer src="js/pb_notifications.min.js?v=3afd0a47"></script>
     <script defer src="js/config.min.js?v=1aed6f21"></script>
     <script defer src="js/drive-storage.min.js?v=69587326"></script>
     <script defer src="js/supabase-backend.min.js?v=e3542461"></script>
     <script defer src="js/supabase-exams.min.js?v=08a2fac4"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=f2d631bb"></script>
+    <script defer src="js/app.min.js?v=4ed8b973"></script>
   </body>
 </html>

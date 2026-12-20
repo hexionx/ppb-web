@@ -30424,6 +30424,24 @@
     padding-bottom: 84px;
   }
 
+  .admin-subnav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .admin-subnav-btn > svg.pb-icon {
+    width: 15px;
+    height: 15px;
+    min-width: 15px;
+    min-height: 15px;
+    flex-shrink: 0;
+    pointer-events: none;
+  }
+  .admin-subnav-btn > .pb-btn-label {
+    pointer-events: none;
+  }
+
   @media (min-width: 768px) {
     .admin-subnav,
     #admin-exams-studio-subnav,
