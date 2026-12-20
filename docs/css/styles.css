@@ -22976,7 +22976,6 @@
   .site-header .desktop-nav .pb-nav-pill-track .nav-link.is-active svg.pb-icon,
   .site-header .desktop-nav .pb-nav-pill-track .nav-link[aria-current="page"] svg.pb-icon {
     color: #047857 !important;
-    animation: pbNavIconPop 360ms cubic-bezier(0.34, 1.45, 0.64, 1);
   }
 
   .site-header .desktop-nav .pb-nav-pill-track:not([data-has-measured-pill="1"]) .nav-link.is-active,

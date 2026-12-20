@@ -611,12 +611,13 @@ summary:hover .pb-a-regrade .pb-rg-chk,
   100% { transform: scale(1); }
 }
 
-/* Zero-jitter guard for top desktop navbar tabs & admin/exam-studio subnav pills */
-.site-header .desktop-nav .pb-nav-pill-track .nav-link:not(.is-active):not([aria-current="page"]):hover .pb-icon,
-.site-header .desktop-nav .pb-nav-pill-track .nav-link:not(.is-active):not([aria-current="page"]):focus-visible .pb-icon,
-.site-header .desktop-nav .pb-nav-pill-track .nav-link:not(.is-active):not([aria-current="page"]).is-pb-anim-burst .pb-icon,
-.site-header .desktop-nav .pb-nav-pill-track .nav-link[class*="pb-anim-"]:hover .pb-icon,
-.site-header .desktop-nav .pb-nav-pill-track .nav-link[class*="pb-anim-"]:focus-visible .pb-icon {
+/* Zero-jitter guard for top desktop navbar tabs (100% still across default, hover, focus, active & pointer exit) */
+.site-header .desktop-nav .pb-nav-pill-track .nav-link svg.pb-icon,
+.site-header .desktop-nav .pb-nav-pill-track .nav-link:hover svg.pb-icon,
+.site-header .desktop-nav .pb-nav-pill-track .nav-link:focus-visible svg.pb-icon,
+.site-header .desktop-nav .pb-nav-pill-track .nav-link.is-active svg.pb-icon,
+.site-header .desktop-nav .pb-nav-pill-track .nav-link[aria-current="page"] svg.pb-icon,
+.site-header .desktop-nav .pb-nav-pill-track .nav-link.is-pb-anim-burst svg.pb-icon {
   animation: none !important;
   transform: none !important;
 }
