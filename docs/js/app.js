@@ -55213,7 +55213,11 @@ var qrcode = (function() {
           canvasEl.id = 'pb-seasonal-fx-canvas';
           canvasEl.setAttribute('aria-hidden', 'true');
           canvasEl.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0;';
-          document.body.appendChild(canvasEl);
+          if (document.body.firstChild) {
+            document.body.insertBefore(canvasEl, document.body.firstChild);
+          } else {
+            document.body.appendChild(canvasEl);
+          }
           canvasCtx = canvasEl.getContext && canvasEl.getContext('2d');
           if (!canvasCtx) {
             if (canvasEl.parentNode) canvasEl.parentNode.removeChild(canvasEl);

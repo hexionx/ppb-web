@@ -1519,7 +1519,7 @@
       // Slot 4: Exam Structure Box
       '<div class="pb-al-slot4-box">' +
       '<div class="pb-al-set-pill">ชุดแบบทดสอบที่ ' + escHtml(cfg.setNumber || '1') + '</div>' +
-      '<div class="pb-al-struct-headline">ข้อสอบมี ' + totalExamPages + ' หน้า &nbsp; จำนวน ' + totalQuestions + ' ข้อ &nbsp; คะแนนเต็ม ' + fullScoreStr + ' คะแนน &nbsp; เวลาสอบ ' + durationMin + ' นาที</div>' +
+      '<div class="pb-al-struct-headline">ข้อสอบมี ' + totalExamPages + ' หน้า &nbsp; จำนวน ' + totalQuestions + ' ข้อ &nbsp; คะแนนเต็ม ' + fullScoreStr + ' คะแนน &nbsp; <span style="white-space:nowrap;">เวลาสอบ ' + durationMin + ' นาที</span></div>' +
       (sectionLinesHtml || '') +
       '</div>' +
 
@@ -2321,7 +2321,7 @@
               logoImg +
               '<div>' +
                 '<div style="font-weight:700;font-size:11.5pt;">' + escHtml(cfg.bannerOrgName || 'ศูนย์ประเมินและรับรองความรู้ความสามารถในการประกอบวิชาชีพเวชกรรม (ศรว.)') + '</div>' +
-                '<div>รหัสชุดข้อสอบ: <strong>' + escHtml(cfg.subjectCode || examDto.examCode || 'CMA-01') + '</strong> &nbsp;|&nbsp; เวลาสอบ ' + durationMin + ' นาที &nbsp;|&nbsp; ' + escHtml(cfg.examDateText) + '</div>' +
+                '<div>รหัสชุดข้อสอบ: <strong>' + escHtml(cfg.subjectCode || examDto.examCode || 'CMA-01') + '</strong> &nbsp;|&nbsp; <span style="white-space:nowrap;">เวลาสอบ ' + durationMin + ' นาที</span> &nbsp;|&nbsp; ' + escHtml(cfg.examDateText) + '</div>' +
               '</div>' +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:8px;">' +

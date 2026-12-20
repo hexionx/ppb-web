@@ -1708,7 +1708,7 @@
     var isMedium = nPts >= 7 && nPts <= 10;
     var W = 720;
     var padL = isDense ? 54 : 46;
-    var padR = 26;
+    var padR = 44;
     var padT = 30;
     var padB = isDense ? 76 : (isMedium ? 64 : 48);
     var H = 176 + padT + padB;
@@ -1738,20 +1738,21 @@
       var shortCode = String(pt.examCode || ('Exam ' + (idx + 1)));
       if (shortCode.length > maxCodeChars) shortCode = shortCode.slice(0, maxCodeChars - 1) + '\u2026';
       var baseY = padT + pH;
+      var xAnchor = (idx === nPts - 1 && nPts > 1) ? 'end' : 'middle';
       if (isDense) {
         var rotY = baseY + 14;
         xLabels += '<text x="' + x.toFixed(1) + '" y="' + rotY.toFixed(1) + '" transform="rotate(-30 ' + x.toFixed(1) + ' ' + rotY.toFixed(1) + ')" text-anchor="end" font-size="8.8" font-weight="700" fill="#334155">' + esc(shortCode) + '</text>';
-        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="8" fill="#64748b">#' + pt.rank + '</text>';
+        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + xAnchor + '" font-size="8" fill="#64748b">#' + pt.rank + '</text>';
       } else if (isMedium) {
         var stagger = (idx % 2 === 1) ? 16 : 0;
         if (stagger > 0) {
           xLabels += '<line x1="' + x.toFixed(1) + '" y1="' + (baseY + 2) + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 18) + '" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="2,2"/>';
         }
-        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (baseY + 16 + stagger) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#334155">' + esc(shortCode) + '</text>';
-        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (baseY + 28 + stagger) + '" text-anchor="middle" font-size="8.2" fill="#64748b">#' + pt.rank + '/' + pt.participantCount + '</text>';
+        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (baseY + 16 + stagger) + '" text-anchor="' + xAnchor + '" font-size="9" font-weight="700" fill="#334155">' + esc(shortCode) + '</text>';
+        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (baseY + 28 + stagger) + '" text-anchor="' + xAnchor + '" font-size="8.2" fill="#64748b">#' + pt.rank + '/' + pt.participantCount + '</text>';
       } else {
-        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (baseY + 18) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">' + esc(shortCode) + '</text>';
-        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (baseY + 31) + '" text-anchor="middle" font-size="8.5" fill="#64748b">#' + pt.rank + '/' + pt.participantCount + '</text>';
+        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (baseY + 18) + '" text-anchor="' + xAnchor + '" font-size="9.5" font-weight="700" fill="#334155">' + esc(shortCode) + '</text>';
+        xLabels += '<text x="' + x.toFixed(1) + '" y="' + (baseY + 31) + '" text-anchor="' + xAnchor + '" font-size="8.5" fill="#64748b">#' + pt.rank + '/' + pt.participantCount + '</text>';
       }
 
       var tipTxt = esc(pt.examCode + ' (' + (pt.dateBkk || '-') + ')\nRaw Score: ' + fmtNum(pt.scorePct, 1) + '%\nClass Mean: ' + fmtNum(pt.classMeanPct, 1) + '%\nPercentile: ' + fmtNum(pt.percentile, 1) + 'th (Rank #' + pt.rank + '/' + pt.participantCount + ')\nTime: ' + fmtDur(pt.timeSpentSec));

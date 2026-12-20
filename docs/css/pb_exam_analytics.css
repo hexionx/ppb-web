@@ -480,16 +480,17 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
 .pb-eas-band-seg:hover { opacity: 0.85; }
 .pb-eas-band-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
-@media (max-width: 680px) {
+@media (max-width: 899px) {
   .pb-eas-band-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 }
 .pb-eas-band-pill {
-  padding: 9px 10px;
+  padding: 8px 7px;
   border-radius: 12px;
   border: 1.5px solid #e2e8f0;
   background: #f8fafc;
@@ -499,14 +500,16 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   flex-direction: column;
   justify-content: space-between;
   gap: 3px;
+  min-width: 0;
   min-height: 54px;
   transition: transform 0.14s ease, border-color 0.14s ease;
 }
 .pb-eas-band-pill-label {
   display: flex;
   align-items: center;
-  font-size: 0.71rem;
+  font-size: 0.67rem;
   font-weight: 700;
+  letter-spacing: -0.015em;
   color: #475569;
   white-space: nowrap;
   overflow: hidden;
@@ -598,10 +601,11 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
 }
 .pb-eas-band-dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
   border-radius: 9999px;
-  margin-right: 5px;
+  margin-right: 4px;
 }
 
 /* Tab 2: Question Analytics Cards & Filter Toolbar */

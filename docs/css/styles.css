@@ -23158,6 +23158,8 @@
 
   /* 5. Modern 2-Column Calendar Component Redesign */
   .pb-mcal-shell {
+    position: relative;
+    z-index: 1;
     padding: 0;
     border-radius: 22px;
     border: 1px solid #CBD5E1;
@@ -26468,6 +26470,12 @@
   #view-admin,
   #view-admin-exams-studio {
     padding-bottom: 84px;
+  }
+  #view-calendar {
+    padding-bottom: 96px;
+  }
+  #pb-seasonal-fx-canvas {
+    z-index: 0 !important;
   }
   .pb-mcal-subtle-link {
     width: 100%;
