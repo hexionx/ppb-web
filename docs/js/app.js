@@ -53339,7 +53339,7 @@ var qrcode = (function() {
     })();
 
     var PBReleaseNotesManager = (function () {
-      var LOCAL_KEY_PREFIX = 'pb_release_seen_v5_';
+      var LOCAL_KEY_PREFIX = 'pb_release_seen_v6_';
       var CELEBRATION_EDITION_KEY = 'pb_release_seen_v3_gala_';
       var IS_CELEBRATION_EDITION = LOCAL_KEY_PREFIX === CELEBRATION_EDITION_KEY;
       var manifestMeta = null;
@@ -53844,47 +53844,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'student-overview',
             title: "What's New in Pattanabhumi Biology",
-            subtitle: 'A cleaner, unified English interface, custom date and time pickers across every form, and smoother layouts on iPad, phone, and desktop.',
+            subtitle: 'Faster startup with on-demand exam loading, a cleaner distraction-free layout, and hardened strict CSP security across the entire portal.',
             rows: [
               {
-                icon: 'calendar',
+                icon: 'timer-sweep',
                 tone: 'emerald',
-                title: 'Unified Date & Time Pickers',
-                desc: 'Custom in-app calendar and time pickers replace native browser popups across Report Absence and every form—smooth and aligned on iPad, Safari, and desktop.'
+                title: 'Faster Page Loads',
+                desc: 'Exam modules now load on demand when you open an assessment, trimming initial boot JavaScript by 13% for snappier page startup.'
               },
               {
-                icon: 'reading-material',
+                icon: 'study-anywhere',
                 tone: 'teal',
-                title: 'Cleaner Interface & Consistent English',
-                desc: 'Streamlined form labels, clearer guidance, and a consistent English experience across the portal while keeping official Thai tuition invoices and Thai exam papers intact.'
+                title: 'Cleaner, Distraction-Free Layout',
+                desc: 'Removed the floating Contents overlay, reordered top navigation for quicker access, and polished Show more / Show less cards.'
               },
               {
-                icon: 'ed-math',
+                icon: 'security',
                 tone: 'amber',
-                title: 'Reliable Exams, PDFs & Rich Equations',
-                desc: 'Crisp subscripts, superscripts, tables, and biology formulas across exam views, paired with dependable PDF loading and session protection.'
+                title: 'Hardened Strict CSP Security',
+                desc: 'Removed inline scripts across the entire portal under a stricter Content Security Policy for stronger account and exam protection.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'student-exam',
-            eyebrow: 'SMOOTHER FORMS & IPAD FIT',
+            eyebrow: 'SPEED & SECURITY',
             eyebrowTone: 'emerald',
-            title: 'Custom Calendar Pickers & Clean Layouts Everywhere',
-            desc: 'Reporting a planned absence or filling out portal forms now uses our custom calendar picker with clean single-tap date selection—no awkward browser popups or misaligned fields on iPad and Safari.',
-            howToIcon: 'calendar',
-            howTo: 'Open **Class Calendar** and click **Report Absence** to try the new unified date picker.'
+            title: 'Faster Startup with Strict CSP Protection',
+            desc: 'Landing and My Profile now load noticeably faster by deferring heavy exam modules until needed, while strict script-src CSP hardening protects every page without slowing you down.',
+            howToIcon: 'timer-sweep',
+            howTo: 'Visit **My Profile** or **Exams & Quizzes**—everything loads smoothly without extra wait.'
           },
           {
             kind: 'spotlight',
             heroType: 'student-pdf-scores',
-            eyebrow: 'CLARITY & READABILITY',
+            eyebrow: 'DISTRACTION-FREE DESIGN',
             eyebrowTone: 'sky',
-            title: 'Cleaner Portal Copy & Crisp Biology Formatting',
-            desc: 'We removed clutter and technical labels across the entire portal so every button, notice, and instruction is concise and easy to scan—while keeping official Thai tuition invoices and A4 Thai exam papers unchanged.',
-            howToIcon: 'reading-material',
-            howTo: 'Explore **My Profile**, **Courses**, and **Assessments** for the refreshed, distraction-free layout.'
+            title: 'Uncluttered Views on Mobile, iPad & Desktop',
+            desc: 'Enjoy cleaner screens with no floating corner pill covering buttons, consistent priority-ordered top navigation, and crisp collapsible Show more / Show less descriptions.',
+            howToIcon: 'study-anywhere',
+            howTo: 'Explore **Courses**, **Class Calendar**, and **Billing & Payments** on desktop or mobile.'
           }
         ],
         ADMIN: [
@@ -53892,47 +53892,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'admin-overview',
             title: "What's New for Administrators",
-            subtitle: 'Rock-solid Fullscreen Classroom Projection with rich equations, unified in-app date and time pickers, and a site-wide copy and layout polish.',
+            subtitle: 'A standalone Student Growth tab with course filtering, 2-device concurrent Admin sessions, redesigned Integrity Review, and faster strict-CSP performance.',
             rows: [
               {
-                icon: 'classroom-project',
+                icon: 'student-growth',
                 tone: 'emerald',
-                title: 'Upgraded Classroom Projection Mode',
-                desc: 'Fullscreen stays locked while stepping through questions, real section labels and diagrams load reliably, spoilers stay hidden until you reveal the key, and bold/italic, subscripts, superscripts, tables, and LaTeX render cleanly.'
+                title: 'Standalone Student Growth Tab & Course Filter',
+                desc: 'Track individual student trajectories from a dedicated Exam Studio tab with per-course filtering and direct drill-down from Class Matrix.'
               },
               {
-                icon: 'calendar',
+                icon: 'security',
                 tone: 'teal',
-                title: 'Unified Date & Time Pickers',
-                desc: 'Every date and time field across Card Editor, Calendar Events, Invoices, Exam Scheduling, and Absence Reports now uses one consistent in-app picker—zero native OS popups.'
+                title: '2-Device Admin Sessions & Redesigned Integrity Review',
+                desc: 'Stay signed in on up to 2 devices at once, and resolve appeals using human-readable dropdown pickers and quick-reason chips instead of manual ID copy-pasting.'
               },
               {
-                icon: 'edit',
+                icon: 'timer-sweep',
                 tone: 'amber',
-                title: 'Site-Wide Copy & Form Polish',
-                desc: 'Removed legacy notices, internal field names, and redundant helper text across all Admin editors, with aligned 2-column form grids and cleaner hints.'
+                title: 'Cleaner Navigation, Faster Boot & Strict CSP',
+                desc: 'Priority-ordered zero-clip tabs, removed floating Contents button, on-demand exam engine loading, and hardened strict script-src CSP.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'admin-tools',
-            eyebrow: 'CLASSROOM PROJECTION',
+            eyebrow: 'STUDENT GROWTH & COACHING',
             eyebrowTone: 'emerald',
-            title: 'Persistent Fullscreen Projection with Rich Equations',
-            desc: 'Project live anonymized class distributions without ever dropping Fullscreen when moving between questions. Both the Correct Key and Top Misconception stay hidden until you press K to reveal, while chemical formulas, subscripts, superscripts, tables, and diagrams render crisply.',
-            howToIcon: 'classroom-project',
-            howTo: 'Open any exam card, click **Analytics & Regrade**, and launch **Classroom Projection**—use **Left/Right** arrows to navigate, **K** to reveal answers, and **F** for Fullscreen.'
+            title: 'Dedicated Student Growth Tab with Course Filter',
+            desc: 'Review longitudinal progress, score trends, and coaching notes from the standalone Student Growth tab in Exam Studio—complete with a Course Filter dropdown and 1-click drill-down from Class Matrix.',
+            howToIcon: 'student-growth',
+            howTo: 'Open **Exams & Quizzes** → **Student Growth** and select a course from the filter.'
           },
           {
             kind: 'spotlight',
             heroType: 'admin-results',
-            eyebrow: 'UNIFIED ADMIN WORKSPACE',
+            eyebrow: 'WORKFLOW & MULTI-DEVICE',
             eyebrowTone: 'sky',
-            title: 'Consistent Pickers, Cleaner Forms & Faster Workflows',
-            desc: 'Every Admin editor now shares concise labels, aligned 2-column grids, uniform field heights, and unified custom date, time, and datetime pickers—plus natural exam sorting, staged upload previews, and clean English UI copy throughout.',
-            howToIcon: 'calendar',
-            howTo: 'Open **Card Editor**, **Class Calendar**, or **Exam Builder** to use the unified date and time pickers and streamlined form layouts.'
+            title: '2-Device Admin Sign-In & Upgraded Integrity Review',
+            desc: 'Work seamlessly across your laptop and iPad with 2-device concurrent Admin sessions, and handle exam appeals faster with cascading student, attempt, and event pickers plus one-click reason chips.',
+            howToIcon: 'security',
+            howTo: 'Open **Exams & Quizzes** → **Integrity** to review appeals without copying raw IDs.'
           }
         ]
       };
@@ -53972,12 +53972,12 @@ var qrcode = (function() {
           var stuCelebCls = IS_CELEBRATION_EDITION ? ' is-celebration-entrance' : '';
           return (
             '<div class="pb-wn-illus-cluster' + stuCelebCls + '">' +
-              '<span class="pb-wn-glass-tile is-teal">' + ic('calendar', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-teal">' + ic('timer-sweep', 24) + '</span>' +
               '<span class="pb-wn-glass-tile is-main">' +
                 '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
               '</span>' +
-              '<span class="pb-wn-glass-tile is-sky">' + ic('reading-material', 24) + '</span>' +
-              '<span class="pb-wn-glass-tile is-amber">' + ic('ed-math', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-sky">' + ic('study-anywhere', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-amber">' + ic('security', 24) + '</span>' +
             '</div>'
           );
         }
@@ -53985,12 +53985,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('calendar', 15) + '<span>Unified Date Picker</span></span>' +
-                '<span class="pb-wn-chip is-teal">' + ic('report-absence', 15) + '<span>Report Absence</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('timer-sweep', 15) + '<span>-13% Initial Boot JS</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('open-examination', 15) + '<span>On-Demand Exams</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-bar">' +
-                '<span class="pb-wn-chip is-sky">' + ic('apply', 15) + '<span>Single-Tap Select</span></span>' +
-                '<span class="pb-wn-chip">' + ic('study-anywhere', 15) + '<span>iPad &amp; Safari Fit</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('security', 15) + '<span>Strict Script CSP</span></span>' +
+                '<span class="pb-wn-chip">' + ic('check', 15) + '<span>Zero Inline Scripts</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -53999,12 +53999,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('reading-material', 15) + '<span>Clean English UI</span></span>' +
-                '<span class="pb-wn-chip is-teal">' + ic('ed-math', 15) + '<span>H\u2082O &amp; Formulas</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('study-anywhere', 15) + '<span>No Corner Overlay</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('open-course', 15) + '<span>Priority Navbar</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-sky">' + ic('open-exam-paper', 15) + '<span>Thai A4 Papers Intact</span></span>' +
-                '<span class="pb-wn-chip is-amber">' + ic('security', 15) + '<span>Session Guard</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('reading-material', 15) + '<span>Polished Show More</span></span>' +
+                '<span class="pb-wn-chip is-amber">' + ic('calendar', 15) + '<span>Clean Mobile Fit</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -54013,12 +54013,12 @@ var qrcode = (function() {
           var celebCls = IS_CELEBRATION_EDITION ? ' is-celebration-entrance' : '';
           return (
             '<div class="pb-wn-illus-cluster' + celebCls + '">' +
-              '<span class="pb-wn-glass-tile is-teal">' + ic('classroom-project', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-teal">' + ic('student-growth', 24) + '</span>' +
               '<span class="pb-wn-glass-tile is-main">' +
                 '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
               '</span>' +
-              '<span class="pb-wn-glass-tile is-sky">' + ic('calendar', 24) + '</span>' +
-              '<span class="pb-wn-glass-tile is-amber">' + ic('edit', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-sky">' + ic('security', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-amber">' + ic('timer-sweep', 24) + '</span>' +
             '</div>'
           );
         }
@@ -54026,12 +54026,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('calendar', 15) + '<span>Date &amp; Time Pickers</span></span>' +
-                '<span class="pb-wn-chip is-teal">' + ic('edit', 15) + '<span>Aligned Form Grids</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('study-anywhere', 15) + '<span>2-Device Admin Login</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('security', 15) + '<span>Integrity Pickers</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-sky">' + ic('drag-drop-upload', 15) + '<span>Staged Previews</span></span>' +
-                '<span class="pb-wn-chip is-amber">' + ic('apply', 15) + '<span>Natural Code Sort</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('check', 15) + '<span>Quick-Reason Chips</span></span>' +
+                '<span class="pb-wn-chip is-amber">' + ic('timer-sweep', 15) + '<span>Strict CSP &amp; Lazy Boot</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -54039,12 +54039,12 @@ var qrcode = (function() {
         return (
           '<div class="pb-wn-mock-stack">' +
             '<div class="pb-wn-mock-row">' +
-              '<span class="pb-wn-chip is-emerald-solid">' + ic('classroom-project', 15) + '<span>Locked Fullscreen</span></span>' +
-              '<span class="pb-wn-chip is-teal">' + ic('ed-math', 15) + '<span>LaTeX &amp; Subscripts</span></span>' +
+              '<span class="pb-wn-chip is-emerald-solid">' + ic('student-growth', 15) + '<span>Standalone Growth Tab</span></span>' +
+              '<span class="pb-wn-chip is-teal">' + ic('filter', 15) + '<span>Course Filter</span></span>' +
             '</div>' +
             '<div class="pb-wn-mock-row">' +
-              '<span class="pb-wn-chip is-sky">' + ic('ed-table', 15) + '<span>Tables &amp; Diagrams</span></span>' +
-              '<span class="pb-wn-chip is-amber">' + ic('eye-off', 15) + '<span>Spoiler-Free Key</span></span>' +
+              '<span class="pb-wn-chip is-sky">' + ic('analytics', 15) + '<span>Class Matrix Drill-Down</span></span>' +
+              '<span class="pb-wn-chip is-amber">' + ic('student-report', 15) + '<span>Trajectory &amp; Coaching</span></span>' +
             '</div>' +
           '</div>'
         );
@@ -54075,7 +54075,7 @@ var qrcode = (function() {
             if (IS_CELEBRATION_EDITION && activeSlideIndex === 0) {
               var launchPill = document.createElement('span');
               launchPill.className = 'pb-wn-launch-pill';
-              launchPill.textContent = activeRole === 'ADMIN' ? 'PROJECTION & UI POLISH \u2022 V5' : 'PORTAL POLISH \u2022 V5';
+              launchPill.textContent = activeRole === 'ADMIN' ? 'WORKSPACE & SECURITY \u2022 V6' : 'FASTER & CLEANER \u2022 V6';
               wrap.appendChild(launchPill);
             }
             var h2 = document.createElement('h2');
