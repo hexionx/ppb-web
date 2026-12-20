@@ -6173,7 +6173,11 @@
       examIds.length > 0 ? fetchInChunks('exam_attempts', 'exam_set_id', examIds, '*', 50) : Promise.resolve([]),
       sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 500 }),
       loadGlobalExcludedUserIds(),
-      courseId ? sb().from('enrollments').select('user_id').eq('course_id', courseId).eq('status', 'ACTIVE') : Promise.resolve({ data: [], error: null })
+      (scope === 'COURSE' && courseId)
+        ? sb().from('enrollments').select('user_id').eq('course_id', courseId).eq('status', 'ACTIVE')
+        : Promise.resolve({ data: [], error: null }),
+      sb().from('courses').select('course_id, course_code, title, status'),
+      sb().from('exam_sets').select('course_id').in('status', ['PUBLISHED', 'CLOSED'])
     ]);
     var allAtts = sharedCalls[0] || [];
     var uMap = {};
@@ -6182,6 +6186,30 @@
     });
     var globalExcl = sharedCalls[2] || { list: [], map: {} };
     var enrolledRows = (!sharedCalls[3].error && Array.isArray(sharedCalls[3].data)) ? sharedCalls[3].data : [];
+    var allCoursesRows = (!sharedCalls[4].error && Array.isArray(sharedCalls[4].data)) ? sharedCalls[4].data : [];
+    var publishedExamCourseSet = {};
+    if (!sharedCalls[5].error && Array.isArray(sharedCalls[5].data)) {
+      sharedCalls[5].data.forEach(function (r) {
+        if (r && r.course_id) publishedExamCourseSet[String(r.course_id)] = true;
+      });
+    }
+    var availableCourses = allCoursesRows
+      .filter(function (c) {
+        if (!c || !c.course_id) return false;
+        var stU = String(c.status || '').toUpperCase();
+        return stU !== 'ARCHIVED' || Boolean(publishedExamCourseSet[String(c.course_id)]);
+      })
+      .map(function (c) {
+        return {
+          courseId: String(c.course_id),
+          courseCode: String(c.course_code || ''),
+          title: toArabic(String(c.title || c.course_code || c.course_id))
+        };
+      })
+      .sort(function (a, b) {
+        var cmp = String(a.courseCode || '').localeCompare(String(b.courseCode || ''), undefined, { numeric: true, sensitivity: 'base' });
+        return cmp !== 0 ? cmp : String(a.title || '').localeCompare(String(b.title || ''));
+      });
 
     var attsByExam = {};
     allAtts.forEach(function (a) {
@@ -6244,12 +6272,16 @@
     var roster = Object.keys(rosterMap).map(function (uid) { return rosterMap[uid]; })
       .sort(function (a, b) { return a.studentName.localeCompare(b.studentName); });
 
-    var studentUserId = requestedStudentId || (roster[0] ? roster[0].userId : '');
+    var studentUserId = (requestedStudentId && (rosterMap[requestedStudentId] || (scope === 'ALL' && uMap[requestedStudentId])))
+      ? requestedStudentId
+      : (roster[0] ? roster[0].userId : '');
     if (!studentUserId) {
       return {
         student: null,
         roster: [],
+        availableCourses: availableCourses,
         scope: scope,
+        courseId: scope === 'COURSE' ? courseId : '',
         summary: { examsTaken: 0, totalExamsInScope: examRows.length, avgScorePct: 0, avgPercentile: 0, avgZScore: 0, latestDeltaPct: null, trendStatus: 'INSUFFICIENT_DATA' },
         timeline: [],
         topicMatrix: [],
@@ -6569,7 +6601,9 @@
     return {
       student: studentObj,
       roster: roster,
+      availableCourses: availableCourses,
       scope: scope,
+      courseId: scope === 'COURSE' ? courseId : '',
       summary: {
         examsTaken: examsTaken,
         totalExamsInScope: examRows.length,

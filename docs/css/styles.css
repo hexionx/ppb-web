@@ -115,49 +115,6 @@
     --pb-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     --pb-ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
   }
-
-  /* Highest-priority @layer !important print isolation for Analytics Studio PDFs
-     (beats @layer legacy !important rules on portaled .pb-admin-modal-card.is-modal-open) */
-  @media print {
-    body.pb-print-analytics-brief > *:not(#pb-eas-print-root),
-    body.pb-print-student-report > *:not(#pb-eas-print-root),
-    body.pb-print-analytics-brief #admin-exam-regrade-analytics-modal-card.is-modal-open,
-    body.pb-print-student-report #admin-exam-regrade-analytics-modal-card.is-modal-open,
-    body.pb-print-analytics-brief .pb-admin-modal-card.is-modal-open,
-    body.pb-print-student-report .pb-admin-modal-card.is-modal-open,
-    body.pb-print-analytics-brief .pb-admin-modal-backdrop,
-    body.pb-print-student-report .pb-admin-modal-backdrop,
-    body.pb-print-analytics-brief #pb-eas-student-drawer,
-    body.pb-print-student-report #pb-eas-student-drawer,
-    body.pb-print-analytics-brief #pb-eas-student-drawer-bd,
-    body.pb-print-student-report #pb-eas-student-drawer-bd,
-    body.pb-print-analytics-brief .pb-eas-drawer-backdrop,
-    body.pb-print-student-report .pb-eas-drawer-backdrop,
-    body.pb-print-analytics-brief .site-header,
-    body.pb-print-student-report .site-header,
-    body.pb-print-analytics-brief #admin-exams-studio-header-card,
-    body.pb-print-student-report #admin-exams-studio-header-card,
-    body.pb-print-analytics-brief #admin-exams-studio-subnav,
-    body.pb-print-student-report #admin-exams-studio-subnav,
-    body.pb-print-analytics-brief .pb-analytics-page-bar,
-    body.pb-print-student-report .pb-analytics-page-bar,
-    body.pb-print-analytics-brief #pb-analytics-pub-regrade-drawer,
-    body.pb-print-student-report #pb-analytics-pub-regrade-drawer,
-    body.pb-print-analytics-brief #pb-analytics-legacy-table-drawer,
-    body.pb-print-student-report #pb-analytics-legacy-table-drawer,
-    body.pb-print-analytics-brief #admin-panel-exam-student-growth,
-    body.pb-print-student-report #admin-panel-exam-student-growth,
-    body.pb-print-analytics-brief #pb-floating-toc-dock,
-    body.pb-print-student-report #pb-floating-toc-dock {
-      display: none !important;
-      visibility: hidden !important;
-    }
-    body.pb-print-analytics-brief > #pb-eas-print-root,
-    body.pb-print-student-report > #pb-eas-print-root {
-      display: block !important;
-      visibility: visible !important;
-    }
-  }
 }
 
 /* ==========================================================================
@@ -30636,44 +30593,6 @@
   }
 
 @media print {
-    body.pb-print-analytics-brief > *:not(#pb-eas-print-root),
-    body.pb-print-student-report > *:not(#pb-eas-print-root),
-    body.pb-print-analytics-brief #admin-exam-regrade-analytics-modal-card.is-modal-open,
-    body.pb-print-student-report #admin-exam-regrade-analytics-modal-card.is-modal-open,
-    body.pb-print-analytics-brief .pb-admin-modal-card.is-modal-open,
-    body.pb-print-student-report .pb-admin-modal-card.is-modal-open,
-    body.pb-print-analytics-brief .pb-admin-modal-backdrop,
-    body.pb-print-student-report .pb-admin-modal-backdrop,
-    body.pb-print-analytics-brief #pb-eas-student-drawer,
-    body.pb-print-student-report #pb-eas-student-drawer,
-    body.pb-print-analytics-brief #pb-eas-student-drawer-bd,
-    body.pb-print-student-report #pb-eas-student-drawer-bd,
-    body.pb-print-analytics-brief .pb-eas-drawer-backdrop,
-    body.pb-print-student-report .pb-eas-drawer-backdrop,
-    body.pb-print-analytics-brief .site-header,
-    body.pb-print-student-report .site-header,
-    body.pb-print-analytics-brief #admin-exams-studio-header-card,
-    body.pb-print-student-report #admin-exams-studio-header-card,
-    body.pb-print-analytics-brief #admin-exams-studio-subnav,
-    body.pb-print-student-report #admin-exams-studio-subnav,
-    body.pb-print-analytics-brief .pb-analytics-page-bar,
-    body.pb-print-student-report .pb-analytics-page-bar,
-    body.pb-print-analytics-brief #pb-analytics-pub-regrade-drawer,
-    body.pb-print-student-report #pb-analytics-pub-regrade-drawer,
-    body.pb-print-analytics-brief #pb-analytics-legacy-table-drawer,
-    body.pb-print-student-report #pb-analytics-legacy-table-drawer,
-    body.pb-print-analytics-brief #admin-panel-exam-student-growth,
-    body.pb-print-student-report #admin-panel-exam-student-growth,
-    body.pb-print-analytics-brief #pb-floating-toc-dock,
-    body.pb-print-student-report #pb-floating-toc-dock {
-      display: none !important;
-      visibility: hidden !important;
-    }
-    body.pb-print-analytics-brief > #pb-eas-print-root,
-    body.pb-print-student-report > #pb-eas-print-root {
-      display: block !important;
-      visibility: visible !important;
-    }
     #pb-seasonal-fx-canvas,
     #pb-seasonal-header-badge,
     #btn-footer-seasonal-fx-toggle,

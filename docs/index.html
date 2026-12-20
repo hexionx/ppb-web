@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="3bc97bc8" />
+    <meta name="pb-build-version" content="4a41075d" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,8 +56,8 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=ac2cc414" />
-    <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=6db28c0f" />
+    <link rel="stylesheet" href="css/styles.min.css?v=ea79262c" />
+    <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=17bbabc2" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" onload="this.media='all'" />
     <link rel="preload" as="style" href="css/pb_cma_cbt.min.css?v=79aabf30" />
@@ -5444,6 +5444,9 @@
       <div class="status-item">
         <div class="status-label">Active Sessions</div>
         <div class="status-value" id="admin-summary-sessions-count">-</div>
+        <div style="font-size: 0.72rem; color: var(--color-text-secondary); margin-top: 3px; line-height: 1.35;">
+          Admins: up to 2 concurrent devices &middot; Students: 1 active device
+        </div>
       </div>
       <div class="status-item">
         <div class="status-label">Recorded Privacy Choices</div>
@@ -5510,10 +5513,10 @@
       <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-grading" data-exam-studio-tab="grading" role="tab" aria-selected="false" aria-controls="admin-panel-assessments">
         Grading &amp; Scores
       </button>
-      <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-analytics" data-exam-studio-tab="analytics" role="tab" aria-selected="false" aria-controls="admin-panel-exam-analytics">
+      <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-analytics" data-exam-studio-tab="analytics" data-pb-icon="analytics" role="tab" aria-selected="false" aria-controls="admin-panel-exam-analytics">
         Exam Analytics
       </button>
-      <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-student-growth" data-exam-studio-tab="student-growth" role="tab" aria-selected="false" aria-controls="admin-panel-exam-student-growth">
+      <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-student-growth" data-exam-studio-tab="student-growth" data-pb-icon="student-growth" role="tab" aria-selected="false" aria-controls="admin-panel-exam-student-growth">
         Student Growth
       </button>
       <button type="button" class="admin-subnav-btn" id="btn-exam-studio-tab-qbank" data-exam-studio-tab="qbank" role="tab" aria-selected="false" aria-controls="admin-panel-exam-creation">
@@ -5538,6 +5541,9 @@
           </h2>
           <p style="margin: 0; font-size: 0.92rem; color: var(--color-text-secondary);">
             Update your school’s public contact details, payment account information, homepage content, and privacy notice.
+            <span style="display: block; margin-top: 4px; font-size: 0.8rem; color: var(--color-brand-deep); font-weight: 600;">
+              Session Concurrency: Admins: up to 2 concurrent devices &middot; Students: 1 active device
+            </span>
           </p>
         </div>
         <div class="pb-settings-header-actions">
@@ -8713,8 +8719,7 @@
     aria-labelledby="btn-exam-studio-tab-analytics"
   >
     <div class="pb-analytics-page-bar" role="region" aria-label="Exam Analytics context and switcher">
-      <button type="button" class="btn btn-outline btn-sm pb-analytics-return-btn hidden" id="btn-analytics-return-origin" title="Return to previous view">
-        <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+      <button type="button" class="btn btn-outline btn-sm pb-analytics-return-btn hidden" id="btn-analytics-return-origin" data-pb-icon="back-arrow" title="Return to previous view">
         <span id="analytics-return-origin-label">Back</span>
       </button>
       <div class="pb-analytics-switcher-group">
@@ -8723,8 +8728,7 @@
           <option value="">Loading examinations...</option>
         </select>
       </div>
-      <button type="button" class="btn btn-outline btn-sm pb-analytics-reload-btn" id="btn-analytics-page-refresh" title="Reload examination list and current analytics">
-        <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+      <button type="button" class="btn btn-outline btn-sm pb-analytics-reload-btn" id="btn-analytics-page-refresh" data-pb-icon="refresh-sync" title="Reload examination list and current analytics">
         <span>Reload List</span>
       </button>
     </div>
@@ -8735,7 +8739,10 @@
     <!-- Collapsible Score Publication & Audited Regrade Controls -->
     <details id="pb-analytics-pub-regrade-drawer" class="pb-eas-admin-drawer" style="margin-bottom: 12px;">
       <summary>
-        <span>Score Publication &amp; Audited Regrade Controls</span>
+        <span style="display: inline-flex; align-items: center; gap: 7px;">
+          <span class="pb-icon-slot" data-pb-icon="regrade-audit" aria-hidden="true"></span>
+          <span>Score Publication &amp; Audited Regrade Controls</span>
+        </span>
         <span style="font-size: 0.74rem; color: #64748b; font-weight: 600;">Expand / Collapse</span>
       </summary>
       <div style="margin-top: 12px;">
@@ -8787,7 +8794,7 @@
           </div>
           <div id="regrade-modal-status-text" style="font-size: 0.84rem; margin: 6px 0; color: var(--color-text-secondary);"></div>
           <div style="display: flex; justify-content: flex-end;">
-            <button type="submit" class="btn btn-primary btn-sm" id="btn-admin-execute-regrade">
+            <button type="submit" class="btn btn-primary btn-sm" id="btn-admin-execute-regrade" data-pb-icon="regrade-audit">
               Execute Audited Regrade
             </button>
           </div>
@@ -14667,16 +14674,16 @@
     </footer>
 
     <!-- Core boot scripts (deferred, exact execution order) + on-demand lazy asset manifest -->
-    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=b21254a0",cmaModule:"js/cma-exam-module.min.js?v=924e5265",tuitionInvoice:"js/tuition-invoice.min.js?v=454b62e7",examAnalyticsJs:"js/exam-analytics-studio.min.js?v=e02fb4d6",examAnalyticsCss:"css/pb_exam_analytics.min.css?v=b19e1068",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",qrCodeIntegrity:"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"};</script>
+    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=b21254a0",cmaModule:"js/cma-exam-module.min.js?v=924e5265",tuitionInvoice:"js/tuition-invoice.min.js?v=454b62e7",examAnalyticsJs:"js/exam-analytics-studio.min.js?v=0f3b8a73",examAnalyticsCss:"css/pb_exam_analytics.min.css?v=9f370327",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",qrCodeIntegrity:"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"};</script>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
     <script defer src="js/pb-utils.min.js?v=cea5bf05"></script>
-    <script defer src="js/icons.min.js?v=aaaa0f05"></script>
+    <script defer src="js/icons.min.js?v=afef3d5e"></script>
     <script defer src="js/pb_notifications.min.js?v=3afd0a47"></script>
-    <script defer src="js/config.min.js?v=1c6f7f0a"></script>
+    <script defer src="js/config.min.js?v=1aed6f21"></script>
     <script defer src="js/drive-storage.min.js?v=69587326"></script>
     <script defer src="js/supabase-backend.min.js?v=e3542461"></script>
-    <script defer src="js/supabase-exams.min.js?v=f7c64ccd"></script>
+    <script defer src="js/supabase-exams.min.js?v=08a2fac4"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=3f65600a"></script>
+    <script defer src="js/app.min.js?v=f2d631bb"></script>
   </body>
 </html>

@@ -1095,14 +1095,14 @@
       '<div class="pb-eas-header pb-eas-header--growth">' +
         '<div class="pb-eas-header-id">' +
           '<div class="pb-eas-header-badges">' +
-            '<span class="pb-eas-code-pill">LONGITUDINAL</span>' +
+            '<span class="pb-eas-code-pill">' + icon('student-growth', 14) + '<span>LONGITUDINAL</span></span>' +
             '<span class="pb-eas-count-pill">' + icon('admin-users', 13) + ' ' + nS + ' Student' + (nS === 1 ? '' : 's') + '</span>' +
           '</div>' +
           '<h3 class="pb-eas-title">Student Growth &amp; Coaching</h3>' +
         '</div>' +
         '<div class="pb-eas-header-actions">' +
           (hasReturnExam
-            ? '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="back-to-exam-analytics" title="Return to Exam Analytics">' + icon('back', 14) + '<span>Back to Exam Analytics</span></button>'
+            ? '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="back-to-exam-analytics" title="Return to Exam Analytics">' + icon('back-arrow', 14) + '<span>Back to Exam Analytics</span></button>'
             : '') +
           '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="refresh-growth" title="Refresh Student Growth Data">' + icon('refresh-sync', 14) + '<span>Refresh</span></button>' +
         '</div>' +
@@ -1391,6 +1391,7 @@
               return '<span class="pb-eas-mpill ' + bCls + '">' + esc(bk.label) + ': ' + fmtNum(bk.pct, 1) + '% (' + (bk.count || 0) + ')</span>';
             }).join('');
             bodyBars =
+              '<div class="pb-eas-tab2-stmt-kicker">' + icon('complex-mc', 15) + '<span>Sub-Statement Yes / No Breakdown</span></div>' +
               '<div class="pb-eas-tab2-stmt-list">' + tab2StmtRows + '</div>' +
               '<div class="pb-eas-tab2-stmt-summary">' + cmcSummaryPills + '</div>';
             if (Array.isArray(it.topCommonAnswers) && it.topCommonAnswers.length > 0) {
@@ -1884,13 +1885,28 @@
         }).join('')
       : '<option value="">No students available</option>';
 
-    var hasCourseCtx = Boolean(state.data && state.data.courseId);
-    var scopeCtrlHtml = (state.mode === 'standalone-growth' && !hasCourseCtx)
-      ? '<div class="pb-eas-seg" role="group" aria-label="Growth scope"><button type="button" class="pb-eas-seg-btn is-active" data-eas-growth-scope="ALL">All Courses</button></div>'
-      : '<div class="pb-eas-seg" role="group" aria-label="Growth scope">' +
+    var activeCourseId = (state.data && state.data.courseId) ? String(state.data.courseId) : '';
+    var availCourses = (state.growthData && Array.isArray(state.growthData.availableCourses)) ? state.growthData.availableCourses : [];
+    var scopeCtrlHtml = '';
+    if (state.mode === 'standalone-growth') {
+      var courseOptsHtml = '<option value=""' + (state.growthScope !== 'COURSE' || !activeCourseId ? ' selected' : '') + '>All Courses</option>' +
+        availCourses.map(function (c) {
+          var cid = String(c.courseId || '');
+          var cLabel = c.courseCode ? (c.courseCode + ' \u00b7 ' + (c.title || cid)) : (c.title || cid);
+          var isSel = (state.growthScope === 'COURSE' && activeCourseId === cid);
+          return '<option value="' + esc(cid) + '"' + (isSel ? ' selected' : '') + '>' + esc(cLabel) + '</option>';
+        }).join('');
+      scopeCtrlHtml =
+        '<select id="pb-eas-growth-course-select" class="form-input pb-eas-growth-course-select" aria-label="Filter student growth by course"' + (state.growthLoading ? ' disabled' : '') + '>' +
+          courseOptsHtml +
+        '</select>';
+    } else {
+      scopeCtrlHtml =
+        '<div class="pb-eas-seg" role="group" aria-label="Growth scope">' +
           '<button type="button" class="pb-eas-seg-btn' + (state.growthScope === 'COURSE' ? ' is-active' : '') + '" data-eas-growth-scope="COURSE">This Course</button>' +
           '<button type="button" class="pb-eas-seg-btn' + (state.growthScope === 'ALL' ? ' is-active' : '') + '" data-eas-growth-scope="ALL">All Courses</button>' +
         '</div>';
+    }
 
     var topBar =
       '<div class="pb-eas-card pb-eas-growth-toolbar">' +
@@ -2154,7 +2170,22 @@
       if (!latestGoal && state.growthNextGoal) latestGoal = String(state.growthNextGoal).trim();
     }
 
-    var scopeLbl = gd.scope === 'ALL' ? 'All Published Courses' : ('Course: ' + (d.courseName || d.examCode || 'Current Course'));
+    var selectedCourseLabel = '';
+    if (gd.scope !== 'ALL') {
+      var targetCid = String((d && d.courseId) || gd.courseId || '');
+      var courseList = Array.isArray(gd.availableCourses) ? gd.availableCourses : [];
+      for (var ci = 0; ci < courseList.length; ci++) {
+        if (courseList[ci] && String(courseList[ci].courseId) === targetCid) {
+          selectedCourseLabel = courseList[ci].courseCode
+            ? (courseList[ci].courseCode + ' \u00b7 ' + (courseList[ci].title || ''))
+            : String(courseList[ci].title || '');
+          break;
+        }
+      }
+    }
+    var scopeLbl = gd.scope === 'ALL'
+      ? 'All Published Courses'
+      : ('Course: ' + (selectedCourseLabel || d.courseName || d.examCode || 'Current Course'));
     // STRICT PRIVACY: Zero other students' names, IDs, or individual scores; NEVER print confidential teacher noteText.
     var html =
       '<div class="pb-eas-print-page">' +
@@ -2360,7 +2391,7 @@
           '<button type="button" class="pb-eas-btn" data-eas-proj-nav="1"' + (!isSummary && state.projectorIndex >= activeItems.length - 1 ? ' disabled' : '') + ' title="Next Slide (Right Arrow)"><span>Next</span><span class="pb-eas-proj-long"> Q</span></button>' +
           '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="proj-toggle-key"' + (isSummary ? ' disabled' : '') + ' title="Toggle Answer Key (Shortcut: K)"><span>' + (revealed ? 'Hide' : 'Reveal') + '</span><span class="pb-eas-proj-long"> Answer</span><span> Key</span></button>' +
           (hasPdf
-            ? '<button type="button" class="pb-eas-btn pb-vbtn' + (state.projectorSplitPdf ? ' is-active' : '') + '" data-eas-action="proj-toggle-split-pdf" aria-pressed="' + (state.projectorSplitPdf ? 'true' : 'false') + '" title="Toggle Split-Screen Exam Booklet PDF">' + icon('pdf-annotate', 13) + '<span class="pb-eas-proj-long">Split PDF</span><span class="pb-eas-proj-short">PDF</span></button>'
+            ? '<button type="button" class="pb-eas-btn pb-vbtn' + (state.projectorSplitPdf ? ' is-active' : '') + '" data-eas-action="proj-toggle-split-pdf" aria-pressed="' + (state.projectorSplitPdf ? 'true' : 'false') + '" title="Toggle Split-Screen Exam Booklet PDF">' + icon('split-pdf', 16) + '<span class="pb-eas-proj-long">Split PDF</span><span class="pb-eas-proj-short">PDF</span></button>'
             : '') +
           '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="proj-toggle-fullscreen" aria-pressed="' + (isFs ? 'true' : 'false') + '" title="Toggle Fullscreen (Shortcut: F)">' + icon('zoom-fit', 14) + '<span class="pb-eas-proj-long">' + (isFs ? 'Exit Fullscreen' : 'Fullscreen') + '</span></button>' +
           '<button type="button" class="pb-eas-btn" data-eas-action="close-projector" title="Exit Projection (Esc)">Exit</button>' +
@@ -2669,6 +2700,7 @@
         : '';
 
       bodyDistributionHtml =
+        '<div class="pb-eas-proj-stmt-kicker">' + icon('complex-mc', 15) + '<span>Sub-Statement Yes / No Breakdown</span></div>' +
         '<div class="pb-eas-proj-stmt-list">' + stmtCardsHtml + '</div>' +
         '<div class="pb-eas-proj-stmt-summary">' +
           '<div class="pb-eas-proj-stmt-sum-pills">' + projCmcBucketPills + '</div>' +
@@ -3328,6 +3360,15 @@
       if (t.id === 'pb-eas-growth-stu-select') {
         state.growthSelectedTopics = [];
         loadStudentGrowth(t.value || '', state.growthScope);
+        return;
+      }
+      if (t.id === 'pb-eas-growth-course-select') {
+        var nextCid = String(t.value || '').trim();
+        if (!state.data) state.data = {};
+        state.data.courseId = nextCid;
+        state.growthScope = nextCid ? 'COURSE' : 'ALL';
+        state.growthSelectedTopics = [];
+        loadStudentGrowth(state.growthUserId, state.growthScope);
         return;
       }
       if (t.id === 'pb-eas-growth-include-goal') {

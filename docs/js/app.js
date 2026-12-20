@@ -318,6 +318,47 @@
      * Renders a description/subtitle inside a 2-line clamp with an accessible
      * Show more / Show less toggle whenever content exceeds clampThreshold chars.
      */
+    var pbCollapsibleDescResizeObserver = null;
+    function syncCollapsibleDescriptionVisibility(p, toggleBtn) {
+      if (!p || !toggleBtn || !p.isConnected) return;
+      if (p.clientHeight === 0 || p.scrollHeight === 0) return;
+      if (p.dataset && p.dataset.pbUserExpanded === '1') {
+        toggleBtn.classList.remove('hidden');
+        return;
+      }
+      if (!p.classList.contains('is-collapsed')) {
+        p.classList.add('is-collapsed');
+      }
+      var fitsInClamp = p.scrollHeight <= p.clientHeight + 2;
+      toggleBtn.classList.toggle('hidden', fitsInClamp);
+    }
+
+    function observeCollapsibleDescription(p, toggleBtn) {
+      if (!p || !toggleBtn) return;
+      p._pbDescToggleBtn = toggleBtn;
+      if (typeof window !== 'undefined' && typeof window.ResizeObserver === 'function') {
+        if (!pbCollapsibleDescResizeObserver) {
+          pbCollapsibleDescResizeObserver = new window.ResizeObserver(function (entries) {
+            for (var i = 0; i < entries.length; i++) {
+              var target = entries[i] && entries[i].target;
+              if (!target || !target._pbDescToggleBtn) continue;
+              if (!target.isConnected) {
+                try { pbCollapsibleDescResizeObserver.unobserve(target); } catch (_e) {}
+                continue;
+              }
+              syncCollapsibleDescriptionVisibility(target, target._pbDescToggleBtn);
+            }
+          });
+        }
+        try { pbCollapsibleDescResizeObserver.observe(p); } catch (_eObs) {}
+      }
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(function () {
+          syncCollapsibleDescriptionVisibility(p, toggleBtn);
+        });
+      }
+    }
+
     function createCollapsibleDescriptionDom(rawText, opt_options) {
       var opts = opt_options || {};
       var normalized = formatDisplaySentenceText(rawText);
@@ -351,19 +392,14 @@
             evt.stopPropagation();
           }
           var collapsed = p.classList.toggle('is-collapsed');
+          if (p.dataset) {
+            p.dataset.pbUserExpanded = collapsed ? '0' : '1';
+          }
           toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
           toggleBtn.textContent = collapsed ? moreLbl + ' ▾' : lessLbl + ' ▴';
         });
         wrap.appendChild(toggleBtn);
-        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-          window.requestAnimationFrame(function () {
-            if (!p.isConnected) return;
-            if (p.classList.contains('is-collapsed') && p.scrollHeight <= p.clientHeight + 2) {
-              p.classList.remove('is-collapsed');
-              toggleBtn.classList.add('hidden');
-            }
-          });
-        }
+        observeCollapsibleDescription(p, toggleBtn);
       }
 
       return wrap;
@@ -33331,7 +33367,7 @@ var qrcode = (function() {
               code: ex.examCode,
               title: ex.title,
               description: ex.descriptionPlainText || '',
-              descOptions: { clampThreshold: 84 }
+              descOptions: { clampThreshold: 56 }
             })
           );
           tr.appendChild(tdTitle);
@@ -36443,7 +36479,16 @@ var qrcode = (function() {
       return ensureStudio.then(function () {
         if (!window.PBExamAnalyticsStudio || typeof window.PBExamAnalyticsStudio.mountStandaloneStudentGrowth !== 'function') {
           hostEl.innerHTML =
-            '<div style="padding:18px;border-radius:12px;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;font-size:0.84rem;">Could not load Student Growth module.</div>';
+            '<div style="padding:18px 20px;border-radius:12px;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;font-size:0.86rem;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
+              '<span>Could not load Student Growth module. Check your connection and try again.</span>' +
+              '<button type="button" class="btn btn-outline btn-sm" id="btn-retry-load-student-growth" data-pb-icon="refresh-sync">Retry</button>' +
+            '</div>';
+          var retryGrowthBtn = document.getElementById('btn-retry-load-student-growth');
+          if (retryGrowthBtn) {
+            retryGrowthBtn.addEventListener('click', function () {
+              openStandaloneStudentGrowthTabPage(opts);
+            });
+          }
           return null;
         }
         window.PBExamAnalyticsStudio.mountStandaloneStudentGrowth(hostEl, {
@@ -57285,7 +57330,10 @@ var qrcode = (function() {
           btn.classList.add(window.PB_ICON_ANIMS[spec.icon]);
         }
 
-        var vAnimCls = (typeof window !== 'undefined' && window.PB_ICON_V_ANIMS && window.PB_ICON_V_ANIMS[spec.icon]) || '';
+        var canonicalKey = (typeof window !== 'undefined' && typeof window.resolvePbIconCanonicalName === 'function')
+          ? window.resolvePbIconCanonicalName(spec.icon)
+          : spec.icon;
+        var vAnimCls = (typeof window !== 'undefined' && window.PB_ICON_V_ANIMS && (window.PB_ICON_V_ANIMS[spec.icon] || window.PB_ICON_V_ANIMS[canonicalKey])) || '';
         var existingSvg = btn.querySelector(':scope > svg.pb-icon, :scope > svg');
         if (existingSvg) {
           existingSvg.setAttribute('class', 'pb-icon pb-icon-sm' + (vAnimCls ? ' ' + vAnimCls : ''));
@@ -57366,9 +57414,26 @@ var qrcode = (function() {
               continue;
             }
             var icKey = el.getAttribute('data-pb-icon') || '';
-            var resolvedKey = (window.PB_ICON_ALIASES && window.PB_ICON_ALIASES[icKey]) || icKey;
+            var resolvedKey = (typeof window !== 'undefined' && typeof window.resolvePbIconCanonicalName === 'function')
+              ? window.resolvePbIconCanonicalName(icKey)
+              : ((window.PB_ICON_ALIASES && window.PB_ICON_ALIASES[icKey]) || icKey);
             var animCls = window.PB_ICON_ANIMS && (window.PB_ICON_ANIMS[icKey] || window.PB_ICON_ANIMS[resolvedKey]);
             if (animCls) el.classList.add(animCls);
+          }
+          // Hydrate declarative <span class="pb-icon-slot" data-pb-icon="..."> slots (e.g., <details><summary> drawers)
+          var iconSlots = document.querySelectorAll('.pb-icon-slot[data-pb-icon]');
+          for (var k = 0; k < iconSlots.length; k++) {
+            var slot = iconSlots[k];
+            if (!slot) continue;
+            var slotKey = slot.getAttribute('data-pb-icon') || '';
+            if (!slotKey || (slot.getAttribute('data-pb-slot-hydrated') === slotKey && slot.querySelector('svg.pb-icon'))) continue;
+            if (typeof window !== 'undefined' && typeof window.pbIcon === 'function') {
+              var slotSvg = window.pbIcon(slotKey, { size: 16, sizeClass: 'pb-icon-sm' });
+              if (slotSvg) {
+                slot.innerHTML = slotSvg;
+                slot.setAttribute('data-pb-slot-hydrated', slotKey);
+              }
+            }
           }
         } finally {
           isDecorating = false;

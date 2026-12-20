@@ -434,6 +434,192 @@ a.btn:not([class*="pb-anim-"]):hover > .pb-icon,
 @keyframes pbVecCalmRing { 0%,100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(0.86); opacity: 0.35; } }
 @keyframes pbVecCoreStill { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 
+/* ==========================================================================
+   Batch 2 Vector Micro-Animations (check, student-growth, complex-mc, split-pdf, regrade-audit)
+   ========================================================================== */
+
+/* 1. check (pb-a-check-draw) */
+.pb-a-check-draw .pb-ck-stroke {
+  transform-box: fill-box;
+  transform-origin: center;
+  stroke-dasharray: 28;
+  stroke-dashoffset: 0;
+}
+.pb-vbtn:hover .pb-a-check-draw .pb-ck-stroke,
+.pb-vbtn:focus-visible .pb-a-check-draw .pb-ck-stroke,
+.btn:hover .pb-a-check-draw .pb-ck-stroke,
+.pb-eas-btn:hover .pb-a-check-draw .pb-ck-stroke,
+.is-pb-anim-burst .pb-a-check-draw .pb-ck-stroke,
+.pb-play-all .pb-a-check-draw .pb-ck-stroke {
+  animation: pbVecCheckDraw 0.72s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* 2. student-growth (pb-a-sgrowth — Botanical Sprout Unfurl) */
+.pb-a-sgrowth .pb-sg-stem {
+  transform-box: view-box;
+  transform-origin: 12px 20px;
+}
+.pb-a-sgrowth .pb-sg-leaf-l {
+  transform-box: view-box;
+  transform-origin: 12px 15.5px;
+}
+.pb-a-sgrowth .pb-sg-leaf-r {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+.pb-vbtn:hover .pb-a-sgrowth .pb-sg-stem,
+.pb-vbtn:focus-visible .pb-a-sgrowth .pb-sg-stem,
+.btn:hover .pb-a-sgrowth .pb-sg-stem,
+.admin-subnav-btn:hover .pb-a-sgrowth .pb-sg-stem,
+.pb-eas-tab:hover .pb-a-sgrowth .pb-sg-stem,
+.is-pb-anim-burst .pb-a-sgrowth .pb-sg-stem,
+.pb-play-all .pb-a-sgrowth .pb-sg-stem {
+  animation: pbVecSgStemGrow 0.72s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.pb-vbtn:hover .pb-a-sgrowth .pb-sg-leaf-l,
+.pb-vbtn:focus-visible .pb-a-sgrowth .pb-sg-leaf-l,
+.btn:hover .pb-a-sgrowth .pb-sg-leaf-l,
+.admin-subnav-btn:hover .pb-a-sgrowth .pb-sg-leaf-l,
+.pb-eas-tab:hover .pb-a-sgrowth .pb-sg-leaf-l,
+.is-pb-anim-burst .pb-a-sgrowth .pb-sg-leaf-l,
+.pb-play-all .pb-a-sgrowth .pb-sg-leaf-l {
+  animation: pbVecSgLeafLeft 0.76s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.pb-vbtn:hover .pb-a-sgrowth .pb-sg-leaf-r,
+.pb-vbtn:focus-visible .pb-a-sgrowth .pb-sg-leaf-r,
+.btn:hover .pb-a-sgrowth .pb-sg-leaf-r,
+.admin-subnav-btn:hover .pb-a-sgrowth .pb-sg-leaf-r,
+.pb-eas-tab:hover .pb-a-sgrowth .pb-sg-leaf-r,
+.is-pb-anim-burst .pb-a-sgrowth .pb-sg-leaf-r,
+.pb-play-all .pb-a-sgrowth .pb-sg-leaf-r {
+  animation: pbVecSgLeafRight 0.76s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* 3. complex-mc (pb-a-cmc) */
+.pb-a-cmc .pb-cmc-yes {
+  stroke-dasharray: 14;
+  stroke-dashoffset: 0;
+}
+.pb-a-cmc .pb-cmc-no {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.pb-vbtn:hover .pb-a-cmc .pb-cmc-yes,
+.pb-vbtn:focus-visible .pb-a-cmc .pb-cmc-yes,
+.btn:hover .pb-a-cmc .pb-cmc-yes,
+.pb-eas-btn:hover .pb-a-cmc .pb-cmc-yes,
+.is-pb-anim-burst .pb-a-cmc .pb-cmc-yes,
+.pb-play-all .pb-a-cmc .pb-cmc-yes {
+  animation: pbVecCmcYesDraw 0.72s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.pb-vbtn:hover .pb-a-cmc .pb-cmc-no,
+.pb-vbtn:focus-visible .pb-a-cmc .pb-cmc-no,
+.btn:hover .pb-a-cmc .pb-cmc-no,
+.pb-eas-btn:hover .pb-a-cmc .pb-cmc-no,
+.is-pb-anim-burst .pb-a-cmc .pb-cmc-no,
+.pb-play-all .pb-a-cmc .pb-cmc-no {
+  animation: pbVecCmcNoNudge 0.72s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* 4. split-pdf (pb-a-spdf) */
+.pb-vbtn:hover .pb-a-spdf .pb-spdf-l,
+.pb-vbtn:focus-visible .pb-a-spdf .pb-spdf-l,
+.btn:hover .pb-a-spdf .pb-spdf-l,
+.pb-eas-btn:hover .pb-a-spdf .pb-spdf-l,
+.is-pb-anim-burst .pb-a-spdf .pb-spdf-l,
+.pb-play-all .pb-a-spdf .pb-spdf-l {
+  animation: pbVecSpdfLeft 0.76s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.pb-vbtn:hover .pb-a-spdf .pb-spdf-r,
+.pb-vbtn:focus-visible .pb-a-spdf .pb-spdf-r,
+.btn:hover .pb-a-spdf .pb-spdf-r,
+.pb-eas-btn:hover .pb-a-spdf .pb-spdf-r,
+.is-pb-anim-burst .pb-a-spdf .pb-spdf-r,
+.pb-play-all .pb-a-spdf .pb-spdf-r {
+  animation: pbVecSpdfRight 0.76s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.pb-vbtn:hover .pb-a-spdf .pb-spdf-cut,
+.pb-vbtn:focus-visible .pb-a-spdf .pb-spdf-cut,
+.btn:hover .pb-a-spdf .pb-spdf-cut,
+.pb-eas-btn:hover .pb-a-spdf .pb-spdf-cut,
+.is-pb-anim-burst .pb-a-spdf .pb-spdf-cut,
+.pb-play-all .pb-a-spdf .pb-spdf-cut {
+  animation: pbVecSpdfCut 0.76s ease infinite;
+}
+
+/* 5. regrade-audit (pb-a-regrade) */
+.pb-a-regrade .pb-rg-ring,
+.pb-a-regrade .pb-rg-chk {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.pb-vbtn:hover .pb-a-regrade .pb-rg-ring,
+.pb-vbtn:focus-visible .pb-a-regrade .pb-rg-ring,
+.btn:hover .pb-a-regrade .pb-rg-ring,
+.pb-eas-btn:hover .pb-a-regrade .pb-rg-ring,
+summary:hover .pb-a-regrade .pb-rg-ring,
+.is-pb-anim-burst .pb-a-regrade .pb-rg-ring,
+.pb-play-all .pb-a-regrade .pb-rg-ring {
+  animation: pbVecRgSpin 0.85s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.pb-vbtn:hover .pb-a-regrade .pb-rg-chk,
+.pb-vbtn:focus-visible .pb-a-regrade .pb-rg-chk,
+.btn:hover .pb-a-regrade .pb-rg-chk,
+.pb-eas-btn:hover .pb-a-regrade .pb-rg-chk,
+summary:hover .pb-a-regrade .pb-rg-chk,
+.is-pb-anim-burst .pb-a-regrade .pb-rg-chk,
+.pb-play-all .pb-a-regrade .pb-rg-chk {
+  animation: pbVecRgChkPop 0.85s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes pbVecCheckDraw {
+  0% { stroke-dashoffset: 28; transform: scale(0.92); }
+  70% { stroke-dashoffset: 0; transform: scale(1.06); }
+  100% { stroke-dashoffset: 0; transform: scale(1); }
+}
+@keyframes pbVecSgStemGrow {
+  0%, 100% { transform: scaleY(1); }
+  40% { transform: scaleY(1.07); }
+}
+@keyframes pbVecSgLeafLeft {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  45% { transform: rotate(-9deg) scale(1.05); }
+}
+@keyframes pbVecSgLeafRight {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(9deg) scale(1.06); }
+}
+@keyframes pbVecCmcYesDraw {
+  0% { stroke-dashoffset: 14; }
+  65%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes pbVecCmcNoNudge {
+  0%, 35%, 100% { transform: scale(1) rotate(0deg); }
+  55% { transform: scale(1.12) rotate(-8deg); }
+  75% { transform: scale(1.06) rotate(6deg); }
+}
+@keyframes pbVecSpdfLeft {
+  0%, 100% { transform: translateX(0); }
+  48% { transform: translateX(-1.5px); }
+}
+@keyframes pbVecSpdfRight {
+  0%, 100% { transform: translateX(0); }
+  48% { transform: translateX(1.5px); }
+}
+@keyframes pbVecSpdfCut {
+  0%, 100% { opacity: 1; }
+  48% { opacity: 0.4; }
+}
+@keyframes pbVecRgSpin {
+  0% { transform: rotate(0deg); }
+  60%, 100% { transform: rotate(180deg); }
+}
+@keyframes pbVecRgChkPop {
+  0%, 30% { transform: scale(0.86); }
+  60% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pb-vbtn, .pb-vbtn svg, .pb-vbtn * { animation: none !important; transition: none !important; }
+  .pb-vbtn, .pb-vbtn svg, .pb-vbtn *, .pb-icon, .pb-icon * { animation: none !important; transition: none !important; }
 }

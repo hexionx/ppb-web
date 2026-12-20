@@ -166,7 +166,10 @@ window.PB_CONFIG = {
     return Promise.all([
       loadStyleOnce(urls.examAnalyticsCss),
       loadScriptOnce(urls.examAnalyticsJs, function () {
-        return Boolean(global.PBExamAnalyticsStudio);
+        return Boolean(
+          global.PBExamAnalyticsStudio &&
+          typeof global.PBExamAnalyticsStudio.mountStandaloneStudentGrowth === 'function'
+        );
       })
     ]);
   }
