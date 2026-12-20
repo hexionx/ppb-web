@@ -348,7 +348,7 @@
       subjectName: 'ชีววิทยา',
       subjectCode: isPosnHint ? (ex.examCode || '0000005') : '66',
       examDateText: dt.fullDateTh,
-      examTimeText: durationMin === 90 ? 'เวลา 08.30 – 10.00 น.' : ('เวลาสอบ ' + durationMin + ' นาที'),
+      examTimeText: durationMin === 90 ? 'เวลา\u00A008.30\u00A0–\u00A010.00\u00A0น.' : ('เวลาสอบ\u00A0' + durationMin + '\u00A0นาที'),
       choiceStyle: 'AUTO',
       includeQuestionZero: !isPosnHint,
       // Slot 3: Author / Program Subtitle

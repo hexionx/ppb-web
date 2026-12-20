@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="12208a8d" />
+    <meta name="pb-build-version" content="21573f27" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,7 +56,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=5534b784" />
+    <link rel="stylesheet" href="css/styles.min.css?v=7cc0463d" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=6db28c0f" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" onload="this.media='all'" />
@@ -1646,7 +1646,7 @@
     <div class="status-grid">
       <div class="status-item">
         <div class="status-label">Username</div>
-        <div class="status-value" id="profile-user-username">-</div>
+        <div class="status-value" id="profile-user-username" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">-</div>
       </div>
 
       <div class="status-item">
@@ -3144,9 +3144,11 @@
             </button>
             <button
               type="button"
-              class="btn btn-outline btn-sm"
+              class="btn btn-outline btn-sm hidden"
               id="btn-admin-reload-pending-payments"
               title="Reload verification queue"
+              hidden
+              aria-hidden="true"
             >
               <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
               <span>Reload</span>
@@ -3187,7 +3189,7 @@
           </span>
           <div>
             <div class="pb-rdcw-bar-title">RDCW Automatic Slip Verification</div>
-            <div class="pb-rdcw-bar-sub">Validates amount, receiver account, and duplicate transRef server-side — falls back automatically to Manual Review if quota is reached.</div>
+            <div class="pb-rdcw-bar-sub">Validates amount, receiver account, and duplicate transRef server-side — falls back automatically to Manual Review if quota is reached. Turn off <strong>Auto-Approve Full Payments</strong> if you prefer to confirm every transfer manually against your bank statement before enrollment activates.</div>
           </div>
         </div>
         <div class="pb-rdcw-bar-controls">
@@ -3926,12 +3928,12 @@
               />
               <div class="pb-payment-method-content">
                 <img
-                  src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/PromptPay-logo.png/500px-PromptPay-logo.png?utm_source=th.wikipedia.org&amp;utm_campaign=imageinfo&amp;utm_content=thumbnail"
+                  src="assets/promptpay-logo.svg"
                   alt="PromptPay"
                   class="pb-promptpay-method-logo"
                   width="120"
-                  height="40"
-                  loading="lazy"
+                  height="36"
+                  loading="eager"
                   decoding="async"
                 />
                 <div style="font-weight: 800; font-size: 0.98rem; color: var(--color-brand-deep);">
@@ -4093,12 +4095,12 @@
               <div class="payment-qr-frame">
                 <div class="payment-qr-header-band pb-promptpay-qr-banner">
                   <img
-                    src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/PromptPay-logo.png/500px-PromptPay-logo.png?utm_source=th.wikipedia.org&amp;utm_campaign=imageinfo&amp;utm_content=thumbnail"
+                    src="assets/promptpay-logo.svg"
                     alt="PromptPay Logo"
                     class="pb-promptpay-qr-header-logo"
                     width="148"
-                    height="50"
-                    loading="lazy"
+                    height="44"
+                    loading="eager"
                     decoding="async"
                   />
                 </div>
@@ -4667,7 +4669,7 @@
           <div class="pb-mcal-title-block">
             <div class="pb-mcal-title-row">
               <h1 id="calendar-view-heading" class="pb-mcal-month-heading">
-                <span id="calendar-grid-heading-month">November 2026</span>
+                <span id="calendar-grid-heading-month">Loading schedule...</span>
               </h1>
               <span class="pb-mcal-tz-pill" id="calendar-timezone-badge">Bangkok (ICT)</span>
             </div>
@@ -5037,12 +5039,11 @@
         <div class="pb-mcal-inspector-actions">
           <button
             type="button"
-            class="btn btn-outline btn-sm"
+            class="pb-mcal-subtle-link"
             id="btn-calendar-inspector-report-unavail"
-            style="width: 100%; justify-content: center;"
             title="Report Unavailability for Selected Date"
           >
-            <span>+ Report Absence for Selected Date</span>
+            <span>Need to miss this date? Report absence &rarr;</span>
           </button>
         </div>
 
@@ -5083,10 +5084,12 @@
       <div class="pb-header-actions-group">
         <button
           type="button"
-          class="btn btn-primary btn-sm"
+          class="btn btn-primary btn-sm hidden"
           id="btn-student-unavail-open-modal-secondary"
           aria-haspopup="dialog"
           aria-controls="modal-report-unavailability"
+          hidden
+          aria-hidden="true"
         >
           + Report Absence
         </button>
@@ -9683,7 +9686,7 @@
           <tbody id="admin-exams-table-tbody">
             <tr>
               <td colspan="6" style="text-align: center; color: var(--color-text-muted);">
-                Click "Refresh Exam Sets" or "Load Sample Exam Sets" to manage native examinations.
+                Loading examination sets...
               </td>
             </tr>
           </tbody>
@@ -12859,7 +12862,7 @@
           alt="Pattanabhumi Biology App Icon"
           width="64"
           height="64"
-          loading="lazy"
+          loading="eager"
           decoding="async"
           class="pb-pwa-gate-app-icon"
         />
@@ -13909,7 +13912,7 @@
             </div>
           </div>
 
-          <div class="form-grid-2col" style="gap: 10px; margin-bottom: 10px;">
+          <div class="pb-pdf-slot1-stack" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px;">
             <div class="form-group" style="margin: 0;" data-pdf-tpl-only="alevel">
               <label class="form-label" for="input-pdf-banner-org">Top Brand / Series Label</label>
               <input type="text" class="form-input" id="input-pdf-banner-org" placeholder="Pattanabhumi Biology" />
@@ -13920,12 +13923,12 @@
             </div>
           </div>
 
-          <div class="form-grid-2col" style="gap: 10px; margin-bottom: 10px;" data-pdf-tpl-only="alevel">
+          <div class="pb-pdf-slot1-round-row" style="display: grid; grid-template-columns: minmax(0, 1fr) 156px; gap: 10px; margin-bottom: 10px;" data-pdf-tpl-only="alevel">
             <div class="form-group" style="margin: 0;">
               <label class="form-label" for="input-pdf-banner-round">Exam Round Strip</label>
               <input type="text" class="form-input" id="input-pdf-banner-round" placeholder="A-Level | Nov 2026 Round" />
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 72px; gap: 6px;">
+            <div style="display: grid; grid-template-columns: 1fr 64px; gap: 6px;">
               <div class="form-group" style="margin: 0;">
                 <label class="form-label" for="input-pdf-badge-top">Badge Text</label>
                 <input type="text" class="form-input" id="input-pdf-badge-top" placeholder="TCAS" />
@@ -14593,7 +14596,7 @@
     </footer>
 
     <!-- Core boot scripts (deferred, exact execution order) + on-demand lazy asset manifest -->
-    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=d00aef56",cmaModule:"js/cma-exam-module.min.js?v=924e5265",tuitionInvoice:"js/tuition-invoice.min.js?v=454b62e7",examAnalyticsJs:"js/exam-analytics-studio.min.js?v=89b0d418",examAnalyticsCss:"css/pb_exam_analytics.min.css?v=fc352d11",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",qrCodeIntegrity:"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"};</script>
+    <script>window.PB_LAZY_ASSETS={pdfExport:"js/exam-pdf-export.min.js?v=2b5db4d5",cmaModule:"js/cma-exam-module.min.js?v=924e5265",tuitionInvoice:"js/tuition-invoice.min.js?v=454b62e7",examAnalyticsJs:"js/exam-analytics-studio.min.js?v=49dcadf9",examAnalyticsCss:"css/pb_exam_analytics.min.css?v=6a18dcb0",qrCode:"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",qrCodeIntegrity:"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"};</script>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
     <script defer src="js/pb-utils.min.js?v=cea5bf05"></script>
     <script defer src="js/icons.min.js?v=aaaa0f05"></script>
@@ -14601,8 +14604,8 @@
     <script defer src="js/config.min.js?v=1c6f7f0a"></script>
     <script defer src="js/drive-storage.min.js?v=69587326"></script>
     <script defer src="js/supabase-backend.min.js?v=e3542461"></script>
-    <script defer src="js/supabase-exams.min.js?v=23089db2"></script>
+    <script defer src="js/supabase-exams.min.js?v=4b80538f"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=f4c44df3"></script>
+    <script defer src="js/app.min.js?v=6249c5ef"></script>
   </body>
 </html>

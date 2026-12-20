@@ -4603,14 +4603,27 @@
     /**
      * Displays an inline status or error banner inside the Login Modal (#login-inline-alert).
      */
+    var loginCriticalRetryTimer = null;
+    function clearLoginCriticalRetryCountdown() {
+      if (loginCriticalRetryTimer) {
+        clearInterval(loginCriticalRetryTimer);
+        loginCriticalRetryTimer = null;
+      }
+    }
+
     function setLoginInlineAlert(variant, opt_title, opt_message, opt_opts) {
       var box = document.getElementById('login-inline-alert');
       if (!box) {
         return;
       }
+      clearLoginCriticalRetryCountdown();
       var existingRecovery = box.querySelector('.pb-login-critical-recovery');
       if (existingRecovery && existingRecovery.parentNode) {
         existingRecovery.parentNode.removeChild(existingRecovery);
+      }
+      var existingRetry = box.querySelector('.pb-login-retry-row');
+      if (existingRetry && existingRetry.parentNode) {
+        existingRetry.parentNode.removeChild(existingRetry);
       }
       box.classList.remove('is-critical-block');
       if (variant === 'hidden') {
@@ -4629,8 +4642,42 @@
         recEl.textContent = String(opts.recoveryNote);
         box.appendChild(recEl);
       }
+      if (opts.criticalBlock) {
+        var remSec = Math.max(5, Math.min(300, Math.round(Number(opts.retrySeconds) || 60)));
+        var retryRow = document.createElement('div');
+        retryRow.className = 'pb-login-retry-row';
+        var cdSpan = document.createElement('span');
+        cdSpan.textContent = 'Retry available in ' + remSec + 's...';
+        var retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'btn btn-outline btn-sm';
+        retryBtn.textContent = 'Retry Sign-In';
+        retryBtn.disabled = true;
+        retryBtn.addEventListener('click', function () {
+          var formEl = document.getElementById('form-login');
+          if (formEl && typeof formEl.requestSubmit === 'function') formEl.requestSubmit();
+          else if (formEl) formEl.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        });
+        retryRow.appendChild(cdSpan);
+        retryRow.appendChild(retryBtn);
+        box.appendChild(retryRow);
+        loginCriticalRetryTimer = setInterval(function () {
+          if (!document.body.contains(retryRow) || box.classList.contains('hidden')) {
+            clearLoginCriticalRetryCountdown();
+            return;
+          }
+          remSec -= 1;
+          if (remSec <= 0) {
+            clearLoginCriticalRetryCountdown();
+            cdSpan.textContent = 'You can try signing in again now.';
+            retryBtn.disabled = false;
+          } else {
+            cdSpan.textContent = 'Retry available in ' + remSec + 's...';
+          }
+        }, 1000);
+      }
       box.classList.remove('hidden');
-      if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+      if (!opts.suppressToast && typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
         PBNotify.toast(variant || 'danger', tTitle, tMsg);
       }
     }
@@ -6495,7 +6542,21 @@
         : String(usr.username || '-');
       setText('profile-role-badge', usr.role + ' ACCOUNT');
       setText('profile-view-heading', buildProfileGreetingHeading(usr.username, usr.role));
-      setText('profile-user-username', prefixedUsername);
+      var profUserEl = document.getElementById('profile-user-username');
+      if (profUserEl) {
+        while (profUserEl.firstChild) profUserEl.removeChild(profUserEl.firstChild);
+        var unameSpan = document.createElement('span');
+        unameSpan.textContent = String(usr.username || '-');
+        profUserEl.appendChild(unameSpan);
+        if (isAdminRole) {
+          var roleChip = document.createElement('span');
+          roleChip.className = 'badge badge-ok';
+          roleChip.style.fontSize = '0.68rem';
+          roleChip.style.padding = '2px 7px';
+          roleChip.textContent = 'Admin';
+          profUserEl.appendChild(roleChip);
+        }
+      }
       setText('profile-user-fullname', (usr.fullName || usr.username) + ' (' + usr.role + ')');
       setEmailTextWithWbr('profile-user-email', usr.email || '-');
       setText(
@@ -7886,7 +7947,9 @@
               var copy = buildCriticalBlockCopy(fe.activityState, fe.activeDeviceLabel);
               returnToFormWithAlert('danger', 'Sign-In Temporarily Blocked', copy.body, {
                 criticalBlock: true,
-                recoveryNote: copy.recoveryNote
+                suppressToast: true,
+                recoveryNote: copy.recoveryNote,
+                retrySeconds: fe.retryAfterSeconds || 60
               });
               return;
             }
@@ -9795,7 +9858,9 @@
             var critCopy = buildCriticalBlockCopy(errFe.activityState, errFe.activeDeviceLabel);
             setLoginInlineAlert('danger', 'Sign-In Temporarily Blocked', critCopy.body, {
               criticalBlock: true,
-              recoveryNote: critCopy.recoveryNote
+              suppressToast: true,
+              recoveryNote: critCopy.recoveryNote,
+              retrySeconds: errFe.retryAfterSeconds || 60
             });
             renderDiagnosticResult('Login blocked (' + code + ')', err);
             return;
@@ -18932,6 +18997,107 @@
       }
     }
 
+    var PBRowActionMenu = (function () {
+      var activeMenu = null;
+      var activeBtn = null;
+      function close() {
+        if (activeMenu && activeMenu.parentNode) activeMenu.parentNode.removeChild(activeMenu);
+        if (activeBtn) activeBtn.setAttribute('aria-expanded', 'false');
+        activeMenu = null;
+        activeBtn = null;
+      }
+      document.addEventListener('click', function (ev) {
+        if (!activeMenu) return;
+        var tgt = ev.target;
+        if (activeMenu.contains(tgt) || (activeBtn && activeBtn.contains(tgt))) return;
+        close();
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (activeMenu && ev.key === 'Escape') {
+          ev.stopPropagation();
+          var ret = activeBtn;
+          close();
+          if (ret && typeof ret.focus === 'function') ret.focus();
+        }
+      }, true);
+      window.addEventListener('scroll', close, true);
+      window.addEventListener('resize', close);
+
+      function toggle(anchorBtn, items) {
+        if (activeBtn === anchorBtn) { close(); return; }
+        close();
+        var menu = document.createElement('div');
+        menu.className = 'pb-row-more-menu';
+        menu.setAttribute('role', 'menu');
+        menu.style.position = 'fixed';
+        menu.style.zIndex = '12050';
+        menu.style.top = '0px';
+        menu.style.left = '0px';
+        menu.style.right = 'auto';
+        items.forEach(function (item) {
+          if (item.divider) {
+            var sep = document.createElement('div');
+            sep.className = 'pb-row-more-divider';
+            sep.setAttribute('role', 'separator');
+            menu.appendChild(sep);
+            return;
+          }
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'pb-row-more-item' + (item.danger ? ' is-danger' : '');
+          b.setAttribute('role', 'menuitem');
+          setBtnVectorIcon(b, item.icon || 'edit', item.label, item.title || item.label);
+          b.addEventListener('click', function () {
+            close();
+            if (typeof item.onClick === 'function') item.onClick();
+          });
+          menu.appendChild(b);
+        });
+        document.body.appendChild(menu);
+        var br = anchorBtn.getBoundingClientRect();
+        var mr = menu.getBoundingClientRect();
+        var left = Math.max(8, Math.min(window.innerWidth - mr.width - 8, br.right - mr.width));
+        var top = br.bottom + 5;
+        if (top + mr.height > window.innerHeight - 8) {
+          top = Math.max(8, br.top - mr.height - 5);
+        }
+        menu.style.left = left + 'px';
+        menu.style.top = top + 'px';
+        anchorBtn.setAttribute('aria-expanded', 'true');
+        activeMenu = menu;
+        activeBtn = anchorBtn;
+      }
+
+      function createTriggerButton(label, items) {
+        var wrap = document.createElement('div');
+        wrap.className = 'pb-row-more-wrap';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-outline btn-sm pb-row-more-btn';
+        btn.setAttribute('aria-haspopup', 'menu');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('aria-label', label || 'More actions');
+        btn.title = label || 'More actions';
+        btn.innerHTML = '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.4"></circle><circle cx="12" cy="12" r="1.4"></circle><circle cx="12" cy="19" r="1.4"></circle></svg>';
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          toggle(btn, items);
+        });
+        wrap.appendChild(btn);
+        return wrap;
+      }
+
+      return { toggle: toggle, close: close, createTriggerButton: createTriggerButton };
+    })();
+
+    function formatShortMonthYearLabel(ym) {
+      var m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+      if (!m) return String(ym || '');
+      var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      var mi = parseInt(m[2], 10) - 1;
+      return (names[mi] || m[2]) + ' ' + m[1];
+    }
+
     function renderAdminCoursesTable(courses) {
       var tbody = document.getElementById('admin-courses-table-tbody');
       if (!tbody) {
@@ -18988,7 +19154,8 @@
           secChip.title = String(c.sectionCount || 0) + ' sections';
           var cardChip = document.createElement('span');
           cardChip.className = 'pb-table-stat-chip';
-          cardChip.textContent = String(c.cardCount || 0) + ' cards';
+          var courseCardCnt = Number(c.cardCount || 0);
+          cardChip.textContent = String(courseCardCnt) + (courseCardCnt === 1 ? ' card' : ' cards');
           countsWrap.appendChild(secChip);
           countsWrap.appendChild(cardChip);
           tdCounts.appendChild(countsWrap);
@@ -19008,7 +19175,7 @@
 
           var tdActions = document.createElement('td');
           var actWrap = document.createElement('div');
-          actWrap.className = 'pb-table-actions-grid';
+          actWrap.className = 'pb-row-act-bar';
 
           var editMetaBtn = document.createElement('button');
           editMetaBtn.type = 'button';
@@ -19093,87 +19260,86 @@
           });
           actWrap.appendChild(previewBtn);
 
-          var toggleArchiveBtn = document.createElement('button');
-          toggleArchiveBtn.type = 'button';
-          toggleArchiveBtn.className = c.status === 'ARCHIVED' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm pb-btn-danger-outline';
-          var nextStatus = c.status === 'ARCHIVED' ? 'PUBLISHED' : 'ARCHIVED';
-          setBtnVectorIcon(
-            toggleArchiveBtn,
-            c.status === 'ARCHIVED' ? 'restore' : 'archive',
-            c.status === 'ARCHIVED' ? 'Restore' : 'Archive',
-            c.status === 'ARCHIVED' ? 'Restore course' : 'Archive course'
-          );
-          toggleArchiveBtn.addEventListener('click', function () {
-            var prevStatus = c.status;
-            c.status = nextStatus;
-            if (
-              currentSelectedCourseDetail &&
-              currentSelectedCourseDetail.course &&
-              currentSelectedCourseDetail.course.courseId === c.courseId
-            ) {
-              currentSelectedCourseDetail.course.status = nextStatus;
-              syncCourseCachesAfterMutation(currentSelectedCourseDetail);
-            } else {
-              renderAdminCoursesTable(currentAdminCoursesList);
-            }
-            enqueueCourseMutation(c.courseId, 'Status', function () {
-              var liveVer =
-                (currentSelectedCourseDetail &&
+          var courseMoreItems = [
+            {
+              icon: c.status === 'ARCHIVED' ? 'restore' : 'archive',
+              label: c.status === 'ARCHIVED' ? 'Restore Course' : 'Archive Course',
+              title: c.status === 'ARCHIVED' ? 'Restore course' : 'Archive course',
+              onClick: function () {
+                var prevStatus = c.status;
+                c.status = nextStatus;
+                if (
+                  currentSelectedCourseDetail &&
                   currentSelectedCourseDetail.course &&
-                  currentSelectedCourseDetail.course.courseId === c.courseId &&
-                  currentSelectedCourseDetail.course.version) ||
-                c.version;
-              return rpcCallEnvelope('admin.saveCourse', {
-                courseId: c.courseId,
-                expectedVersion: liveVer,
-                courseCode: c.courseCode,
-                title: c.title,
-                subtitle: c.subtitle,
-                coverFileId: c.coverFileId,
-                status: nextStatus,
-                sortOrder: c.sortOrder,
-                calendarTag: c.calendarTag
-              }, { suppressErrorBanner: true })
-                .then(function (env) {
-                  var d = env.data || {};
-                  if (pendingCourseMutationCountById[c.courseId] <= 1 && d.course) {
-                    if (
-                      currentSelectedCourseDetail &&
+                  currentSelectedCourseDetail.course.courseId === c.courseId
+                ) {
+                  currentSelectedCourseDetail.course.status = nextStatus;
+                  syncCourseCachesAfterMutation(currentSelectedCourseDetail);
+                } else {
+                  renderAdminCoursesTable(currentAdminCoursesList);
+                }
+                enqueueCourseMutation(c.courseId, 'Status', function () {
+                  var liveVer =
+                    (currentSelectedCourseDetail &&
                       currentSelectedCourseDetail.course &&
-                      currentSelectedCourseDetail.course.courseId === c.courseId
-                    ) {
-                      currentSelectedCourseDetail = d;
-                    }
-                    syncCourseCachesAfterMutation(d);
-                  }
-                  setAdminCoursesAlert(
-                    'success',
-                    'Course Status Updated',
-                    d.savedMessage || 'Updated course status.'
-                  );
-                  return d;
-                })
-                .catch(function (err) {
-                  c.status = prevStatus;
-                  setAdminCoursesAlert(
-                    'danger',
-                    'Course Update Failed (' + (err.code || 'ERR') + ')',
-                    err.message || ''
-                  );
-                  return loadAdminCoursesAndAssessmentsStep7(c.courseId);
+                      currentSelectedCourseDetail.course.courseId === c.courseId &&
+                      currentSelectedCourseDetail.course.version) ||
+                    c.version;
+                  return rpcCallEnvelope('admin.saveCourse', {
+                    courseId: c.courseId,
+                    expectedVersion: liveVer,
+                    courseCode: c.courseCode,
+                    title: c.title,
+                    subtitle: c.subtitle,
+                    coverFileId: c.coverFileId,
+                    status: nextStatus,
+                    sortOrder: c.sortOrder,
+                    calendarTag: c.calendarTag
+                  }, { suppressErrorBanner: true })
+                    .then(function (env) {
+                      var d = env.data || {};
+                      if (pendingCourseMutationCountById[c.courseId] <= 1 && d.course) {
+                        if (
+                          currentSelectedCourseDetail &&
+                          currentSelectedCourseDetail.course &&
+                          currentSelectedCourseDetail.course.courseId === c.courseId
+                        ) {
+                          currentSelectedCourseDetail = d;
+                        }
+                        syncCourseCachesAfterMutation(d);
+                      }
+                      setAdminCoursesAlert(
+                        'success',
+                        'Course Status Updated',
+                        d.savedMessage || 'Updated course status.'
+                      );
+                      return d;
+                    })
+                    .catch(function (err) {
+                      c.status = prevStatus;
+                      setAdminCoursesAlert(
+                        'danger',
+                        'Course Update Failed (' + (err.code || 'ERR') + ')',
+                        err.message || ''
+                      );
+                      return loadAdminCoursesAndAssessmentsStep7(c.courseId);
+                    });
                 });
-            });
-          });
-          actWrap.appendChild(toggleArchiveBtn);
-
-          var deleteCourseBtn = document.createElement('button');
-          deleteCourseBtn.type = 'button';
-          deleteCourseBtn.className = 'btn btn-outline btn-sm pb-btn-danger-outline';
-          setBtnVectorIcon(deleteCourseBtn, 'delete', 'Delete', 'Delete course');
-          deleteCourseBtn.addEventListener('click', function () {
-            handleAdminDeleteCourseStep7(c);
-          });
-          actWrap.appendChild(deleteCourseBtn);
+              }
+            },
+            { divider: true },
+            {
+              icon: 'delete',
+              label: 'Delete Course',
+              title: 'Delete course',
+              danger: true,
+              onClick: function () {
+                handleAdminDeleteCourseStep7(c);
+              }
+            }
+          ];
+          var nextStatus = c.status === 'ARCHIVED' ? 'PUBLISHED' : 'ARCHIVED';
+          actWrap.appendChild(PBRowActionMenu.createTriggerButton('More course actions', courseMoreItems));
 
           tdActions.appendChild(actWrap);
 
@@ -27471,6 +27637,7 @@ var qrcode = (function() {
         currentCalendarSelectedDayFilterStep13 = '';
       }
       syncCalendarMonthInputsUiStep13(targetMonth);
+      setText('calendar-grid-heading-month', formatShortMonthYearLabel(targetMonth));
 
       var loadingEl = document.getElementById('calendar-loading-state');
       var errBanner = document.getElementById('calendar-error-banner');
@@ -33003,6 +33170,7 @@ var qrcode = (function() {
     function renderAdminExamsTablePhase3(bundle) {
       var data = bundle || {};
       lastAdminExamsBundlePhase3 = data;
+      setText('admin-exams-status-banner', '');
       var sortSel = document.getElementById('select-admin-exams-sort');
       var activeSortMode = getAdminExamsSortPreference();
       if (sortSel && sortSel.value !== activeSortMode) {
@@ -33155,7 +33323,7 @@ var qrcode = (function() {
               valDiv.textContent = blockingCount + ' blocking issue(s)';
             } else if (warningCount > 0) {
               valDiv.style.color = '#8A4B08';
-              valDiv.textContent = 'Valid (' + warningCount + ' warning(s))';
+              valDiv.textContent = 'Valid (' + warningCount + (warningCount === 1 ? ' warning)' : ' warnings)');
             } else {
               valDiv.style.color = 'var(--color-brand-primary)';
               valDiv.textContent = 'Ready / Verified';
@@ -33166,7 +33334,7 @@ var qrcode = (function() {
 
           var tdAct = document.createElement('td');
           var btnWrap = document.createElement('div');
-          btnWrap.className = 'pb-table-actions-grid';
+          btnWrap.className = 'pb-row-act-bar';
 
           var editBtn = document.createElement('button');
           editBtn.type = 'button';
@@ -33184,6 +33352,15 @@ var qrcode = (function() {
           });
           btnWrap.appendChild(editBtn);
 
+          var anlBtn = document.createElement('button');
+          anlBtn.type = 'button';
+          anlBtn.className = 'btn btn-outline btn-sm pb-btn-teal-soft';
+          setBtnVectorIcon(anlBtn, 'chart', 'Analytics', 'Analytics & regrade');
+          anlBtn.addEventListener('click', function () {
+            openAdminExamRegradeAndAnalyticsModalPhase7(ex);
+          });
+          btnWrap.appendChild(anlBtn);
+
           var prevBtn = document.createElement('button');
           prevBtn.type = 'button';
           prevBtn.className = 'btn btn-outline btn-sm';
@@ -33196,128 +33373,109 @@ var qrcode = (function() {
           });
           btnWrap.appendChild(prevBtn);
 
-          var pubBtn = document.createElement('button');
-          pubBtn.type = 'button';
-          pubBtn.className = 'btn btn-primary btn-sm';
-          setBtnVectorIcon(
-            pubBtn,
-            'republish',
-            ex.status === 'PUBLISHED' ? 'Republish' : 'Publish',
-            ex.status === 'PUBLISHED' ? 'Republish exam set' : 'Publish exam set'
-          );
-          pubBtn.addEventListener('click', function () {
-            openAdminPublishConfirmModal({
-              examCode: ex.examCode,
-              title: ex.title,
-              courseLabel: (ex.courseCode ? '[' + ex.courseCode + '] ' : '') + (ex.courseTitle || ex.courseId || 'Unassigned Course'),
-              assignmentScope: ex.assignmentScope || 'COURSE_ENROLLED',
-              selectedStudentsCount: Array.isArray(ex.assignments)
-                ? ex.assignments.filter(function (a) { return a && a.targetType === 'STUDENT' && a.assignmentStatus === 'ASSIGNED'; }).length
-                : 0,
-              maxAttempts: Number(ex.maxAttempts) || 0,
-              passThresholdPct: Number(ex.passThresholdPct) || 60,
-              solutionAccessPolicy: ex.solutionAccessPolicy || (ex.pdfConfig && ex.pdfConfig.solutionAccessPolicy) || null,
-              explanationReleasePolicy: ex.explanationReleasePolicy || 'WITH_SCORE',
-              explanationReleaseAtUtc: ex.explanationReleaseAtUtc || ''
-            }, function (solPolicy) {
-              return runButtonWithLoadingState(pubBtn, 'Publishing...', function () {
-                setText('admin-exams-status-banner', 'Validating and publishing ' + ex.examCode + '...');
-                return rpcCallEnvelope('admin.exams.publish', {
-                  examSetId: ex.examSetId,
-                  solutionAccessPolicy: solPolicy
-                })
-                  .then(function (env) {
-                    renderAdminExamsTablePhase3(env.data);
-                    setText('admin-exams-status-banner', 'Published ' + ex.examCode + ' successfully.');
-                    PBNotify.toast('success', 'Examination Published', ex.title + ' is now live for assigned students.');
+          var examMoreItems = [
+            {
+              icon: 'republish',
+              label: ex.status === 'PUBLISHED' ? 'Republish' : 'Publish',
+              title: ex.status === 'PUBLISHED' ? 'Republish exam set' : 'Publish exam set',
+              onClick: function () {
+                openAdminPublishConfirmModal({
+                  examCode: ex.examCode,
+                  title: ex.title,
+                  courseLabel: (ex.courseCode ? '[' + ex.courseCode + '] ' : '') + (ex.courseTitle || ex.courseId || 'Unassigned Course'),
+                  assignmentScope: ex.assignmentScope || 'COURSE_ENROLLED',
+                  selectedStudentsCount: Array.isArray(ex.assignments)
+                    ? ex.assignments.filter(function (a) { return a && a.targetType === 'STUDENT' && a.assignmentStatus === 'ASSIGNED'; }).length
+                    : 0,
+                  maxAttempts: Number(ex.maxAttempts) || 0,
+                  passThresholdPct: Number(ex.passThresholdPct) || 60,
+                  solutionAccessPolicy: ex.solutionAccessPolicy || (ex.pdfConfig && ex.pdfConfig.solutionAccessPolicy) || null,
+                  explanationReleasePolicy: ex.explanationReleasePolicy || 'WITH_SCORE',
+                  explanationReleaseAtUtc: ex.explanationReleaseAtUtc || ''
+                }, function (solPolicy) {
+                  setText('admin-exams-status-banner', 'Validating and publishing ' + ex.examCode + '...');
+                  return rpcCallEnvelope('admin.exams.publish', {
+                    examSetId: ex.examSetId,
+                    solutionAccessPolicy: solPolicy
                   })
-                  .catch(function (err) {
-                    setText('admin-exams-status-banner', 'Publish blocked: ' + ((err && err.message) || 'Validation failed'));
-                    PBNotify.toast('danger', 'Publication Blocked', (err && err.message) || 'Validation failed.');
-                  });
-              });
-            });
-          });
-          btnWrap.appendChild(pubBtn);
-
-          var asgBtn = document.createElement('button');
-          asgBtn.type = 'button';
-          asgBtn.className = 'btn btn-outline btn-sm';
-          setBtnVectorIcon(
-            asgBtn,
-            'users',
-            'Assign (' + (Array.isArray(ex.assignments) ? ex.assignments.length : 0) + ')',
-            'Manage student assignments'
-          );
-          asgBtn.addEventListener('click', function () {
-            openAdminExamAssignmentsModalPhase3(ex);
-          });
-          btnWrap.appendChild(asgBtn);
-
-          var delExamBtn = document.createElement('button');
-          delExamBtn.type = 'button';
-          delExamBtn.className = 'btn btn-outline btn-sm pb-btn-danger-outline';
-          setBtnVectorIcon(delExamBtn, 'trash', 'Delete', 'Delete question set and all contained questions');
-          delExamBtn.addEventListener('click', function () {
-            var qCnt = Number(ex.totalQuestionsCount || ex.questionCount || 0);
-            var setTitle = ex.title || ex.examCode || ex.examSetId;
-            PBConfirmModal.run({
-              badgeText: 'Confirm Question Set Deletion',
-              title: 'Delete Question Set & Contained Questions?',
-              targetLabel: 'Question Set (' + String(qCnt) + ' question(s))',
-              targetDetail: setTitle,
-              message:
-                'Permanently delete question set "' +
-                setTitle +
-                '" and ALL ' +
-                String(qCnt) +
-                ' question(s) contained inside it? This cannot be undone.',
-              confirmText: 'Delete Question Set',
-              loadingText: 'Deleting Set...',
-              onConfirm: function () {
-                return rpcCallEnvelope('admin.exams.delete', { examSetId: ex.examSetId }).then(function (env) {
-                  renderAdminExamsTablePhase3(env.data);
-                  invalidateQBankClientCachePhase2();
-                  if (typeof loadQuestionBankListPhase2 === 'function') {
-                    loadQuestionBankListPhase2();
-                  }
-                  if (typeof loadAdminCoursesAndAssessmentsStep7 === 'function') {
-                    loadAdminCoursesAndAssessmentsStep7();
-                  }
-                  setText('admin-exams-status-banner', 'Deleted question set "' + (ex.title || ex.examCode) + '" and its contained questions.');
-                  PBNotify.toast('success', 'Question Set Deleted', 'Removed set and its contained questions.');
+                    .then(function (env) {
+                      renderAdminExamsTablePhase3(env.data);
+                      setText('admin-exams-status-banner', 'Published ' + ex.examCode + ' successfully.');
+                      PBNotify.toast('success', 'Examination Published', ex.title + ' is now live for assigned students.');
+                    })
+                    .catch(function (err) {
+                      setText('admin-exams-status-banner', 'Publish blocked: ' + ((err && err.message) || 'Validation failed'));
+                      PBNotify.toast('danger', 'Publication Blocked', (err && err.message) || 'Validation failed.');
+                    });
                 });
               }
-            });
-          });
-          btnWrap.appendChild(delExamBtn);
-
-          var anlBtn = document.createElement('button');
-          anlBtn.type = 'button';
-          anlBtn.className = 'btn btn-outline btn-sm pb-btn-teal-soft';
-          setBtnVectorIcon(anlBtn, 'chart', 'Analytics', 'Analytics & regrade');
-          anlBtn.addEventListener('click', function () {
-            openAdminExamRegradeAndAnalyticsModalPhase7(ex);
-          });
-          btnWrap.appendChild(anlBtn);
-
-          var copyExamBtn = document.createElement('button');
-          copyExamBtn.type = 'button';
-          copyExamBtn.className = 'btn btn-outline btn-sm pb-btn-duplicate-exam-row';
-          setBtnVectorIcon(copyExamBtn, 'copy', 'Copy', 'Duplicate entire exam, header only, or specific sections');
-          copyExamBtn.addEventListener('click', function () {
-            openAdminDuplicateExamModal(ex);
-          });
-          btnWrap.appendChild(copyExamBtn);
-
-          var pdfBtn = document.createElement('button');
-          pdfBtn.type = 'button';
-          pdfBtn.className = 'btn btn-outline btn-sm pb-btn-teal-soft pb-btn-export-pdf-row';
-          setBtnVectorIcon(pdfBtn, 'export-pdf', 'Export PDF', 'Export exam as printable A4 PDF (A-Level / POSN)');
-          pdfBtn.addEventListener('click', function () {
-            openAdminExamPdfExportModal(ex);
-          });
-          btnWrap.appendChild(pdfBtn);
+            },
+            {
+              icon: 'users',
+              label: 'Assign (' + (Array.isArray(ex.assignments) ? ex.assignments.length : 0) + ')',
+              title: 'Manage student assignments',
+              onClick: function () {
+                openAdminExamAssignmentsModalPhase3(ex);
+              }
+            },
+            {
+              icon: 'copy',
+              label: 'Copy',
+              title: 'Duplicate entire exam, header only, or specific sections',
+              onClick: function () {
+                openAdminDuplicateExamModal(ex);
+              }
+            },
+            {
+              icon: 'export-pdf',
+              label: 'Export PDF',
+              title: 'Export exam as printable A4 PDF (A-Level / POSN)',
+              onClick: function () {
+                openAdminExamPdfExportModal(ex);
+              }
+            },
+            { divider: true },
+            {
+              icon: 'delete',
+              label: 'Delete',
+              title: 'Delete question set and all contained questions',
+              danger: true,
+              onClick: function () {
+                var qCnt = Number(ex.totalQuestionsCount || ex.questionCount || 0);
+                var setTitle = ex.title || ex.examCode || ex.examSetId;
+                PBConfirmModal.run({
+                  badgeText: 'Confirm Question Set Deletion',
+                  title: 'Delete Question Set & Contained Questions?',
+                  targetLabel: 'Question Set (' + String(qCnt) + (qCnt === 1 ? ' question)' : ' questions)'),
+                  targetDetail: setTitle,
+                  message:
+                    'Permanently delete question set "' +
+                    setTitle +
+                    '" and ALL ' +
+                    String(qCnt) +
+                    (qCnt === 1 ? ' question' : ' questions') +
+                    ' contained inside it? This cannot be undone.',
+                  confirmText: 'Delete Question Set',
+                  loadingText: 'Deleting Set...',
+                  onConfirm: function () {
+                    return rpcCallEnvelope('admin.exams.delete', { examSetId: ex.examSetId }).then(function (env) {
+                      renderAdminExamsTablePhase3(env.data);
+                      invalidateQBankClientCachePhase2();
+                      if (typeof loadQuestionBankListPhase2 === 'function') {
+                        loadQuestionBankListPhase2();
+                      }
+                      if (typeof loadAdminCoursesAndAssessmentsStep7 === 'function') {
+                        loadAdminCoursesAndAssessmentsStep7();
+                      }
+                      setText('admin-exams-status-banner', 'Deleted question set "' + (ex.title || ex.examCode) + '" and its contained questions.');
+                      PBNotify.toast('success', 'Question Set Deleted', 'Removed set and its contained questions.');
+                    });
+                  }
+                });
+              }
+            }
+          ];
+          btnWrap.appendChild(PBRowActionMenu.createTriggerButton('More exam actions', examMoreItems));
 
           tdAct.appendChild(btnWrap);
           tr.appendChild(tdAct);
@@ -33367,7 +33525,7 @@ var qrcode = (function() {
       });
     }
 
-    function loadAdminExamSetsPhase3() {
+    function loadAdminExamSetsPhase3(opt_opts) {
       populateAdminExamBuilderCourseAndStudentDropdownsPhase3();
       var sInp = document.getElementById('input-admin-exams-search');
       var crsSel = document.getElementById('select-admin-exams-course-filter');
@@ -33380,7 +33538,10 @@ var qrcode = (function() {
         examMode: modSel ? modSel.value : 'ALL',
         status: stSel ? stSel.value : 'ALL'
       };
-      setText('admin-exams-status-banner', 'Loading examination sets...');
+      var isSilentRefresh = Boolean((opt_opts && opt_opts.silent) || lastAdminExamsBundlePhase3);
+      if (!isSilentRefresh) {
+        setText('admin-exams-status-banner', 'Loading examination sets...');
+      }
       return rpcCallEnvelope('admin.exams.list', payload)
         .then(function (env) {
           setText('admin-exams-status-banner', '');
@@ -36661,6 +36822,7 @@ var qrcode = (function() {
           leftHdr.style.alignItems = 'center';
           leftHdr.style.gap = '8px';
           leftHdr.style.flexWrap = 'wrap';
+          leftHdr.style.minWidth = '0';
 
           var numBdg = document.createElement('span');
           numBdg.className = 'pb-forms-q-num-badge';
@@ -36934,6 +37096,10 @@ var qrcode = (function() {
               setTimeout(performDelete, 160);
             }
           });
+          var delSep = document.createElement('span');
+          delSep.className = 'pb-fb-del-sep';
+          delSep.setAttribute('aria-hidden', 'true');
+          rightHdr.appendChild(delSep);
           rightHdr.appendChild(delBtn);
 
           hdr.appendChild(rightHdr);
@@ -40429,7 +40595,12 @@ var qrcode = (function() {
         if (backBtn.dataset) backBtn.dataset.boundBack = '1';
         backBtn.addEventListener('click', function () {
           closeFormsExamBuilderToCatalog();
-          loadAdminExamSetsPhase3();
+          if (lastAdminExamsBundlePhase3) {
+            renderAdminExamsTablePhase3(lastAdminExamsBundlePhase3);
+          } else {
+            setText('admin-exams-status-banner', '');
+          }
+          loadAdminExamSetsPhase3({ silent: Boolean(lastAdminExamsBundlePhase3) });
         });
       }
 
@@ -54788,7 +54959,8 @@ var qrcode = (function() {
               exitAdminExamsStudioMode(true, { targetAdminTab: 'announcements', skipDataLoad: false });
             }
             showSectionView('admin');
-            switchAdminSubTab('announcements', true, true);
+            switchAdminSubTab('announcements', true, false);
+            try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (_scErr) { window.scrollTo(0, 0); }
           } else {
             var hdrAnnBtnEl = document.getElementById('btn-header-announcements');
             if (hdrAnnBtnEl && typeof hdrAnnBtnEl.blur === 'function') hdrAnnBtnEl.blur();
@@ -55040,7 +55212,7 @@ var qrcode = (function() {
           canvasEl = document.createElement('canvas');
           canvasEl.id = 'pb-seasonal-fx-canvas';
           canvasEl.setAttribute('aria-hidden', 'true');
-          canvasEl.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:40;';
+          canvasEl.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0;';
           document.body.appendChild(canvasEl);
           canvasCtx = canvasEl.getContext && canvasEl.getContext('2d');
           if (!canvasCtx) {

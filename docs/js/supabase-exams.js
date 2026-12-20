@@ -6558,9 +6558,11 @@
       var tDelta = tLast - tFirst;
       var tVals = tail.map(function (x) { return x.scorePct; });
       var spread = Math.max.apply(null, tVals) - Math.min.apply(null, tVals);
-      if (tDelta >= 5) trendStatus = 'ACCELERATING';
-      else if (tDelta <= -5) trendStatus = 'NEEDS_ATTENTION';
+      var recentDelta = latestDeltaPct !== null ? Number(latestDeltaPct) : tDelta;
+      if (tDelta >= 5 && recentDelta > 0) trendStatus = 'ACCELERATING';
+      else if (tDelta <= -5 && recentDelta < 0) trendStatus = 'NEEDS_ATTENTION';
       else if (Math.abs(tDelta) < 2 && spread < 4) trendStatus = 'PLATEAU';
+      else if (Math.abs(recentDelta) < 2) trendStatus = 'STEADY';
       else trendStatus = 'STEADY';
     }
 
