@@ -27025,13 +27025,17 @@ var qrcode = (function() {
         aBtn.setAttribute('aria-pressed', nextMode === 'AGENDA' ? 'true' : 'false');
       }
       var segSlider = document.getElementById('pb-mcal-seg-slider');
-      var activeSegBtn = nextMode === 'AGENDA' ? aBtn : mBtn;
-      if (segSlider && activeSegBtn && activeSegBtn.offsetWidth > 0) {
-        segSlider.style.width = String(activeSegBtn.offsetWidth) + 'px';
-        segSlider.style.height = String(activeSegBtn.offsetHeight) + 'px';
-        segSlider.style.top = String(activeSegBtn.offsetTop) + 'px';
-        segSlider.style.left = '0px';
-        segSlider.style.transform = 'translate3d(' + String(activeSegBtn.offsetLeft) + 'px, 0, 0)';
+      if (segTrack && segTrack._pbPillController && typeof segTrack._pbPillController.sync === 'function') {
+        segTrack._pbPillController.sync();
+      } else {
+        var activeSegBtn = nextMode === 'AGENDA' ? aBtn : mBtn;
+        if (segSlider && activeSegBtn && activeSegBtn.offsetWidth > 0) {
+          segSlider.style.width = String(activeSegBtn.offsetWidth) + 'px';
+          segSlider.style.height = String(activeSegBtn.offsetHeight) + 'px';
+          segSlider.style.top = String(activeSegBtn.offsetTop) + 'px';
+          segSlider.style.left = '0px';
+          segSlider.style.transform = 'translate3d(' + String(activeSegBtn.offsetLeft) + 'px, 0, 0)';
+        }
       }
       if (gridWrap) {
         gridWrap.classList.toggle('hidden', nextMode === 'AGENDA');
@@ -29719,6 +29723,7 @@ var qrcode = (function() {
       }
       if (document.body && document.body.classList) {
         document.body.classList.toggle('pb-scroll-locked', openFlag);
+        document.body.classList.toggle('pb-mobile-nav-open', openFlag);
       }
       if (openFlag) {
         var drawerFocusables = getFocusableElements(mobileDrawer);
@@ -33215,7 +33220,7 @@ var qrcode = (function() {
     function syncStudentExamHubMorphSlider() {
       var bar = document.getElementById('student-exam-mode-quick-tabs');
       var slider = document.getElementById('student-exam-hub-slider');
-      if (!bar || !slider) return;
+      if (!bar || !slider || slider.offsetParent === null) return;
       var activeTab = bar.querySelector('.pb-exam-mode-tab.is-active') || bar.querySelector('.pb-exam-mode-tab');
       if (!activeTab) return;
       var color = activeTab.getAttribute('data-hub-color') || '#0f172a';
@@ -36045,6 +36050,10 @@ var qrcode = (function() {
       var bar = document.getElementById('pb-forms-tabbar');
       var ind = document.getElementById('pb-forms-tab-indicator');
       if (!bar || !ind) return;
+      if (bar._pbPillController && typeof bar._pbPillController.sync === 'function') {
+        bar._pbPillController.sync();
+        return;
+      }
       var activeBtn = bar.querySelector('.pb-fb-tab.is-active');
       if (!activeBtn) return;
       var run = function () {
@@ -36063,6 +36072,10 @@ var qrcode = (function() {
       var sw = document.getElementById('pb-forms-mode-switcher');
       var thumb = document.getElementById('pb-forms-mode-thumb');
       if (!sw || !thumb) return;
+      if (sw._pbPillController && typeof sw._pbPillController.sync === 'function') {
+        sw._pbPillController.sync();
+        return;
+      }
       var activeBtn = sw.querySelector('.pb-fb-seg-btn.is-active');
       if (!activeBtn) return;
       var run = function () {
@@ -56898,88 +56911,559 @@ var qrcode = (function() {
         }
       }
 
-      var navRafPending = false;
-      var lastNavGeomKey = '';
+      /* ======================================================================
+       * UNIFIED ELASTIC DRAGGABLE SLIDING-PILL TRACK CONTROLLER
+       * Provides 2-phase elastic distance-stretch + interactive mouse/touch/pen
+       * drag-to-slide across every segmented pill track in Admin & Student UIs.
+       * ====================================================================== */
+      var registeredPillControllers = [];
 
-      /* Sliding Green Pill Navbar Indicator (100% Mutation-Loop Free & Rect-Accurate) */
-      var navRafId1 = 0;
-      var navRafId2 = 0;
-      function syncNavSlider() {
-        navRafPending = false;
-        navRafId1 = 0;
-        navRafId2 = 0;
-        var track = document.getElementById('desktop-nav-pill-track');
-        var pill = document.getElementById('desktop-nav-sliding-pill');
-        if (!track || !pill) return;
-
-        var links = track.querySelectorAll('.nav-link:not(.hidden)');
-        var activeEl = null;
-        for (var i = 0; i < links.length; i++) {
-          var lnk = links[i];
-          if (lnk.offsetWidth > 0 && (lnk.classList.contains('is-active') || lnk.getAttribute('aria-current') === 'page')) {
-            activeEl = lnk;
-            break;
-          }
-        }
-        if (!activeEl) {
-          if (lastNavGeomKey !== 'none') {
-            lastNavGeomKey = 'none';
-            pill.style.opacity = '0';
-          }
-          if (track.getAttribute('data-has-measured-pill') !== '0') {
-            track.setAttribute('data-has-measured-pill', '0');
-          }
-          return;
-        }
-        // Batch all DOM layout reads BEFORE any DOM mutations to avoid forced synchronous reflow
-        var hadMeasuredPill = track.getAttribute('data-has-measured-pill') === '1';
-        var trackRect = track.getBoundingClientRect();
-        var elRect = activeEl.getBoundingClientRect();
-        var tScrollLeft = track.scrollLeft;
-        var tClientLeft = track.clientLeft;
-        var tScrollTop = track.scrollTop;
-        var tClientTop = track.clientTop;
-        var tScrollWidth = track.scrollWidth;
-        var tClientWidth = track.clientWidth;
-
-        var x = Math.round(elRect.left - trackRect.left + tScrollLeft - tClientLeft);
-        var y = Math.round(elRect.top - trackRect.top + tScrollTop - tClientTop);
-        var w = Math.round(elRect.width);
-        var h = Math.round(elRect.height);
-
-        if (!hadMeasuredPill) {
-          track.setAttribute('data-has-measured-pill', '1');
-        }
-        if (w <= 0 || h <= 0) return;
-
-        var nextKey = String(x) + ':' + String(y) + ':' + String(w) + ':' + String(h);
-        if (nextKey !== lastNavGeomKey) {
-          lastNavGeomKey = nextKey;
-          pill.style.width = String(w) + 'px';
-          pill.style.height = String(h) + 'px';
-          pill.style.transform = 'translate3d(' + String(x) + 'px, ' + String(y) + 'px, 0)';
-          pill.style.opacity = '1';
-        }
-        if (tScrollWidth > tClientWidth + 4 && typeof track.scrollTo === 'function') {
-          var targetScrollLeft = Math.max(0, x - (tClientWidth - w) / 2);
-          track.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
+      function prefersReducedMotionNow() {
+        try {
+          return Boolean(
+            typeof window !== 'undefined' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          );
+        } catch (_rmErr) {
+          return false;
         }
       }
 
-      function scheduleNavSliderSync() {
-        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-          if (navRafId1) window.cancelAnimationFrame(navRafId1);
-          if (navRafId2) window.cancelAnimationFrame(navRafId2);
-          navRafPending = true;
-          navRafId1 = window.requestAnimationFrame(function () {
-            navRafId1 = 0;
-            navRafId2 = window.requestAnimationFrame(syncNavSlider);
-          });
-        } else {
-          if (navRafPending) return;
-          navRafPending = true;
-          setTimeout(syncNavSlider, 32);
+      function defaultIsPillItemActive(el) {
+        if (!el || !el.classList) return false;
+        return (
+          el.classList.contains('is-active') ||
+          el.getAttribute('aria-current') === 'page' ||
+          el.getAttribute('aria-selected') === 'true' ||
+          el.getAttribute('aria-pressed') === 'true'
+        );
+      }
+
+      function attachElasticDraggablePillTrack(trackEl, opts) {
+        if (!trackEl || trackEl.nodeType !== 1) return null;
+        if (trackEl._pbPillController) return trackEl._pbPillController;
+
+        var cfg = opts && typeof opts === 'object' ? opts : {};
+        var itemSelector = cfg.itemSelector || 'button:not(.hidden)';
+        var isActiveFn = typeof cfg.isActiveFn === 'function' ? cfg.isActiveFn : defaultIsPillItemActive;
+        var mode = cfg.mode === 'underline' ? 'underline' : 'pill';
+        var scrollIntoView = Boolean(cfg.scrollIntoView);
+
+        var pill = cfg.pillEl || (cfg.pillSelector ? trackEl.querySelector(cfg.pillSelector) : null);
+        if (!pill && cfg.autoInjectPill) {
+          pill = trackEl.querySelector(':scope > .pb-elastic-pill-indicator');
+          if (!pill) {
+            pill = document.createElement('span');
+            pill.className = 'pb-elastic-pill-indicator';
+            pill.setAttribute('aria-hidden', 'true');
+            trackEl.insertBefore(pill, trackEl.firstChild);
+          }
         }
+        if (!pill) return null;
+
+        trackEl.setAttribute('data-pb-pill-track', '1');
+        if (trackEl.dataset) trackEl.dataset.boundPillDrag = '1';
+
+        var prevX = 0;
+        var prevY = 0;
+        var prevW = 0;
+        var prevH = 0;
+        var hasPrev = false;
+        var lastGeomKey = '';
+        var stretchTimer = 0;
+        var rafId = 0;
+
+        var isDragging = false;
+        var dragPointerId = null;
+        var startClientX = 0;
+        var startPillX = 0;
+        var startPillW = 0;
+        var currentDragX = 0;
+        var currentDragW = 0;
+        var currentDragY = 0;
+        var cachedTabs = [];
+        var activeDragTargetEl = null;
+        var suppressNextClickUntil = 0;
+        var allowProgrammaticClick = false;
+
+        function clearStretchTimer() {
+          if (stretchTimer) {
+            clearTimeout(stretchTimer);
+            stretchTimer = 0;
+          }
+          pill.classList.remove('is-stretching');
+        }
+
+        function setDragTarget(el) {
+          if (activeDragTargetEl === el) return;
+          if (activeDragTargetEl && activeDragTargetEl.classList) {
+            activeDragTargetEl.classList.remove('is-drag-target');
+          }
+          activeDragTargetEl = el || null;
+          if (activeDragTargetEl && activeDragTargetEl.classList) {
+            activeDragTargetEl.classList.add('is-drag-target');
+          }
+        }
+
+        function getVisibleItems() {
+          var raw = trackEl.querySelectorAll(itemSelector);
+          var out = [];
+          for (var i = 0; i < raw.length; i++) {
+            var it = raw[i];
+            if (it && it !== pill && it.offsetWidth > 0 && it.offsetHeight > 0 && !it.classList.contains('hidden')) {
+              out.push(it);
+            }
+          }
+          return out;
+        }
+
+        function measureTrackItems(items) {
+          var trackRect = trackEl.getBoundingClientRect();
+          var tScrollLeft = trackEl.scrollLeft || 0;
+          var tClientLeft = trackEl.clientLeft || 0;
+          var tScrollTop = trackEl.scrollTop || 0;
+          var tClientTop = trackEl.clientTop || 0;
+          var list = [];
+          for (var i = 0; i < items.length; i++) {
+            var r = items[i].getBoundingClientRect();
+            var left = Math.round(r.left - trackRect.left + tScrollLeft - tClientLeft);
+            var top = Math.round(r.top - trackRect.top + tScrollTop - tClientTop);
+            var w = Math.round(r.width);
+            var h = Math.round(r.height);
+            list.push({
+              el: items[i],
+              left: left,
+              top: top,
+              right: left + w,
+              width: w,
+              height: h,
+              centerX: left + w / 2
+            });
+          }
+          return {
+            trackRect: trackRect,
+            scrollWidth: trackEl.scrollWidth || 0,
+            clientWidth: trackEl.clientWidth || 0,
+            tabs: list
+          };
+        }
+
+        function applyPillTransform(x, y, w, h, scaleY) {
+          pill.style.left = '0px';
+          pill.style.width = String(Math.round(w)) + 'px';
+          if (mode === 'underline') {
+            pill.style.transform = 'translate3d(' + String(Math.round(x)) + 'px, 0, 0)';
+          } else {
+            pill.style.top = '0px';
+            pill.style.height = String(Math.round(h)) + 'px';
+            var sy = typeof scaleY === 'number' && scaleY !== 1 ? ' scaleY(' + String(scaleY) + ')' : ' scaleY(1)';
+            pill.style.transform = 'translate3d(' + String(Math.round(x)) + 'px, ' + String(Math.round(y)) + 'px, 0)' + sy;
+          }
+          pill.style.opacity = '1';
+        }
+
+        function hidePill() {
+          clearStretchTimer();
+          if (lastGeomKey !== 'none') {
+            lastGeomKey = 'none';
+            pill.style.opacity = '0';
+          }
+          if (trackEl.getAttribute('data-has-measured-pill') !== '0') {
+            trackEl.setAttribute('data-has-measured-pill', '0');
+          }
+          hasPrev = false;
+        }
+
+        function sync(opt_opts) {
+          if (isDragging) return;
+          var sOpts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
+          var items = getVisibleItems();
+          if (items.length < (cfg.minItems || 1)) {
+            hidePill();
+            return;
+          }
+
+          // Disable horizontal pill smoothly if track is stacked vertically (e.g. mobile column flex)
+          try {
+            var cs = window.getComputedStyle(trackEl);
+            if (cs && cs.flexDirection === 'column') {
+              hidePill();
+              return;
+            }
+          } catch (_csErr) {}
+
+          var activeEl = null;
+          for (var i = 0; i < items.length; i++) {
+            if (isActiveFn(items[i])) {
+              activeEl = items[i];
+              break;
+            }
+          }
+          if (!activeEl) {
+            hidePill();
+            return;
+          }
+
+          var measured = measureTrackItems(items);
+          if (measured.tabs.length > 1) {
+            var baseTop = measured.tabs[0].top;
+            for (var wt = 1; wt < measured.tabs.length; wt++) {
+              if (Math.abs(measured.tabs[wt].top - baseTop) > 10) {
+                hidePill();
+                return;
+              }
+            }
+          }
+
+          var targetRec = null;
+          for (var t = 0; t < measured.tabs.length; t++) {
+            if (measured.tabs[t].el === activeEl) {
+              targetRec = measured.tabs[t];
+              break;
+            }
+          }
+          if (!targetRec || targetRec.width <= 0 || targetRec.height <= 0) {
+            return;
+          }
+
+          var x = targetRec.left;
+          var y = targetRec.top;
+          var w = targetRec.width;
+          var h = targetRec.height;
+
+          if (trackEl.getAttribute('data-has-measured-pill') !== '1') {
+            trackEl.setAttribute('data-has-measured-pill', '1');
+          }
+
+          var nextKey = String(x) + ':' + String(y) + ':' + String(w) + ':' + String(h);
+          if (nextKey !== lastGeomKey || sOpts.force) {
+            var dx = x - prevX;
+            var shouldStretch =
+              hasPrev &&
+              !sOpts.skipStretch &&
+              !prefersReducedMotionNow() &&
+              Math.abs(dx) > 12;
+
+            lastGeomKey = nextKey;
+
+            if (shouldStretch) {
+              clearStretchTimer();
+              var stretchPx = Math.min(Math.round(Math.abs(dx) * 0.32), 48);
+              var midX;
+              var midW;
+              if (dx > 0) {
+                midX = prevX + Math.round(dx * 0.22);
+                midW = Math.min(prevW + stretchPx, Math.max(w, (x + w) - midX));
+              } else {
+                midX = Math.max(x, prevX + Math.round(dx * 0.22) - stretchPx);
+                midW = Math.min(prevW + stretchPx, Math.max(w, (prevX + prevW) - midX));
+              }
+              pill.classList.add('is-stretching');
+              applyPillTransform(midX, y, midW, h, 0.94);
+
+              var targetX = x;
+              var targetY = y;
+              var targetW = w;
+              var targetH = h;
+              stretchTimer = setTimeout(function () {
+                stretchTimer = 0;
+                pill.classList.remove('is-stretching');
+                applyPillTransform(targetX, targetY, targetW, targetH, 1);
+              }, 110);
+            } else {
+              clearStretchTimer();
+              applyPillTransform(x, y, w, h, 1);
+            }
+
+            prevX = x;
+            prevY = y;
+            prevW = w;
+            prevH = h;
+            hasPrev = true;
+          }
+
+          if (scrollIntoView && measured.scrollWidth > measured.clientWidth + 4 && typeof trackEl.scrollTo === 'function') {
+            var targetScrollLeft = Math.max(0, x - (measured.clientWidth - w) / 2);
+            trackEl.scrollTo({ left: targetScrollLeft, behavior: prefersReducedMotionNow() ? 'auto' : 'smooth' });
+          }
+        }
+
+        function scheduleSync(opt_opts) {
+          if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            if (rafId) window.cancelAnimationFrame(rafId);
+            rafId = window.requestAnimationFrame(function () {
+              rafId = 0;
+              sync(opt_opts);
+            });
+          } else {
+            sync(opt_opts);
+          }
+        }
+
+        // Suppress synthetic click immediately following a drag-to-slide release
+        trackEl.addEventListener(
+          'click',
+          function (evt) {
+            if (!allowProgrammaticClick && Date.now() < suppressNextClickUntil) {
+              evt.preventDefault();
+              evt.stopImmediatePropagation();
+              return;
+            }
+            // Immediate sync right after click handlers update active class
+            setTimeout(function () {
+              sync();
+            }, 0);
+          },
+          true
+        );
+
+        trackEl.addEventListener('pointerdown', function (evt) {
+          if (evt.pointerType === 'mouse' && evt.button !== 0) return;
+          if (trackEl.getAttribute('data-has-measured-pill') !== '1') return;
+          var items = getVisibleItems();
+          if (items.length < 2) return;
+          var measured = measureTrackItems(items);
+          if (measured.tabs.length < 2) return;
+          var baseTop = measured.tabs[0].top;
+          for (var i = 1; i < measured.tabs.length; i++) {
+            if (Math.abs(measured.tabs[i].top - baseTop) > 10) return;
+          }
+
+          cachedTabs = measured.tabs;
+          dragPointerId = evt.pointerId;
+          startClientX = evt.clientX;
+          startPillX = prevX;
+          startPillW = prevW || measured.tabs[0].width;
+          currentDragX = startPillX;
+          currentDragW = startPillW;
+          currentDragY = prevY || measured.tabs[0].top;
+          isDragging = false;
+        });
+
+        trackEl.addEventListener('pointermove', function (evt) {
+          if (dragPointerId === null || evt.pointerId !== dragPointerId || cachedTabs.length < 2) return;
+          var deltaX = evt.clientX - startClientX;
+          if (!isDragging) {
+            if (Math.abs(deltaX) <= 6) return;
+            isDragging = true;
+            clearStretchTimer();
+            pill.classList.add('is-dragging');
+            try {
+              if (typeof trackEl.setPointerCapture === 'function') {
+                trackEl.setPointerCapture(evt.pointerId);
+              }
+            } catch (_capErr) {}
+          }
+
+          var firstTab = cachedTabs[0];
+          var lastTab = cachedTabs[cachedTabs.length - 1];
+          var rawX = startPillX + deltaX;
+          var trackRect = trackEl.getBoundingClientRect();
+          var pointerRelX = evt.clientX - trackRect.left + (trackEl.scrollLeft || 0) - (trackEl.clientLeft || 0);
+
+          var hoverTab = cachedTabs[0];
+          var bestDist = Infinity;
+          for (var i = 0; i < cachedTabs.length; i++) {
+            var tab = cachedTabs[i];
+            if (pointerRelX >= tab.left && pointerRelX <= tab.right) {
+              hoverTab = tab;
+              break;
+            }
+            var d = Math.abs(pointerRelX - tab.centerX);
+            if (d < bestDist) {
+              bestDist = d;
+              hoverTab = tab;
+            }
+          }
+
+          var nextW = currentDragW + (hoverTab.width - currentDragW) * 0.35;
+          var minX = firstTab.left;
+          var maxX = Math.max(minX, lastTab.right - nextW);
+          var clampedX = Math.max(minX, Math.min(maxX, rawX));
+
+          currentDragX = clampedX;
+          currentDragW = nextW;
+          currentDragY = hoverTab.top;
+          applyPillTransform(clampedX, hoverTab.top, nextW, hoverTab.height, 1);
+          setDragTarget(hoverTab.el);
+        });
+
+        function finishPointerDrag(evt, isCancel) {
+          if (dragPointerId === null || evt.pointerId !== dragPointerId) return;
+          var pid = dragPointerId;
+          dragPointerId = null;
+          try {
+            if (typeof trackEl.releasePointerCapture === 'function' && trackEl.hasPointerCapture && trackEl.hasPointerCapture(pid)) {
+              trackEl.releasePointerCapture(pid);
+            }
+          } catch (_relErr) {}
+
+          if (!isDragging) {
+            cachedTabs = [];
+            return;
+          }
+
+          isDragging = false;
+          pill.classList.remove('is-dragging');
+          setDragTarget(null);
+          suppressNextClickUntil = Date.now() + 180;
+
+          var targetTab = cachedTabs[0] || null;
+          if (!isCancel && cachedTabs.length > 0) {
+            var pillCenter = currentDragX + currentDragW / 2;
+            var bestDist = Infinity;
+            for (var i = 0; i < cachedTabs.length; i++) {
+              var dist = Math.abs(pillCenter - cachedTabs[i].centerX);
+              if (dist < bestDist) {
+                bestDist = dist;
+                targetTab = cachedTabs[i];
+              }
+            }
+          }
+
+          prevX = Math.round(currentDragX);
+          prevW = Math.round(currentDragW);
+          prevY = Math.round(currentDragY);
+          lastGeomKey = '';
+          cachedTabs = [];
+
+          if (!isCancel && targetTab && targetTab.el && !isActiveFn(targetTab.el)) {
+            allowProgrammaticClick = true;
+            try {
+              targetTab.el.click();
+            } finally {
+              allowProgrammaticClick = false;
+            }
+          }
+          sync({ skipStretch: true, force: true });
+        }
+
+        trackEl.addEventListener('pointerup', function (evt) {
+          finishPointerDrag(evt, false);
+        });
+        trackEl.addEventListener('pointercancel', function (evt) {
+          finishPointerDrag(evt, true);
+        });
+
+        if (typeof ResizeObserver === 'function') {
+          var trackRo = new ResizeObserver(function () {
+            scheduleSync({ skipStretch: true });
+          });
+          trackRo.observe(trackEl);
+        }
+        if (typeof MutationObserver === 'function') {
+          var trackMo = new MutationObserver(function (mutations) {
+            for (var m = 0; m < mutations.length; m++) {
+              var nt = mutations[m].target;
+              if (nt && nt !== pill && (nt !== trackEl || mutations[m].type === 'childList')) {
+                scheduleSync();
+                break;
+              }
+            }
+          });
+          trackMo.observe(trackEl, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['class', 'aria-current', 'aria-selected', 'aria-pressed', 'hidden', 'style', 'data-active-mode']
+          });
+        }
+
+        var controller = Object.freeze({
+          trackEl: trackEl,
+          pillEl: pill,
+          sync: sync,
+          scheduleSync: scheduleSync
+        });
+        trackEl._pbPillController = controller;
+        registeredPillControllers.push(controller);
+        scheduleSync({ skipStretch: true });
+        return controller;
+      }
+
+      function attachAllSlidingPillTracks() {
+        var navTrack = document.getElementById('desktop-nav-pill-track');
+        if (navTrack) {
+          attachElasticDraggablePillTrack(navTrack, {
+            pillEl: document.getElementById('desktop-nav-sliding-pill'),
+            itemSelector: '.nav-link:not(.hidden)',
+            scrollIntoView: true
+          });
+        }
+
+        var calSeg = document.getElementById('pb-mcal-seg-track');
+        if (calSeg) {
+          attachElasticDraggablePillTrack(calSeg, {
+            pillEl: document.getElementById('pb-mcal-seg-slider'),
+            itemSelector: '.pb-mcal-seg-btn:not(.hidden)',
+            minItems: 2
+          });
+        }
+
+        var payTracks = document.querySelectorAll('.pb-pay-subview-tabs');
+        for (var p = 0; p < payTracks.length; p++) {
+          attachElasticDraggablePillTrack(payTracks[p], {
+            autoInjectPill: true,
+            itemSelector: '.pb-pay-subview-tab:not(.hidden)',
+            minItems: 2
+          });
+        }
+
+        var formsMode = document.getElementById('pb-forms-mode-switcher');
+        if (formsMode) {
+          attachElasticDraggablePillTrack(formsMode, {
+            pillEl: document.getElementById('pb-forms-mode-thumb'),
+            itemSelector: '.pb-fb-seg-btn:not(.hidden)',
+            minItems: 2
+          });
+        }
+
+        var formsTabbar = document.getElementById('pb-forms-tabbar');
+        if (formsTabbar) {
+          attachElasticDraggablePillTrack(formsTabbar, {
+            pillEl: document.getElementById('pb-forms-tab-indicator'),
+            itemSelector: '.pb-fb-tab:not(.hidden)',
+            mode: 'underline',
+            minItems: 2
+          });
+        }
+
+        var lobbyGroups = document.querySelectorAll('.pb-lobby-seg-group');
+        for (var l = 0; l < lobbyGroups.length; l++) {
+          var lBtns = lobbyGroups[l].querySelectorAll('.pb-lobby-seg-btn:not(.hidden)');
+          if (lBtns.length >= 2) {
+            attachElasticDraggablePillTrack(lobbyGroups[l], {
+              autoInjectPill: true,
+              itemSelector: '.pb-lobby-seg-btn:not(.hidden)',
+              minItems: 2
+            });
+          }
+        }
+      }
+
+      function syncAllPillTracks(opt_opts) {
+        for (var i = 0; i < registeredPillControllers.length; i++) {
+          registeredPillControllers[i].sync(opt_opts);
+        }
+      }
+
+      function scheduleAllPillTracksSync(opt_opts) {
+        for (var i = 0; i < registeredPillControllers.length; i++) {
+          registeredPillControllers[i].scheduleSync(opt_opts);
+        }
+      }
+
+      function syncNavSlider() {
+        var navTrack = document.getElementById('desktop-nav-pill-track');
+        if (navTrack && navTrack._pbPillController) {
+          navTrack._pbPillController.sync();
+        }
+        syncAllPillTracks();
+      }
+
+      function scheduleNavSliderSync() {
+        scheduleAllPillTracksSync();
       }
 
       /* Sparkle Burst + Checkmark Draw for Standout Async Buttons */
@@ -57188,7 +57672,8 @@ var qrcode = (function() {
           node.classList.contains('pb-click-ripple') ||
           node.classList.contains('pb-spark-dot') ||
           node.classList.contains('pb-icon') ||
-          node.classList.contains('pb-btn-label')
+          node.classList.contains('pb-btn-label') ||
+          node.classList.contains('pb-elastic-pill-indicator')
         );
       }
 
@@ -57199,75 +57684,54 @@ var qrcode = (function() {
         bindClickRipple();
         bindCalendarFilterStrip();
         bindPublicNavSectionHighlight();
-        scheduleNavSliderSync();
+        attachAllSlidingPillTracks();
+        scheduleAllPillTracksSync({ skipStretch: true });
 
         if (typeof window !== 'undefined') {
-          window.addEventListener('resize', scheduleNavSliderSync);
-          window.addEventListener('orientationchange', scheduleNavSliderSync);
+          window.addEventListener('resize', function () {
+            scheduleAllPillTracksSync({ skipStretch: true });
+          });
+          window.addEventListener('orientationchange', function () {
+            scheduleAllPillTracksSync({ skipStretch: true });
+          });
           window.addEventListener('hashchange', function () {
-            setTimeout(scheduleNavSliderSync, 20);
+            setTimeout(function () {
+              scheduleAllPillTracksSync();
+            }, 20);
           });
         }
         if (document.fonts && document.fonts.ready) {
-          document.fonts.ready.then(scheduleNavSliderSync).catch(function () {});
+          document.fonts.ready.then(function () {
+            scheduleAllPillTracksSync({ skipStretch: true });
+          }).catch(function () {});
         }
-        var trackEl = document.getElementById('desktop-nav-pill-track');
-        var pillEl = document.getElementById('desktop-nav-sliding-pill');
-        if (typeof ResizeObserver === 'function' && trackEl) {
-          var ro = new ResizeObserver(function () {
-            scheduleNavSliderSync();
-          });
-          ro.observe(trackEl);
-          var navChildren = trackEl.querySelectorAll('.nav-link');
-          for (var rIdx = 0; rIdx < navChildren.length; rIdx++) {
-            ro.observe(navChildren[rIdx]);
-          }
-        }
-        if (typeof MutationObserver === 'function') {
-          if (trackEl) {
-            var navMo = new MutationObserver(function (mutations) {
-              for (var n = 0; n < mutations.length; n++) {
-                var nt = mutations[n].target;
-                if (nt && nt !== pillEl && (nt !== trackEl || mutations[n].type === 'childList')) {
-                  scheduleNavSliderSync();
+        if (typeof MutationObserver === 'function' && document.body) {
+          var bodyMo = new MutationObserver(function (mutations) {
+            if (isDecorating) return;
+            var hasRelevantAddedNode = false;
+            for (var m = 0; m < mutations.length; m++) {
+              var added = mutations[m].addedNodes;
+              if (!added || added.length === 0) continue;
+              for (var a = 0; a < added.length; a++) {
+                if (added[a].nodeType === 1 && !isInternalUiNode(added[a])) {
+                  hasRelevantAddedNode = true;
                   break;
                 }
               }
-            });
-            navMo.observe(trackEl, {
-              subtree: true,
-              childList: true,
-              attributes: true,
-              attributeFilter: ['class', 'aria-current', 'hidden', 'style']
-            });
-          }
-          if (document.body) {
-            var bodyMo = new MutationObserver(function (mutations) {
-              if (isDecorating) return;
-              var hasRelevantAddedNode = false;
-              for (var m = 0; m < mutations.length; m++) {
-                var added = mutations[m].addedNodes;
-                if (!added || added.length === 0) continue;
-                for (var a = 0; a < added.length; a++) {
-                  if (added[a].nodeType === 1 && !isInternalUiNode(added[a])) {
-                    hasRelevantAddedNode = true;
-                    break;
-                  }
-                }
-                if (hasRelevantAddedNode) break;
-              }
-              if (!hasRelevantAddedNode) return;
-              if (observerTimer) clearTimeout(observerTimer);
-              observerTimer = setTimeout(function () {
-                decorateAllButtons();
-                scheduleNavSliderSync();
-              }, 80);
-            });
-            bodyMo.observe(document.body, {
-              childList: true,
-              subtree: true
-            });
-          }
+              if (hasRelevantAddedNode) break;
+            }
+            if (!hasRelevantAddedNode) return;
+            if (observerTimer) clearTimeout(observerTimer);
+            observerTimer = setTimeout(function () {
+              decorateAllButtons();
+              attachAllSlidingPillTracks();
+              scheduleAllPillTracksSync({ skipStretch: true });
+            }, 80);
+          });
+          bodyMo.observe(document.body, {
+            childList: true,
+            subtree: true
+          });
         }
       }
 
@@ -57276,6 +57740,8 @@ var qrcode = (function() {
         decorateAllButtons: decorateAllButtons,
         syncNavSlider: scheduleNavSliderSync,
         syncNavSliderImmediate: syncNavSlider,
+        attachElasticDraggablePillTrack: attachElasticDraggablePillTrack,
+        syncAllPillTracks: syncAllPillTracks,
         hasStandoutSpec: hasStandoutSpec,
         beginAsyncProgress: beginAsyncProgress,
         completeAsyncSuccess: completeAsyncSuccess,
