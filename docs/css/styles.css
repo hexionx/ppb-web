@@ -23981,6 +23981,7 @@
     background-color: transparent !important;
   }
 
+  /* Tier 2 — Standard Laptop (1141px–1260px) */
   @media (min-width: 901px) and (max-width: 1260px) {
     .site-header .header-inner {
       padding: 8px 14px !important;
@@ -23990,10 +23991,9 @@
       max-height: 40px;
       max-width: 158px;
     }
-    
     .site-header .desktop-nav .pb-nav-pill-track {
       padding: 4px 6px !important;
-      gap: 5px !important;
+      gap: 4px !important;
     }
     .site-header .desktop-nav .pb-nav-pill-track .nav-link,
     .site-header .desktop-nav .pb-nav-pill-track .nav-link:hover,
@@ -24002,18 +24002,33 @@
     .site-header .desktop-nav .pb-nav-pill-track .nav-link.is-active,
     .site-header .desktop-nav .pb-nav-pill-track .nav-link[aria-current="page"] {
       padding: 5px 11px !important;
-      min-height: 32px !important;
+      min-height: 34px !important;
       font-size: 0.78rem !important;
+      line-height: 1.35 !important;
       gap: 5px !important;
+      font-weight: 600 !important;
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+    }
+    .site-header .desktop-nav .pb-nav-pill-track .nav-link svg.pb-icon {
+      display: inline-block !important;
+      width: 14px !important;
+      height: 14px !important;
+      min-width: 14px !important;
+      min-height: 14px !important;
+      flex-shrink: 0 !important;
     }
     .site-header .desktop-nav #btn-header-logout {
       margin-left: 4px;
       padding: 5px 10px !important;
       min-height: 34px !important;
       font-size: 0.78rem !important;
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
     }
   }
 
+  /* Tier 3 — Compact Laptop / Large Tablet (1031px–1140px) */
   @media (min-width: 901px) and (max-width: 1140px) {
     .site-header .header-inner {
       padding: 8px 10px !important;
@@ -24023,10 +24038,9 @@
       max-height: 32px;
       max-width: 112px;
     }
-    
     .site-header .desktop-nav .pb-nav-pill-track {
       padding: 3px 6px !important;
-      gap: 4px !important;
+      gap: 3px !important;
       min-width: 0;
       flex: 0 1 auto !important;
     }
@@ -24038,15 +24052,19 @@
     .site-header .desktop-nav .pb-nav-pill-track .nav-link[aria-current="page"] {
       padding: 5px 8px !important;
       min-height: 34px !important;
-      font-size: 0.735rem !important;
+      font-size: 0.74rem !important;
       line-height: 1.35 !important;
-      gap: 3px !important;
+      gap: 4px !important;
+      font-weight: 600 !important;
       white-space: nowrap !important;
       flex-shrink: 0 !important;
     }
     .site-header .desktop-nav .pb-nav-pill-track .nav-link svg.pb-icon {
-      width: 12px !important;
-      height: 12px !important;
+      display: inline-block !important;
+      width: 13px !important;
+      height: 13px !important;
+      min-width: 13px !important;
+      min-height: 13px !important;
       flex-shrink: 0 !important;
     }
     .site-header .desktop-nav #btn-header-announcements.pb-header-ann-btn {
@@ -24060,15 +24078,38 @@
       margin-left: 2px;
       padding: 5px 9px !important;
       min-height: 34px !important;
-      font-size: 0.735rem !important;
+      font-size: 0.74rem !important;
       line-height: 1.35 !important;
       flex-shrink: 0 !important;
       white-space: nowrap !important;
     }
   }
+
+  /* Tier 4 — iPad 1024px Landscape & Narrow Split-View (901px–1030px): Icons Always Visible */
   @media (min-width: 901px) and (max-width: 1030px) {
-    .site-header .desktop-nav .pb-nav-pill-track .nav-link svg.pb-icon {
-      display: none !important;
+    .site-header .header-inner {
+      padding: 7px 10px !important;
+      gap: 6px !important;
+    }
+    .site-header .brand-logo-img {
+      max-height: 30px;
+      max-width: 100px;
+    }
+    .site-header .desktop-nav {
+      gap: 4px !important;
+      padding: 4px 4px !important;
+    }
+    .site-header .desktop-nav .pb-nav-pill-track {
+      padding: 3px 5px !important;
+      gap: 2px !important;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .site-header .desktop-nav .pb-nav-pill-track::-webkit-scrollbar {
+      display: none;
     }
     .site-header .desktop-nav .pb-nav-pill-track .nav-link,
     .site-header .desktop-nav .pb-nav-pill-track .nav-link:hover,
@@ -24077,7 +24118,38 @@
     .site-header .desktop-nav .pb-nav-pill-track .nav-link.is-active,
     .site-header .desktop-nav .pb-nav-pill-track .nav-link[aria-current="page"] {
       padding: 5px 7px !important;
+      min-height: 33px !important;
       font-size: 0.725rem !important;
+      line-height: 1.3 !important;
+      gap: 4px !important;
+      font-weight: 600 !important;
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+    }
+    .site-header .desktop-nav .pb-nav-pill-track .nav-link svg.pb-icon {
+      display: inline-block !important;
+      width: 13px !important;
+      height: 13px !important;
+      min-width: 13px !important;
+      min-height: 13px !important;
+      flex-shrink: 0 !important;
+    }
+    .site-header .desktop-nav #btn-header-announcements.pb-header-ann-btn {
+      width: 33px !important;
+      height: 33px !important;
+      min-width: 33px !important;
+      min-height: 33px !important;
+      flex-shrink: 0 !important;
+    }
+    .site-header .desktop-nav #btn-header-logout {
+      margin-left: 2px;
+      padding: 5px 8px !important;
+      min-height: 33px !important;
+      font-size: 0.725rem !important;
+      line-height: 1.3 !important;
+      gap: 4px !important;
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
     }
   }
 
@@ -28768,27 +28840,6 @@
     }
   }
 
-  @media (max-width: 1320px) and (min-width: 901px) {
-    .site-header .desktop-nav .nav-link {
-      min-height: 34px;
-      padding: 6px 9px;
-      font-size: 0.82rem;
-    }
-  }
-
-  @media (max-width: 1080px) and (min-width: 901px) {
-    .site-header .desktop-nav {
-      gap: 4px;
-    }
-  }
-
-  @media (max-width: 1080px) and (min-width: 901px) {
-    .site-header .desktop-nav .nav-link {
-      padding: 5px 7px;
-      font-size: 0.78rem;
-    }
-  }
-
   @media (max-width: 900px) {
     .site-header {
       background: rgba(255, 255, 255, 0.94);
@@ -28812,25 +28863,9 @@
       align-items: center;
       justify-content: safe flex-end;
       flex-wrap: nowrap;
-      gap: 10px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      -ms-overflow-style: none;
-      padding: 5px 12px;
-    }
-  }
-
-  @media (min-width: 901px) and (max-width: 1180px) {
-    .site-header .desktop-nav {
-      gap: 4px;
-      padding: 5px 8px;
-    }
-  }
-
-  @media (min-width: 901px) and (max-width: 1180px) {
-    .site-header .desktop-nav .nav-link {
-      padding: 6px 8px;
-      font-size: 0.8rem;
+      gap: 8px;
+      overflow: visible;
+      padding: 5px 4px;
     }
   }
 
