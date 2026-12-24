@@ -64,12 +64,35 @@
     return 'Insufficient data (requires at least 3 participants and 2 graded items with score variance).';
   }
 
+  var PRIVACY_HIDE_NAMES_STORAGE_KEY = 'pb_analytics_hide_student_names_v1';
+
+  function readHideStudentNamesPref() {
+    try {
+      return Boolean(
+        typeof window !== 'undefined' &&
+        window.localStorage &&
+        window.localStorage.getItem(PRIVACY_HIDE_NAMES_STORAGE_KEY) === '1'
+      );
+    } catch (_ePrivR) {
+      return false;
+    }
+  }
+
+  function writeHideStudentNamesPref(hideFlag) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(PRIVACY_HIDE_NAMES_STORAGE_KEY, hideFlag ? '1' : '0');
+      }
+    } catch (_ePrivW) {}
+  }
+
   var state = {
     mode: 'exam', // 'exam' | 'standalone-growth'
     standaloneReturnExamSetId: '',
     rootEl: null,
     data: null,
     callbacks: {},
+    hideStudentNames: readHideStudentNamesPref(),
     activeTab: 'overview', // 'overview' | 'questions' | 'topics' | 'students' | 'growth'
     histMode: 'decile', // 'decile' | 'quintile'
     qFilter: 'ALL', // 'ALL' | 'RETEACH' | 'FLAGGED' | 'QUALITY'
@@ -111,6 +134,79 @@
   var projectorPortalEl = null;
   var projectorRenderToken = 0;
   var projectorPdfLoadToken = 0;
+
+  function buildStudentPrivacyIndexMap() {
+    var map = Object.create(null);
+    var nextNum = 1;
+    function register(uid, nameFallback) {
+      var key = String(uid || '').trim() || ('name:' + String(nameFallback || '').trim().toLowerCase());
+      if (!key || key === 'name:') return;
+      if (!map[key]) {
+        map[key] = nextNum++;
+      }
+    }
+    var d = state.data || {};
+    var matrixStus = (d.studentMatrix && Array.isArray(d.studentMatrix.students)) ? d.studentMatrix.students : [];
+    for (var i = 0; i < matrixStus.length; i++) {
+      if (matrixStus[i]) register(matrixStus[i].userId, matrixStus[i].studentName);
+    }
+    var scPts = Array.isArray(d.scatterPoints) ? d.scatterPoints : [];
+    for (var j = 0; j < scPts.length; j++) {
+      if (scPts[j]) register(scPts[j].userId, scPts[j].studentName);
+    }
+    var cTrends = (state.compareData && Array.isArray(state.compareData.studentTrends)) ? state.compareData.studentTrends : [];
+    for (var k = 0; k < cTrends.length; k++) {
+      if (cTrends[k]) register(cTrends[k].userId, cTrends[k].studentName);
+    }
+    var gRoster = (state.growthData && Array.isArray(state.growthData.roster)) ? state.growthData.roster : [];
+    for (var m = 0; m < gRoster.length; m++) {
+      if (gRoster[m]) register(gRoster[m].userId, gRoster[m].studentName);
+    }
+    if (state.growthData && state.growthData.student) {
+      register(state.growthData.student.userId, state.growthData.student.studentName);
+    }
+    return map;
+  }
+
+  function maskStudentName(stuOrName, userId, fallbackIdx) {
+    var rawName = '';
+    var uid = userId || '';
+    if (stuOrName && typeof stuOrName === 'object') {
+      rawName = String(stuOrName.studentName || stuOrName.studentFullName || stuOrName.username || 'Student');
+      if (!uid) uid = String(stuOrName.userId || stuOrName.studentUserId || '');
+    } else {
+      rawName = String(stuOrName || 'Student');
+    }
+    if (!state.hideStudentNames) return rawName;
+    var map = buildStudentPrivacyIndexMap();
+    var key = String(uid || '').trim() || ('name:' + rawName.trim().toLowerCase());
+    var num = (key && map[key]) || ((typeof fallbackIdx === 'number' && fallbackIdx >= 0) ? (fallbackIdx + 1) : 1);
+    return 'Student #' + String(num);
+  }
+
+  function maskUsername(username) {
+    if (state.hideStudentNames) return '';
+    return String(username || '');
+  }
+
+  function renderPrivacyToggleHtml(showPill) {
+    var isHidden = Boolean(state.hideStudentNames);
+    var eyeSvg = isHidden
+      ? '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>'
+      : '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
+    var lbl = isHidden ? 'Show student names (Projection Privacy is ON)' : 'Hide student names for classroom projection';
+    var pillHtml = (showPill && isHidden)
+      ? '<span class="pb-eas-privacy-pill" role="status">Projection Privacy: Names Hidden</span>'
+      : '';
+    return (
+      '<div class="pb-eas-privacy-ctrl">' +
+        pillHtml +
+        '<button type="button" class="pb-eas-privacy-eye-btn' + (isHidden ? ' is-active' : '') + '" data-eas-action="toggle-hide-names" aria-pressed="' + (isHidden ? 'true' : 'false') + '" aria-label="' + esc(lbl) + '" title="' + esc(lbl) + '">' +
+          eyeSvg +
+        '</button>' +
+      '</div>'
+    );
+  }
 
   function formatQuestionTypeLabel(qType) {
     var t = String(qType || '').toUpperCase();
@@ -992,7 +1088,7 @@
       var quad = (p.scorePct >= passT)
         ? ((p.timeSpentSec <= medS || medS === 0) ? 'Fast Mastery' : 'Thorough Mastery')
         : ((p.timeSpentSec <= medS || medS === 0) ? 'Fast Guesser' : 'Needs Support');
-      var tip = esc(p.studentName + ' • ' + fmtNum(p.scorePct, 1) + '% • ' + fmtDur(p.timeSpentSec) + ' • ' + quad);
+      var tip = esc(maskStudentName(p, p.userId) + ' • ' + fmtNum(p.scorePct, 1) + '% • ' + fmtDur(p.timeSpentSec) + ' • ' + quad);
       svg += '<circle class="pb-eas-tip-target" tabindex="0" data-tip="' + tip + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="5.5" fill="' + bandColor(p.bandKey) + '" stroke="#ffffff" stroke-width="1.5"/>';
     });
     svg += '</svg>';
@@ -1048,7 +1144,7 @@
           svg += '<polyline fill="none" stroke="#4338ca" stroke-width="2.2" stroke-dasharray="5 3" points="' + validPts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ') + '"/>';
         }
         validPts.forEach(function (p) {
-          var sTip = esc(stu.studentName + ' • ' + fmtNum(p.scorePct, 1) + '%' + (p.rank ? (' (Rank #' + p.rank + ')') : ''));
+          var sTip = esc(maskStudentName(stu, stu.userId) + ' • ' + fmtNum(p.scorePct, 1) + '%' + (p.rank ? (' (Rank #' + p.rank + ')') : ''));
           svg += '<circle class="pb-eas-tip-target" tabindex="0" data-tip="' + sTip + '" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="4.5" fill="#4338ca" stroke="#ffffff" stroke-width="1.5"/>';
         });
       }
@@ -1072,6 +1168,7 @@
           '<h3 class="pb-eas-title">' + esc(d.examTitle || 'Exam Analytics Studio') + '</h3>' +
         '</div>' +
         '<div class="pb-eas-header-actions">' +
+          renderPrivacyToggleHtml(true) +
           '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="refresh" title="Refresh Analytics">' + icon('refresh-sync', 14) + '<span>Refresh</span></button>' +
           '<div class="pb-eas-menu-wrap">' +
             '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="toggle-csv-menu" aria-haspopup="true" aria-expanded="false">' + icon('export-csv', 14) + '<span>Export CSV</span></button>' +
@@ -1101,6 +1198,7 @@
           '<h3 class="pb-eas-title">Student Growth &amp; Coaching</h3>' +
         '</div>' +
         '<div class="pb-eas-header-actions">' +
+          renderPrivacyToggleHtml(true) +
           (hasReturnExam
             ? '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="back-to-exam-analytics" title="Return to Exam Analytics">' + icon('back-arrow', 14) + '<span>Back to Exam Analytics</span></button>'
             : '') +
@@ -1499,7 +1597,7 @@
                   topics.map(function (t) { return '<td>' + fmtNum(t.avgCorrectPct, 0) + '%</td>'; }).join('') +
                 '</tr>' +
                 students.map(function (stu, sIdx) {
-                  return '<tr><td class="is-sticky-col"><button type="button" class="pb-eas-stu-link" data-eas-open-stu="' + sIdx + '">' + esc(stu.studentName) + '</button></td>' +
+                  return '<tr><td class="is-sticky-col"><button type="button" class="pb-eas-stu-link" data-eas-open-stu="' + sIdx + '">' + esc(maskStudentName(stu, stu.userId, sIdx)) + '</button></td>' +
                     topics.map(function (t) {
                       var val = stu.topicPctMap && stu.topicPctMap[t.topicName] !== undefined ? stu.topicPctMap[t.topicName] : null;
                       if (val === null) return '<td class="pb-eas-muted-dash">-</td>';
@@ -1537,10 +1635,12 @@
       return subBar + '<div class="pb-eas-empty">No eligible student attempts to display in the class matrix yet.</div>';
     }
 
-    var filteredStu = students.filter(function (stu) {
+    var filteredStu = students.filter(function (stu, sIdx) {
       if (state.stuBandFilter !== 'ALL' && stu.bandKey !== state.stuBandFilter) return false;
       if (state.stuSearch) {
-        var hay = (stu.studentName + ' ' + stu.username).toLowerCase();
+        var dispName = maskStudentName(stu, stu.userId, sIdx);
+        var dispUser = maskUsername(stu.username);
+        var hay = (dispName + ' ' + dispUser).toLowerCase();
         if (hay.indexOf(state.stuSearch.toLowerCase()) === -1) return false;
       }
       return true;
@@ -1585,10 +1685,11 @@
             '</tr>' +
             filteredStu.map(function (stu) {
               var realIdx = students.indexOf(stu);
+              var maskedStuName = maskStudentName(stu, stu.userId, realIdx);
               return (
                 '<tr>' +
                   '<td class="is-sticky-col">' +
-                    '<button type="button" class="pb-eas-stu-link" data-eas-open-stu="' + realIdx + '">#' + stu.rank + ' ' + esc(stu.studentName) + '</button>' +
+                    '<button type="button" class="pb-eas-stu-link" data-eas-open-stu="' + realIdx + '">#' + stu.rank + ' ' + esc(maskedStuName) + '</button>' +
                   '</td>' +
                   '<td style="font-weight:800;color:' + bandColor(stu.bandKey) + ';">' + fmtNum(stu.scorePct, 1) + '%</td>' +
                   '<td>' + esc(fmtDur(stu.timeSpentSec)) + '</td>' +
@@ -1597,7 +1698,7 @@
                     if (!cell) return '<td class="pb-eas-muted-dash">-</td>';
                     var cls = cell.state === 'CORRECT' ? 'is-correct' : (cell.state === 'PARTIAL' ? 'is-partial' : (cell.state === 'UNANSWERED' ? 'is-unanswered' : 'is-wrong'));
                     var sym = cell.state === 'CORRECT' ? '\u2713' : (cell.state === 'PARTIAL' ? '~' : (cell.state === 'UNANSWERED' ? '-' : '\u00D7'));
-                    var tip = esc(stu.studentName + ' • Q' + it.displayOrder + ': ' + cell.selectedSummary + ' (' + cell.awardedDisplay + ')' + (cell.isFlagged ? ' [Flagged]' : ''));
+                    var tip = esc(maskedStuName + ' • Q' + it.displayOrder + ': ' + cell.selectedSummary + ' (' + cell.awardedDisplay + ')' + (cell.isFlagged ? ' [Flagged]' : ''));
                     return '<td><button type="button" class="pb-eas-cell-btn pb-eas-tip-target ' + cls + '" data-tip="' + tip + '" data-eas-open-stu="' + realIdx + '" aria-label="Q' + it.displayOrder + ' ' + esc(cell.state) + (cell.isFlagged ? ' Flagged' : '') + '">' + sym + (cell.isFlagged ? '<span class="pb-eas-flag-dot" aria-hidden="true"></span>' : '') + '</button></td>';
                   }).join('') +
                 '</tr>'
@@ -1643,11 +1744,11 @@
     }
 
     var cd = state.compareData;
-    var stuOpts = (cd.studentTrends || []).map(function (st) {
-      return '<option value="' + esc(st.userId) + '"' + (state.compareSelectedUserId === st.userId ? ' selected' : '') + '>' + esc(st.studentName) + '</option>';
+    var stuOpts = (cd.studentTrends || []).map(function (st, stIdx) {
+      return '<option value="' + esc(st.userId) + '"' + (state.compareSelectedUserId === st.userId ? ' selected' : '') + '>' + esc(maskStudentName(st, st.userId, stIdx)) + '</option>';
     }).join('');
 
-    var deltaRows = (cd.studentTrends || []).map(function (st) {
+    var deltaRows = (cd.studentTrends || []).map(function (st, stIdx) {
       var validScores = (st.series || []).map(function (p) { return p && p.scorePct !== null ? Number(p.scorePct) : null; }).filter(function (v) { return v !== null; });
       var delta = validScores.length >= 2 ? (validScores[validScores.length - 1] - validScores[0]) : null;
       var deltaHtml = delta === null
@@ -1656,7 +1757,7 @@
       return (
         '<tr>' +
           '<td class="is-sticky-col" style="font-weight:700;">' +
-            '<button type="button" class="pb-eas-growth-link-btn" data-eas-open-growth="' + esc(st.userId) + '" title="Open longitudinal Student Growth profile">' + esc(st.studentName) + '</button>' +
+            '<button type="button" class="pb-eas-growth-link-btn" data-eas-open-growth="' + esc(st.userId) + '" title="Open longitudinal Student Growth profile">' + esc(maskStudentName(st, st.userId, stIdx)) + '</button>' +
           '</td>' +
           (st.series || []).map(function (p) {
             return '<td>' + (p && p.scorePct !== null ? (fmtNum(p.scorePct, 1) + '%') : '-') + '</td>';
@@ -1880,8 +1981,10 @@
     }
 
     var stuOpts = roster.length > 0
-      ? roster.map(function (r) {
-          return '<option value="' + esc(r.userId) + '"' + (r.userId === activeUid ? ' selected' : '') + '>' + esc(r.studentName) + (r.username ? ' (' + esc(r.username) + ')' : '') + '</option>';
+      ? roster.map(function (r, rIdx) {
+          var dispRName = maskStudentName(r, r.userId, rIdx);
+          var dispRUser = maskUsername(r.username);
+          return '<option value="' + esc(r.userId) + '"' + (r.userId === activeUid ? ' selected' : '') + '>' + esc(dispRName) + (dispRUser ? ' (' + esc(dispRUser) + ')' : '') + '</option>';
         }).join('')
       : '<option value="">No students available</option>';
 
@@ -1916,6 +2019,7 @@
           '<button type="button" class="pb-eas-btn" data-eas-growth-nav="1"' + (activeIdx < 0 || activeIdx >= roster.length - 1 || state.growthLoading ? ' disabled' : '') + ' aria-label="Next student" title="Next student">Next</button>' +
         '</div>' +
         '<div class="pb-eas-growth-actions">' +
+          renderPrivacyToggleHtml(state.mode !== 'standalone-growth') +
           scopeCtrlHtml +
           '<label class="pb-eas-growth-goal-chk" title="Include the latest Next Study Goal line in the printed report (private teacher notes are never printed)">' +
             '<input type="checkbox" id="pb-eas-growth-include-goal"' + (state.growthIncludeGoalInPrint ? ' checked' : '') + '/>' +
@@ -1984,7 +2088,7 @@
       '<div class="pb-eas-card">' +
         '<div class="pb-eas-card-head">' +
           '<h4 class="pb-eas-card-title">' + icon('cross-exam-trend', 16) + '<span>Growth Trajectory — Raw Score %, Class Mean &amp; Percentile</span></h4>' +
-          '<span class="pb-eas-count-pill">' + esc(gd.student.studentName) + '</span>' +
+          '<span class="pb-eas-count-pill">' + esc(maskStudentName(gd.student, gd.student.userId)) + '</span>' +
         '</div>' +
         '<div class="pb-eas-svg-wrap">' + buildStudentGrowthSvg(gd, false) + '</div>' +
       '</div>';
@@ -2194,7 +2298,7 @@
             '<img src="assets/logo.webp" alt="Pattanabhumi Biology" class="pb-eas-print-logo"/>' +
             '<div>' +
               '<div class="pb-eas-print-kicker">Pattanabhumi Biology &middot; Longitudinal Student Growth Report</div>' +
-              '<h1 class="pb-eas-print-h1">' + esc(gd.student.studentName) + (gd.student.username ? ' (' + esc(gd.student.username) + ')' : '') + '</h1>' +
+              '<h1 class="pb-eas-print-h1">' + esc(maskStudentName(gd.student, gd.student.userId)) + (maskUsername(gd.student.username) ? ' (' + esc(maskUsername(gd.student.username)) + ')' : '') + '</h1>' +
               '<div class="pb-eas-print-sub">' + esc(scopeLbl) + '</div>' +
             '</div>' +
           '</div>' +
@@ -2249,7 +2353,7 @@
 
     invokeScopedNativePrint(
       'pb-print-student-report',
-      safeFilenamePart(gd.student.studentName) + '_Growth_Report',
+      safeFilenamePart(maskStudentName(gd.student, gd.student.userId)) + '_Growth_Report',
       html
     );
   }
@@ -2306,7 +2410,7 @@
           '<div class="pb-eas-drawer-head">' +
             '<div style="min-width:0;">' +
               '<div style="font-size:0.72rem;font-weight:800;color:#0f766e;text-transform:uppercase;">Rank #' + stu.rank + ' &middot; ' + fmtNum(stu.percentile, 0) + 'th Percentile</div>' +
-              '<h3 style="margin:2px 0 0 0;font-size:1.05rem;color:#0f172a;">' + esc(stu.studentName) + '</h3>' +
+              '<h3 style="margin:2px 0 0 0;font-size:1.05rem;color:#0f172a;">' + esc(maskStudentName(stu, stu.userId, state.selectedStudentIndex)) + '</h3>' +
             '</div>' +
             '<div style="display:flex;gap:6px;align-items:center;">' +
               '<button type="button" class="pb-eas-btn" data-eas-stu-nav="-1"' + (state.selectedStudentIndex <= 0 ? ' disabled' : '') + ' aria-label="Previous student" title="Previous student">Prev</button>' +
@@ -3270,7 +3374,11 @@
       var actBtn = t.closest('[data-eas-action]');
       if (actBtn) {
         var act = actBtn.getAttribute('data-eas-action');
-        if (act === 'refresh' && typeof state.callbacks.onRefresh === 'function') {
+        if (act === 'toggle-hide-names') {
+          state.hideStudentNames = !state.hideStudentNames;
+          writeHideStudentNamesPref(state.hideStudentNames);
+          paint();
+        } else if (act === 'refresh' && typeof state.callbacks.onRefresh === 'function') {
           state.callbacks.onRefresh();
         } else if (act === 'refresh-growth') {
           loadStudentGrowth(state.growthUserId, state.growthScope);
@@ -3517,12 +3625,12 @@
     items.forEach(function (it) {
       headers.push('Q' + it.displayOrder + ' (' + it.questionCode + ')');
     });
-    var rows = students.map(function (stu) {
+    var rows = students.map(function (stu, sIdx) {
       var r = [
         stu.rank,
         fmtNum(stu.percentile, 1),
-        stu.studentName,
-        stu.username,
+        maskStudentName(stu, stu.userId, sIdx),
+        maskUsername(stu.username),
         stu.scoreDisplay,
         fmtNum(stu.scorePct, 1),
         bandShortLabel(stu.bandKey),
@@ -3857,7 +3965,7 @@
             '<img src="assets/logo.webp" alt="Pattanabhumi Biology" class="pb-eas-print-logo"/>' +
             '<div>' +
               '<div class="pb-eas-print-kicker">Pattanabhumi Biology &middot; Individual Examination Performance Report</div>' +
-              '<h1 class="pb-eas-print-h1">' + esc(stu.studentName) + (stu.username ? ' (' + esc(stu.username) + ')' : '') + '</h1>' +
+              '<h1 class="pb-eas-print-h1">' + esc(maskStudentName(stu, stu.userId, state.selectedStudentIndex)) + (maskUsername(stu.username) ? ' (' + esc(maskUsername(stu.username)) + ')' : '') + '</h1>' +
               '<div class="pb-eas-print-sub">[' + esc(d.examCode || 'EXAM') + '] ' + esc(d.examTitle || '') + '</div>' +
             '</div>' +
           '</div>' +
@@ -3907,13 +4015,14 @@
 
     invokeScopedNativePrint(
       'pb-print-student-report',
-      safeFilenamePart(d.examCode) + '_' + safeFilenamePart(stu.studentName) + '_Report',
+      safeFilenamePart(d.examCode) + '_' + safeFilenamePart(maskStudentName(stu, stu.userId, state.selectedStudentIndex)) + '_Report',
       html
     );
   }
 
   function render(containerEl, analyticsData, callbacks) {
     if (!containerEl) return;
+    state.hideStudentNames = readHideStudentNamesPref();
     var modalCard = containerEl.closest ? containerEl.closest('#admin-exam-regrade-analytics-modal-card') : null;
     if (modalCard) modalCard.classList.add('is-analytics-studio-mounted');
     state.mode = 'exam';
@@ -3956,6 +4065,7 @@
 
   function mountStandaloneStudentGrowth(hostEl, options) {
     if (!hostEl) return;
+    state.hideStudentNames = readHideStudentNamesPref();
     var opts = options && typeof options === 'object' ? options : {};
     closeProjector();
     state.mode = 'standalone-growth';

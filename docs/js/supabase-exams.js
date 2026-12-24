@@ -1790,7 +1790,11 @@
       if (hasPrereqCardIds) insertExObj.prerequisite_card_ids = validatedPrereqCardIds;
       if (hasPrereqMode) insertExObj.prerequisite_mode = validatedPrereqMode;
       if (hasPrereqMinPct) insertExObj.prerequisite_min_pct = validatedPrereqMinPct;
-      exRow = okPg(await sb().from('exam_sets').insert(insertExObj).select('*').single(), 'Create exam set');
+      var insExRes = await sb().from('exam_sets').insert(insertExObj).select('*').single();
+      if (insExRes && insExRes.error && (insExRes.error.code === 'PGRST204' || /prerequisite_(card_ids|mode|min_pct)/i.test(String(insExRes.error.message || '')))) {
+        throw err('ERR_SCHEMA_MIGRATION_REQUIRED', 'Database migration required: Run supabase/migrations/20261224_video_prerequisites.sql in Supabase SQL Editor and execute "NOTIFY pgrst, \'reload schema\';" before saving video prerequisites.');
+      }
+      exRow = okPg(insExRes, 'Create exam set');
     } else {
       var updateExObj = {
         course_id: courseId,
@@ -1827,7 +1831,11 @@
       if (hasPrereqCardIds) updateExObj.prerequisite_card_ids = validatedPrereqCardIds;
       if (hasPrereqMode) updateExObj.prerequisite_mode = validatedPrereqMode;
       if (hasPrereqMinPct) updateExObj.prerequisite_min_pct = validatedPrereqMinPct;
-      exRow = okPg(await sb().from('exam_sets').update(updateExObj).eq('exam_set_id', examSetId).select('*').single(), 'Update exam set');
+      var updExRes = await sb().from('exam_sets').update(updateExObj).eq('exam_set_id', examSetId).select('*').single();
+      if (updExRes && updExRes.error && (updExRes.error.code === 'PGRST204' || /prerequisite_(card_ids|mode|min_pct)/i.test(String(updExRes.error.message || '')))) {
+        throw err('ERR_SCHEMA_MIGRATION_REQUIRED', 'Database migration required: Run supabase/migrations/20261224_video_prerequisites.sql in Supabase SQL Editor and execute "NOTIFY pgrst, \'reload schema\';" before saving video prerequisites.');
+      }
+      exRow = okPg(updExRes, 'Update exam set');
     }
 
     var totalQ = 0, totalMaxBp = 0, anyNeg = false;
