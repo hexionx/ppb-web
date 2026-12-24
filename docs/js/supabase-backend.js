@@ -2156,10 +2156,19 @@
 
     var sectionDtos = secs.map(function (s) {
       var secCards = cardsBySec[s.section_id] || [];
+      var secTypeUpper = String(s.section_type || '').toUpperCase();
+      var isDefSec = Boolean(
+        s.is_default_section ||
+        s.is_default ||
+        secTypeUpper === 'ASSESSMENT' ||
+        secTypeUpper === 'READING' ||
+        secTypeUpper === 'RECORDING'
+      );
       return {
         sectionId: s.section_id,
         courseId: s.course_id,
         sectionType: s.section_type,
+        isDefaultSection: isDefSec,
         title: s.title,
         status: s.status,
         sortOrder: Number(s.sort_order || 0),
@@ -2442,9 +2451,18 @@
       course: courseDto,
       publishedExamCount: pubExamRows.length,
       sections: secs.map(function (s) {
+        var secTypeUpper = String(s.section_type || '').toUpperCase();
+        var isDefSec = Boolean(
+          s.is_default_section ||
+          s.is_default ||
+          secTypeUpper === 'ASSESSMENT' ||
+          secTypeUpper === 'READING' ||
+          secTypeUpper === 'RECORDING'
+        );
         return {
           sectionId: s.section_id,
           sectionType: s.section_type,
+          isDefaultSection: isDefSec,
           title: s.title,
           sortOrder: Number(s.sort_order || 0),
           updatedAtUtc: s.updated_at_utc || '',

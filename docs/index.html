@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="ee863cdb" />
+    <meta name="pb-build-version" content="ef16a6e9" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,7 +56,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=c1db5d29" />
+    <link rel="stylesheet" href="css/styles.min.css?v=f70a8d07" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=446771d6" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" data-pb-async-css="1" />
@@ -5841,8 +5841,9 @@
 
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
           <button type="submit" class="btn btn-primary" id="btn-save-admin-settings">
-            Save All School Settings
+            Save School Settings (Sections A–D)
           </button>
+          <span class="pb-field-hint" style="margin: 0;">Saves Sections A–D above. Section E (Public Website CMS) saves independently below.</span>
           <button
             type="button"
             class="btn btn-outline btn-sm"
@@ -8472,7 +8473,7 @@
           </p>
         </div>
         <div class="pb-lb-header-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-refresh-attempts-list" data-pb-icon="refresh-queue">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-refresh-attempts-list" data-pb-icon="refresh-sync">
             Refresh
           </button>
           <button type="button" class="btn btn-outline btn-sm pb-vbtn" id="btn-admin-manage-exclusions" data-pb-icon="score-exclude">
@@ -8900,7 +8901,7 @@
               <span>Save Draft</span>
             </button>
 
-            <button type="button" class="btn btn-primary btn-sm pb-fb-cmd-publish" id="btn-forms-publish-exam" title="Publish Exam">
+            <button type="button" class="btn btn-primary btn-sm pb-fb-cmd-publish" id="btn-forms-publish-exam" data-pb-icon="check-circle" title="Publish Exam">
               <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
               <span>Publish</span>
             </button>
@@ -9819,7 +9820,7 @@
           <div class="form-group">
             <label for="input-exam-editor-duration" class="form-label">Duration (min)</label>
             <input type="number" id="input-exam-editor-duration" class="form-input" min="0" max="600" value="45" />
-            <span class="pb-field-hint">0 = untimed</span>
+            <span class="pb-field-hint" style="display: block; margin-bottom: 10px;">0 = untimed</span>
           </div>
           <div class="form-group">
             <label for="select-exam-editor-attempt-policy" class="form-label">Allowed Attempts</label>
@@ -10053,7 +10054,7 @@
               <input type="hidden" id="input-exam-editor-answer-filename" value="" />
               <div class="pb-exam-pdf-file-row">
                 <input type="file" id="input-exam-editor-answer-file" class="form-input pb-exam-pdf-file-input" accept="application/pdf,.pdf" />
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-exam-editor-upload-answer-pdf">Upload PDF</button>
+                <button type="button" class="btn btn-secondary btn-sm pb-vbtn" id="btn-exam-editor-upload-answer-pdf" data-pb-icon="drag-drop-upload">Upload PDF</button>
               </div>
               <div style="margin-top: 6px;">
                 <label for="select-exam-editor-answer-policy" class="form-label" style="font-size: 0.76rem; margin-bottom: 3px;">Student Answer Sheet Release Rule</label>
@@ -10327,7 +10328,7 @@
         novalidate
         style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 14px; background: var(--color-bg-subtle); border: 1px solid var(--color-brand-border); border-radius: var(--radius-md); margin-bottom: 14px;"
       >
-        <div style="flex: 1 1 200px;">
+        <div style="flex: 1 1 260px; min-width: 220px;">
           <label class="form-label" for="input-qbank-search" style="font-size: 0.82rem;">
             Search Code, Title, Stem, or Tag
           </label>
@@ -10335,7 +10336,7 @@
             type="search"
             class="form-input"
             id="input-qbank-search"
-            placeholder="e.g. BIO-PHOTO or RuBisCO or DCMU"
+            placeholder="Search code, title, or tag..."
           />
         </div>
         <div style="flex: 0 1 160px;">
@@ -11207,12 +11208,12 @@
           <div class="status-label">Uncertain / Pending Attempt</div>
           <div class="status-value" id="admin-unavail-count-uncertain" style="color: #E65100;">0</div>
         </div>
-        <div class="status-item">
+        <div class="status-item pb-unavail-recipient-card">
           <div class="status-label">Configured Recipient (Server Settings)</div>
           <div
             class="status-value"
             id="admin-unavail-configured-recipient"
-            style="font-size: 0.88rem; word-break: break-all;"
+            style="font-size: 0.86rem; overflow-wrap: break-word; word-break: normal;"
           >
             -
           </div>
@@ -11576,18 +11577,8 @@
       <span class="pb-auth-particle is-p3"></span>
     </div>
 
-    <!-- Top Floating Glass Bar: Left Close Button & Right School Logo Pill -->
+    <!-- Top Floating Glass Bar: Left School Logo Pill & Right Close Button -->
     <div class="modal-header pb-auth-ref-topbar">
-      <button
-        type="button"
-        class="modal-close-btn pb-auth-ref-circle-btn pb-icon-only-btn"
-        id="btn-close-login-modal"
-        aria-label="Close login modal"
-        title="Close sign-in modal"
-      >
-        <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-      </button>
-
       <div class="pb-auth-ref-corner-emblem" title="Pattanabhumi Biology Verified Portal">
         <img
           id="login-modal-logo-img"
@@ -11608,6 +11599,16 @@
           PB
         </div>
       </div>
+
+      <button
+        type="button"
+        class="modal-close-btn pb-auth-ref-circle-btn pb-icon-only-btn"
+        id="btn-close-login-modal"
+        aria-label="Close login modal"
+        title="Close sign-in modal"
+      >
+        <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
     </div>
 
     <!-- Centered 3D Bioluminescent Orb + Heading & Subtitle -->
@@ -13904,14 +13905,25 @@
       <div class="pb-wn-hero-top">
         <h2 id="release-notes-modal-title" class="pb-sr-only">What&apos;s New in PPB Learning</h2>
         <span class="pb-wn-hero-pill" id="release-notes-version-badge">What&apos;s New &bull; Build latest</span>
-        <div class="pb-wn-gala-controls hidden" id="release-notes-gala-controls">
-          <button type="button" class="pb-wn-gala-pill-btn" id="btn-release-notes-replay-fx" title="Replay Bangkok Chao Phraya fireworks">
-            <svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v3"/><path d="M12 18v3"/><path d="m4.93 4.93 2.12 2.12"/><path d="m16.95 16.95 2.12 2.12"/><path d="M3 12h3"/><path d="M18 12h3"/><path d="m4.93 19.07 2.12-2.12"/><path d="m16.95 7.05 2.12-2.12"/></svg>
-            <span>Replay Fireworks</span>
-          </button>
-          <button type="button" class="pb-wn-gala-pill-btn" id="btn-release-notes-sound-toggle" aria-pressed="true" title="Toggle firework sound effects">
-            <span class="pb-wn-sound-ico" id="release-notes-sound-ico" aria-hidden="true"><svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></span>
-            <span id="release-notes-sound-label">Sound On</span>
+        <div class="pb-wn-hero-top-right">
+          <div class="pb-wn-gala-controls hidden" id="release-notes-gala-controls">
+            <button type="button" class="pb-wn-gala-pill-btn" id="btn-release-notes-replay-fx" title="Replay Bangkok Chao Phraya fireworks">
+              <svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v3"/><path d="M12 18v3"/><path d="m4.93 4.93 2.12 2.12"/><path d="m16.95 16.95 2.12 2.12"/><path d="M3 12h3"/><path d="M18 12h3"/><path d="m4.93 19.07 2.12-2.12"/><path d="m16.95 7.05 2.12-2.12"/></svg>
+              <span>Replay Fireworks</span>
+            </button>
+            <button type="button" class="pb-wn-gala-pill-btn" id="btn-release-notes-sound-toggle" aria-pressed="true" title="Toggle firework sound effects">
+              <span class="pb-wn-sound-ico" id="release-notes-sound-ico" aria-hidden="true"><svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></span>
+              <span id="release-notes-sound-label">Sound On</span>
+            </button>
+          </div>
+          <button
+            type="button"
+            class="modal-close-btn pb-wn-close-btn pb-icon-only-btn"
+            id="btn-release-notes-close"
+            aria-label="Close What's New"
+            title="Close"
+          >
+            <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
       </div>
@@ -14802,15 +14814,15 @@
     </footer>
 
     <!-- Core boot scripts (deferred, exact execution order) + strict-CSP JSON lazy asset manifest -->
-    <script id="pb-lazy-assets-manifest" type="application/json">{"pdfExport":"js/exam-pdf-export.min.js?v=b21254a0","cmaModule":"js/cma-exam-module.min.js?v=924e5265","tuitionInvoice":"js/tuition-invoice.min.js?v=454b62e7","examAnalyticsJs":"js/exam-analytics-studio.min.js?v=b71040a9","examAnalyticsCss":"css/pb_exam_analytics.min.css?v=e58ede2c","supabaseExamsJs":"js/supabase-exams.min.js?v=56485451","qrCode":"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js","qrCodeIntegrity":"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"}</script>
+    <script id="pb-lazy-assets-manifest" type="application/json">{"pdfExport":"js/exam-pdf-export.min.js?v=b21254a0","cmaModule":"js/cma-exam-module.min.js?v=924e5265","tuitionInvoice":"js/tuition-invoice.min.js?v=454b62e7","examAnalyticsJs":"js/exam-analytics-studio.min.js?v=55dacd31","examAnalyticsCss":"css/pb_exam_analytics.min.css?v=4f9c628c","supabaseExamsJs":"js/supabase-exams.min.js?v=56485451","qrCode":"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js","qrCodeIntegrity":"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"}</script>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
     <script defer src="js/pb-utils.min.js?v=cea5bf05"></script>
     <script defer src="js/icons.min.js?v=bd7dfbc7"></script>
     <script defer src="js/pb_notifications.min.js?v=3afd0a47"></script>
     <script defer src="js/config.min.js?v=bf3702fe"></script>
     <script defer src="js/drive-storage.min.js?v=abdc3a9b"></script>
-    <script defer src="js/supabase-backend.min.js?v=67be6b54"></script>
+    <script defer src="js/supabase-backend.min.js?v=964db25a"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=c1a2a1c1"></script>
+    <script defer src="js/app.min.js?v=6c898627"></script>
   </body>
 </html>

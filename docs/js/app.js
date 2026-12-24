@@ -4967,12 +4967,33 @@
         lastFocusedBeforeModal &&
         typeof lastFocusedBeforeModal.focus === 'function'
       ) {
-        try {
-          lastFocusedBeforeModal.focus({ preventScroll: true });
-        } catch (ignoreFocusErr) {
-          try { lastFocusedBeforeModal.focus(); } catch (_e2) {}
-        }
+        var lfEl = lastFocusedBeforeModal;
         lastFocusedBeforeModal = null;
+        var lfTag = lfEl.tagName ? String(lfEl.tagName).toUpperCase() : '';
+        var isNativeInteractive =
+          lfTag === 'BUTTON' ||
+          lfTag === 'A' ||
+          lfTag === 'INPUT' ||
+          lfTag === 'SELECT' ||
+          lfTag === 'TEXTAREA' ||
+          lfTag === 'SUMMARY';
+        var hasExplicitFocusAttr =
+          !isNativeInteractive &&
+          typeof lfEl.getAttribute === 'function' &&
+          lfEl.getAttribute('tabindex') === '0' &&
+          !lfEl.classList.contains('card');
+        if (
+          (isNativeInteractive || hasExplicitFocusAttr) &&
+          document.body &&
+          document.body.contains(lfEl) &&
+          !lfEl.disabled
+        ) {
+          try {
+            lfEl.focus({ preventScroll: true });
+          } catch (ignoreFocusErr) {
+            try { lfEl.focus(); } catch (_e2) {}
+          }
+        }
       }
       if (!activeModalId && lastScrollYBeforeModal !== null) {
         var restoreY = lastScrollYBeforeModal;
@@ -5526,6 +5547,17 @@
       }
       if (viewName === 'payments' && window.PBModuleLoader && typeof window.PBModuleLoader.ensureTuitionInvoice === 'function') {
         window.PBModuleLoader.ensureTuitionInvoice().catch(function () {});
+      }
+      if (viewName === 'payments' && typeof window !== 'undefined' && window.PBUiUpgradeEngine && typeof window.PBUiUpgradeEngine.syncAllPillTracks === 'function') {
+        window.PBUiUpgradeEngine.syncAllPillTracks({ skipStretch: true, force: true });
+        if (typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(function () {
+            window.PBUiUpgradeEngine.syncAllPillTracks({ skipStretch: true, force: true });
+          });
+        }
+        setTimeout(function () {
+          window.PBUiUpgradeEngine.syncAllPillTracks({ skipStretch: true, force: true });
+        }, 90);
       }
       if ((viewName === 'admin-exams' || viewName === 'courseDetail' || viewName === 'exams') && window.PBModuleLoader && typeof window.PBModuleLoader.ensureSupabaseExams === 'function') {
         window.PBModuleLoader.ensureSupabaseExams().catch(function () {});
@@ -9534,7 +9566,9 @@
                   String(remAttempts) +
                   ' attempt(s) remaining before account lockout.)'
                 : '';
-            setLoginInlineAlert('danger', 'Sign-In Failed', msg + extraNote);
+            setLoginInlineAlert('danger', 'Sign-In Failed', msg + extraNote, {
+              suppressToast: true
+            });
           }
           renderDiagnosticResult('Login rejected (' + code + ')', err);
         })
@@ -10018,6 +10052,14 @@
         var active = key === mode;
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', active ? 'true' : 'false');
+      }
+      if (typeof window !== 'undefined' && window.PBUiUpgradeEngine && typeof window.PBUiUpgradeEngine.syncAllPillTracks === 'function') {
+        window.PBUiUpgradeEngine.syncAllPillTracks({ force: true });
+        if (typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(function () {
+            window.PBUiUpgradeEngine.syncAllPillTracks({ skipStretch: true, force: true });
+          });
+        }
       }
     }
 
@@ -11157,7 +11199,10 @@
             var stuSub = document.createElement('div');
             stuSub.style.fontSize = '0.78rem';
             stuSub.style.color = 'var(--pb-text-muted)';
-            stuSub.textContent = '@' + sc.studentUsername + ' (' + sc.studentUserId + ')';
+            stuSub.textContent = '@' + sc.studentUsername;
+            if (sc.studentUserId) {
+              stuSub.title = 'User ID: ' + sc.studentUserId;
+            }
             tdStu.appendChild(stuSub);
           }
           tr.appendChild(tdStu);
@@ -11922,7 +11967,7 @@
           /* Col 6: Unified 2-Column Action Grid */
           var tdActions = document.createElement('td');
           var btnGroup = document.createElement('div');
-          btnGroup.className = 'pb-table-actions-grid';
+          btnGroup.className = 'pb-table-actions-grid is-inline-users';
 
           var editBtn = document.createElement('button');
           editBtn.type = 'button';
@@ -19105,7 +19150,7 @@
 
           var tdActions = document.createElement('td');
           var actWrap = document.createElement('div');
-          actWrap.className = 'pb-table-actions-grid';
+          actWrap.className = 'pb-row-act-bar';
 
           var editBtn = document.createElement('button');
           editBtn.type = 'button';
@@ -19130,7 +19175,7 @@
 
           var archBtn = document.createElement('button');
           archBtn.type = 'button';
-          archBtn.className = a.status === 'ARCHIVED' ? 'btn btn-primary btn-sm pb-action-full' : 'btn btn-outline btn-sm pb-btn-danger-outline pb-action-full';
+          archBtn.className = a.status === 'ARCHIVED' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm pb-btn-danger-outline';
           var nextSt = a.status === 'ARCHIVED' ? 'ACTIVE' : 'ARCHIVED';
           setBtnVectorIcon(
             archBtn,
@@ -19782,12 +19827,14 @@
 
           var removeOrArchiveBtn = document.createElement('button');
           removeOrArchiveBtn.type = 'button';
-          removeOrArchiveBtn.className = 'btn btn-sm pb-admin-ghost-action-btn';
           if (sec.status === 'ARCHIVED') {
+            removeOrArchiveBtn.className = 'btn btn-sm pb-admin-ghost-action-btn';
             setBtnVectorIcon(removeOrArchiveBtn, 'restore', 'Restore', 'Restore section');
           } else if (sec.canHardDelete) {
+            removeOrArchiveBtn.className = 'btn btn-outline btn-sm pb-btn-danger-outline pb-admin-sec-delete-btn';
             setBtnVectorIcon(removeOrArchiveBtn, 'delete', 'Delete', 'Delete empty section');
           } else {
+            removeOrArchiveBtn.className = 'btn btn-sm pb-admin-ghost-action-btn';
             setBtnVectorIcon(removeOrArchiveBtn, 'archive', 'Archive', 'Archive section');
           }
           removeOrArchiveBtn.addEventListener('click', function () {
@@ -20152,22 +20199,26 @@
           for (var eIdx = 0; eIdx < enrolled.length; eIdx++) {
             var st = enrolled[eIdx];
             var stCard = document.createElement('div');
-            stCard.className = 'status-item';
+            stCard.className = 'status-item pb-enrolled-stu-card';
             var stLbl = document.createElement('div');
             stLbl.className = 'status-label';
             stLbl.textContent = st.username + ' (' + st.userStatus + ')';
             var stVal = document.createElement('div');
             stVal.className = 'status-value';
             stVal.textContent = st.fullName || st.username;
-            var stMeta = document.createElement('div');
-            stMeta.style.fontSize = '0.8rem';
-            stMeta.style.color = 'var(--color-text-secondary)';
-            stMeta.textContent =
-              st.email +
-              (st.assignedAtBangkok ? ' | Enrolled: ' + st.assignedAtBangkok : '');
+            var stEmail = document.createElement('div');
+            stEmail.className = 'pb-enrolled-stu-email';
+            stEmail.textContent = st.email || 'No email on file';
+            if (st.email) stEmail.title = st.email;
             stCard.appendChild(stLbl);
             stCard.appendChild(stVal);
-            stCard.appendChild(stMeta);
+            stCard.appendChild(stEmail);
+            if (st.assignedAtBangkok) {
+              var stEnrDate = document.createElement('div');
+              stEnrDate.className = 'pb-enrolled-stu-date';
+              stEnrDate.textContent = 'Enrolled: ' + st.assignedAtBangkok;
+              stCard.appendChild(stEnrDate);
+            }
             enrBox.appendChild(stCard);
           }
         }
@@ -22162,7 +22213,7 @@
         emptyTd.style.padding = '20px';
         emptyTd.style.color = 'var(--color-text-secondary)';
         emptyTd.textContent =
-          'No invoices found matching the current filter. Use the form above to create an unpaid student invoice.';
+          'No invoices found matching the current filter. Click "+ Assign Invoice" above to create an unpaid student invoice.';
         emptyTr.appendChild(emptyTd);
         tbody.appendChild(emptyTr);
         return;
@@ -32248,10 +32299,20 @@ var qrcode = (function() {
             stBadge.textContent = q.status + ' (v' + String(qVerNum) + ')';
             td5.appendChild(stBadge);
 
-            /* Col 6: Actions */
+            /* Col 6: Actions (Edit + Preview + Overflow Menu) */
             var td6 = document.createElement('td');
             var actRow = document.createElement('div');
-            actRow.className = 'pb-table-actions-grid';
+            actRow.className = 'pb-row-act-bar';
+
+            var editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'btn btn-secondary btn-sm';
+            setBtnVectorIcon(editBtn, 'edit', 'Edit', 'Edit question');
+            editBtn.addEventListener('click', function () {
+              populateQuestionEditorForEditPhase2(q);
+              PBAdminActionModal.open('admin-question-editor-card', 'Edit Question: ' + q.questionCode);
+            });
+            actRow.appendChild(editBtn);
 
             var prevBtn = document.createElement('button');
             prevBtn.type = 'button';
@@ -32264,87 +32325,71 @@ var qrcode = (function() {
             });
             actRow.appendChild(prevBtn);
 
-            var editBtn = document.createElement('button');
-            editBtn.type = 'button';
-            editBtn.className = 'btn btn-outline btn-sm';
-            setBtnVectorIcon(editBtn, 'edit', 'Edit', 'Edit question');
-            editBtn.addEventListener('click', function () {
-              populateQuestionEditorForEditPhase2(q);
-              PBAdminActionModal.open('admin-question-editor-card', 'Edit Question: ' + q.questionCode);
-            });
-            actRow.appendChild(editBtn);
-
-            var dupBtn = document.createElement('button');
-            dupBtn.type = 'button';
-            dupBtn.className = 'btn btn-outline btn-sm';
-            setBtnVectorIcon(dupBtn, 'duplicate', 'Copy', 'Duplicate question');
-            dupBtn.addEventListener('click', function () {
-              runButtonWithLoadingState(dupBtn, 'Duplicating...', function () {
-                return rpcCallEnvelope('admin.questions.duplicate', { questionId: q.questionId })
-                  .then(function (env) {
-                    invalidateQBankClientCachePhase2();
-                    renderQuestionBankTablePhase2(env.data);
-                    PBNotify.toast('success', 'Question Duplicated', 'Created draft copy of ' + q.questionCode + '.');
-                  });
-              });
-            });
-            actRow.appendChild(dupBtn);
-
-            var archBtn = document.createElement('button');
-            archBtn.type = 'button';
-            archBtn.className = q.status === 'ARCHIVED' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm pb-btn-danger-outline';
-            setBtnVectorIcon(
-              archBtn,
-              q.status === 'ARCHIVED' ? 'restore' : 'archive',
-              q.status === 'ARCHIVED' ? 'Restore' : 'Archive',
-              q.status === 'ARCHIVED' ? 'Restore question' : 'Archive question'
-            );
-            archBtn.addEventListener('click', function () {
-              var nextMode = q.status === 'ARCHIVED' ? 'RESTORE_PUBLISHED' : 'ARCHIVE';
-              runButtonWithLoadingState(archBtn, 'Updating...', function () {
-                return rpcCallEnvelope('admin.questions.archive', {
-                  questionId: q.questionId,
-                  mode: nextMode
-                }).then(function (env) {
-                  invalidateQBankClientCachePhase2();
-                  renderQuestionBankTablePhase2(env.data);
-                  PBNotify.toast('info', 'Question Status Updated', q.questionCode + ' updated.');
-                });
-              });
-            });
-            actRow.appendChild(archBtn);
-
-            var delQBtn = document.createElement('button');
-            delQBtn.type = 'button';
-            delQBtn.className = 'btn btn-outline btn-sm pb-btn-danger-outline';
-            setBtnVectorIcon(delQBtn, 'trash', 'Delete', 'Permanently delete question');
-            delQBtn.addEventListener('click', function () {
-              var qLabel = q.questionCode || q.title || q.questionId;
-              PBConfirmModal.run({
-                badgeText: 'Confirm Question Deletion',
-                title: 'Delete Question Permanently?',
-                targetLabel: 'Question to Delete',
-                targetDetail: qLabel,
-                message: 'This permanently deletes the question from the Question Bank and removes it from any exam sets containing it. This cannot be undone.',
-                confirmText: 'Delete Question',
-                loadingText: 'Deleting Question...',
-                onConfirm: function () {
-                  return rpcCallEnvelope('admin.questions.archive', {
+            var qMoreItems = [
+              {
+                icon: 'copy',
+                label: 'Duplicate Copy',
+                title: 'Create a draft copy of this question',
+                onClick: function () {
+                  rpcCallEnvelope('admin.questions.duplicate', { questionId: q.questionId })
+                    .then(function (env) {
+                      invalidateQBankClientCachePhase2();
+                      renderQuestionBankTablePhase2(env.data);
+                      PBNotify.toast('success', 'Question Duplicated', 'Created draft copy of ' + q.questionCode + '.');
+                    });
+                }
+              },
+              {
+                icon: q.status === 'ARCHIVED' ? 'restore' : 'archive',
+                label: q.status === 'ARCHIVED' ? 'Restore Published' : 'Archive',
+                title: q.status === 'ARCHIVED' ? 'Restore question to published' : 'Archive question',
+                onClick: function () {
+                  var nextMode = q.status === 'ARCHIVED' ? 'RESTORE_PUBLISHED' : 'ARCHIVE';
+                  rpcCallEnvelope('admin.questions.archive', {
                     questionId: q.questionId,
-                    deletePermanently: true,
-                    forceDelete: true
+                    mode: nextMode
                   }).then(function (env) {
                     invalidateQBankClientCachePhase2();
                     renderQuestionBankTablePhase2(env.data);
-                    if (typeof loadAdminExamsCatalogPhase3 === 'function') {
-                      loadAdminExamsCatalogPhase3();
-                    }
-                    PBNotify.toast('success', 'Question Deleted', qLabel + ' permanently deleted.');
+                    PBNotify.toast('info', 'Question Status Updated', q.questionCode + ' updated.');
                   });
                 }
-              });
-            });
-            actRow.appendChild(delQBtn);
+              },
+              { divider: true },
+              {
+                icon: 'delete',
+                label: 'Delete Permanently',
+                title: 'Permanently delete question from bank',
+                danger: true,
+                onClick: function () {
+                  var qLabel = q.questionCode || q.title || q.questionId;
+                  PBConfirmModal.run({
+                    badgeText: 'Confirm Question Deletion',
+                    title: 'Delete Question Permanently?',
+                    targetLabel: 'Question to Delete',
+                    targetDetail: qLabel,
+                    message: 'This permanently deletes the question from the Question Bank and removes it from any exam sets containing it. This cannot be undone.',
+                    confirmText: 'Delete Question',
+                    loadingText: 'Deleting Question...',
+                    onConfirm: function () {
+                      return rpcCallEnvelope('admin.questions.archive', {
+                        questionId: q.questionId,
+                        deletePermanently: true,
+                        forceDelete: true
+                      }).then(function (env) {
+                        invalidateQBankClientCachePhase2();
+                        renderQuestionBankTablePhase2(env.data);
+                        if (typeof loadAdminExamsCatalogPhase3 === 'function') {
+                          loadAdminExamsCatalogPhase3();
+                        }
+                        PBNotify.toast('success', 'Question Deleted', qLabel + ' permanently deleted.');
+                      });
+                    }
+                  });
+                }
+              }
+            ];
+            actRow.appendChild(PBRowActionMenu.createTriggerButton('More question actions', qMoreItems));
 
             td6.appendChild(actRow);
 
@@ -34180,7 +34225,7 @@ var qrcode = (function() {
       if (verEl) verEl.value = String(examDto.version || 1);
       setText(
         'exam-editor-mode-badge',
-        'Edit Exam (' + (examDto.status || 'DRAFT') + ' | Latest v' + (examDto.latestVersionNo || 1) + ')'
+        'Edit Examination Set (' + (examDto.status || 'DRAFT') + ' | Latest v' + (examDto.latestVersionNo || 1) + ')'
       );
       setText('exam-editor-heading', 'Edit Examination Set: ' + (examDto.examCode || ''));
 
@@ -37815,6 +37860,25 @@ var qrcode = (function() {
           return null;
         }
         return loadExamAnalyticsIntoFullScreenPage(chosen, opts);
+      }).catch(function (listErr) {
+        if (studioMountEl) {
+          while (studioMountEl.firstChild) studioMountEl.removeChild(studioMountEl.firstChild);
+          var errBox = document.createElement('div');
+          errBox.style.cssText = 'padding:20px;border-radius:14px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.86rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;';
+          var errTxt = document.createElement('div');
+          errTxt.textContent = 'Could not load examination list for Analytics: ' + String((listErr && listErr.message) || 'Unknown error');
+          errBox.appendChild(errTxt);
+          var retryBtn = document.createElement('button');
+          retryBtn.type = 'button';
+          retryBtn.className = 'btn btn-secondary btn-sm';
+          retryBtn.textContent = 'Retry';
+          retryBtn.addEventListener('click', function () {
+            openAnalyticsStudioTabPage({ forceReload: true, replaceHash: true });
+          });
+          errBox.appendChild(retryBtn);
+          studioMountEl.appendChild(errBox);
+        }
+        return null;
       });
     }
 
@@ -43184,9 +43248,27 @@ var qrcode = (function() {
       var openBuilderBtn = document.getElementById('btn-admin-open-exam-builder-modal');
       if (openBuilderBtn) {
         openBuilderBtn.addEventListener('click', function () {
-          resetAdminExamEditorFormPhase3();
+          var activeFormsId = String((document.getElementById('input-forms-exam-id') || {}).value || '').trim();
+          var formsWs = document.getElementById('pb-forms-builder-workspace');
+          var matchedExam = null;
+          if (activeFormsId && formsWs && !formsWs.classList.contains('hidden') && Array.isArray(currentAdminExamsListPhase3)) {
+            for (var fi = 0; fi < currentAdminExamsListPhase3.length; fi++) {
+              if (currentAdminExamsListPhase3[fi] && currentAdminExamsListPhase3[fi].examSetId === activeFormsId) {
+                matchedExam = currentAdminExamsListPhase3[fi];
+                break;
+              }
+            }
+          }
+          if (matchedExam) {
+            populateAdminExamEditorForEditPhase3(matchedExam);
+          } else {
+            resetAdminExamEditorFormPhase3();
+          }
           if (typeof PBAdminActionModal === 'object' && PBAdminActionModal) {
-            PBAdminActionModal.open('admin-exam-editor-card', 'Create / Edit Examination Set & Section Builder');
+            PBAdminActionModal.open(
+              'admin-exam-editor-card',
+              matchedExam ? ('Edit Examination Set: ' + (matchedExam.examCode || matchedExam.title || '')) : 'Create Examination Set & Section Builder'
+            );
           }
         });
       }
@@ -46044,6 +46126,16 @@ var qrcode = (function() {
 
       // Populate Top 5-Card Per-Exam Summary KPI Strip (Strictly Active Non-Excluded Student Attempts)
       var pCount = clsStats ? Number(clsStats.participantCount || 0) : 0;
+      var distinctMaxMap = {};
+      var distinctMaxCount = 0;
+      for (var dmIdx = 0; dmIdx < attempts.length; dmIdx++) {
+        var dmKey = String(attempts[dmIdx] && (attempts[dmIdx].maxScoreDisplay || attempts[dmIdx].maxScoreBp || ''));
+        if (dmKey && !distinctMaxMap[dmKey]) {
+          distinctMaxMap[dmKey] = true;
+          distinctMaxCount++;
+        }
+      }
+      var isMixedAllExams = !selExam && (distinctMaxCount > 1 || attempts.length > 0);
       setText('lb-kpi-participants', String(pCount));
       setText(
         'lb-kpi-participants-sub',
@@ -46051,12 +46143,21 @@ var qrcode = (function() {
           ? (selExam.examCode + ' • ' + ruleLabel + (exclCnt > 0 ? ' • ' + exclCnt + ' excluded' : ''))
           : ('All exams' + (exclCnt > 0 ? ' • ' + exclCnt + ' excluded' : ' • Select an exam for exact rank'))
       );
-      setText('lb-kpi-max-score', clsStats && pCount > 0 ? (clsStats.maxScoreDisplay || '-') : '-');
-      setText('lb-kpi-max-pct', clsStats && pCount > 0 ? (clsStats.maxPct || '-') : '-');
-      setText('lb-kpi-min-score', clsStats && pCount > 0 ? (clsStats.minScoreDisplay || '-') : '-');
-      setText('lb-kpi-min-pct', clsStats && pCount > 0 ? (clsStats.minPct || '-') : '-');
-      setText('lb-kpi-avg-score', clsStats && pCount > 0 ? (clsStats.avgScoreDisplay || '-') : '-');
-      setText('lb-kpi-avg-pct', clsStats && pCount > 0 ? (clsStats.avgPct || '-') : '-');
+      if (isMixedAllExams && clsStats && pCount > 0) {
+        setText('lb-kpi-max-score', clsStats.maxPct || '-');
+        setText('lb-kpi-max-pct', 'Highest across sets');
+        setText('lb-kpi-min-score', clsStats.minPct || '-');
+        setText('lb-kpi-min-pct', 'Lowest across sets');
+        setText('lb-kpi-avg-score', clsStats.avgPct || '-');
+        setText('lb-kpi-avg-pct', 'Mean across ' + pCount + (pCount === 1 ? ' attempt' : ' attempts'));
+      } else {
+        setText('lb-kpi-max-score', clsStats && pCount > 0 ? (clsStats.maxScoreDisplay || '-') : '-');
+        setText('lb-kpi-max-pct', clsStats && pCount > 0 ? (clsStats.maxPct || '-') : '-');
+        setText('lb-kpi-min-score', clsStats && pCount > 0 ? (clsStats.minScoreDisplay || '-') : '-');
+        setText('lb-kpi-min-pct', clsStats && pCount > 0 ? (clsStats.minPct || '-') : '-');
+        setText('lb-kpi-avg-score', clsStats && pCount > 0 ? (clsStats.avgScoreDisplay || '-') : '-');
+        setText('lb-kpi-avg-pct', clsStats && pCount > 0 ? (clsStats.avgPct || '-') : '-');
+      }
       setText('lb-kpi-avg-time', clsStats && pCount > 0 ? (clsStats.avgTimeSpentFormatted || '-') : '-');
       setText(
         'lb-kpi-pass-rate',
@@ -46137,10 +46238,16 @@ var qrcode = (function() {
           tdRank.style.textAlign = 'center';
           var rPill = document.createElement('span');
           if (att.rank && !att.isExcludedFromStats) {
-            rPill.className = 'pb-lb-rank-pill' +
-              (att.rank === 1 ? ' is-rank-1' : (att.rank === 2 ? ' is-rank-2' : (att.rank === 3 ? ' is-rank-3' : '')));
-            rPill.textContent = '#' + String(att.rank);
-            rPill.title = 'Rank ' + att.rank + ' (Score DESC, Time ASC)';
+            if (selExam) {
+              rPill.className = 'pb-lb-rank-pill' +
+                (att.rank === 1 ? ' is-rank-1' : (att.rank === 2 ? ' is-rank-2' : (att.rank === 3 ? ' is-rank-3' : '')));
+              rPill.textContent = '#' + String(att.rank);
+              rPill.title = 'Rank #' + att.rank + ' (Score DESC, Time ASC)';
+            } else {
+              rPill.className = 'pb-lb-rank-pill is-set-rank';
+              rPill.textContent = '#' + String(att.rank) + ' in set';
+              rPill.title = 'Rank #' + att.rank + ' within ' + (att.examCode || 'this examination set') + '. Filter to one exam for combined leaderboard.';
+            }
           } else {
             rPill.className = 'pb-lb-rank-pill is-unranked';
             rPill.textContent = '\u2014';
@@ -46295,7 +46402,7 @@ var qrcode = (function() {
           moreBtn.className = 'btn btn-outline btn-sm pb-lb-more-trigger';
           moreBtn.setAttribute('aria-haspopup', 'menu');
           moreBtn.setAttribute('aria-label', 'Exclusion and delete actions for ' + (att.studentUsername || att.studentFullName || 'student'));
-          setBtnVectorIcon(moreBtn, att.isExcludedFromStats ? 'eye' : 'eye-off', 'Actions \u25BE', 'Exclude / Include / Delete Attempt');
+          setBtnVectorIcon(moreBtn, 'menu', 'Actions', 'Exclude / Include / Delete Attempt');
           moreBtn.addEventListener('click', function (ev) {
             ev.stopPropagation();
             openAdminLeaderboardRowActionMenuPhase6(att, moreBtn);
@@ -47330,10 +47437,32 @@ var qrcode = (function() {
         PBPortalRouter.syncHashForCurrentState(Boolean(opts.replaceHash));
       }
 
+      var renderAnalyticsLoadFailure = function (errMsg) {
+        if (!studioMountEl) return;
+        while (studioMountEl.firstChild) studioMountEl.removeChild(studioMountEl.firstChild);
+        var errBox = document.createElement('div');
+        errBox.style.cssText = 'padding:20px;border-radius:14px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.86rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;';
+        var errTxt = document.createElement('div');
+        errTxt.textContent = errMsg || 'Could not load Exam Analytics Studio.';
+        errBox.appendChild(errTxt);
+        var retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'btn btn-secondary btn-sm';
+        retryBtn.textContent = 'Retry';
+        retryBtn.addEventListener('click', function () {
+          loadExamAnalyticsIntoFullScreenPage(examDto, { skipReturnCapture: true, replaceHash: true });
+        });
+        errBox.appendChild(retryBtn);
+        studioMountEl.appendChild(errBox);
+      };
+
+      var studioLoadError = null;
       var ensureStudio = (window.PBExamAnalyticsStudio && typeof window.PBExamAnalyticsStudio.render === 'function')
         ? Promise.resolve()
         : (window.PBModuleLoader && typeof window.PBModuleLoader.ensureExamAnalytics === 'function'
-            ? window.PBModuleLoader.ensureExamAnalytics().catch(function () {})
+            ? window.PBModuleLoader.ensureExamAnalytics().catch(function (mErr) {
+                studioLoadError = mErr || new Error('Failed to load Exam Analytics Studio module.');
+              })
             : Promise.resolve());
 
       return Promise.all([
@@ -47395,6 +47524,11 @@ var qrcode = (function() {
                 });
               }
             });
+          } else if (studioMountEl) {
+            renderAnalyticsLoadFailure(
+              'Exam Analytics Studio could not initialize' +
+              (studioLoadError && studioLoadError.message ? (': ' + studioLoadError.message) : '. Please click Retry to reload the studio module.')
+            );
           }
 
           var tbody = document.getElementById('admin-exam-analytics-tbody');
@@ -47442,13 +47576,7 @@ var qrcode = (function() {
         })
         .catch(function (err) {
           if (seq !== analyticsLoadSeq) return null;
-          if (studioMountEl) {
-            while (studioMountEl.firstChild) studioMountEl.removeChild(studioMountEl.firstChild);
-            var errBox = document.createElement('div');
-            errBox.style.cssText = 'padding:18px;border-radius:12px;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;font-size:0.84rem;';
-            errBox.textContent = 'Could not load analytics: ' + String((err && err.message) || 'Unknown error');
-            studioMountEl.appendChild(errBox);
-          }
+          renderAnalyticsLoadFailure('Could not load analytics: ' + String((err && err.message) || 'Unknown error'));
           return null;
         });
     }
@@ -49393,9 +49521,10 @@ var qrcode = (function() {
       lastAdminIntegrityDashboardDataPhaseD = d;
       var sum = d.summary || {};
 
+      var totalEvCnt = Number(sum.totalEventsCount || 0);
       setText(
         'admin-integrity-total-events-badge',
-        String(sum.totalEventsCount || 0) + ' Detected Events'
+        String(totalEvCnt) + (totalEvCnt === 1 ? ' Detected Event' : ' Detected Events')
       );
       setText(
         'admin-integrity-unreviewed-badge',
@@ -49519,28 +49648,59 @@ var qrcode = (function() {
               tdStu.textContent = ev.studentFullName || ev.studentUsername || ev.studentUserId;
               tr.appendChild(tdStu);
 
+              var formatIntegrityToken = function (rawTok) {
+                var key = String(rawTok || '').trim().toUpperCase();
+                if (!key) return '';
+                var map = {
+                  SUSPENDED_5S: 'Suspended (5s)',
+                  SUSPENDED_10S: 'Suspended (10s)',
+                  WARNED: 'Warning Issued',
+                  WARNING_ONLY: 'Warning Only',
+                  INVALIDATED: 'Attempt Invalidated',
+                  INVALIDATED_COPY_POLICY: 'Invalidated (Copy Policy)',
+                  QUESTION_STEM: 'Question Stem',
+                  QUESTION_OPTION: 'Choice Option',
+                  CHOICE_OPTION: 'Choice Option',
+                  EXAM_WORKSPACE: 'Exam Workspace',
+                  PDF_VIEWER: 'PDF Booklet',
+                  UNREVIEWED: 'Unreviewed',
+                  REVIEWED: 'Reviewed',
+                  CONFIRMED: 'Confirmed',
+                  ERRONEOUS: 'Marked Erroneous',
+                  OVERTURNED: 'Overturned'
+                };
+                if (map[key]) return map[key];
+                return key
+                  .toLowerCase()
+                  .replace(/_/g, ' ')
+                  .replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+              };
+
               var tdEx = document.createElement('td');
               tdEx.textContent =
-                (ev.examCode || ev.examSetId) +
-                ' — Attempt #' +
-                (ev.attemptNumber || 1) +
-                ' (' +
-                ev.attemptId +
-                ')';
+                (ev.examCode || 'Exam') +
+                ' \u2014 Attempt #' +
+                (ev.attemptNumber || 1);
+              if (ev.attemptId) {
+                tdEx.title = 'Attempt ID: ' + ev.attemptId;
+              }
               tr.appendChild(tdEx);
 
               var tdPol = document.createElement('td');
-              tdPol.textContent = (ev.policyVersion || 'v1') + ' | ' + (ev.targetRegion || '');
+              var regionLabel = formatIntegrityToken(ev.targetRegion);
+              tdPol.textContent = (ev.policyVersion || 'v1') + (regionLabel ? ' \u00B7 ' + regionLabel : '');
               tr.appendChild(tdPol);
 
               var tdOut = document.createElement('td');
+              var outLabel = formatIntegrityToken(ev.outcomeAction) || String(ev.outcomeAction || '');
               tdOut.textContent =
-                'Warning #' + ev.warningCountAfter + ' -> ' + ev.outcomeAction;
+                'Warning #' + ev.warningCountAfter + (outLabel ? ' \u00B7 ' + outLabel : '');
               tr.appendChild(tdOut);
 
               var tdRev = document.createElement('td');
+              var revLabel = formatIntegrityToken(ev.reviewStatus) || String(ev.reviewStatus || '');
               tdRev.textContent =
-                ev.reviewStatus + (ev.reviewReason ? ' (' + ev.reviewReason + ')' : '');
+                revLabel + (ev.reviewReason ? ' (' + ev.reviewReason + ')' : '');
               tr.appendChild(tdRev);
 
               var tdActions = document.createElement('td');
@@ -56613,10 +56773,12 @@ var qrcode = (function() {
         var ackBtn = document.getElementById('btn-release-notes-ack');
         var backBtn = document.getElementById('btn-release-notes-back');
         var skipBtn = document.getElementById('btn-release-notes-skip');
+        var closeBtn = document.getElementById('btn-release-notes-close');
         var backdrop = document.getElementById('modal-release-notes');
         if (ackBtn) ackBtn.addEventListener('click', function () { stepSlide(1); });
         if (backBtn) backBtn.addEventListener('click', function () { stepSlide(-1); });
         if (skipBtn) skipBtn.addEventListener('click', dismissModal);
+        if (closeBtn) closeBtn.addEventListener('click', dismissModal);
         if (backdrop) {
           backdrop.addEventListener('click', function (evt) {
             if (evt.target === backdrop) dismissModal();
@@ -57060,13 +57222,17 @@ var qrcode = (function() {
           meta.className = 'pb-ann-rec-meta';
           var nm = document.createElement('span');
           nm.className = 'pb-ann-rec-name';
-          nm.textContent = (u.fullName || u.username || u.userId) + (u.role === 'ADMIN' ? ' (Admin)' : '');
+          var nmText = (u.fullName || u.username || u.userId) + (u.role === 'ADMIN' ? ' (Admin)' : '');
+          nm.textContent = nmText;
+          nm.title = nmText;
           meta.appendChild(nm);
 
           var sub = document.createElement('span');
           sub.className = 'pb-ann-rec-sub';
           var emailOk = isDeliverableEmail(u.email);
-          sub.textContent = '@' + (u.username || '') + ' • ' + (emailOk ? u.email : (u.email ? u.email + ' (test/unverified)' : 'No email'));
+          var subText = '@' + (u.username || '') + ' \u2022 ' + (emailOk ? u.email : (u.email ? u.email + ' (unverified)' : 'No email'));
+          sub.textContent = subText;
+          sub.title = subText;
           meta.appendChild(sub);
 
           lbl.appendChild(cb);
@@ -58982,6 +59148,10 @@ var qrcode = (function() {
         'btn-assessment-editor-upload-pdf': { icon: 'drag-drop-upload', pos: 'left' },
         'btn-forms-upload-exam-paper-pdf': { icon: 'drag-drop-upload', pos: 'left' },
         'btn-exam-editor-upload-paper-pdf': { icon: 'drag-drop-upload', pos: 'left' },
+        'btn-exam-editor-upload-answer-pdf': { icon: 'drag-drop-upload', pos: 'left' },
+        'btn-payment-clear-selection': { icon: 'close', pos: 'left' },
+        'btn-admin-refresh-attempts-list': { icon: 'refresh-sync', pos: 'left' },
+        'btn-forms-publish-exam': { icon: 'badge-completed', pos: 'left' },
         'btn-course-editor-load-current-crop': { icon: 'crop-frame', pos: 'left' },
         'btn-admin-billing-tab-queue': { icon: 'slip-verify', pos: 'left' },
         'btn-exam-result-retake': { icon: 'retake', pos: 'left' },
@@ -59025,12 +59195,13 @@ var qrcode = (function() {
         if (/^(Assign\s*\(|Assignments|Manage Users)/i.test(txt)) return { icon: 'assign', pos: 'left' };
         if (/^(Revert to Draft|Cancel|Close Pop-up|Close Preview|Close|Withhold Scores|Withhold Explanations)$/i.test(txt)) return { icon: 'revert-to-draft', pos: 'left' };
         if (/^(Export PDF|Export \/ Save as PDF)$/i.test(txt)) return { icon: 'export-pdf', pos: 'left' };
-        if (/^(Save All School Settings|Review Payments)$/i.test(txt)) return { icon: 'save-settings', pos: 'left' };
+        if (/^(Save All School Settings|Save School Settings|Review Payments)/i.test(txt)) return { icon: 'save-settings', pos: 'left' };
         if (/^(Save as Draft|Save Draft)$/i.test(txt)) return { icon: 'save-draft', pos: 'left' };
         if (/^(Scan Unused Files|Review Integrity)/i.test(txt)) return { icon: 'scan-files', pos: 'left' };
         if (/^(Remove Unused Files|Remove Active Logo|Remove Portrait)/i.test(txt)) return { icon: 'remove-files', pos: 'left' };
         if (/^(Delete|System Reset)$/i.test(txt)) return { icon: 'delete', pos: 'left' };
-        if (/^(Republish|Publish|Publish to Live Website|Publish Announcement)$/i.test(txt)) return { icon: 'republish', pos: 'left' };
+        if (/^Publish Announcement$/i.test(txt)) return { icon: 'announcements', pos: 'left' };
+        if (/^(Republish|Publish|Publish to Live Website)$/i.test(txt)) return { icon: 'republish', pos: 'left' };
         if (/^Refresh Profile$/i.test(txt)) return { icon: 'refresh-profile', pos: 'left' };
         if (/^(Refresh My Requests|Refresh Unavailability Queue)$/i.test(txt)) return { icon: 'refresh-requests', pos: 'left' };
         if (/^(Refresh List|Refresh|Reload Courses|Refresh Recipients & History|Refresh Integrity Dashboard)$/i.test(txt)) return { icon: 'refresh-list', pos: 'left' };
@@ -59038,7 +59209,8 @@ var qrcode = (function() {
         if (/^Refresh Attempts Queue$/i.test(txt)) return { icon: 'refresh-queue', pos: 'left' };
         if (/^(Reload Settings|Reload)$/i.test(txt)) return { icon: 'reload-settings', pos: 'left' };
         if (/^(Reset to Default Owner Copy|Use Default School Logo)$/i.test(txt)) return { icon: 'reset-default', pos: 'left' };
-        if (/^(Reset|Reset Form|Reset Filters|Reset Selected Card to Default|Clear)$/i.test(txt)) return { icon: 'reset', pos: 'left' };
+        if (/^Clear$/i.test(txt)) return { icon: 'close', pos: 'left' };
+        if (/^(Reset|Reset Form|Reset Filters|Reset Selected Card to Default)$/i.test(txt)) return { icon: 'reset', pos: 'left' };
         if (/^(Inspect\s*\/\s*Grade|Grade Written Items|Manage Assessments)$/i.test(txt)) return { icon: 'inspect-grade', pos: 'left' };
         if (/^Publication,\s*Regrade\s*&\s*Analytics$/i.test(txt)) return { icon: 'publication-analytics', pos: 'left' };
         if (/^Analytics$/i.test(txt)) return { icon: 'analytics', pos: 'left' };
@@ -59634,9 +59806,18 @@ var qrcode = (function() {
 
         if (typeof ResizeObserver === 'function') {
           var trackRo = new ResizeObserver(function () {
-            scheduleSync({ skipStretch: true });
+            scheduleSync({ skipStretch: true, force: true });
           });
           trackRo.observe(trackEl);
+          var roItems = getVisibleItems();
+          for (var ri = 0; ri < roItems.length; ri++) {
+            trackRo.observe(roItems[ri]);
+          }
+        }
+        if (typeof document !== 'undefined' && document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+          document.fonts.ready.then(function () {
+            scheduleSync({ skipStretch: true, force: true });
+          });
         }
         if (typeof MutationObserver === 'function') {
           var trackMo = new MutationObserver(function (mutations) {

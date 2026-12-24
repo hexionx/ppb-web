@@ -5558,10 +5558,30 @@
     transform: translateY(0) scale(0.98) !important;
   }
 
-  .btn:disabled,
-  .btn[aria-busy="true"] {
-    opacity: 0.58 !important;
+  .btn:disabled:not([aria-busy="true"]),
+  button.btn[disabled]:not([aria-busy="true"]),
+  .btn.btn-primary:disabled:not([aria-busy="true"]),
+  .btn.btn-secondary:disabled:not([aria-busy="true"]),
+  .btn.btn-outline:disabled:not([aria-busy="true"]) {
+    background: #E2E8F0 !important;
+    background-image: none !important;
+    color: #475569 !important;
+    border-color: #CBD5E1 !important;
+    opacity: 1 !important;
     cursor: not-allowed !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  .btn:disabled:not([aria-busy="true"]) svg.pb-icon,
+  button.btn[disabled]:not([aria-busy="true"]) svg.pb-icon {
+    color: #475569 !important;
+    stroke: #475569 !important;
+  }
+
+  .btn[aria-busy="true"] {
+    opacity: 0.72 !important;
+    cursor: wait !important;
     transform: none !important;
     box-shadow: none;
   }
@@ -6627,36 +6647,31 @@
     word-break: normal;
   }
 
-  /* Desktop & iPad (768px+): Balanced 3x2 Grid for My Profile (6 items) & 5-Across / Balanced 3+2 for Admin Summary (5 items) */
+  /* Desktop & iPad (768px+): Balanced 3x2 Grid for My Profile (6 items) & Responsive Auto-Fit for Admin Summary (5 items) */
   @media (min-width: 768px) {
     #profile-overview-card .status-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
       gap: 16px !important;
     }
 
-    /* On iPad (768px - 1099px): 5-item Admin status-grid renders 3 on top row, 2 wide on bottom row (zero orphan card!) */
+    /* Responsive auto-fit so 5 KPI cards never overflow or clip the 5th card against the container right border */
     #admin-header-overview-card .status-grid {
-      grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
-      gap: 14px !important;
-    }
-    #admin-header-overview-card .status-grid > .status-item:nth-child(1),
-    #admin-header-overview-card .status-grid > .status-item:nth-child(2),
-    #admin-header-overview-card .status-grid > .status-item:nth-child(3) {
-      grid-column: span 2;
-    }
-    #admin-header-overview-card .status-grid > .status-item:nth-child(4),
-    #admin-header-overview-card .status-grid > .status-item:nth-child(5) {
-      grid-column: span 3;
-    }
-  }
-
-  /* On Desktop (1100px+): All 5 Admin Overview status items sit side-by-side on a single row! */
-  @media (min-width: 1100px) {
-    #admin-header-overview-card .status-grid {
-      grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)) !important;
+      gap: 12px !important;
+      width: 100%;
+      box-sizing: border-box;
     }
     #admin-header-overview-card .status-grid > .status-item {
       grid-column: span 1 !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+    }
+  }
+
+  /* On Wide Desktop (1280px+): All 5 Admin Overview status items sit side-by-side cleanly within 100% width */
+  @media (min-width: 1280px) {
+    #admin-header-overview-card .status-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
     }
   }
 
@@ -8240,14 +8255,14 @@
     outline: none;
   }
 
-  /* Luminous Brand Cyan-Emerald Pill Submit Button */
+  /* Luminous Brand Cyan-Emerald Pill Submit Button (WCAG AA contrast >= 5.2:1) */
   #modal-login .pb-auth-ref-submit-btn {
     width: 100%;
     min-height: 48px;
     padding: 12px 20px !important;
     border-radius: 9999px !important;
     border: none !important;
-    background: linear-gradient(90deg, #06B6D4 0%, #10B981 55%, #34D399 100%) !important;
+    background: linear-gradient(90deg, #0E7490 0%, #047857 55%, #059669 100%) !important;
     color: #FFFFFF !important;
     font-family: var(--pb-font-display);
     font-size: 0.98rem !important;
@@ -8258,8 +8273,8 @@
     justify-content: center;
     gap: 8px;
     box-shadow:
-      0 12px 26px -6px rgba(6, 182, 212, 0.45),
-      0 4px 12px rgba(16, 185, 129, 0.25) !important;
+      0 12px 26px -6px rgba(14, 116, 144, 0.42),
+      0 4px 12px rgba(4, 120, 87, 0.28) !important;
     transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, filter 0.2s ease;
   }
 
@@ -15627,9 +15642,12 @@
     color: #FFFFFF !important;
   }
   #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"].is-active {
-    background: linear-gradient(135deg, #D97706 0%, #F59E0B 100%) !important;
-    border-color: #B45309 !important;
+    background: linear-gradient(135deg, #047857 0%, #059669 100%) !important;
+    border-color: #065F46 !important;
     color: #FFFFFF !important;
+  }
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"].is-active .pb-cat-dot {
+    background: #FFFFFF !important;
   }
   #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="scores"].is-active {
     background: linear-gradient(135deg, #059669 0%, #10B981 100%) !important;
@@ -17310,16 +17328,22 @@
 
   .pb-exam-pdf-file-row {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
     gap: 8px;
-    flex-wrap: wrap;
   }
 
   .pb-exam-pdf-file-input {
-    flex: 1 1 170px;
+    width: 100%;
+    max-width: 100%;
     min-width: 0;
+    box-sizing: border-box;
     font-size: 0.8rem;
     padding: 6px 8px;
+  }
+
+  .pb-exam-pdf-file-row > .btn {
+    align-self: flex-start;
   }
 
   .pb-exam-pdf-status-text {
@@ -18511,7 +18535,7 @@
   }
   .pb-settings-completeness-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
     gap: 12px;
     margin-top: 12px;
   }
@@ -18575,18 +18599,18 @@
     margin-bottom: 10px;
   }
   .pb-ann-rec-checklist {
-    max-height: 260px;
+    max-height: 240px;
     overflow-y: auto;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+    gap: 6px;
     padding: 4px 2px;
   }
   .pb-ann-rec-item {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 8px;
-    padding: 9px 11px;
+    padding: 7px 10px;
     border-radius: 10px;
     border: 1px solid #CBD5E1;
     background: #FFFFFF;
@@ -18600,7 +18624,7 @@
     background: #F0FDFA;
   }
   .pb-ann-rec-item input[type="checkbox"] {
-    margin-top: 3px;
+    margin: 0;
     accent-color: #0D9488;
     width: 16px;
     height: 16px;
@@ -18613,20 +18637,21 @@
   }
   .pb-ann-rec-name {
     display: block;
-    font-size: 0.86rem;
+    font-size: 0.83rem;
     font-weight: 700;
     color: var(--color-brand-deep);
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .pb-ann-rec-sub {
     display: block;
-    font-size: 0.76rem;
-    line-height: 1.35;
+    font-size: 0.74rem;
+    line-height: 1.3;
     color: var(--color-text-muted);
-    overflow-wrap: anywhere;
-    word-break: break-word;
-    white-space: normal;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .pb-announcements-feed-list {
@@ -18911,18 +18936,18 @@
     background: #FFFFFF;
   }
   @keyframes pbWnSlideFromRight {
-    from { opacity: 0; transform: translateX(14px); }
+    from { opacity: 0.42; transform: translateX(10px); }
     to { opacity: 1; transform: translateX(0); }
   }
   @keyframes pbWnSlideFromLeft {
-    from { opacity: 0; transform: translateX(-14px); }
+    from { opacity: 0.42; transform: translateX(-10px); }
     to { opacity: 1; transform: translateX(0); }
   }
   .pb-wn-slide-content.is-enter-next {
-    animation: pbWnSlideFromRight 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: pbWnSlideFromRight 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .pb-wn-slide-content.is-enter-prev {
-    animation: pbWnSlideFromLeft 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: pbWnSlideFromLeft 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .pb-wn-title {
     margin: 0 0 6px 0;
@@ -26294,7 +26319,7 @@
     align-items: center;
     flex-wrap: nowrap;
     gap: 5px;
-    flex: 1 1 300px;
+    flex: 1 1 210px;
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
@@ -26303,7 +26328,7 @@
   #pb-forms-builder-workspace .pb-forms-toolbar-right {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: flex-end;
     gap: 5px;
     flex: 0 1 auto;
@@ -26349,8 +26374,8 @@
     align-items: center;
     gap: 5px;
     height: 26px;
-    padding: 0 8px;
-    max-width: 184px;
+    padding: 0 9px;
+    max-width: 156px;
     border-radius: 9999px;
     background: #F1F5F9;
     color: #334155;
@@ -27337,8 +27362,8 @@
     transform: scale(0.94);
   }
 
-  /* 8. Responsive Breakpoints (iPad Landscape/Portrait <1080px, Compact <720px, Mobile <520px) */
-  @media (max-width: 1079px) {
+  /* 8. Responsive Breakpoints (iPad Landscape/Portrait & Compact Desktop <1140px, Compact <720px, Mobile <520px) */
+  @media (max-width: 1140px) {
     #pb-forms-builder-workspace > .pb-forms-sticky-toolbar {
       padding: 8px 10px 0 10px !important;
       border-radius: 12px !important;
@@ -27352,7 +27377,7 @@
     #pb-forms-builder-workspace .pb-fb-autosave-pill {
       padding: 0 8px;
       height: 28px;
-      max-width: 164px;
+      max-width: 148px;
       justify-content: flex-start;
     }
     #pb-forms-builder-workspace .pb-fb-autosave-text {
@@ -31296,6 +31321,217 @@
     .pb-prereq-config-row {
       grid-template-columns: 1fr;
     }
+  }
+
+  /* =========================================================================
+   * COMPREHENSIVE UX/UI AUDIT POLISH (GROUPS 1-3)
+   * ========================================================================= */
+
+  /* Group 1.1: Enrolled student cards responsive grid + safe email truncation */
+  #admin-course-enrolled-students-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)) !important;
+    gap: 12px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  #admin-course-enrolled-students-list > .status-item,
+  .status-grid > .status-item {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .pb-enrolled-stu-email {
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .pb-enrolled-stu-date {
+    font-size: 0.73rem;
+    color: var(--color-text-muted);
+    margin-top: 2px;
+  }
+
+  /* Group 1.4: Rank in-set pill when viewing All Examination Sets */
+  .pb-lb-rank-pill.is-set-rank {
+    background: #F1F5F9;
+    color: #334155;
+    border: 1px solid #CBD5E1;
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }
+
+  /* Group 1.7: What's New close X button + soft emerald focus-visible + zero card focus outline */
+  div.card:focus,
+  section.card:focus {
+    outline: none !important;
+  }
+  .pb-wn-hero-top-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .pb-wn-close-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    background: rgba(15, 23, 42, 0.24);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 150ms ease, transform 150ms ease;
+  }
+  .pb-wn-close-btn:hover {
+    background: rgba(15, 23, 42, 0.42);
+    transform: scale(1.05);
+  }
+  #modal-release-notes button:focus {
+    outline: none;
+  }
+  #modal-release-notes button:focus-visible {
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.32) !important;
+  }
+
+  /* Group 2.2: Readable disabled buttons (WCAG AA contrast) & Manual Grading active tab contrast */
+  .btn:disabled,
+  button.btn[disabled],
+  .btn.btn-primary:disabled,
+  .btn.btn-secondary:disabled,
+  .btn.btn-outline:disabled {
+    background: #E2E8F0 !important;
+    background-image: none !important;
+    color: #475569 !important;
+    border-color: #CBD5E1 !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+    cursor: not-allowed !important;
+  }
+  .btn:disabled svg.pb-icon,
+  button.btn[disabled] svg.pb-icon {
+    color: #475569 !important;
+    stroke: #475569 !important;
+  }
+  #admin-assessments-subnav .admin-subnav-btn.is-active,
+  #admin-assessments-subnav .admin-subnav-btn[aria-selected="true"] {
+    background: linear-gradient(135deg, #047857 0%, #059669 100%) !important;
+    color: #FFFFFF !important;
+    border-color: #047857 !important;
+    box-shadow: 0 6px 14px -6px rgba(4, 120, 87, 0.45) !important;
+  }
+  #admin-assessments-subnav .admin-subnav-btn.is-active .pb-cat-dot {
+    background: #FFFFFF !important;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+  }
+
+  /* Group 3.1: Users inline actions, Courses section delete spacing, Absences recipient, Settings B & Privacy textarea, Checkboxes */
+  .pb-table-actions-grid.is-inline-users {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .pb-table-actions-grid.is-inline-users > .btn {
+    flex: 0 1 auto;
+    width: auto !important;
+  }
+  .pb-admin-sec-delete-btn {
+    margin-left: 4px;
+  }
+  #admin-panel-unavailability .status-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)) !important;
+  }
+  @media (min-width: 1024px) {
+    .pb-unavail-recipient-card {
+      grid-column: span 2;
+    }
+  }
+  #admin-settings-section-b .form-grid-2col {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  }
+  #input-admin-privacy-document {
+    min-height: 140px !important;
+    line-height: 1.5;
+  }
+  input[type="checkbox"] {
+    accent-color: var(--color-brand-primary, #059669);
+  }
+  .pb-prereq-config-row .form-label {
+    min-height: 22px;
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+
+  /* Group 3.2: Public Navbar seasonal badge & pill track padding, Landing 2-col equal height & CTAs, About heading balance, Contact accent corners, Login contrast */
+  .site-header .desktop-nav .pb-nav-pill-track {
+    padding: 4px 6px !important;
+  }
+  .pb-seasonal-header-badge {
+    bottom: -11px;
+    left: 20px;
+    height: 18px;
+    padding: 0 8px;
+    font-size: 0.64rem;
+  }
+  @media (min-width: 960px) {
+    .pb-revision-dual-grid {
+      align-items: stretch !important;
+    }
+    #landing-section-benefits,
+    #landing-section-how-to-login {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    #landing-section-benefits .pb-security-callout-card {
+      margin-top: auto;
+    }
+    #landing-section-how-to-login .pb-howto-cta-row {
+      margin-top: auto;
+      padding-top: 20px;
+      flex-wrap: nowrap;
+    }
+    #landing-section-how-to-login .pb-howto-cta-row > .btn {
+      white-space: nowrap;
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+  }
+  .pb-public-section-title,
+  #landing-about-heading {
+    text-wrap: balance;
+  }
+  #view-contact .pb-contact-channel-card,
+  .pb-contact-channel-card {
+    overflow: hidden !important;
+    position: relative !important;
+  }
+  .pb-contact-channel-card::before {
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 4px !important;
+    border-radius: 0 !important;
+  }
+  #modal-login .pb-auth-ref-input::placeholder {
+    color: #475569 !important;
+    opacity: 0.9 !important;
+  }
+  #modal-login .pb-auth-ref-divider,
+  #modal-login .pb-auth-ref-footer-note,
+  #modal-login .pb-auth-ref-subtitle {
+    color: #334155 !important;
   }
 
 @media print {

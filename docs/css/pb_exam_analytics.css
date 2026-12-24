@@ -3015,8 +3015,18 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  flex: 1 1 auto;
+  flex: 1 1 260px;
   min-width: 220px;
+  min-height: 36px;
+}
+.pb-eas-growth-sel-group > .pb-eas-btn,
+.pb-eas-growth-actions > .pb-eas-btn,
+.pb-eas-growth-actions > .pb-eas-growth-course-select,
+.pb-eas-growth-sel-group > .pb-eas-growth-select {
+  height: 36px;
+  min-height: 36px;
+  box-sizing: border-box;
+  margin: 0;
 }
 @media (max-width: 780px) {
   .pb-eas-growth-toolbar {
@@ -3032,7 +3042,7 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   min-width: 160px;
   max-width: 340px;
   min-height: 36px;
-  height: auto;
+  height: 36px;
   padding: 5px 10px;
   font-size: 0.8rem;
   font-weight: 700;
@@ -3044,6 +3054,7 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  min-height: 36px;
 }
 .pb-eas-growth-goal-chk {
   display: inline-flex;

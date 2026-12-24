@@ -1921,7 +1921,7 @@
             '<input type="checkbox" id="pb-eas-growth-include-goal"' + (state.growthIncludeGoalInPrint ? ' checked' : '') + '/>' +
             '<span>Include Next Study Goal</span>' +
           '</label>' +
-          '<button type="button" class="pb-eas-btn pb-eas-btn--primary pb-vbtn" data-eas-action="print-growth-report"' + (!state.growthData || !state.growthData.student ? ' disabled' : '') + '>' + icon('student-report', 14) + '<span>Print Growth Report (PDF)</span></button>' +
+          '<button type="button" class="pb-eas-btn pb-eas-btn--primary pb-vbtn" data-eas-action="print-growth-report"' + (roster.length === 0 || !state.growthData || !state.growthData.student || state.growthLoading ? ' disabled' : '') + '>' + icon('student-report', 14) + '<span>Print Growth Report (PDF)</span></button>' +
         '</div>' +
       '</div>';
 
