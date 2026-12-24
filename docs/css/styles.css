@@ -32065,36 +32065,31 @@ textarea.form-input:focus-visible,
   color: #64748b;
   transition: max-height 0.18s ease, opacity 0.16s ease, padding 0.18s ease, border-color 0.16s ease;
 }
-.pb-writing-box.pb-writing-box-forms-desc {
-  margin-top: 8px;
-  border-color: transparent;
-  background: #f8fafc;
+#pb-forms-builder-workspace .pb-forms-desc-input {
+  display: block;
+  width: 100%;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1.5px solid transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 4px 0 !important;
+  margin: 6px 0 0 0 !important;
+  resize: none !important;
+  overflow-y: hidden;
+  line-height: 1.6;
+  min-height: 28px;
+  color: #475569;
+  box-sizing: border-box;
+  transition: border-color 0.16s ease;
 }
-.pb-writing-box.pb-writing-box-forms-desc:hover {
-  border-color: #cbd5e1;
-  background: #ffffff;
+#pb-forms-builder-workspace .pb-forms-desc-input:hover {
+  border-bottom-color: #e2e8f0 !important;
 }
-.pb-writing-box.pb-writing-box-forms-desc:focus-within {
-  background: #ffffff;
-  border-color: #059669;
-  box-shadow: 0 0 0 3.5px rgba(5, 150, 105, 0.14);
-}
-.pb-writing-box.pb-writing-box-forms-desc .pb-writing-footer {
-  max-height: 0;
-  opacity: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-  border-top-color: transparent;
-  overflow: hidden;
-  pointer-events: none;
-}
-.pb-writing-box.pb-writing-box-forms-desc:focus-within .pb-writing-footer {
-  max-height: 36px;
-  opacity: 1;
-  padding-top: 6px;
-  padding-bottom: 6px;
-  border-top-color: #f1f5f9;
-  pointer-events: auto;
+#pb-forms-builder-workspace .pb-forms-desc-input:focus {
+  border-bottom-color: #059669 !important;
+  outline: none;
+  box-shadow: none !important;
 }
 .pb-writing-counter {
   font-weight: 700;

@@ -59589,34 +59589,44 @@ var qrcode = (function() {
               }
             }
           }
-          // Sync live character counters + auto-grow for .pb-writing-box fields
+          // Sync live character counters + auto-grow for .pb-writing-box fields & #textarea-forms-exam-description
           var syncWritingBoxCountersFn = function () {
+            var bindAutoGrowOnly = function (ta) {
+              if (!ta) return;
+              var autoGrowTa = function () {
+                ta.style.height = 'auto';
+                if (ta.scrollHeight > 0) {
+                  ta.style.height = ta.scrollHeight + 'px';
+                }
+              };
+              autoGrowTa();
+              if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+                window.requestAnimationFrame(autoGrowTa);
+              }
+              if (!ta.dataset || !ta.dataset.pbAutoGrowBound) {
+                if (ta.dataset) ta.dataset.pbAutoGrowBound = '1';
+                ta.addEventListener('input', autoGrowTa);
+                ta.addEventListener('change', autoGrowTa);
+                ta.addEventListener('focus', autoGrowTa);
+              }
+            };
+            bindAutoGrowOnly(document.getElementById('textarea-forms-exam-description'));
             var wCounters = document.querySelectorAll('.pb-writing-counter[data-pb-writing-counter-for]');
             for (var wc = 0; wc < wCounters.length; wc++) {
               (function (ctrEl) {
                 var targetId = ctrEl.getAttribute('data-pb-writing-counter-for') || '';
                 var ta = targetId ? document.getElementById(targetId) : null;
                 if (!ta) return;
-                var autoGrowTa = function () {
-                  ta.style.height = 'auto';
-                  if (ta.scrollHeight > 0) {
-                    ta.style.height = ta.scrollHeight + 'px';
-                  }
-                };
+                bindAutoGrowOnly(ta);
                 var updateCnt = function () {
                   var len = String(ta.value || '').length;
                   ctrEl.textContent = len === 1 ? '1 char' : (len + ' chars');
-                  autoGrowTa();
                 };
                 updateCnt();
-                if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-                  window.requestAnimationFrame(autoGrowTa);
-                }
                 if (!ta.dataset || !ta.dataset.pbWritingCounterBound) {
                   if (ta.dataset) ta.dataset.pbWritingCounterBound = '1';
                   ta.addEventListener('input', updateCnt);
                   ta.addEventListener('change', updateCnt);
-                  ta.addEventListener('focus', autoGrowTa);
                 }
               })(wCounters[wc]);
             }
