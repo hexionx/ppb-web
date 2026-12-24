@@ -64,26 +64,41 @@
     return 'Insufficient data (requires at least 3 participants and 2 graded items with score variance).';
   }
 
-  var PRIVACY_HIDE_NAMES_STORAGE_KEY = 'pb_analytics_hide_student_names_v1';
+  var ANALYTICS_PRIVACY_KEY = 'pb_analytics_hide_student_names_v1';
+  var GROWTH_PRIVACY_KEY = 'pb_growth_hide_student_names_v1';
 
-  function readHideStudentNamesPref() {
-    try {
-      return Boolean(
-        typeof window !== 'undefined' &&
-        window.localStorage &&
-        window.localStorage.getItem(PRIVACY_HIDE_NAMES_STORAGE_KEY) === '1'
-      );
-    } catch (_ePrivR) {
-      return false;
-    }
-  }
-
-  function writeHideStudentNamesPref(hideFlag) {
+  function readAnalyticsPrivacyPref() {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(PRIVACY_HIDE_NAMES_STORAGE_KEY, hideFlag ? '1' : '0');
+        return window.localStorage.getItem(ANALYTICS_PRIVACY_KEY) !== '0';
       }
-    } catch (_ePrivW) {}
+    } catch (_ePrivAR) {}
+    return true;
+  }
+
+  function writeAnalyticsPrivacyPref(hideFlag) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(ANALYTICS_PRIVACY_KEY, hideFlag ? '1' : '0');
+      }
+    } catch (_ePrivAW) {}
+  }
+
+  function readGrowthPrivacyPref() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        return window.localStorage.getItem(GROWTH_PRIVACY_KEY) === '1';
+      }
+    } catch (_ePrivGR) {}
+    return false;
+  }
+
+  function writeGrowthPrivacyPref(hideFlag) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(GROWTH_PRIVACY_KEY, hideFlag ? '1' : '0');
+      }
+    } catch (_ePrivGW) {}
   }
 
   var state = {
@@ -92,7 +107,8 @@
     rootEl: null,
     data: null,
     callbacks: {},
-    hideStudentNames: readHideStudentNamesPref(),
+    hideAnalyticsNames: readAnalyticsPrivacyPref(),
+    hideGrowthNames: readGrowthPrivacyPref(),
     activeTab: 'overview', // 'overview' | 'questions' | 'topics' | 'students' | 'growth'
     histMode: 'decile', // 'decile' | 'quintile'
     qFilter: 'ALL', // 'ALL' | 'RETEACH' | 'FLAGGED' | 'QUALITY'
@@ -168,6 +184,13 @@
     return map;
   }
 
+  function isCurrentViewPrivacyHidden() {
+    if (state.mode === 'standalone-growth' || state.activeTab === 'growth') {
+      return Boolean(state.hideGrowthNames);
+    }
+    return Boolean(state.hideAnalyticsNames);
+  }
+
   function maskStudentName(stuOrName, userId, fallbackIdx) {
     var rawName = '';
     var uid = userId || '';
@@ -177,7 +200,7 @@
     } else {
       rawName = String(stuOrName || 'Student');
     }
-    if (!state.hideStudentNames) return rawName;
+    if (!isCurrentViewPrivacyHidden()) return rawName;
     var map = buildStudentPrivacyIndexMap();
     var key = String(uid || '').trim() || ('name:' + rawName.trim().toLowerCase());
     var num = (key && map[key]) || ((typeof fallbackIdx === 'number' && fallbackIdx >= 0) ? (fallbackIdx + 1) : 1);
@@ -185,26 +208,20 @@
   }
 
   function maskUsername(username) {
-    if (state.hideStudentNames) return '';
+    if (isCurrentViewPrivacyHidden()) return '';
     return String(username || '');
   }
 
-  function renderPrivacyToggleHtml(showPill) {
-    var isHidden = Boolean(state.hideStudentNames);
+  function renderPrivacyToggleHtml() {
+    var isHidden = isCurrentViewPrivacyHidden();
     var eyeSvg = isHidden
       ? '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>'
       : '<svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>';
-    var lbl = isHidden ? 'Show student names (Projection Privacy is ON)' : 'Hide student names for classroom projection';
-    var pillHtml = (showPill && isHidden)
-      ? '<span class="pb-eas-privacy-pill" role="status">Projection Privacy: Names Hidden</span>'
-      : '';
+    var lbl = isHidden ? 'Show student names (Names hidden)' : 'Hide student names for classroom projection';
     return (
-      '<div class="pb-eas-privacy-ctrl">' +
-        pillHtml +
-        '<button type="button" class="pb-eas-privacy-eye-btn' + (isHidden ? ' is-active' : '') + '" data-eas-action="toggle-hide-names" aria-pressed="' + (isHidden ? 'true' : 'false') + '" aria-label="' + esc(lbl) + '" title="' + esc(lbl) + '">' +
-          eyeSvg +
-        '</button>' +
-      '</div>'
+      '<button type="button" class="pb-eas-privacy-eye-btn' + (isHidden ? ' is-active' : '') + '" data-eas-action="toggle-hide-names" aria-pressed="' + (isHidden ? 'true' : 'false') + '" aria-label="' + esc(lbl) + '" title="' + esc(lbl) + '">' +
+        eyeSvg +
+      '</button>'
     );
   }
 
@@ -1168,7 +1185,7 @@
           '<h3 class="pb-eas-title">' + esc(d.examTitle || 'Exam Analytics Studio') + '</h3>' +
         '</div>' +
         '<div class="pb-eas-header-actions">' +
-          renderPrivacyToggleHtml(true) +
+          renderPrivacyToggleHtml() +
           '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="refresh" title="Refresh Analytics">' + icon('refresh-sync', 14) + '<span>Refresh</span></button>' +
           '<div class="pb-eas-menu-wrap">' +
             '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="toggle-csv-menu" aria-haspopup="true" aria-expanded="false">' + icon('export-csv', 14) + '<span>Export CSV</span></button>' +
@@ -1198,7 +1215,6 @@
           '<h3 class="pb-eas-title">Student Growth &amp; Coaching</h3>' +
         '</div>' +
         '<div class="pb-eas-header-actions">' +
-          renderPrivacyToggleHtml(true) +
           (hasReturnExam
             ? '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="back-to-exam-analytics" title="Return to Exam Analytics">' + icon('back-arrow', 14) + '<span>Back to Exam Analytics</span></button>'
             : '') +
@@ -2017,9 +2033,9 @@
           '<button type="button" class="pb-eas-btn" data-eas-growth-nav="-1"' + (activeIdx <= 0 || state.growthLoading ? ' disabled' : '') + ' aria-label="Previous student" title="Previous student">Prev</button>' +
           '<select id="pb-eas-growth-stu-select" class="form-input pb-eas-growth-select" aria-label="Select student for longitudinal growth">' + stuOpts + '</select>' +
           '<button type="button" class="pb-eas-btn" data-eas-growth-nav="1"' + (activeIdx < 0 || activeIdx >= roster.length - 1 || state.growthLoading ? ' disabled' : '') + ' aria-label="Next student" title="Next student">Next</button>' +
+          renderPrivacyToggleHtml() +
         '</div>' +
         '<div class="pb-eas-growth-actions">' +
-          renderPrivacyToggleHtml(state.mode !== 'standalone-growth') +
           scopeCtrlHtml +
           '<label class="pb-eas-growth-goal-chk" title="Include the latest Next Study Goal line in the printed report (private teacher notes are never printed)">' +
             '<input type="checkbox" id="pb-eas-growth-include-goal"' + (state.growthIncludeGoalInPrint ? ' checked' : '') + '/>' +
@@ -3375,8 +3391,13 @@
       if (actBtn) {
         var act = actBtn.getAttribute('data-eas-action');
         if (act === 'toggle-hide-names') {
-          state.hideStudentNames = !state.hideStudentNames;
-          writeHideStudentNamesPref(state.hideStudentNames);
+          if (state.mode === 'standalone-growth' || state.activeTab === 'growth') {
+            state.hideGrowthNames = !state.hideGrowthNames;
+            writeGrowthPrivacyPref(state.hideGrowthNames);
+          } else {
+            state.hideAnalyticsNames = !state.hideAnalyticsNames;
+            writeAnalyticsPrivacyPref(state.hideAnalyticsNames);
+          }
           paint();
         } else if (act === 'refresh' && typeof state.callbacks.onRefresh === 'function') {
           state.callbacks.onRefresh();
@@ -4022,7 +4043,8 @@
 
   function render(containerEl, analyticsData, callbacks) {
     if (!containerEl) return;
-    state.hideStudentNames = readHideStudentNamesPref();
+    state.hideAnalyticsNames = readAnalyticsPrivacyPref();
+    state.hideGrowthNames = readGrowthPrivacyPref();
     var modalCard = containerEl.closest ? containerEl.closest('#admin-exam-regrade-analytics-modal-card') : null;
     if (modalCard) modalCard.classList.add('is-analytics-studio-mounted');
     state.mode = 'exam';
@@ -4065,7 +4087,8 @@
 
   function mountStandaloneStudentGrowth(hostEl, options) {
     if (!hostEl) return;
-    state.hideStudentNames = readHideStudentNamesPref();
+    state.hideAnalyticsNames = readAnalyticsPrivacyPref();
+    state.hideGrowthNames = readGrowthPrivacyPref();
     var opts = options && typeof options === 'object' ? options : {};
     closeProjector();
     state.mode = 'standalone-growth';

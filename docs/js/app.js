@@ -5340,7 +5340,7 @@
             }
             close(false);
           }
-        });
+        }, true);
         if (els.submitBtn) {
           els.submitBtn.addEventListener('click', function () {
             if (inFlight) return;
@@ -5417,7 +5417,10 @@
           els.submitBtn.classList.toggle('btn-primary', usePrimaryBtn);
           els.submitBtn.disabled = false;
         }
-        if (els.cancelBtn) els.cancelBtn.disabled = false;
+        if (els.cancelBtn) {
+          els.cancelBtn.textContent = opts.cancelText || 'Cancel';
+          els.cancelBtn.disabled = false;
+        }
         if (els.closeBtn) els.closeBtn.disabled = false;
         els.backdrop.classList.remove('hidden');
         els.backdrop.setAttribute('aria-hidden', 'false');
@@ -30838,11 +30841,35 @@ var qrcode = (function() {
           watchLink.dataset.pbCourseId = cardObj.courseId || currentStudentCourseId || '';
           if (!watchLink.dataset.pbBoundExtClick) {
             watchLink.dataset.pbBoundExtClick = '1';
-            watchLink.addEventListener('click', function () {
+            watchLink.addEventListener('click', function (ev) {
+              if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+              var targetUrl = String(watchLink.getAttribute('href') || '').trim();
+              if (!/^https:\/\//i.test(targetUrl) || !isSafeRichTextHref(targetUrl)) {
+                return;
+              }
               var cid = watchLink.dataset.pbCardId || '';
               var crsId = watchLink.dataset.pbCourseId || '';
-              if (cid && typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker) {
-                PBVideoProgressTracker.recordExternalClick(cid, crsId);
+              var openExternal = function () {
+                if (cid && typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker) {
+                  PBVideoProgressTracker.recordExternalClick(cid, crsId);
+                }
+                window.open(targetUrl, '_blank', 'noopener,noreferrer');
+              };
+              if (typeof PBConfirmModal === 'object' && PBConfirmModal && typeof PBConfirmModal.run === 'function') {
+                PBConfirmModal.run({
+                  badgeText: 'External Video Warning',
+                  isWarning: true,
+                  title: 'Open Video on YouTube?',
+                  targetLabel: 'Watch Progress',
+                  targetDetail: 'Progress will NOT be tracked on YouTube',
+                  message: 'Opening this video on YouTube will not record or update your watch progress. To complete lesson prerequisites, please continue watching inside this portal player.',
+                  confirmText: 'Open on YouTube Anyway',
+                  cancelText: 'Stay & Keep Watching',
+                  loadingText: 'Opening YouTube...',
+                  onConfirm: openExternal
+                });
+              } else {
+                openExternal();
               }
             });
           }
