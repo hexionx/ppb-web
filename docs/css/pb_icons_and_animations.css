@@ -641,6 +641,309 @@ summary:hover .pb-a-regrade .pb-rg-chk,
   animation-iteration-count: infinite;
 }
 
+/* =========================================================================
+   BATCH 3 NEXT-GEN KINETIC 1.85px ANIMATED VECTORS (Multi-Stage Spring)
+   ========================================================================= */
+.pb-icon.pb-a-vlock,
+.pb-icon.pb-a-wprog,
+.pb-icon.pb-a-chklist,
+.pb-icon.pb-a-pstay,
+.pb-icon.pb-a-privmask,
+.pb-icon.pb-a-cshield {
+  overflow: visible;
+}
+
+/* 1. video-prereq-lock (.pb-a-vlock): Recoil + Spring Shackle Flip + Unlock Sparks */
+.pb-a-vlock .pb-vl-frame,
+.pb-a-vlock .pb-vl-play,
+.pb-a-vlock .pb-vl-lockbody,
+.pb-a-vlock .pb-vl-shackle {
+  transform-box: fill-box;
+}
+.pb-a-vlock .pb-vl-frame,
+.pb-a-vlock .pb-vl-play,
+.pb-a-vlock .pb-vl-lockbody { transform-origin: center; }
+.pb-a-vlock .pb-vl-shackle { transform-origin: 85% 95%; }
+.pb-a-vlock .pb-vl-spark { stroke-dasharray: 4; stroke-dashoffset: 4; opacity: 0; }
+
+:is(button, a, label, .pb-icon-trigger, .pb-prereq-editor-card, .pb-exam-card):hover .pb-a-vlock .pb-vl-frame,
+:is(.is-burst, .is-active, .is-pb-anim-burst) .pb-a-vlock .pb-vl-frame {
+  animation: pbVlockFrame 0.95s cubic-bezier(0.22, 1.4, 0.36, 1) 1;
+}
+:is(button, a, label, .pb-icon-trigger, .pb-prereq-editor-card, .pb-exam-card):hover .pb-a-vlock .pb-vl-play,
+:is(.is-burst, .is-active, .is-pb-anim-burst) .pb-a-vlock .pb-vl-play {
+  animation: pbVlockPlayLaunch 0.95s cubic-bezier(0.22, 1.4, 0.36, 1) 1;
+}
+:is(button, a, label, .pb-icon-trigger, .pb-prereq-editor-card, .pb-exam-card):hover .pb-a-vlock .pb-vl-lockbody,
+:is(.is-burst, .is-active, .is-pb-anim-burst) .pb-a-vlock .pb-vl-lockbody {
+  animation: pbVlockJiggle 0.95s ease-in-out 1;
+}
+:is(button, a, label, .pb-icon-trigger, .pb-prereq-editor-card, .pb-exam-card):hover .pb-a-vlock .pb-vl-shackle,
+:is(.is-burst, .is-active, .is-pb-anim-burst) .pb-a-vlock .pb-vl-shackle {
+  animation: pbVlockSpringOpen 0.95s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+:is(button, a, label, .pb-icon-trigger, .pb-prereq-editor-card, .pb-exam-card):hover .pb-a-vlock .pb-vl-spark,
+:is(.is-burst, .is-active, .is-pb-anim-burst) .pb-a-vlock .pb-vl-spark {
+  animation: pbVlockSparkBurst 0.95s ease-out 1;
+}
+
+@keyframes pbVlockFrame {
+  0%, 100% { transform: scale(1); }
+  22% { transform: scale(0.94); }
+  55% { transform: scale(1.03); }
+}
+@keyframes pbVlockPlayLaunch {
+  0%, 100% { transform: translateX(0) scale(1); }
+  25% { transform: translateX(-1px) scale(0.86); }
+  55% { transform: translateX(1.5px) scale(1.18); }
+}
+@keyframes pbVlockJiggle {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-7deg); }
+  38% { transform: rotate(6deg); }
+  56% { transform: rotate(-2deg); }
+}
+@keyframes pbVlockSpringOpen {
+  0%, 15% { transform: translateY(0) rotate(0deg); }
+  48% { transform: translateY(-3px) rotate(24deg); }
+  72% { transform: translateY(-2.2px) rotate(18deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+@keyframes pbVlockSparkBurst {
+  0%, 34% { stroke-dashoffset: 4; opacity: 0; }
+  46% { stroke-dashoffset: 0; opacity: 1; }
+  78%, 100% { stroke-dashoffset: -4; opacity: 0; }
+}
+
+/* 2. watch-progress (.pb-a-wprog): Sonar Ripple + Liquid Arc + Orbit Comet + Elastic Play */
+.pb-a-wprog .pb-wp-ripple,
+.pb-a-wprog .pb-wp-tri { transform-box: fill-box; transform-origin: center; }
+.pb-a-wprog .pb-wp-orbit { transform-box: view-box; transform-origin: 12px 12px; }
+.pb-a-wprog .pb-wp-arc { stroke-dasharray: 48; stroke-dashoffset: 0; }
+.pb-a-wprog .pb-wp-ripple { opacity: 0; }
+
+:is(button, a, .pb-icon-trigger, .pb-video-progress-bar-card):hover .pb-a-wprog .pb-wp-ripple,
+:is(.is-burst, .is-active, .is-pb-anim-burst) .pb-a-wprog .pb-wp-ripple {
+  animation: pbWprogRipple 1.05s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+:is(button, a, .pb-icon-trigger, .pb-video-progress-bar-card):hover .pb-a-wprog .pb-wp-arc,
+:is(.is-burst, .is-active, .is-pb-anim-burst) .pb-a-wprog .pb-wp-arc {
+  animation: pbWprogLiquidDraw 1.05s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+:is(button, a, .pb-icon-trigger, .pb-video-progress-bar-card):hover .pb-a-wprog .pb-wp-orbit,
+:is(.is-burst, .is-active, .is-pb-anim-burst) .pb-a-wprog .pb-wp-orbit {
+  animation: pbWprogOrbit 1.05s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+:is(button, a, .pb-icon-trigger, .pb-video-progress-bar-card):hover .pb-a-wprog .pb-wp-tri,
+:is(.is-burst, .is-active, .is-pb-anim-burst) .pb-a-wprog .pb-wp-tri {
+  animation: pbWprogSquash 1.05s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+
+@keyframes pbWprogRipple {
+  0% { transform: scale(0.88); opacity: 0.55; }
+  75%, 100% { transform: scale(1.26); opacity: 0; }
+}
+@keyframes pbWprogLiquidDraw {
+  0% { stroke-dashoffset: 48; }
+  68% { stroke-dashoffset: -2; }
+  85%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes pbWprogOrbit {
+  0% { transform: rotate(0deg) scale(0.6); opacity: 0; }
+  15% { opacity: 1; }
+  70% { transform: rotate(245deg) scale(1.25); opacity: 1; }
+  100% { transform: rotate(240deg) scale(1); opacity: 1; }
+}
+@keyframes pbWprogSquash {
+  0%, 100% { transform: scale(1, 1); }
+  25% { transform: scale(0.84, 1.14); }
+  55% { transform: scale(1.16, 0.9); }
+  78% { transform: scale(0.98, 1.02); }
+}
+
+/* 3. checklist-complete (.pb-a-chklist): Tactile Stamp + Overshoot Check + Staggered Wave Rows + Sparkles */
+.pb-a-chklist .pb-cl-card,
+.pb-a-chklist .pb-cl-halo,
+.pb-a-chklist .pb-cl-line1,
+.pb-a-chklist .pb-cl-line2,
+.pb-a-chklist .pb-cl-dot { transform-box: fill-box; }
+.pb-a-chklist .pb-cl-card,
+.pb-a-chklist .pb-cl-halo,
+.pb-a-chklist .pb-cl-dot { transform-origin: center; }
+.pb-a-chklist .pb-cl-line1,
+.pb-a-chklist .pb-cl-line2 { transform-origin: left center; }
+.pb-a-chklist .pb-cl-halo,
+.pb-a-chklist .pb-cl-dot { opacity: 0; }
+.pb-a-chklist .pb-cl-chk { stroke-dasharray: 18; stroke-dashoffset: 0; }
+
+:is(button, a, .pb-icon-trigger, .pb-prereq-override-panel, .pb-video-progress-bar-card):hover .pb-a-chklist .pb-cl-card,
+:is(.is-burst, .is-active, .is-completed, .is-pb-anim-burst) .pb-a-chklist .pb-cl-card {
+  animation: pbChkStamp 0.95s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+:is(button, a, .pb-icon-trigger, .pb-prereq-override-panel, .pb-video-progress-bar-card):hover .pb-a-chklist .pb-cl-chk,
+:is(.is-burst, .is-active, .is-completed, .is-pb-anim-burst) .pb-a-chklist .pb-cl-chk {
+  animation: pbChkDrawFast 0.95s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+:is(button, a, .pb-icon-trigger, .pb-prereq-override-panel, .pb-video-progress-bar-card):hover .pb-a-chklist .pb-cl-halo,
+:is(.is-burst, .is-active, .is-completed, .is-pb-anim-burst) .pb-a-chklist .pb-cl-halo {
+  animation: pbChkHalo 0.95s ease-out 1;
+}
+:is(button, a, .pb-icon-trigger, .pb-prereq-override-panel, .pb-video-progress-bar-card):hover .pb-a-chklist .pb-cl-line1,
+:is(.is-burst, .is-active, .is-completed, .is-pb-anim-burst) .pb-a-chklist .pb-cl-line1 {
+  animation: pbChkWave 0.95s cubic-bezier(0.22, 1.4, 0.36, 1) 0.08s 1;
+}
+:is(button, a, .pb-icon-trigger, .pb-prereq-override-panel, .pb-video-progress-bar-card):hover .pb-a-chklist .pb-cl-line2,
+:is(.is-burst, .is-active, .is-completed, .is-pb-anim-burst) .pb-a-chklist .pb-cl-line2 {
+  animation: pbChkWave 0.95s cubic-bezier(0.22, 1.4, 0.36, 1) 0.18s 1;
+}
+:is(button, a, .pb-icon-trigger, .pb-prereq-override-panel, .pb-video-progress-bar-card):hover .pb-a-chklist .pb-cl-dot,
+:is(.is-burst, .is-active, .is-completed, .is-pb-anim-burst) .pb-a-chklist .pb-cl-dot {
+  animation: pbChkSparkle 0.95s ease-out 1;
+}
+
+@keyframes pbChkStamp {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  22% { transform: scale(0.92) rotate(-3.5deg); }
+  52% { transform: scale(1.05) rotate(1.8deg); }
+}
+@keyframes pbChkDrawFast {
+  0%, 10% { stroke-dashoffset: 18; }
+  58%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes pbChkHalo {
+  0%, 28% { transform: scale(0.5); opacity: 0; }
+  48% { transform: scale(1.15); opacity: 0.45; }
+  85%, 100% { transform: scale(1.65); opacity: 0; }
+}
+@keyframes pbChkWave {
+  0% { transform: scaleX(0.35); opacity: 0.4; }
+  55% { transform: scaleX(1.08); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+@keyframes pbChkSparkle {
+  0%, 40% { transform: scale(0); opacity: 0; }
+  60% { transform: scale(1.3); opacity: 1; }
+  100% { transform: scale(0.2); opacity: 0; }
+}
+
+/* 4. portal-stay-shield (.pb-a-pstay): Forcefield Aura + 3D Pivot + Glass Sheen */
+.pb-a-pstay .pb-ps-aura,
+.pb-a-pstay .pb-ps-shield,
+.pb-a-pstay .pb-ps-play,
+.pb-a-pstay .pb-ps-sheen { transform-box: fill-box; transform-origin: center; }
+.pb-a-pstay .pb-ps-aura,
+.pb-a-pstay .pb-ps-sheen { opacity: 0; }
+
+.pb-confirm-modal-icon.is-portal-stay .pb-a-pstay .pb-ps-aura,
+:is(button, .pb-icon-trigger):hover .pb-a-pstay .pb-ps-aura {
+  animation: pbPstayAura 1.05s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+.pb-confirm-modal-icon.is-portal-stay .pb-a-pstay .pb-ps-shield,
+:is(button, .pb-icon-trigger):hover .pb-a-pstay .pb-ps-shield {
+  animation: pbPstayPivot 1.05s cubic-bezier(0.34, 1.4, 0.64, 1) 1;
+}
+.pb-confirm-modal-icon.is-portal-stay .pb-a-pstay .pb-ps-sheen,
+:is(button, .pb-icon-trigger):hover .pb-a-pstay .pb-ps-sheen {
+  animation: pbPstaySheen 1.05s ease-in-out 1;
+}
+.pb-confirm-modal-icon.is-portal-stay .pb-a-pstay .pb-ps-play,
+:is(button, .pb-icon-trigger):hover .pb-a-pstay .pb-ps-play {
+  animation: pbWprogSquash 1.05s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+
+@keyframes pbPstayAura {
+  0% { transform: scale(0.92); opacity: 0.6; }
+  80%, 100% { transform: scale(1.25); opacity: 0; }
+}
+@keyframes pbPstayPivot {
+  0%, 100% { transform: perspective(90px) rotateY(0deg) scale(1); }
+  32% { transform: perspective(90px) rotateY(-18deg) scale(1.05); }
+  65% { transform: perspective(90px) rotateY(10deg) scale(1.02); }
+}
+@keyframes pbPstaySheen {
+  0%, 12% { transform: translate(-6px, -6px); opacity: 0; }
+  40% { opacity: 0.65; }
+  78% { transform: translate(6px, 6px); opacity: 0; }
+  100% { opacity: 0; }
+}
+
+/* 5. privacy-eye-mask (.pb-a-privmask): Anatomical Blink + Pupil Contract + Cutout Slash */
+.pb-a-privmask .pb-pm-eye,
+.pb-a-privmask .pb-pm-pupil { transform-box: fill-box; transform-origin: center; }
+.pb-a-privmask .pb-pm-slash,
+.pb-a-privmask .pb-pm-slash-bg { stroke-dasharray: 28; stroke-dashoffset: 0; }
+
+:is(.pb-eas-privacy-eye-btn:hover, .pb-eas-privacy-eye-btn.is-active, .is-burst, .is-pb-anim-burst) .pb-a-privmask .pb-pm-eye {
+  animation: pbEyeRealBlink 0.95s cubic-bezier(0.4, 0, 0.2, 1) 1;
+}
+:is(.pb-eas-privacy-eye-btn:hover, .pb-eas-privacy-eye-btn.is-active, .is-burst, .is-pb-anim-burst) .pb-a-privmask .pb-pm-pupil {
+  animation: pbPupilContract 0.95s ease-in-out 1;
+}
+:is(.pb-eas-privacy-eye-btn:hover, .pb-eas-privacy-eye-btn.is-active, .is-burst, .is-pb-anim-burst) .pb-a-privmask .pb-pm-slash,
+:is(.pb-eas-privacy-eye-btn:hover, .pb-eas-privacy-eye-btn.is-active, .is-burst, .is-pb-anim-burst) .pb-a-privmask .pb-pm-slash-bg {
+  animation: pbLaserSlash 0.95s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes pbEyeRealBlink {
+  0%, 100% { transform: scaleY(1); }
+  28% { transform: scaleY(0.14); }
+  52% { transform: scaleY(1.08); }
+  72% { transform: scaleY(0.96); }
+}
+@keyframes pbPupilContract {
+  0%, 100% { transform: scale(1) translateX(0); }
+  28% { transform: scale(0.45) translateX(1.4px); }
+  58% { transform: scale(1.12) translateX(-0.6px); }
+}
+@keyframes pbLaserSlash {
+  0%, 18% { stroke-dashoffset: 28; }
+  65%, 100% { stroke-dashoffset: 0; }
+}
+
+/* 6. copy-shield (.pb-a-cshield): Biometric Scan Beam + Shield Slam + Armed Check */
+.pb-a-cshield .pb-cs-scan { opacity: 0; }
+.pb-a-cshield .pb-cs-badge { transform-box: fill-box; transform-origin: center; }
+.pb-a-cshield .pb-cs-chk { stroke-dasharray: 8; stroke-dashoffset: 0; }
+
+:is(label, .pb-toggle-card, .pb-icon-trigger, .pb-exam-form-check-item, .pb-exam-integrity-policy-box, .pb-exam-suspension-dialog):hover .pb-a-cshield .pb-cs-scan,
+:is(.is-burst, .is-checked, .is-pb-anim-burst) .pb-a-cshield .pb-cs-scan {
+  animation: pbCshieldScan 1.05s ease-in-out 1;
+}
+:is(label, .pb-toggle-card, .pb-icon-trigger, .pb-exam-form-check-item, .pb-exam-integrity-policy-box, .pb-exam-suspension-dialog):hover .pb-a-cshield .pb-cs-badge,
+:is(.is-burst, .is-checked, .is-pb-anim-burst) .pb-a-cshield .pb-cs-badge {
+  animation: pbCshieldSlam 1.05s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+:is(label, .pb-toggle-card, .pb-icon-trigger, .pb-exam-form-check-item, .pb-exam-integrity-policy-box, .pb-exam-suspension-dialog):hover .pb-a-cshield .pb-cs-chk,
+:is(.is-burst, .is-checked, .is-pb-anim-burst) .pb-a-cshield .pb-cs-chk {
+  animation: pbCshieldArmed 1.05s ease-out 1;
+}
+
+@keyframes pbCshieldScan {
+  0% { transform: translateY(-4px); opacity: 0; }
+  18% { opacity: 0.9; }
+  62% { transform: translateY(10px); opacity: 0.9; }
+  78%, 100% { transform: translateY(12px); opacity: 0; }
+}
+@keyframes pbCshieldSlam {
+  0% { transform: translateY(-4px) scale(0.76); opacity: 0.5; }
+  46% { transform: translateY(1px) scale(1.14); opacity: 1; }
+  70% { transform: translateY(-0.5px) scale(0.96); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes pbCshieldArmed {
+  0%, 42% { stroke-dashoffset: 8; }
+  78%, 100% { stroke-dashoffset: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pb-vbtn, .pb-vbtn svg, .pb-vbtn *, .pb-icon, .pb-icon * { animation: none !important; transition: none !important; }
+  .pb-vbtn, .pb-vbtn svg, .pb-vbtn *, .pb-icon, .pb-icon *,
+  .pb-icon.pb-a-vlock *,
+  .pb-icon.pb-a-wprog *,
+  .pb-icon.pb-a-chklist *,
+  .pb-icon.pb-a-pstay *,
+  .pb-icon.pb-a-privmask *,
+  .pb-icon.pb-a-cshield * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

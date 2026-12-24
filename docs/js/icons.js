@@ -136,7 +136,13 @@ window.PB_ICONS = {
   "complex-mc": "<path class=\"pb-cmc-yes\" d=\"M3.5 7.5l2 2 3.5-4\"/><line x1=\"12\" y1=\"7.5\" x2=\"20.5\" y2=\"7.5\"/><g class=\"pb-cmc-no\"><path d=\"M4.4 14.6l4 4\"/><path d=\"M8.4 14.6l-4 4\"/></g><line x1=\"12\" y1=\"16.6\" x2=\"20.5\" y2=\"16.6\"/>",
   "split-pdf": "<g class=\"pb-spdf-l\"><path d=\"M9.5 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20h4\"/><line x1=\"6.5\" y1=\"9.5\" x2=\"8.5\" y2=\"9.5\"/><line x1=\"6.5\" y1=\"13.5\" x2=\"8.5\" y2=\"13.5\"/></g><line class=\"pb-spdf-cut\" x1=\"12\" y1=\"3\" x2=\"12\" y2=\"21\" stroke-dasharray=\"2.4 2.4\"/><g class=\"pb-spdf-r\"><path d=\"M14.5 4h4A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-4\"/><line x1=\"15.5\" y1=\"9.5\" x2=\"17.5\" y2=\"9.5\"/><line x1=\"15.5\" y1=\"13.5\" x2=\"17.5\" y2=\"13.5\"/></g>",
   "regrade-audit": "<g class=\"pb-rg-ring\"><path d=\"M4.6 10.6A7.6 7.6 0 0 1 18.1 6.7\"/><path d=\"M18.4 3.8v3.3h-3.3\"/><path d=\"M19.4 13.4A7.6 7.6 0 0 1 5.9 17.3\"/><path d=\"M5.6 20.2v-3.3h3.3\"/></g><path class=\"pb-rg-chk\" d=\"M9.1 12.2l2 2 3.8-4\"/>",
-  "settings": "<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>"
+  "settings": "<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+  "video-prereq-lock": "<g class=\"pb-vl-frame\"><rect x=\"2.2\" y=\"4.5\" width=\"14.2\" height=\"11\" rx=\"2.6\"/><polygon class=\"pb-vl-play\" points=\"8 7.8 12.1 10 8 12.2 8 7.8\"/></g><g class=\"pb-vl-lockbody\"><rect x=\"13.2\" y=\"13.5\" width=\"8.2\" height=\"7\" rx=\"1.9\" fill=\"var(--pb-vec-surface, #ECFDF5)\"/><circle cx=\"17.3\" cy=\"17\" r=\"0.85\" fill=\"currentColor\" stroke=\"none\"/></g><path class=\"pb-vl-shackle\" d=\"M15.3 13.5v-1.8a2 2 0 0 1 4 0v1.8\"/><path class=\"pb-vl-spark\" d=\"M20.5 8.5l1.6-1.4\"/><path class=\"pb-vl-spark\" d=\"M21.2 11.4h1.9\"/><path class=\"pb-vl-spark\" d=\"M18.2 7.2V5.4\"/>",
+  "watch-progress": "<circle class=\"pb-wp-ripple\" cx=\"12\" cy=\"12\" r=\"9\" stroke-width=\"1.3\"/><circle cx=\"12\" cy=\"12\" r=\"9\" opacity=\"0.2\"/><path class=\"pb-wp-arc\" d=\"M12 3a9 9 0 1 1-7.8 13.5\"/><g class=\"pb-wp-orbit\"><circle cx=\"12\" cy=\"3\" r=\"1.9\" fill=\"currentColor\" stroke=\"var(--pb-vec-surface, #F0FDFA)\" stroke-width=\"1.2\"/></g><polygon class=\"pb-wp-tri\" points=\"10.2 8.7 15.7 12 10.2 15.3 10.2 8.7\"/>",
+  "checklist-complete": "<g class=\"pb-cl-card\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"3.2\"/><circle class=\"pb-cl-halo\" cx=\"9.5\" cy=\"11.5\" r=\"3.4\" stroke-width=\"1.2\"/><path class=\"pb-cl-chk\" d=\"m6.8 11.4 2.1 2.1 4.1-4.3\"/><line class=\"pb-cl-line1\" x1=\"14.8\" y1=\"10\" x2=\"17.8\" y2=\"10\"/><line class=\"pb-cl-line2\" x1=\"6.8\" y1=\"16.2\" x2=\"17.8\" y2=\"16.2\"/></g><circle class=\"pb-cl-dot\" cx=\"20.5\" cy=\"3.5\" r=\"1.15\" fill=\"currentColor\" stroke=\"none\"/><circle class=\"pb-cl-dot\" cx=\"3.2\" cy=\"21\" r=\"0.95\" fill=\"currentColor\" stroke=\"none\"/>",
+  "portal-stay-shield": "<path class=\"pb-ps-aura\" d=\"M12 3 4.5 6.2v5.6c0 4.6 3.2 8.4 7.5 9.7 4.3-1.3 7.5-5.1 7.5-9.7V6.2L12 3Z\" stroke-width=\"1.2\"/><g class=\"pb-ps-shield\"><path d=\"M12 3 4.5 6.2v5.6c0 4.6 3.2 8.4 7.5 9.7 4.3-1.3 7.5-5.1 7.5-9.7V6.2L12 3Z\"/><line class=\"pb-ps-sheen\" x1=\"6\" y1=\"15\" x2=\"15\" y2=\"6\" stroke=\"#FFFFFF\" stroke-width=\"3.2\"/></g><polygon class=\"pb-ps-play\" points=\"10.2 9.2 15.1 12 10.2 14.8 10.2 9.2\"/>",
+  "privacy-eye-mask": "<g class=\"pb-pm-eye\"><path d=\"M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z\"/><circle class=\"pb-pm-pupil\" cx=\"12\" cy=\"12\" r=\"2.8\"/></g><path class=\"pb-pm-slash-bg\" d=\"M4.2 4.2l15.6 15.6\" stroke=\"var(--pb-vec-surface, #EEF2FF)\" stroke-width=\"4.2\"/><path class=\"pb-pm-slash\" d=\"M4.2 4.2l15.6 15.6\"/>",
+  "copy-shield": "<path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4.2\"/><path d=\"M14 3v4a1 1 0 0 0 1 1h4\"/><path d=\"M19 8v2.2\"/><line x1=\"8.2\" y1=\"11\" x2=\"12.5\" y2=\"11\" opacity=\"0.45\"/><line x1=\"8.2\" y1=\"14.5\" x2=\"11.2\" y2=\"14.5\" opacity=\"0.45\"/><line class=\"pb-cs-scan\" x1=\"6.5\" y1=\"9.5\" x2=\"17.5\" y2=\"9.5\" stroke-width=\"1.6\"/><g class=\"pb-cs-badge\"><path d=\"M17.4 12.2 13.4 13.7v3c0 2.3 1.6 4.1 4 4.8 2.4-.7 4-2.5 4-4.8v-3l-4-1.5Z\" fill=\"var(--pb-vec-surface, #FFF1F2)\"/><path class=\"pb-cs-chk\" d=\"m15.7 16.9 1.2 1.2 2.3-2.4\" stroke-width=\"1.65\"/></g>"
 };
 
 window.PB_ICON_ANIMS = {
@@ -322,7 +328,13 @@ window.PB_ICON_V_ANIMS = {
   "student-growth": "pb-a-sgrowth",
   "complex-mc": "pb-a-cmc",
   "split-pdf": "pb-a-spdf",
-  "regrade-audit": "pb-a-regrade"
+  "regrade-audit": "pb-a-regrade",
+  "video-prereq-lock": "pb-a-vlock",
+  "watch-progress": "pb-a-wprog",
+  "checklist-complete": "pb-a-chklist",
+  "portal-stay-shield": "pb-a-pstay",
+  "privacy-eye-mask": "pb-a-privmask",
+  "copy-shield": "pb-a-cshield"
 };
 
 window.PB_ICON_ALIASES = {

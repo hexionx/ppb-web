@@ -5415,14 +5415,19 @@
           return typeof opts.onConfirm === 'function' ? Promise.resolve(opts.onConfirm()) : Promise.resolve(true);
         }
         activeOnConfirm = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
-        var isWarnMode = Boolean(opts.isWarning || opts.iconVariant === 'warning');
+        var isPortalStay = opts.iconVariant === 'portal-stay';
+        var isWarnMode = Boolean(opts.isWarning || opts.iconVariant === 'warning' || isPortalStay);
         if (els.badge) {
           els.badge.textContent = opts.badgeText || 'Confirm Permanent Action';
           els.badge.className = isWarnMode ? 'badge badge-incomplete' : 'badge badge-danger';
         }
         if (els.icon) {
-          els.icon.className = isWarnMode ? 'pb-confirm-modal-icon is-warning' : 'pb-confirm-modal-icon';
-          els.icon.innerHTML = isWarnMode ? WARNING_ICON_SVG : TRASH_ICON_SVG;
+          els.icon.className = isPortalStay
+            ? 'pb-confirm-modal-icon is-warning is-portal-stay'
+            : (isWarnMode ? 'pb-confirm-modal-icon is-warning' : 'pb-confirm-modal-icon');
+          els.icon.innerHTML = isPortalStay && typeof window.pbIcon === 'function'
+            ? window.pbIcon('portal-stay-shield', { sizeClass: 'pb-icon-lg' })
+            : (isWarnMode ? WARNING_ICON_SVG : TRASH_ICON_SVG);
         }
         if (els.title) els.title.textContent = opts.title || 'Confirm Action';
         if (els.msg) els.msg.textContent = opts.message || '';
@@ -29745,7 +29750,7 @@ var qrcode = (function() {
           extLeft.className = 'pb-video-progress-label';
           setElementVectorIconLabel(
             extLeft,
-            extDone ? 'check' : 'open-course',
+            extDone ? 'checklist-complete' : 'open-course',
             extDone
               ? 'External Lesson Completed'
               : 'External Link (Click to Complete) — Open the video or mark complete below.',
@@ -29757,7 +29762,7 @@ var qrcode = (function() {
             var extBtn = document.createElement('button');
             extBtn.type = 'button';
             extBtn.className = 'btn btn-secondary btn-sm';
-            setBtnVectorIcon(extBtn, 'check', 'Mark as Complete', 'Mark external lesson as complete');
+            setBtnVectorIcon(extBtn, 'checklist-complete', 'Mark as Complete', 'Mark external lesson as complete');
             extBtn.addEventListener('click', function () {
               runButtonWithLoadingState(extBtn, 'Saving...', function () {
                 return recordManualCheck(session.cardId, session.courseId, function (resRow) {
@@ -29780,7 +29785,7 @@ var qrcode = (function() {
         lbl.className = 'pb-video-progress-label';
         setElementVectorIconLabel(
           lbl,
-          isDone ? 'check' : 'class-recordings',
+          isDone ? 'checklist-complete' : 'watch-progress',
           isDone
             ? ('Lesson Completed (' + pctVal + '%)')
             : ('Watched ' + pctVal + '% \u00B7 Playback speed allowed \u00B7 No skipping'),
@@ -30908,7 +30913,7 @@ var qrcode = (function() {
                 PBConfirmModal.run({
                   badgeText: 'Keep Learning in Portal',
                   isWarning: true,
-                  iconVariant: 'warning',
+                  iconVariant: 'portal-stay',
                   title: 'Watch Here to Track Your Progress',
                   targetLabel: 'Why Stay in the Portal?',
                   targetDetail: 'Auto-tracks watch progress, resumes where you paused, and unlocks lesson exams',
@@ -33868,7 +33873,7 @@ var qrcode = (function() {
         for (var i = 0; i < cards.length; i++) {
           (function (crd) {
             var row = document.createElement('label');
-            row.className = 'pb-prereq-card-option' + (selectedSet[crd.cardId] ? ' is-selected' : '');
+            row.className = 'pb-prereq-card-option pb-prereq-card-item' + (selectedSet[crd.cardId] ? ' is-selected' : '');
 
             var chk = document.createElement('input');
             chk.type = 'checkbox';
@@ -33949,6 +33954,9 @@ var qrcode = (function() {
         sc.minPct = isFinite(parsedPct) ? Math.max(1, Math.min(100, parsedPct)) : 100;
         syncModeAndPctUi(scopeKey);
         loadAndRenderForCourse(scopeKey, sc.courseId);
+        if (typeof window !== 'undefined' && typeof window.pbSyncWritingBoxCounters === 'function') {
+          window.pbSyncWritingBoxCounters();
+        }
       }
 
       function getPayload(scopeKey) {
@@ -34175,7 +34183,7 @@ var qrcode = (function() {
             markBtn.type = 'button';
             markBtn.className = 'btn btn-primary btn-sm';
             markBtn.disabled = isOverride;
-            setBtnVectorIcon(markBtn, 'check', isOverride ? 'Overridden' : 'Mark Complete', 'Override lesson as completed for this student');
+            setBtnVectorIcon(markBtn, 'checklist-complete', isOverride ? 'Overridden' : 'Mark Complete', 'Override lesson as completed for this student');
             markBtn.addEventListener('click', function () {
               runButtonWithLoadingState(markBtn, 'Saving...', function () {
                 return rpcCallEnvelope('admin.video.progress.override', {
@@ -35224,6 +35232,30 @@ var qrcode = (function() {
       return Promise.resolve();
     }
 
+    function nudgeFirstIncompletePrerequisiteLesson(containerEl) {
+      if (!containerEl || typeof containerEl.querySelector !== 'function') return;
+      var targetBtn = containerEl.querySelector(
+        '.pb-student-prereq-item:not(.is-done) .pb-student-prereq-item-actions button, ' +
+        '.pb-student-prereq-item:not(.is-done) .pb-student-prereq-item-actions a'
+      );
+      if (!targetBtn) {
+        targetBtn = containerEl.querySelector('.pb-student-prereq-panel');
+      }
+      if (!targetBtn) return;
+      try {
+        targetBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (_e) {
+        targetBtn.scrollIntoView();
+      }
+      targetBtn.classList.remove('is-prereq-nudge');
+      void targetBtn.offsetWidth;
+      targetBtn.classList.add('is-prereq-nudge');
+      if (targetBtn._pbNudgeTimer) clearTimeout(targetBtn._pbNudgeTimer);
+      targetBtn._pbNudgeTimer = setTimeout(function () {
+        targetBtn.classList.remove('is-prereq-nudge');
+      }, 1350);
+    }
+
     function buildStudentExamPrerequisitePanelDom(exam, opts) {
       var ps = exam && exam.prerequisiteStatus;
       if (!ps || !Number(ps.requiredCount) || !Array.isArray(ps.items) || ps.items.length === 0) {
@@ -35233,10 +35265,10 @@ var qrcode = (function() {
 
       if (ps.isSatisfied) {
         var doneBadge = document.createElement('div');
-        doneBadge.className = 'pb-student-prereq-done-banner';
+        doneBadge.className = 'pb-student-prereq-done-banner is-completed';
         setElementVectorIconLabel(
           doneBadge,
-          'check',
+          'checklist-complete',
           'Prerequisites Completed (' + ps.completedCount + ' / ' + ps.requiredCount + (ps.requiredCount === 1 ? ' Lesson)' : ' Lessons)'),
           'pb-icon-xs'
         );
@@ -35250,13 +35282,18 @@ var qrcode = (function() {
       head.className = 'pb-student-prereq-head';
 
       var lockBadge = document.createElement('span');
-      lockBadge.className = 'pb-student-prereq-lock-badge';
-      setElementVectorIconLabel(lockBadge, 'modal-locked', 'Locked \u00B7 Complete Required Lessons', 'pb-icon-xs');
+      lockBadge.className = 'pb-student-prereq-lock-badge pb-icon-trigger';
+      setElementVectorIconLabel(lockBadge, 'video-prereq-lock', 'Locked \u00B7 Complete Required Lessons', 'pb-icon-xs');
       head.appendChild(lockBadge);
 
       var progPill = document.createElement('span');
       progPill.className = 'pb-student-prereq-count-pill';
-      progPill.textContent = String(ps.completedCount || 0) + ' / ' + String(ps.requiredCount) + ' Completed';
+      progPill.textContent =
+        'Completed ' +
+        String(ps.completedCount || 0) +
+        ' of ' +
+        String(ps.requiredCount) +
+        (Number(ps.requiredCount) === 1 ? ' required lesson' : ' required lessons');
       head.appendChild(progPill);
       panel.appendChild(head);
 
@@ -35274,7 +35311,7 @@ var qrcode = (function() {
 
           var ttlRow = document.createElement('div');
           ttlRow.className = 'pb-student-prereq-item-title';
-          ttlRow.appendChild(PBIcons.create(item.isSatisfied ? 'check' : (isStrictEmbed ? 'class-recordings' : 'open-course'), 'pb-icon-xs'));
+          ttlRow.appendChild(PBIcons.create(item.isSatisfied ? 'checklist-complete' : (isStrictEmbed ? 'watch-progress' : 'open-course'), 'pb-icon-xs'));
           var ttlSpan = document.createElement('span');
           ttlSpan.textContent = item.title || 'Required Lesson';
           ttlRow.appendChild(ttlSpan);
@@ -36112,13 +36149,14 @@ var qrcode = (function() {
             : defaultCta || 'Open Examination';
           setBtnVectorIcon(
             actBtn,
-            isPrimaryViewResult ? 'view-past-result' : (isPrereqLockedCard ? 'modal-locked' : 'open-examination'),
+            isPrimaryViewResult ? 'view-past-result' : (isPrereqLockedCard ? 'video-prereq-lock' : 'open-examination'),
             actLabel,
             actLabel
           );
           if (isPrereqLockedCard && !isPrimaryViewResult) {
             actBtn.disabled = true;
             actBtn.setAttribute('aria-disabled', 'true');
+            actBtn.setAttribute('data-prereq-locked', '1');
           }
 
           actBtn.addEventListener('click', function () {
@@ -36137,7 +36175,18 @@ var qrcode = (function() {
               return openStudentExamInstructionsModalPhase3(exam.examSetId, isAdmViewer);
             });
           });
-          footerRow.appendChild(actBtn);
+          if (isPrereqLockedCard && !isPrimaryViewResult) {
+            var lockedWrap = document.createElement('span');
+            lockedWrap.className = 'pb-locked-cta-wrap';
+            lockedWrap.title = 'Complete required lessons above to unlock';
+            lockedWrap.addEventListener('click', function () {
+              nudgeFirstIncompletePrerequisiteLesson(card);
+            });
+            lockedWrap.appendChild(actBtn);
+            footerRow.appendChild(lockedWrap);
+          } else {
+            footerRow.appendChild(actBtn);
+          }
 
           if (
             exam.canViewPublishedResult &&
@@ -36687,9 +36736,10 @@ var qrcode = (function() {
           } else if (isPrereqLockedInst) {
             startBtn.disabled = true;
             startBtn.setAttribute('aria-disabled', 'true');
+            startBtn.setAttribute('data-prereq-locked', '1');
             setBtnVectorIcon(
               startBtn,
-              'modal-locked',
+              'video-prereq-lock',
               'Start Exam (Locked)',
               'Complete all required video lessons to unlock this examination'
             );
@@ -36703,6 +36753,7 @@ var qrcode = (function() {
               'Once all required lessons are completed, Start Exam unlocks automatically.'
             );
           } else if (ex.canResumeAttempt) {
+            startBtn.removeAttribute('data-prereq-locked');
             startBtn.disabled = false;
             var resumeLbl = ex.examMode === 'PRACTICE' ? 'Resume Practice Quiz' : 'Resume Active Attempt';
             startBtn.textContent = resumeLbl;
@@ -46629,7 +46680,15 @@ var qrcode = (function() {
               var mgPrereqHead = document.createElement('div');
               mgPrereqHead.className = 'status-label';
               mgPrereqHead.style.marginBottom = '8px';
-              mgPrereqHead.textContent = 'Student Video Lesson Prerequisites (' + (att.prerequisiteMode === 'CHECKLIST' ? 'Checklist' : ('Strict Watch ' + (att.prerequisiteMinPct || 100) + '%')) + ')';
+              mgPrereqHead.style.display = 'inline-flex';
+              mgPrereqHead.style.alignItems = 'center';
+              mgPrereqHead.style.gap = '6px';
+              setElementVectorIconLabel(
+                mgPrereqHead,
+                'checklist-complete',
+                'Student Video Lesson Prerequisites (' + (att.prerequisiteMode === 'CHECKLIST' ? 'Checklist' : ('Strict Watch ' + (att.prerequisiteMinPct || 100) + '%')) + ')',
+                'pb-icon-xs'
+              );
               mgPrereqBox.appendChild(mgPrereqHead);
               var mgPrereqList = document.createElement('div');
               mgPrereqList.className = 'pb-prereq-override-list';
@@ -53129,12 +53188,15 @@ var qrcode = (function() {
           : 'All unorganized legacy files (up to 50 per batch)';
         return PBConfirmModal.run({
           badgeText: 'Confirm Drive Organization',
-          isWarning: false,
+          isWarning: true,
+          iconVariant: 'warning',
           title: 'Organize Existing Google Drive Files?',
           targetLabel: 'Files to Organize',
           targetDetail: targetDetail,
           message: 'Files will be renamed and moved into structured subfolders inside Google Drive. File IDs and all student/admin links remain unchanged.',
           confirmText: 'Organize Files',
+          confirmVariant: 'primary',
+          cancelText: 'Cancel',
           loadingText: 'Organizing Files...',
           onConfirm: function () {
             setText('admin-step8-drive-organize-status', 'Organizing Google Drive files into structured subfolders...');
@@ -55951,7 +56013,7 @@ var qrcode = (function() {
     })();
 
     var PBReleaseNotesManager = (function () {
-      var LOCAL_KEY_PREFIX = 'pb_release_seen_v6_';
+      var LOCAL_KEY_PREFIX = 'pb_release_seen_v7_';
       var CELEBRATION_EDITION_KEY = 'pb_release_seen_v3_gala_';
       var IS_CELEBRATION_EDITION = LOCAL_KEY_PREFIX === CELEBRATION_EDITION_KEY;
       var manifestMeta = null;
@@ -56456,47 +56518,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'student-overview',
             title: "What's New in Pattanabhumi Biology",
-            subtitle: 'Faster startup with on-demand exam loading, a cleaner distraction-free layout, and hardened strict CSP security across the entire portal.',
+            subtitle: 'Automatic pause-and-resume for class recordings, reliable watch-progress tracking for lesson prerequisites, and a cleaner student portal experience.',
             rows: [
               {
-                icon: 'timer-sweep',
+                icon: 'play',
                 tone: 'emerald',
-                title: 'Faster Page Loads',
-                desc: 'Exam modules now load on demand when you open an assessment, trimming initial boot JavaScript by 13% for snappier page startup.'
+                title: 'Pause & Resume Class Recordings',
+                desc: 'Pick up right where you left off\u2014your playback position is saved automatically when you pause or return to a lesson recording.'
+              },
+              {
+                icon: 'check',
+                tone: 'teal',
+                title: 'Smart Watch Progress & Prerequisites',
+                desc: 'Watch progress updates reliably inside the portal player to unlock prerequisite exams, with a helpful reminder before leaving to YouTube.'
               },
               {
                 icon: 'study-anywhere',
-                tone: 'teal',
-                title: 'Cleaner, Distraction-Free Layout',
-                desc: 'Removed the floating Contents overlay, reordered top navigation for quicker access, and polished Show more / Show less cards.'
-              },
-              {
-                icon: 'security',
                 tone: 'amber',
-                title: 'Hardened Strict CSP Security',
-                desc: 'Removed inline scripts across the entire portal under a stricter Content Security Policy for stronger account and exam protection.'
+                title: 'Polished Student Portal & Course Cards',
+                desc: 'Cleaner course sections, balanced card layouts, and smoother navigation across desktop, iPad, and mobile.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'student-exam',
-            eyebrow: 'SPEED & SECURITY',
+            eyebrow: 'VIDEO LEARNING',
             eyebrowTone: 'emerald',
-            title: 'Faster Startup with Strict CSP Protection',
-            desc: 'Landing and My Profile now load noticeably faster by deferring heavy exam modules until needed, while strict script-src CSP hardening protects every page without slowing you down.',
-            howToIcon: 'timer-sweep',
-            howTo: 'Visit **My Profile** or **Exams & Quizzes**—everything loads smoothly without extra wait.'
+            title: 'Pause, Resume & Track Progress Automatically',
+            desc: 'Every minute you watch inside the portal player is tracked toward lesson completion and exam prerequisites, and your exact timestamp is remembered when you come back later.',
+            howToIcon: 'play',
+            howTo: 'Open any class recording in **My Courses** and watch inside the portal player so your progress and resume point save automatically.'
           },
           {
             kind: 'spotlight',
             heroType: 'student-pdf-scores',
-            eyebrow: 'DISTRACTION-FREE DESIGN',
+            eyebrow: 'PORTAL EXPERIENCE',
             eyebrowTone: 'sky',
-            title: 'Uncluttered Views on Mobile, iPad & Desktop',
-            desc: 'Enjoy cleaner screens with no floating corner pill covering buttons, consistent priority-ordered top navigation, and crisp collapsible Show more / Show less descriptions.',
-            howToIcon: 'study-anywhere',
-            howTo: 'Explore **Courses**, **Class Calendar**, and **Billing & Payments** on desktop or mobile.'
+            title: 'Cleaner Course Workspace on Every Device',
+            desc: 'Enjoy tidier lesson cards, clearer prerequisite indicators, and faster navigation between recordings, reading materials, and assessments without clutter.',
+            howToIcon: 'open-course',
+            howTo: 'Visit **My Courses** or **Exams & Quizzes** to see your updated cards and completion progress.'
           }
         ],
         ADMIN: [
@@ -56504,47 +56566,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'admin-overview',
             title: "What's New for Administrators",
-            subtitle: 'A standalone Student Growth tab with course filtering, 2-device concurrent Admin sessions, redesigned Integrity Review, and faster strict-CSP performance.',
+            subtitle: 'Class Projection Privacy Mode with smart per-view defaults, systematic Google Drive file organization, video lesson prerequisites, and refined Admin Studio layouts.',
             rows: [
               {
-                icon: 'student-growth',
+                icon: 'eye-off',
                 tone: 'emerald',
-                title: 'Standalone Student Growth Tab & Course Filter',
-                desc: 'Track individual student trajectories from a dedicated Exam Studio tab with per-course filtering and direct drill-down from Class Matrix.'
+                title: 'Class Projection Privacy Mode',
+                desc: 'One-click Eye toggle hides student names in Exam Analytics by default for safe classroom projection, while keeping names visible by default in Student Growth.'
               },
               {
-                icon: 'security',
+                icon: 'scan-files',
                 tone: 'teal',
-                title: '2-Device Admin Sessions & Redesigned Integrity Review',
-                desc: 'Stay signed in on up to 2 devices at once, and resolve appeals using human-readable dropdown pickers and quick-reason chips instead of manual ID copy-pasting.'
+                title: 'Systematic Google Drive Naming & Legacy Organizer',
+                desc: 'New uploads auto-route into structured Courses, Exam_Bank, and Site_Assets subfolders with standardized filenames, plus a batch Legacy Organizer tool.'
               },
               {
-                icon: 'timer-sweep',
+                icon: 'admin-courses',
                 tone: 'amber',
-                title: 'Cleaner Navigation, Faster Boot & Strict CSP',
-                desc: 'Priority-ordered zero-clip tabs, removed floating Contents button, on-demand exam engine loading, and hardened strict script-src CSP.'
+                title: 'Video Prerequisites & Refined Admin Workspaces',
+                desc: 'Assign prerequisite recording cards to exam sets, enjoy a sleek single-row Student Growth toolbar, categorized Exam Set cards, and cleaner User/Course panels.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'admin-tools',
-            eyebrow: 'STUDENT GROWTH & COACHING',
+            eyebrow: 'PROJECTION & ANALYTICS',
             eyebrowTone: 'emerald',
-            title: 'Dedicated Student Growth Tab with Course Filter',
-            desc: 'Review longitudinal progress, score trends, and coaching notes from the standalone Student Growth tab in Exam Studio—complete with a Course Filter dropdown and 1-click drill-down from Class Matrix.',
-            howToIcon: 'student-growth',
-            howTo: 'Open **Exams & Quizzes** → **Student Growth** and select a course from the filter.'
+            title: 'Project Exam Analytics Safely in Class',
+            desc: 'Student names stay masked automatically when you open Exam Analytics Studio so reconnecting a projector never exposes names. Switch to Student Growth and real names appear by default alongside the redesigned single-row toolbar.',
+            howToIcon: 'eye-off',
+            howTo: 'Open **Exams & Quizzes** \u2192 **Analytics** or **Student Growth** and click the **Eye** button anytime to toggle student name visibility.'
           },
           {
             kind: 'spotlight',
             heroType: 'admin-results',
-            eyebrow: 'WORKFLOW & MULTI-DEVICE',
+            eyebrow: 'DRIVE & COURSE WORKFLOWS',
             eyebrowTone: 'sky',
-            title: '2-Device Admin Sign-In & Upgraded Integrity Review',
-            desc: 'Work seamlessly across your laptop and iPad with 2-device concurrent Admin sessions, and handle exam appeals faster with cascading student, attempt, and event pickers plus one-click reason chips.',
-            howToIcon: 'security',
-            howTo: 'Open **Exams & Quizzes** → **Integrity** to review appeals without copying raw IDs.'
+            title: 'Automated Drive Subfolders & Video Prerequisites',
+            desc: 'Keep Google Drive tidy automatically with structured folders and clean prefixes, batch-organize legacy files without breaking links, and link prerequisite class recordings directly to your exam sets.',
+            howToIcon: 'scan-files',
+            howTo: 'Use **Organize Existing Files** in Admin Settings or configure **Video Prerequisites** inside **Exam Set Settings**.'
           }
         ]
       };
@@ -56584,12 +56646,12 @@ var qrcode = (function() {
           var stuCelebCls = IS_CELEBRATION_EDITION ? ' is-celebration-entrance' : '';
           return (
             '<div class="pb-wn-illus-cluster' + stuCelebCls + '">' +
-              '<span class="pb-wn-glass-tile is-teal">' + ic('timer-sweep', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-teal">' + ic('play', 24) + '</span>' +
               '<span class="pb-wn-glass-tile is-main">' +
                 '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
               '</span>' +
-              '<span class="pb-wn-glass-tile is-sky">' + ic('study-anywhere', 24) + '</span>' +
-              '<span class="pb-wn-glass-tile is-amber">' + ic('security', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-sky">' + ic('check', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-amber">' + ic('study-anywhere', 24) + '</span>' +
             '</div>'
           );
         }
@@ -56597,12 +56659,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('timer-sweep', 15) + '<span>-13% Initial Boot JS</span></span>' +
-                '<span class="pb-wn-chip is-teal">' + ic('open-examination', 15) + '<span>On-Demand Exams</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('play', 15) + '<span>Auto Pause &amp; Resume</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('check', 15) + '<span>Watch Progress Sync</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-bar">' +
-                '<span class="pb-wn-chip is-sky">' + ic('security', 15) + '<span>Strict Script CSP</span></span>' +
-                '<span class="pb-wn-chip">' + ic('check', 15) + '<span>Zero Inline Scripts</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('security', 15) + '<span>Portal Player Guard</span></span>' +
+                '<span class="pb-wn-chip">' + ic('open-examination', 15) + '<span>Prerequisite Ready</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -56611,12 +56673,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('study-anywhere', 15) + '<span>No Corner Overlay</span></span>' +
-                '<span class="pb-wn-chip is-teal">' + ic('open-course', 15) + '<span>Priority Navbar</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('open-course', 15) + '<span>Cleaner Lesson Cards</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('check', 15) + '<span>Clear Prerequisites</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-sky">' + ic('reading-material', 15) + '<span>Polished Show More</span></span>' +
-                '<span class="pb-wn-chip is-amber">' + ic('calendar', 15) + '<span>Clean Mobile Fit</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('study-anywhere', 15) + '<span>Responsive Fit</span></span>' +
+                '<span class="pb-wn-chip is-amber">' + ic('timer-sweep', 15) + '<span>Smooth Navigation</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -56625,12 +56687,12 @@ var qrcode = (function() {
           var celebCls = IS_CELEBRATION_EDITION ? ' is-celebration-entrance' : '';
           return (
             '<div class="pb-wn-illus-cluster' + celebCls + '">' +
-              '<span class="pb-wn-glass-tile is-teal">' + ic('student-growth', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-teal">' + ic('eye-off', 24) + '</span>' +
               '<span class="pb-wn-glass-tile is-main">' +
                 '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
               '</span>' +
-              '<span class="pb-wn-glass-tile is-sky">' + ic('security', 24) + '</span>' +
-              '<span class="pb-wn-glass-tile is-amber">' + ic('timer-sweep', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-sky">' + ic('scan-files', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-amber">' + ic('admin-courses', 24) + '</span>' +
             '</div>'
           );
         }
@@ -56638,12 +56700,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('study-anywhere', 15) + '<span>2-Device Admin Login</span></span>' +
-                '<span class="pb-wn-chip is-teal">' + ic('security', 15) + '<span>Integrity Pickers</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('scan-files', 15) + '<span>Structured Drive Folders</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('check', 15) + '<span>Legacy File Organizer</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-sky">' + ic('check', 15) + '<span>Quick-Reason Chips</span></span>' +
-                '<span class="pb-wn-chip is-amber">' + ic('timer-sweep', 15) + '<span>Strict CSP &amp; Lazy Boot</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('play', 15) + '<span>Video Prerequisites</span></span>' +
+                '<span class="pb-wn-chip is-amber">' + ic('admin-courses', 15) + '<span>Polished Admin Studio</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -56651,12 +56713,12 @@ var qrcode = (function() {
         return (
           '<div class="pb-wn-mock-stack">' +
             '<div class="pb-wn-mock-row">' +
-              '<span class="pb-wn-chip is-emerald-solid">' + ic('student-growth', 15) + '<span>Standalone Growth Tab</span></span>' +
-              '<span class="pb-wn-chip is-teal">' + ic('filter', 15) + '<span>Course Filter</span></span>' +
+              '<span class="pb-wn-chip is-emerald-solid">' + ic('eye-off', 15) + '<span>Analytics: Hidden Default</span></span>' +
+              '<span class="pb-wn-chip is-teal">' + ic('student-growth', 15) + '<span>Growth: Visible Default</span></span>' +
             '</div>' +
             '<div class="pb-wn-mock-row">' +
-              '<span class="pb-wn-chip is-sky">' + ic('analytics', 15) + '<span>Class Matrix Drill-Down</span></span>' +
-              '<span class="pb-wn-chip is-amber">' + ic('student-report', 15) + '<span>Trajectory &amp; Coaching</span></span>' +
+              '<span class="pb-wn-chip is-sky">' + ic('filter', 15) + '<span>Single-Row Toolbar</span></span>' +
+              '<span class="pb-wn-chip is-amber">' + ic('analytics', 15) + '<span>Safe Class Projection</span></span>' +
             '</div>' +
           '</div>'
         );
@@ -56671,6 +56733,7 @@ var qrcode = (function() {
         if (activeSlideIndex < 0) activeSlideIndex = 0;
         if (activeSlideIndex >= slides.length) activeSlideIndex = slides.length - 1;
         var slide = slides[activeSlideIndex];
+        setText('release-notes-modal-title', slide.title || "What's New in PPB Learning");
 
         var heroStage = document.getElementById('release-notes-hero-stage');
         if (heroStage) {
@@ -56687,11 +56750,10 @@ var qrcode = (function() {
             if (IS_CELEBRATION_EDITION && activeSlideIndex === 0) {
               var launchPill = document.createElement('span');
               launchPill.className = 'pb-wn-launch-pill';
-              launchPill.textContent = activeRole === 'ADMIN' ? 'WORKSPACE & SECURITY \u2022 V6' : 'FASTER & CLEANER \u2022 V6';
+              launchPill.textContent = activeRole === 'ADMIN' ? 'PRIVACY & STUDIO \u2022 V7' : 'SMARTER LEARNING \u2022 V7';
               wrap.appendChild(launchPill);
             }
             var h2 = document.createElement('h2');
-            h2.id = 'release-notes-modal-title';
             h2.className = 'pb-wn-title';
             h2.textContent = slide.title;
             wrap.appendChild(h2);
@@ -56738,7 +56800,6 @@ var qrcode = (function() {
               wrap.appendChild(eb);
             }
             var sh2 = document.createElement('h2');
-            sh2.id = 'release-notes-modal-title';
             sh2.className = 'pb-wn-spot-title';
             sh2.textContent = slide.title;
             wrap.appendChild(sh2);
@@ -59511,7 +59572,7 @@ var qrcode = (function() {
             var animCls = window.PB_ICON_ANIMS && (window.PB_ICON_ANIMS[icKey] || window.PB_ICON_ANIMS[resolvedKey]);
             if (animCls) el.classList.add(animCls);
           }
-          // Hydrate declarative <span class="pb-icon-slot" data-pb-icon="..."> slots (e.g., <details><summary> drawers)
+          // Hydrate declarative <span class="pb-icon-slot" data-pb-icon="..."> slots (e.g., <details><summary> drawers, headings, toggles)
           var iconSlots = document.querySelectorAll('.pb-icon-slot[data-pb-icon]');
           for (var k = 0; k < iconSlots.length; k++) {
             var slot = iconSlots[k];
@@ -59519,12 +59580,49 @@ var qrcode = (function() {
             var slotKey = slot.getAttribute('data-pb-icon') || '';
             if (!slotKey || (slot.getAttribute('data-pb-slot-hydrated') === slotKey && slot.querySelector('svg.pb-icon'))) continue;
             if (typeof window !== 'undefined' && typeof window.pbIcon === 'function') {
-              var slotSvg = window.pbIcon(slotKey, { size: 16, sizeClass: 'pb-icon-sm' });
+              var szCls = slot.getAttribute('data-pb-size') || 'pb-icon-sm';
+              var szPx = szCls === 'pb-icon-xs' ? 14 : (szCls === 'pb-icon-lg' ? 24 : (szCls === 'pb-icon-md' ? 20 : 16));
+              var slotSvg = window.pbIcon(slotKey, { size: szPx, sizeClass: szCls });
               if (slotSvg) {
                 slot.innerHTML = slotSvg;
                 slot.setAttribute('data-pb-slot-hydrated', slotKey);
               }
             }
+          }
+          // Sync live character counters for .pb-writing-box fields & bind locked Start Exam nudge
+          var syncWritingBoxCountersFn = function () {
+            var wCounters = document.querySelectorAll('.pb-writing-counter[data-pb-writing-counter-for]');
+            for (var wc = 0; wc < wCounters.length; wc++) {
+              (function (ctrEl) {
+                var targetId = ctrEl.getAttribute('data-pb-writing-counter-for') || '';
+                var ta = targetId ? document.getElementById(targetId) : null;
+                if (!ta) return;
+                var updateCnt = function () {
+                  var len = String(ta.value || '').length;
+                  ctrEl.textContent = len === 1 ? '1 char' : (len + ' chars');
+                };
+                updateCnt();
+                if (!ta.dataset || !ta.dataset.pbWritingCounterBound) {
+                  if (ta.dataset) ta.dataset.pbWritingCounterBound = '1';
+                  ta.addEventListener('input', updateCnt);
+                  ta.addEventListener('change', updateCnt);
+                }
+              })(wCounters[wc]);
+            }
+          };
+          if (typeof window !== 'undefined') window.pbSyncWritingBoxCounters = syncWritingBoxCountersFn;
+          syncWritingBoxCountersFn();
+          var instFooterActs = document.querySelector('.pb-exam-inst-footer-actions');
+          if (instFooterActs && !(instFooterActs.dataset && instFooterActs.dataset.pbPrereqNudgeBound)) {
+            if (instFooterActs.dataset) instFooterActs.dataset.pbPrereqNudgeBound = '1';
+            instFooterActs.addEventListener('click', function (ev) {
+              var sb = document.getElementById('btn-exam-inst-start-attempt');
+              if (!sb || !sb.disabled || sb.getAttribute('data-prereq-locked') !== '1') return;
+              var rect = sb.getBoundingClientRect();
+              if (ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom) {
+                nudgeFirstIncompletePrerequisiteLesson(document.getElementById('exam-inst-prereq-box'));
+              }
+            });
           }
         } finally {
           isDecorating = false;

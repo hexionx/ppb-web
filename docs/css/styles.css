@@ -26384,7 +26384,7 @@
     align-items: center;
     flex-wrap: nowrap;
     gap: 5px;
-    flex: 1 1 210px;
+    flex: 1 1 160px;
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
@@ -26396,7 +26396,7 @@
     flex-wrap: nowrap;
     justify-content: flex-end;
     gap: 5px;
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     margin-left: auto;
     max-width: 100%;
     min-width: 0;
@@ -26440,7 +26440,7 @@
     gap: 5px;
     height: 26px;
     padding: 0 9px;
-    max-width: 156px;
+    max-width: 146px;
     border-radius: 9999px;
     background: #F1F5F9;
     color: #334155;
@@ -27427,8 +27427,8 @@
     transform: scale(0.94);
   }
 
-  /* 8. Responsive Breakpoints (iPad Landscape/Portrait & Compact Desktop <1140px, Compact <720px, Mobile <520px) */
-  @media (max-width: 1140px) {
+  /* 8. Responsive Breakpoints (iPad Landscape/Portrait & Compact Desktop <1180px, Compact <720px, Mobile <520px) */
+  @media (max-width: 1180px) {
     #pb-forms-builder-workspace > .pb-forms-sticky-toolbar {
       padding: 8px 10px 0 10px !important;
       border-radius: 12px !important;
@@ -27442,7 +27442,7 @@
     #pb-forms-builder-workspace .pb-fb-autosave-pill {
       padding: 0 8px;
       height: 28px;
-      max-width: 148px;
+      max-width: 140px;
       justify-content: flex-start;
     }
     #pb-forms-builder-workspace .pb-fb-autosave-text {
@@ -31822,6 +31822,309 @@
       grid-template-columns: 1fr;
     }
   }
+
+/* =========================================================================
+   GLOBAL FORM UI UPGRADES (Checkboxes, Toggle Switch Cards, Writing Boxes,
+   Full-Row Selectable Prerequisite Tiles & Coarse-Pointer Touch Targets)
+   ========================================================================= */
+
+/* 3A. Global Custom Emerald Checkbox (replaces raw OS blue checkbox) */
+input[type="checkbox"]:not(.sr-only):not(.pb-switch-input):not(.pb-native-chk) {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  border-radius: 6px;
+  border: 1.75px solid #cbd5e1;
+  background-color: #ffffff;
+  display: inline-grid;
+  place-content: center;
+  vertical-align: middle;
+  cursor: pointer;
+  margin: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+input[type="checkbox"]:not(.sr-only):not(.pb-switch-input):not(.pb-native-chk):hover:not(:disabled) {
+  border-color: #10b981;
+}
+input[type="checkbox"]:not(.sr-only):not(.pb-switch-input):not(.pb-native-chk):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.24);
+}
+input[type="checkbox"]:not(.sr-only):not(.pb-switch-input):not(.pb-native-chk)::after {
+  content: "";
+  width: 11px;
+  height: 11px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5 4.8 9.2 10 3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  transform: scale(0.3);
+  opacity: 0;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.14s ease;
+}
+input[type="checkbox"]:not(.sr-only):not(.pb-switch-input):not(.pb-native-chk):checked {
+  background-color: #059669;
+  border-color: #059669;
+  box-shadow: 0 2px 6px -1px rgba(5, 150, 105, 0.35);
+}
+input[type="checkbox"]:not(.sr-only):not(.pb-switch-input):not(.pb-native-chk):checked::after {
+  transform: scale(1);
+  opacity: 1;
+}
+input[type="checkbox"]:not(.sr-only):not(.pb-switch-input):not(.pb-native-chk):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 3B. Tactile iOS-Squish Toggle Switch Cards (Exam Settings Toggles) */
+.pb-toggle-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+.pb-toggle-card:hover {
+  border-color: #a7f3d0;
+  background: #f8fafc;
+}
+.pb-toggle-card:has(.pb-switch-input:checked) {
+  border-color: #a7f3d0;
+  background: rgba(236, 253, 245, 0.42);
+}
+.pb-toggle-card-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.pb-toggle-card-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.35;
+}
+.pb-toggle-card-shield .pb-cshield-slot {
+  --pb-vec-surface: #FFF1F2;
+  color: #be123c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.pb-cshield-slot {
+  --pb-vec-surface: #FFF1F2;
+  color: #be123c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.pb-vlock-slot {
+  --pb-vec-surface: #ECFDF5;
+  color: #047857;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.pb-prereq-title-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.pb-prereq-mode-btn .pb-icon-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  --pb-vec-surface: #F0FDFA;
+}
+.pb-switch-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.pb-switch-track {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
+}
+.pb-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.22);
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.16s ease;
+}
+.pb-toggle-card:active .pb-switch-thumb {
+  width: 23px;
+}
+.pb-switch-input:checked + .pb-switch-track {
+  background: #059669;
+}
+.pb-switch-input:checked + .pb-switch-track .pb-switch-thumb {
+  transform: translateX(18px);
+}
+.pb-toggle-card:active .pb-switch-input:checked + .pb-switch-track .pb-switch-thumb {
+  transform: translateX(13px);
+}
+.pb-switch-input:focus-visible + .pb-switch-track {
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.25);
+}
+
+/* 3C. Upgraded Writing Boxes & Live Character Counters */
+textarea.form-input,
+.form-textarea {
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 10px 12px;
+  line-height: 1.55;
+  transition: border-color 0.16s ease, box-shadow 0.18s ease;
+}
+textarea.form-input:hover:not(:disabled),
+.form-textarea:hover:not(:disabled) {
+  border-color: #94a3b8;
+}
+textarea.form-input:focus,
+textarea.form-input:focus-visible,
+.form-textarea:focus,
+.form-textarea:focus-visible {
+  outline: none;
+  border-color: #059669;
+  box-shadow: 0 0 0 3.5px rgba(5, 150, 105, 0.14);
+}
+.pb-writing-box {
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.18s ease;
+}
+.pb-writing-box:hover {
+  border-color: #94a3b8;
+}
+.pb-writing-box:focus-within {
+  border-color: #059669;
+  box-shadow: 0 0 0 3.5px rgba(5, 150, 105, 0.14);
+}
+.pb-writing-box textarea {
+  display: block;
+  width: 100%;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none;
+  resize: vertical;
+  padding: 10px 12px;
+  background: transparent;
+  min-height: 78px;
+  box-sizing: border-box;
+}
+.pb-writing-box.pb-writing-box-forms-desc {
+  margin-top: 8px;
+}
+.pb-writing-box.pb-writing-box-forms-desc textarea {
+  min-height: 62px;
+}
+.pb-writing-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: #f8fafc;
+  border-top: 1px solid #f1f5f9;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+.pb-writing-counter {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #047857;
+}
+
+/* 3D. Full-Row Selectable Prerequisite Lesson Picker Tiles & Locked CTA Feedback */
+.pb-prereq-card-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+.pb-prereq-card-item:hover {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+.pb-prereq-card-item.is-selected,
+.pb-prereq-card-item:has(input[type="checkbox"]:checked) {
+  background: #ecfdf5;
+  border-color: #34d399;
+  box-shadow: 0 2px 8px -3px rgba(5, 150, 105, 0.22);
+}
+.pb-locked-cta-wrap {
+  display: inline-flex;
+  width: 100%;
+  cursor: pointer;
+}
+.pb-locked-cta-wrap > button {
+  width: 100%;
+  pointer-events: none;
+}
+.is-prereq-nudge {
+  animation: pbPrereqNudgePulse 1.25s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+@keyframes pbPrereqNudgePulse {
+  0% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.55); transform: scale(1); }
+  30% { box-shadow: 0 0 0 8px rgba(5, 150, 105, 0.18); transform: scale(1.04); }
+  65% { box-shadow: 0 0 0 12px rgba(5, 150, 105, 0); transform: scale(0.99); }
+  100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0); transform: scale(1); }
+}
+
+/* 4. Coarse-Pointer Touch Targets (iPad / Mobile) */
+@media (pointer: coarse) {
+  .pb-prereq-pct-pill,
+  .pb-prereq-mode-btn,
+  .checkbox-label,
+  .pb-toggle-card {
+    min-height: 40px;
+  }
+  .pb-eas-privacy-eye-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
 
 @media print {
     #pb-seasonal-fx-canvas,

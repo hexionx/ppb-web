@@ -3152,6 +3152,7 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
 
 /* B6: Persistent Hide Student Names Privacy Toggle (Class Projection Mode) */
 .pb-eas-privacy-eye-btn {
+  --pb-vec-surface: #FFFFFF;
   width: 36px;
   height: 36px;
   min-width: 36px;
@@ -3169,17 +3170,20 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 .pb-eas-privacy-eye-btn:hover {
+  --pb-vec-surface: #F8FAFC;
   background: #F8FAFC;
   border-color: #94A3B8;
   color: #0F172A;
 }
 .pb-eas-privacy-eye-btn.is-active {
+  --pb-vec-surface: #ECFDF5;
   background: #ECFDF5;
   border-color: #10B981;
   color: #047857;
   box-shadow: 0 2px 8px -2px rgba(16, 185, 129, 0.28);
 }
 .pb-eas-privacy-eye-btn.is-active:hover {
+  --pb-vec-surface: #D1FAE5;
   background: #D1FAE5;
   border-color: #059669;
   color: #065F46;
