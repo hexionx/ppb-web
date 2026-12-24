@@ -3902,7 +3902,10 @@
           p_new_segments: Array.isArray(vpReq.newSegments) ? vpReq.newSegments : [],
           p_wall_delta_sec: Math.max(0, Number(vpReq.wallDeltaSec) || 0),
           p_playback_rate: Math.max(0.25, Math.min(4, Number(vpReq.playbackRate) || 1)),
-          p_ended: Boolean(vpReq.ended)
+          p_ended: Boolean(vpReq.ended),
+          p_last_position_sec: (vpReq.lastPositionSec !== undefined && vpReq.lastPositionSec !== null && isFinite(Number(vpReq.lastPositionSec)))
+            ? Math.max(0, Number(vpReq.lastPositionSec))
+            : null
         });
         if (vpRes && vpRes.error && (vpRes.error.code === 'PGRST202' || String(vpRes.error.message || '').indexOf('pb_student_upsert_video_progress') !== -1)) {
           throw pbError('ERR_RPC_NOT_DEPLOYED', 'Video progress tracking requires running supabase/migrations/20261224_video_prerequisites.sql in Supabase SQL Editor.');

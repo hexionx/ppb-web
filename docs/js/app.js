@@ -19629,16 +19629,104 @@
           h4.style.color = 'var(--color-brand-deep)';
           h4.textContent = (secIndex + 1) + '. ' + (sec.title || 'Course Section');
 
+          var formatAdminBangkokHumanTs = function (rawTs) {
+            var s = String(rawTs || '').trim();
+            if (!s) return '-';
+            var mBkk = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+            var dt = new Date(s);
+            if (!isNaN(dt.getTime())) {
+              try {
+                var parts = new Intl.DateTimeFormat('en-GB', {
+                  timeZone: 'Asia/Bangkok',
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  hour12: false
+                }).formatToParts(dt);
+                var pMap = {};
+                for (var pi = 0; pi < parts.length; pi++) pMap[parts[pi].type] = parts[pi].value;
+                if (pMap.day && pMap.month && pMap.year && pMap.hour && pMap.minute) {
+                  return pMap.day + ' ' + pMap.month + ' ' + pMap.year + ', ' + pMap.hour + ':' + pMap.minute;
+                }
+              } catch (_eFmt) {}
+              var bkkMs = dt.getTime() + 7 * 3600000;
+              var b = new Date(bkkMs);
+              var mNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+              var hh = String(b.getUTCHours()).padStart(2, '0');
+              var mm = String(b.getUTCMinutes()).padStart(2, '0');
+              return b.getUTCDate() + ' ' + mNames[b.getUTCMonth()] + ' ' + b.getUTCFullYear() + ', ' + hh + ':' + mm;
+            }
+            if (mBkk) {
+              var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+              var moIdx = Math.max(0, Math.min(11, parseInt(mBkk[2], 10) - 1));
+              return parseInt(mBkk[3], 10) + ' ' + months[moIdx] + ' ' + mBkk[1] + ', ' + mBkk[4] + ':' + mBkk[5];
+            }
+            return s;
+          };
+
+          var createJoinedOrderStepper = function (opts) {
+            var grp = document.createElement('div');
+            grp.className = 'pb-admin-order-stepper';
+            grp.setAttribute('role', 'group');
+            grp.setAttribute('aria-label', opts.groupLabel || 'Reorder');
+
+            var makeArrowBtn = function (dir, label, disabled, onClick) {
+              var b = document.createElement('button');
+              b.type = 'button';
+              b.className = 'pb-admin-order-step-btn';
+              b.disabled = Boolean(disabled);
+              b.setAttribute('aria-label', label);
+              b.title = label;
+              var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+              svg.setAttribute('class', 'pb-icon pb-icon-xs');
+              svg.setAttribute('width', '14');
+              svg.setAttribute('height', '14');
+              svg.setAttribute('viewBox', '0 0 24 24');
+              svg.setAttribute('fill', 'none');
+              svg.setAttribute('stroke', 'currentColor');
+              svg.setAttribute('stroke-width', '2');
+              svg.setAttribute('stroke-linecap', 'round');
+              svg.setAttribute('stroke-linejoin', 'round');
+              svg.setAttribute('aria-hidden', 'true');
+              var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+              path.setAttribute('d', dir === 'up' ? 'm18 15-6-6-6 6' : 'm6 9 6 6 6-6');
+              svg.appendChild(path);
+              b.appendChild(svg);
+              b.addEventListener('click', onClick);
+              return b;
+            };
+
+            grp.appendChild(makeArrowBtn('up', opts.upLabel || 'Move up', opts.disableUp, opts.onUp));
+            grp.appendChild(makeArrowBtn('down', opts.downLabel || 'Move down', opts.disableDown, opts.onDown));
+            return grp;
+          };
+
+          var hasMeaningfulCardRichText = function (rawDoc) {
+            if (!rawDoc) return false;
+            if (typeof rawDoc === 'string') return rawDoc.trim().length > 0;
+            if (typeof rawDoc === 'object') {
+              var blks = Array.isArray(rawDoc.blocks) ? rawDoc.blocks : [];
+              for (var bi = 0; bi < blks.length; bi++) {
+                var blk = blks[bi];
+                if (!blk) continue;
+                var bt = String(blk.type || '').toLowerCase();
+                if (bt === 'image' || bt === 'table' || bt === 'formula' || bt === 'equation') return true;
+                if (Array.isArray(blk.items) && blk.items.some(function (it) { return String(it || '').trim().length > 0; })) return true;
+                if (Array.isArray(blk.runs) && blk.runs.some(function (r) { return String((r && r.text) || '').trim().length > 0; })) return true;
+                if (typeof blk.text === 'string' && blk.text.trim().length > 0) return true;
+              }
+            }
+            return false;
+          };
+
           var metaLine = document.createElement('div');
-          metaLine.style.fontSize = '0.8rem';
-          metaLine.style.color = 'var(--color-text-muted)';
-          metaLine.textContent =
-            'Sort Order: ' +
-            String(sec.sortOrder !== undefined && sec.sortOrder !== null ? sec.sortOrder : (secIndex + 1) * 10) +
-            ' | Updated: ' +
-            (sec.updatedAtBangkok || sec.updatedAtUtc || '-') +
-            ' | v' +
-            String(sec.version !== undefined && sec.version !== null ? sec.version : 1);
+          metaLine.className = 'pb-admin-sec-meta-line';
+          var secOrderNum = sec.sortOrder !== undefined && sec.sortOrder !== null ? sec.sortOrder : (secIndex + 1) * 10;
+          var secUpdatedHuman = formatAdminBangkokHumanTs(sec.updatedAtUtc || sec.updatedAtBangkok);
+          var secVerNum = sec.version !== undefined && sec.version !== null ? sec.version : 1;
+          metaLine.textContent = 'Order ' + secOrderNum + ' \u00B7 Updated ' + secUpdatedHuman + ' \u00B7 v' + secVerNum;
 
           titleGroup.appendChild(typeBadge);
           titleGroup.appendChild(stBadge);
@@ -19646,29 +19734,17 @@
           titleGroup.appendChild(metaLine);
 
           var secBtns = document.createElement('div');
-          secBtns.style.display = 'flex';
-          secBtns.style.flexWrap = 'wrap';
-          secBtns.style.gap = '6px';
+          secBtns.className = 'pb-admin-sec-toolbar';
 
-          var upBtn = document.createElement('button');
-          upBtn.type = 'button';
-          upBtn.className = 'btn btn-outline btn-sm';
-          setBtnVectorIcon(upBtn, 'up', 'Up', 'Move section up');
-          upBtn.disabled = secIndex === 0;
-          upBtn.addEventListener('click', function () {
-            handleAdminReorderSections(secIndex, -1);
-          });
-          secBtns.appendChild(upBtn);
-
-          var downBtn = document.createElement('button');
-          downBtn.type = 'button';
-          downBtn.className = 'btn btn-outline btn-sm';
-          setBtnVectorIcon(downBtn, 'down', 'Down', 'Move section down');
-          downBtn.disabled = secIndex === sections.length - 1;
-          downBtn.addEventListener('click', function () {
-            handleAdminReorderSections(secIndex, 1);
-          });
-          secBtns.appendChild(downBtn);
+          secBtns.appendChild(createJoinedOrderStepper({
+            groupLabel: 'Reorder section',
+            upLabel: 'Move section up',
+            downLabel: 'Move section down',
+            disableUp: secIndex === 0,
+            disableDown: secIndex === sections.length - 1,
+            onUp: function () { handleAdminReorderSections(secIndex, -1); },
+            onDown: function () { handleAdminReorderSections(secIndex, 1); }
+          }));
 
           var renameBtn = document.createElement('button');
           renameBtn.type = 'button';
@@ -19706,7 +19782,7 @@
 
           var removeOrArchiveBtn = document.createElement('button');
           removeOrArchiveBtn.type = 'button';
-          removeOrArchiveBtn.className = 'btn btn-outline btn-sm';
+          removeOrArchiveBtn.className = 'btn btn-sm pb-admin-ghost-action-btn';
           if (sec.status === 'ARCHIVED') {
             setBtnVectorIcon(removeOrArchiveBtn, 'restore', 'Restore', 'Restore section');
           } else if (sec.canHardDelete) {
@@ -19844,6 +19920,12 @@
                 cStatusBadge.textContent = cardStatusVal === 'PUBLISHED' ? 'Published' : cardStatusVal;
                 cardInfo.appendChild(cStatusBadge);
 
+                var cardVer = crd.version !== undefined && crd.version !== null ? crd.version : 1;
+                var cVerBadge = document.createElement('span');
+                cVerBadge.className = 'pb-admin-ver-pill';
+                cVerBadge.textContent = 'v' + cardVer;
+                cardInfo.appendChild(cVerBadge);
+
                 if (crd.assessmentArchivedWarning) {
                   var archBadge = document.createElement('span');
                   archBadge.className = 'badge badge-danger';
@@ -19856,8 +19938,7 @@
                 cTitle.style.fontWeight = '700';
                 cTitle.style.marginTop = '6px';
                 cTitle.style.color = 'var(--color-brand-deep)';
-                var cardVer = crd.version !== undefined && crd.version !== null ? crd.version : 1;
-                cTitle.textContent = (crd.title || 'Untitled Card') + ' (v' + cardVer + ')';
+                cTitle.textContent = crd.title || 'Untitled Card';
                 cardInfo.appendChild(cTitle);
 
                 if (crd.subtitle) {
@@ -19869,38 +19950,26 @@
                 }
 
                 var cardControls = document.createElement('div');
-                cardControls.style.display = 'flex';
-                cardControls.style.flexWrap = 'wrap';
-                cardControls.style.gap = '6px';
+                cardControls.className = 'pb-admin-card-toolbar';
+
+                cardControls.appendChild(createJoinedOrderStepper({
+                  groupLabel: 'Reorder card',
+                  upLabel: 'Move card up',
+                  downLabel: 'Move card down',
+                  disableUp: cardIndex === 0,
+                  disableDown: cardIndex === cards.length - 1,
+                  onUp: function () { handleAdminReorderCards(sec, cardIndex, -1); },
+                  onDown: function () { handleAdminReorderCards(sec, cardIndex, 1); }
+                }));
 
                 var cPrevBtn = document.createElement('button');
                 cPrevBtn.type = 'button';
-                cPrevBtn.className = 'btn btn-outline btn-sm';
+                cPrevBtn.className = 'btn btn-secondary btn-sm';
                 setBtnVectorIcon(cPrevBtn, 'preview', 'Preview', 'Preview card & assigned assessments in pop-up');
                 cPrevBtn.addEventListener('click', function () {
                   openAdminAssignedAssessmentPreviewPopup(course.courseId, null, course);
                 });
                 cardControls.appendChild(cPrevBtn);
-
-                var cUpBtn = document.createElement('button');
-                cUpBtn.type = 'button';
-                cUpBtn.className = 'btn btn-outline btn-sm';
-                setBtnVectorIcon(cUpBtn, 'up', 'Up', 'Move card up');
-                cUpBtn.disabled = cardIndex === 0;
-                cUpBtn.addEventListener('click', function () {
-                  handleAdminReorderCards(sec, cardIndex, -1);
-                });
-                cardControls.appendChild(cUpBtn);
-
-                var cDownBtn = document.createElement('button');
-                cDownBtn.type = 'button';
-                cDownBtn.className = 'btn btn-outline btn-sm';
-                setBtnVectorIcon(cDownBtn, 'down', 'Down', 'Move card down');
-                cDownBtn.disabled = cardIndex === cards.length - 1;
-                cDownBtn.addEventListener('click', function () {
-                  handleAdminReorderCards(sec, cardIndex, 1);
-                });
-                cardControls.appendChild(cDownBtn);
 
                 var cEditBtn = document.createElement('button');
                 cEditBtn.type = 'button';
@@ -19918,7 +19987,7 @@
 
                 var cArchBtn = document.createElement('button');
                 cArchBtn.type = 'button';
-                cArchBtn.className = 'btn btn-outline btn-sm';
+                cArchBtn.className = 'btn btn-sm pb-admin-ghost-action-btn';
                 var nextMode = crd.status === 'ARCHIVED' ? 'RESTORE' : 'ARCHIVE';
                 setBtnVectorIcon(
                   cArchBtn,
@@ -19990,15 +20059,72 @@
                 cardTop.appendChild(cardControls);
                 cardItem.appendChild(cardTop);
 
-                var rtPreview = document.createElement('div');
-                rtPreview.className = 'pb-rt-rendered';
-                rtPreview.style.marginTop = '8px';
-                rtPreview.style.padding = '8px 10px';
-                rtPreview.style.backgroundColor = '#FFFFFF';
-                rtPreview.style.borderRadius = '6px';
-                rtPreview.style.border = '1px solid var(--color-brand-border)';
-                renderRichTextDocumentToDom(rtPreview, crd.contentRichText);
-                cardItem.appendChild(rtPreview);
+                var cardRecUrl = String(crd.recordingUrl || '').trim();
+                var hasCardVideo = Boolean(cardRecUrl && isSafeRichTextHref(cardRecUrl));
+                var hasCardRt = hasMeaningfulCardRichText(crd.contentRichText);
+                var hasCardExtraAttach = Boolean(
+                  crd.pdfFileId ||
+                  crd.imageFileId ||
+                  crd.assessmentId ||
+                  (Array.isArray(crd.attachments) && crd.attachments.length > 0)
+                );
+
+                if (hasCardVideo) {
+                  var cardYt = extractAndNormalizeYouTubeUrlClient(cardRecUrl);
+                  var vStrip = document.createElement('div');
+                  vStrip.className = 'pb-admin-card-video-strip';
+
+                  var vLeft = document.createElement('div');
+                  vLeft.className = 'pb-admin-card-video-left';
+                  vLeft.appendChild(PBIcons.create(cardYt.isYouTubeVideo ? 'class-recordings' : 'open-course', 'pb-icon-xs'));
+
+                  var vBadge = document.createElement('span');
+                  vBadge.className = 'pb-admin-card-video-badge ' + (cardYt.isYouTubeVideo ? 'is-yt' : 'is-ext');
+                  vBadge.textContent = cardYt.isYouTubeVideo ? 'YouTube Video Attached' : 'External Video Link';
+                  vLeft.appendChild(vBadge);
+
+                  var vDetail = document.createElement('span');
+                  vDetail.className = 'pb-admin-card-video-meta';
+                  if (cardYt.isYouTubeVideo) {
+                    vDetail.textContent = cardYt.youtubeVideoId;
+                  } else {
+                    try {
+                      vDetail.textContent = new URL(cardRecUrl).hostname.replace(/^www\./i, '');
+                    } catch (_eHost) {
+                      vDetail.textContent = cardRecUrl.slice(0, 48);
+                    }
+                  }
+                  vLeft.appendChild(vDetail);
+                  vStrip.appendChild(vLeft);
+
+                  var vPrevBtn = document.createElement('button');
+                  vPrevBtn.type = 'button';
+                  vPrevBtn.className = 'pb-admin-card-video-preview-btn';
+                  setBtnVectorIcon(vPrevBtn, 'play', 'Watch / Preview', 'Preview attached video');
+                  vPrevBtn.addEventListener('click', function () {
+                    openRecordingDetailModal(crd, cards);
+                  });
+                  vStrip.appendChild(vPrevBtn);
+
+                  cardItem.appendChild(vStrip);
+                }
+
+                if (hasCardRt) {
+                  var rtPreview = document.createElement('div');
+                  rtPreview.className = 'pb-rt-rendered';
+                  rtPreview.style.marginTop = '8px';
+                  rtPreview.style.padding = '8px 10px';
+                  rtPreview.style.backgroundColor = '#FFFFFF';
+                  rtPreview.style.borderRadius = '6px';
+                  rtPreview.style.border = '1px solid var(--color-brand-border)';
+                  renderRichTextDocumentToDom(rtPreview, crd.contentRichText);
+                  cardItem.appendChild(rtPreview);
+                } else if (!hasCardVideo && !hasCardExtraAttach) {
+                  var emptyNote = document.createElement('div');
+                  emptyNote.className = 'pb-admin-card-empty-note';
+                  emptyNote.textContent = 'No description or video attached yet';
+                  cardItem.appendChild(emptyNote);
+                }
 
                 secBox.appendChild(cardItem);
               })(cIdx, cards[cIdx]);
@@ -29323,6 +29449,80 @@ var qrcode = (function() {
         return false;
       }
 
+      function getCurrentUserIdSafe() {
+        try {
+          if (typeof currentSessionMeta === 'object' && currentSessionMeta && currentSessionMeta.user && currentSessionMeta.user.userId) {
+            return String(currentSessionMeta.user.userId);
+          }
+        } catch (_eUid) {}
+        return 'anon';
+      }
+
+      function formatSecondsMMSS(sec) {
+        var total = Math.max(0, Math.floor(Number(sec) || 0));
+        var mins = Math.floor(total / 60);
+        var rem = total % 60;
+        return String(mins) + ':' + (rem < 10 ? '0' + String(rem) : String(rem));
+      }
+
+      function buildLocalPosKey(cardId, videoKey) {
+        return 'pb_vp_pos_v1:' + getCurrentUserIdSafe() + ':' + String(cardId || '') + ':' + String(videoKey || '');
+      }
+
+      function readLocalSavedPosition(cardId, videoKey) {
+        if (!cardId) return null;
+        try {
+          if (typeof window === 'undefined' || !window.localStorage) return null;
+          var raw = window.localStorage.getItem(buildLocalPosKey(cardId, videoKey));
+          if (!raw) return null;
+          var parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return null;
+          return {
+            lastPositionSec: Math.max(0, Number(parsed.lastPositionSec) || 0),
+            coveredPct: Math.max(0, Math.min(100, Number(parsed.coveredPct) || 0)),
+            durationSec: Math.max(0, Number(parsed.durationSec) || 0),
+            updatedAt: Number(parsed.updatedAt) || 0
+          };
+        } catch (_eReadPos) {
+          return null;
+        }
+      }
+
+      function writeLocalSavedPosition(cardId, videoKey, data) {
+        if (!cardId || !data) return;
+        try {
+          if (typeof window === 'undefined' || !window.localStorage) return;
+          window.localStorage.setItem(buildLocalPosKey(cardId, videoKey), JSON.stringify({
+            lastPositionSec: Math.max(0, Math.round((Number(data.lastPositionSec) || 0) * 100) / 100),
+            coveredPct: Math.max(0, Math.min(100, Number(data.coveredPct) || 0)),
+            durationSec: Math.max(0, Number(data.durationSec) || 0),
+            updatedAt: Date.now()
+          }));
+        } catch (_eWritePos) {}
+      }
+
+      function getResumeStartSec(cardId, videoKey) {
+        var cached = getCachedProgress(cardId, videoKey);
+        var local = readLocalSavedPosition(cardId, videoKey);
+        var pos = 0;
+        var dur = 0;
+        if (cached && Number(cached.lastPositionSec) > 0) {
+          pos = Number(cached.lastPositionSec);
+          dur = Number(cached.durationSec) || 0;
+        }
+        if (local && Number(local.lastPositionSec) > 0) {
+          var cachedTs = (cached && cached.updatedAt) ? Date.parse(cached.updatedAt) || 0 : 0;
+          if (!pos || local.updatedAt >= cachedTs) {
+            pos = Number(local.lastPositionSec);
+          }
+          if (!dur && Number(local.durationSec) > 0) dur = Number(local.durationSec);
+        }
+        if (pos >= 3 && (dur <= 0 || pos < dur - 3)) {
+          return Math.floor(pos);
+        }
+        return 0;
+      }
+
       function mergeSegmentsLocal(existing, incoming, durationSec) {
         var dur = Math.max(0, Number(durationSec) || 0);
         if (dur <= 0) return { segments: [], totalSec: 0, maxGap: 0 };
@@ -29471,6 +29671,48 @@ var qrcode = (function() {
         track.appendChild(fill);
         host.appendChild(track);
 
+        var showRestart = (Number(session.currentPosSec) || 0) >= 3 || (Number(session.initialResumeSec) || 0) >= 3;
+        if (session.resumeStatusText || showRestart) {
+          var posRow = document.createElement('div');
+          posRow.className = 'pb-video-progress-pos-row';
+
+          var posCue = document.createElement('span');
+          posCue.className = 'pb-video-progress-pos-cue';
+          posCue.textContent = session.resumeStatusText || '';
+          posRow.appendChild(posCue);
+
+          if (showRestart) {
+            var restartBtn = document.createElement('button');
+            restartBtn.type = 'button';
+            restartBtn.className = 'pb-video-restart-btn';
+            setBtnVectorIcon(restartBtn, 'rotate-cw', 'Restart from 0:00', 'Restart video from 0:00');
+            restartBtn.addEventListener('click', function () {
+              if (activeSession !== session || !session.iframeEl) return;
+              postToYouTube(session.iframeEl, {
+                event: 'command',
+                func: 'seekTo',
+                args: [0, true],
+                id: session.trackerId,
+                channel: 'widget'
+              });
+              session.prevTime = 0;
+              session.currentPosSec = 0;
+              session.initialResumeSec = 0;
+              session.lastTickMs = Date.now();
+              session.resumeStatusText = '';
+              writeLocalSavedPosition(session.cardId, session.videoKey, {
+                lastPositionSec: 0,
+                coveredPct: session.coveredPct,
+                durationSec: session.durationSec
+              });
+              renderProgressBarUi(session);
+              flushSessionProgress(session, false, true);
+            });
+            posRow.appendChild(restartBtn);
+          }
+          host.appendChild(posRow);
+        }
+
         if (session.skipHintVisible) {
           var skipNote = document.createElement('div');
           skipNote.className = 'pb-video-progress-skip-note';
@@ -29522,18 +29764,33 @@ var qrcode = (function() {
         });
       }
 
-      function flushSessionProgress(session, forceEnded) {
+      function flushSessionProgress(session, forceEnded, forcePosSync) {
         if (!session || session.mode !== 'EMBED' || !session.cardId) return Promise.resolve(null);
         var hasSegments = Array.isArray(session.pendingSegments) && session.pendingSegments.length > 0;
         var hasEnded = Boolean(forceEnded || session.endedSeen) && !session.flushedEnded;
-        if (!hasSegments && !hasEnded) return Promise.resolve(null);
+        var durToSend = Math.max(0, Number(session.durationSec) || 0);
+        var endedToSend = Boolean(forceEnded || session.endedSeen);
+        var rawPos = Math.max(0, Number(session.currentPosSec) || 0);
+        var posToSend = (endedToSend || (durToSend > 0 && rawPos >= durToSend - 2))
+          ? 0
+          : Math.round(rawPos * 100) / 100;
+        var posChanged = Boolean(forcePosSync) && (
+          session.lastFlushedPosSec === null ||
+          Math.abs(posToSend - session.lastFlushedPosSec) >= 1
+        );
+
+        writeLocalSavedPosition(session.cardId, session.videoKey, {
+          lastPositionSec: posToSend,
+          coveredPct: session.coveredPct,
+          durationSec: durToSend
+        });
+
+        if (!hasSegments && !hasEnded && !posChanged) return Promise.resolve(null);
         if (!hasActiveSessionToken()) return Promise.resolve(null);
 
         var segsToSend = session.pendingSegments.slice();
         var wallToSend = Math.round((Number(session.pendingWallSec) || 0) * 100) / 100;
         var rateToSend = Math.max(1, Math.min(2, Number(session.playbackRate) || 1));
-        var durToSend = Math.max(0, Number(session.durationSec) || 0);
-        var endedToSend = Boolean(forceEnded || session.endedSeen);
 
         session.pendingSegments = [];
         session.pendingWallSec = 0;
@@ -29548,24 +29805,39 @@ var qrcode = (function() {
           newSegments: segsToSend,
           wallDeltaSec: wallToSend,
           playbackRate: rateToSend,
-          ended: endedToSend
+          ended: endedToSend,
+          lastPositionSec: posToSend
         }, { suppressErrorBanner: true })
           .then(function (env) {
             var res = (env && env.data) || null;
             if (res) {
               cacheProgressRow(res);
+              if (res.lastPositionSec !== undefined && res.lastPositionSec !== null) {
+                writeLocalSavedPosition(session.cardId, session.videoKey, {
+                  lastPositionSec: Number(res.lastPositionSec) || 0,
+                  coveredPct: Number(res.coveredPct) || 0,
+                  durationSec: Number(res.durationSec) || durToSend
+                });
+              }
               if (activeSession === session) {
-                if (typeof res.coveredPct === 'number' && isFinite(res.coveredPct)) {
-                  session.coveredPct = Math.max(session.coveredPct, res.coveredPct);
-                }
-                if (Array.isArray(res.coveredSegments) && res.coveredSegments.length > 0) {
-                  var synced = mergeSegmentsLocal(res.coveredSegments, session.pendingSegments, session.durationSec || res.durationSec || 0);
-                  session.mergedSegments = synced.segments;
-                }
-                if (res.isCompleted) session.isCompleted = true;
                 if (res.rejectedJump) {
+                  if (typeof res.coveredPct === 'number' && isFinite(res.coveredPct)) {
+                    session.coveredPct = res.coveredPct;
+                  }
+                  if (Array.isArray(res.coveredSegments)) {
+                    session.mergedSegments = res.coveredSegments.slice();
+                  }
                   showSkipHint(session);
                 } else {
+                  session.lastFlushedPosSec = posToSend;
+                  if (typeof res.coveredPct === 'number' && isFinite(res.coveredPct)) {
+                    session.coveredPct = Math.max(session.coveredPct, res.coveredPct);
+                  }
+                  if (Array.isArray(res.coveredSegments) && res.coveredSegments.length > 0) {
+                    var synced = mergeSegmentsLocal(res.coveredSegments, session.pendingSegments, session.durationSec || res.durationSec || 0);
+                    session.mergedSegments = synced.segments;
+                  }
+                  if (res.isCompleted) session.isCompleted = true;
                   renderProgressBarUi(session);
                 }
               }
@@ -29573,8 +29845,33 @@ var qrcode = (function() {
             return res;
           })
           .catch(function () {
+            if (segsToSend.length > 0) {
+              var restored = segsToSend.concat(session.pendingSegments);
+              session.pendingSegments = restored.length > 400 ? restored.slice(restored.length - 400) : restored;
+            }
+            session.pendingWallSec += wallToSend;
+            if (endedToSend) session.flushedEnded = false;
             return null;
           });
+      }
+
+      function applyPendingServerSeek(session) {
+        if (!session || !session.pendingServerSeekSec || !session.iframeEl) return;
+        var targetSec = Math.floor(session.pendingServerSeekSec);
+        session.pendingServerSeekSec = 0;
+        postToYouTube(session.iframeEl, {
+          event: 'command',
+          func: 'seekTo',
+          args: [targetSec, true],
+          id: session.trackerId,
+          channel: 'widget'
+        });
+        session.prevTime = targetSec;
+        session.currentPosSec = targetSec;
+        session.initialResumeSec = targetSec;
+        session.lastTickMs = Date.now();
+        session.resumeStatusText = 'Resumed from ' + formatSecondsMMSS(targetSec);
+        renderProgressBarUi(session);
       }
 
       function handleYouTubePostMessage(event) {
@@ -29599,6 +29896,9 @@ var qrcode = (function() {
         if (session.handshakeTimer) {
           clearInterval(session.handshakeTimer);
           session.handshakeTimer = null;
+        }
+        if (session.pendingServerSeekSec > 0 && (Number(session.currentPosSec) || 0) < 2) {
+          applyPendingServerSeek(session);
         }
 
         var info = (msg.info && typeof msg.info === 'object') ? msg.info : null;
@@ -29628,15 +29928,22 @@ var qrcode = (function() {
         if (nextState === 1) {
           if (typeof maybeTime === 'number' && isFinite(maybeTime)) {
             session.prevTime = maybeTime;
+            session.currentPosSec = maybeTime;
           }
           session.lastTickMs = Date.now();
         } else if (nextState === 2) {
           session.lastTickMs = null;
           if (typeof maybeTime === 'number' && isFinite(maybeTime)) {
             session.prevTime = maybeTime;
+            session.currentPosSec = maybeTime;
           }
-          if (prevState === 1) {
-            flushSessionProgress(session, false);
+          var pausedPos = Math.max(0, Number(session.currentPosSec) || 0);
+          if (pausedPos >= 1 && (session.durationSec <= 0 || pausedPos < session.durationSec - 2)) {
+            session.resumeStatusText = 'Saved at ' + formatSecondsMMSS(pausedPos);
+            renderProgressBarUi(session);
+          }
+          if (prevState === 1 || pausedPos >= 1) {
+            flushSessionProgress(session, false, true);
           }
         } else if (nextState === 0) {
           if (
@@ -29655,9 +29962,12 @@ var qrcode = (function() {
           }
           session.endedSeen = true;
           session.prevTime = null;
+          session.currentPosSec = 0;
+          session.initialResumeSec = 0;
+          session.resumeStatusText = '';
           session.lastTickMs = null;
           renderProgressBarUi(session);
-          flushSessionProgress(session, true);
+          flushSessionProgress(session, true, true);
         } else {
           session.lastTickMs = null;
         }
@@ -29665,6 +29975,7 @@ var qrcode = (function() {
 
       function handleTimeUpdate(session, currTime) {
         var nowMs = Date.now();
+        session.currentPosSec = Math.max(0, Number(currTime) || 0);
         var isVisible = !document.visibilityState || document.visibilityState === 'visible';
         if (session.playerState !== 1 || !isVisible) {
           session.prevTime = currTime;
@@ -29696,7 +30007,7 @@ var qrcode = (function() {
             }
             renderProgressBarUi(session);
             if (!wasDone && session.isCompleted) {
-              flushSessionProgress(session, false);
+              flushSessionProgress(session, false, true);
             }
           }
         } else if (deltaVideoSec > maxAllowedDelta) {
@@ -29712,27 +30023,30 @@ var qrcode = (function() {
         window.addEventListener('message', handleYouTubePostMessage);
         window.addEventListener('pagehide', function () {
           if (activeSession && activeSession.mode === 'EMBED') {
-            flushSessionProgress(activeSession, false);
+            flushSessionProgress(activeSession, false, true);
           }
         });
         document.addEventListener('visibilitychange', function () {
           if (!activeSession || activeSession.mode !== 'EMBED') return;
           if (document.visibilityState === 'hidden') {
             activeSession.lastTickMs = null;
-            flushSessionProgress(activeSession, false);
+            flushSessionProgress(activeSession, false, true);
           } else if (activeSession.playerState === 1) {
+            activeSession.prevTime = null;
             activeSession.lastTickMs = Date.now();
           }
         });
       }
 
-      function startEmbedSession(cardObj, iframeEl, videoId) {
+      function startEmbedSession(cardObj, iframeEl, videoId, opt_initialResumeSec) {
         stopAndFlushActiveSession(true);
         ensureGlobalListeners();
         var cardId = (cardObj && cardObj.cardId) || '';
         var courseId = (cardObj && cardObj.courseId) || currentStudentCourseId || '';
         var videoKey = videoId ? ('yt:' + videoId) : '';
         var cached = getCachedProgress(cardId, videoKey);
+        var localPos = readLocalSavedPosition(cardId, videoKey);
+        var initResume = Math.max(0, Math.floor(Number(opt_initialResumeSec) || 0));
         var session = {
           mode: 'EMBED',
           trackerId: ++trackerSeq,
@@ -29741,11 +30055,11 @@ var qrcode = (function() {
           courseId: courseId,
           videoId: videoId,
           videoKey: videoKey,
-          durationSec: Number(cached && cached.durationSec) || 0,
+          durationSec: Math.max(Number(cached && cached.durationSec) || 0, Number(localPos && localPos.durationSec) || 0),
           mergedSegments: Array.isArray(cached && cached.coveredSegments) ? cached.coveredSegments.slice() : [],
           pendingSegments: [],
           pendingWallSec: 0,
-          coveredPct: Number(cached && cached.coveredPct) || 0,
+          coveredPct: Math.max(Number(cached && cached.coveredPct) || 0, Number(localPos && localPos.coveredPct) || 0),
           wallWatchSec: Number(cached && cached.wallWatchSec) || 0,
           isCompleted: Boolean(cached && cached.isCompleted),
           manualCheckedAt: (cached && cached.manualCheckedAt) || null,
@@ -29753,7 +30067,12 @@ var qrcode = (function() {
           flushedEnded: false,
           playerState: -1,
           playbackRate: 1,
-          prevTime: null,
+          prevTime: initResume > 0 ? initResume : null,
+          currentPosSec: initResume,
+          initialResumeSec: initResume,
+          lastFlushedPosSec: initResume > 0 ? initResume : null,
+          pendingServerSeekSec: 0,
+          resumeStatusText: initResume >= 3 ? ('Resumed from ' + formatSecondsMMSS(initResume)) : '',
           lastTickMs: null,
           handshakeReceived: false,
           handshakeTimer: null,
@@ -29764,7 +30083,7 @@ var qrcode = (function() {
         activeSession = session;
         renderProgressBarUi(session);
 
-        // Fetch authoritative progress from server so progress resumes across sessions/devices
+        // Fetch authoritative progress from server so progress & position resume across sessions/devices
         if (cardId && hasActiveSessionToken()) {
           rpcCallEnvelope('video.progress.list', { cardIds: [cardId] }, { suppressErrorBanner: true })
             .then(function (env) {
@@ -29783,6 +30102,27 @@ var qrcode = (function() {
                 if (matched.isCompleted) session.isCompleted = true;
                 if (matched.endedSeen) session.endedSeen = true;
                 if (matched.manualCheckedAt) session.manualCheckedAt = matched.manualCheckedAt;
+
+                var srvPos = Math.max(0, Number(matched.lastPositionSec) || 0);
+                var srvUpdatedMs = matched.updatedAt ? (Date.parse(matched.updatedAt) || 0) : 0;
+                var localUpdatedMs = localPos ? (Number(localPos.updatedAt) || 0) : 0;
+                if (srvPos >= 3 && (session.durationSec <= 0 || srvPos < session.durationSec - 3)) {
+                  writeLocalSavedPosition(cardId, videoKey, {
+                    lastPositionSec: srvPos,
+                    coveredPct: session.coveredPct,
+                    durationSec: session.durationSec
+                  });
+                  var shouldCrossDeviceSeek =
+                    (Number(session.currentPosSec) || 0) < 2 &&
+                    Math.abs(srvPos - (Number(session.initialResumeSec) || 0)) >= 3 &&
+                    (srvUpdatedMs >= localUpdatedMs || session.initialResumeSec < 3);
+                  if (shouldCrossDeviceSeek) {
+                    session.pendingServerSeekSec = srvPos;
+                    if (session.handshakeReceived) {
+                      applyPendingServerSeek(session);
+                    }
+                  }
+                }
                 renderProgressBarUi(session);
               }
             })
@@ -29864,7 +30204,7 @@ var qrcode = (function() {
         if (session.handshakeTimer) clearInterval(session.handshakeTimer);
         if (session.flushTimer) clearInterval(session.flushTimer);
         if (session.skipNoticeTimer) clearTimeout(session.skipNoticeTimer);
-        var flushP = session.mode === 'EMBED' ? flushSessionProgress(session, false) : Promise.resolve(null);
+        var flushP = session.mode === 'EMBED' ? flushSessionProgress(session, false, true) : Promise.resolve(null);
         renderProgressBarUi(null);
         if (typeof closeCb === 'function') {
           flushP.then(function () { closeCb(); }, function () { closeCb(); });
@@ -29937,7 +30277,8 @@ var qrcode = (function() {
         recordExternalClick: recordExternalClick,
         recordManualCheck: recordManualCheck,
         setOnModalCloseRefresh: setOnModalCloseRefresh,
-        getCachedProgress: getCachedProgress
+        getCachedProgress: getCachedProgress,
+        getResumeStartSec: getResumeStartSec
       };
     })();
     if (typeof window !== 'undefined') {
@@ -29975,11 +30316,17 @@ var qrcode = (function() {
       var embedUrl = ytMeta.youtubeEmbedUrl || (cardObj && cardObj.youtubeEmbedUrl) || '';
 
       if (ytMeta.isYouTubeVideo && embedUrl) {
+        var resumeStartSec = (cardObj && cardObj.cardId && typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker && typeof PBVideoProgressTracker.getResumeStartSec === 'function')
+          ? PBVideoProgressTracker.getResumeStartSec(cardObj.cardId, 'yt:' + ytMeta.youtubeVideoId)
+          : 0;
+        var finalEmbedUrl = resumeStartSec >= 3
+          ? (embedUrl + (embedUrl.indexOf('?') !== -1 ? '&' : '?') + 'start=' + Math.floor(resumeStartSec))
+          : embedUrl;
         var frameTagName = 'ifr' + 'ame';
         var playerEl = document.createElement(frameTagName);
         playerEl.id = 'recording-modal-youtube-player';
         playerEl.className = 'pb-youtube-embed-iframe';
-        playerEl.setAttribute('src', embedUrl);
+        playerEl.setAttribute('src', finalEmbedUrl);
         playerEl.setAttribute(
           'title',
           ((cardObj && cardObj.title) || 'Class Recording') +
@@ -29993,7 +30340,7 @@ var qrcode = (function() {
         playerEl.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
         wrap.appendChild(playerEl);
         if (typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker) {
-          PBVideoProgressTracker.startEmbedSession(cardObj, playerEl, ytMeta.youtubeVideoId);
+          PBVideoProgressTracker.startEmbedSession(cardObj, playerEl, ytMeta.youtubeVideoId, resumeStartSec);
         }
         return playerEl;
       }

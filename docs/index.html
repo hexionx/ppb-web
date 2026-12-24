@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="59fbf613" />
+    <meta name="pb-build-version" content="2e0ce298" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,7 +56,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=86ea3891" />
+    <link rel="stylesheet" href="css/styles.min.css?v=bf849e34" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=446771d6" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" data-pb-async-css="1" />
@@ -9486,10 +9486,24 @@
                 <label for="select-forms-prereq-mode" class="form-label">Verification Mode</label>
                 <div class="pb-prereq-mode-seg" id="wrap-forms-prereq-mode" role="radiogroup" aria-label="Prerequisite verification mode">
                   <button type="button" class="pb-prereq-mode-btn is-active" data-prereq-scope="forms" data-prereq-mode="STRICT_WATCH" aria-pressed="true">
-                    Strict Watch (Speed 1x-2x allowed, no skip)
+                    <span class="pb-prereq-mode-ico" aria-hidden="true">
+                      <svg class="pb-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                    </span>
+                    <span class="pb-prereq-mode-copy">
+                      <span class="pb-prereq-mode-title">Strict Watch</span>
+                      <span class="pb-prereq-mode-desc">Speed 1x-2x allowed &middot; No skip</span>
+                    </span>
+                    <span class="pb-prereq-mode-radio" aria-hidden="true"></span>
                   </button>
                   <button type="button" class="pb-prereq-mode-btn" data-prereq-scope="forms" data-prereq-mode="CHECKLIST" aria-pressed="false">
-                    Checklist / Click to Complete
+                    <span class="pb-prereq-mode-ico" aria-hidden="true">
+                      <svg class="pb-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                    </span>
+                    <span class="pb-prereq-mode-copy">
+                      <span class="pb-prereq-mode-title">Checklist</span>
+                      <span class="pb-prereq-mode-desc">Click link or mark complete</span>
+                    </span>
+                    <span class="pb-prereq-mode-radio" aria-hidden="true"></span>
                   </button>
                 </div>
                 <select id="select-forms-prereq-mode" class="hidden" aria-hidden="true">
@@ -9527,9 +9541,14 @@
                     value="100"
                     aria-label="Required watch percentage slider"
                   />
+                  <div class="pb-prereq-pct-scale" aria-hidden="true">
+                    <span>1%</span>
+                    <span>100%</span>
+                  </div>
                 </div>
 
-                <div class="pb-prereq-pct-marks" role="group" aria-label="Watch percentage quick presets">
+                <div class="pb-prereq-pct-presets-row" role="group" aria-label="Watch percentage quick presets">
+                  <span class="pb-prereq-pct-presets-lbl">Presets:</span>
                   <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="forms" data-prereq-pct="50">50%</button>
                   <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="forms" data-prereq-pct="75">75%</button>
                   <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="forms" data-prereq-pct="80">80%</button>
@@ -9909,10 +9928,24 @@
               <label for="select-exam-editor-prereq-mode" class="form-label">Verification Mode</label>
               <div class="pb-prereq-mode-seg" id="wrap-exam-editor-prereq-mode" role="radiogroup" aria-label="Prerequisite verification mode">
                 <button type="button" class="pb-prereq-mode-btn is-active" data-prereq-scope="classic" data-prereq-mode="STRICT_WATCH" aria-pressed="true">
-                  Strict Watch (Speed 1x-2x allowed, no skip)
+                  <span class="pb-prereq-mode-ico" aria-hidden="true">
+                    <svg class="pb-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                  </span>
+                  <span class="pb-prereq-mode-copy">
+                    <span class="pb-prereq-mode-title">Strict Watch</span>
+                    <span class="pb-prereq-mode-desc">Speed 1x-2x allowed &middot; No skip</span>
+                  </span>
+                  <span class="pb-prereq-mode-radio" aria-hidden="true"></span>
                 </button>
                 <button type="button" class="pb-prereq-mode-btn" data-prereq-scope="classic" data-prereq-mode="CHECKLIST" aria-pressed="false">
-                  Checklist / Click to Complete
+                  <span class="pb-prereq-mode-ico" aria-hidden="true">
+                    <svg class="pb-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                  </span>
+                  <span class="pb-prereq-mode-copy">
+                    <span class="pb-prereq-mode-title">Checklist</span>
+                    <span class="pb-prereq-mode-desc">Click link or mark complete</span>
+                  </span>
+                  <span class="pb-prereq-mode-radio" aria-hidden="true"></span>
                 </button>
               </div>
               <select id="select-exam-editor-prereq-mode" class="hidden" aria-hidden="true">
@@ -9950,9 +9983,14 @@
                   value="100"
                   aria-label="Required watch percentage slider"
                 />
+                <div class="pb-prereq-pct-scale" aria-hidden="true">
+                  <span>1%</span>
+                  <span>100%</span>
+                </div>
               </div>
 
-              <div class="pb-prereq-pct-marks" role="group" aria-label="Watch percentage quick presets">
+              <div class="pb-prereq-pct-presets-row" role="group" aria-label="Watch percentage quick presets">
+                <span class="pb-prereq-pct-presets-lbl">Presets:</span>
                 <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="classic" data-prereq-pct="50">50%</button>
                 <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="classic" data-prereq-pct="75">75%</button>
                 <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="classic" data-prereq-pct="80">80%</button>
@@ -14728,8 +14766,8 @@
     <script defer src="js/pb_notifications.min.js?v=3afd0a47"></script>
     <script defer src="js/config.min.js?v=bf3702fe"></script>
     <script defer src="js/drive-storage.min.js?v=69587326"></script>
-    <script defer src="js/supabase-backend.min.js?v=63a319c8"></script>
+    <script defer src="js/supabase-backend.min.js?v=c8bb71ab"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=ddd6449e"></script>
+    <script defer src="js/app.min.js?v=07606617"></script>
   </body>
 </html>

@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS public.student_video_progress (
   wall_watch_sec numeric NOT NULL DEFAULT 0,
   max_playback_rate numeric NOT NULL DEFAULT 1,
   ended_seen boolean NOT NULL DEFAULT false,
+  last_position_sec numeric NOT NULL DEFAULT 0,
   last_sync_at timestamptz,
   is_completed boolean NOT NULL DEFAULT false,
   manual_checked_at timestamptz,
@@ -32,6 +33,9 @@ CREATE TABLE IF NOT EXISTS public.student_video_progress (
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (user_id, card_id, video_key)
 );
+
+ALTER TABLE public.student_video_progress
+  ADD COLUMN IF NOT EXISTS last_position_sec numeric NOT NULL DEFAULT 0;
 
 CREATE INDEX IF NOT EXISTS idx_student_video_progress_user_card
   ON public.student_video_progress (user_id, card_id);
@@ -166,6 +170,8 @@ REVOKE ALL ON FUNCTION public.pb_merge_video_segments(jsonb, jsonb, numeric) FRO
 -- ============================================================================
 -- 4. RPC: pb_student_upsert_video_progress
 -- ============================================================================
+DROP FUNCTION IF EXISTS public.pb_student_upsert_video_progress(text, text, text, text, text, numeric, jsonb, numeric, numeric, boolean);
+
 CREATE OR REPLACE FUNCTION public.pb_student_upsert_video_progress(
   p_session_token text,
   p_card_id text,
@@ -176,7 +182,8 @@ CREATE OR REPLACE FUNCTION public.pb_student_upsert_video_progress(
   p_new_segments jsonb,
   p_wall_delta_sec numeric,
   p_playback_rate numeric,
-  p_ended boolean
+  p_ended boolean,
+  p_last_position_sec numeric DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -202,7 +209,7 @@ DECLARE
   v_max_gap numeric := 0;
   v_added_unique numeric := 0;
   v_elapsed_sec numeric := 0;
-  v_max_allowed numeric := 15.0;
+  v_max_allowed numeric := 19.0;
   v_rejected_jump boolean := false;
   v_new_pct numeric := 0;
   v_new_wall numeric := 0;
@@ -210,6 +217,7 @@ DECLARE
   v_new_ended boolean := false;
   v_new_completed boolean := false;
   v_new_completed_at timestamptz;
+  v_new_pos numeric := 0;
   v_effective_mode text;
   v_wall_delta numeric;
 BEGIN
@@ -243,6 +251,12 @@ BEGIN
     v_course_id := v_card_course_id;
   END IF;
 
+  -- Atomic pre-insert avoids concurrent first-insert unique_violation (23505)
+  -- while leaving last_sync_at = NULL so first-sync cap logic still applies cleanly.
+  INSERT INTO public.student_video_progress (user_id, course_id, card_id, video_key)
+  VALUES (v_uid, v_course_id, v_card_id, v_video_key)
+  ON CONFLICT (user_id, card_id, video_key) DO NOTHING;
+
   SELECT * INTO v_row
   FROM public.student_video_progress
   WHERE user_id = v_uid
@@ -252,35 +266,26 @@ BEGIN
 
   -- Strictly separate EXTERNAL_CLICK / MANUAL_CHECK from watch segments & is_completed
   IF v_mode IN ('EXTERNAL_CLICK', 'MANUAL_CHECK') THEN
-    IF v_row.id IS NULL THEN
-      INSERT INTO public.student_video_progress (
-        user_id, course_id, card_id, video_key, completion_mode,
-        duration_sec, covered_segments, covered_pct, wall_watch_sec,
-        max_playback_rate, ended_seen, last_sync_at, is_completed,
-        manual_checked_at, completed_at, updated_at
-      )
-      VALUES (
-        v_uid, v_course_id, v_card_id, v_video_key, v_mode,
-        GREATEST(0, COALESCE(p_duration_sec, 0)), '[]'::jsonb, 0, 0,
-        1, false, NULL, false,
-        v_now, NULL, v_now
-      )
-      RETURNING * INTO v_row;
-    ELSE
-      UPDATE public.student_video_progress
-      SET manual_checked_at = COALESCE(manual_checked_at, v_now),
-          course_id = COALESCE(NULLIF(course_id, ''), v_course_id),
-          updated_at = v_now
-      WHERE id = v_row.id
-      RETURNING * INTO v_row;
-    END IF;
+    UPDATE public.student_video_progress
+    SET manual_checked_at = COALESCE(manual_checked_at, v_now),
+        course_id = COALESCE(NULLIF(course_id, ''), v_course_id),
+        completion_mode = CASE
+          WHEN completion_mode = 'EMBED_SEGMENTS' AND COALESCE(covered_pct, 0) = 0 AND last_sync_at IS NULL AND NOT COALESCE(is_completed, false)
+            THEN v_mode
+          ELSE completion_mode
+        END,
+        updated_at = v_now
+    WHERE id = v_row.id
+    RETURNING * INTO v_row;
 
     RETURN public.pb_ok(jsonb_build_object(
       'cardId', v_row.card_id,
       'courseId', v_row.course_id,
       'videoKey', v_row.video_key,
+      'coveredSegments', v_row.covered_segments,
       'coveredPct', v_row.covered_pct,
       'wallWatchSec', v_row.wall_watch_sec,
+      'lastPositionSec', v_row.last_position_sec,
       'endedSeen', v_row.ended_seen,
       'isCompleted', v_row.is_completed,
       'manualCheckedAt', v_row.manual_checked_at,
@@ -290,23 +295,19 @@ BEGIN
     ));
   END IF;
 
-  -- EMBED_SEGMENTS mode with server-side merge & anti-spoof validation
+  -- EMBED_SEGMENTS mode with server-side merge & speed-aware anti-spoof validation
   v_dur := GREATEST(COALESCE(p_duration_sec, 0), COALESCE(v_row.duration_sec, 0));
   v_rate := LEAST(GREATEST(COALESCE(p_playback_rate, 1), 1.0), 2.0);
 
-  IF v_row.id IS NULL THEN
-    v_prev_merge := jsonb_build_object('segments', '[]'::jsonb, 'totalSec', 0, 'maxInternalGap', 0);
-    v_new_merge := public.pb_merge_video_segments('[]'::jsonb, p_new_segments, v_dur);
-    v_max_allowed := 15.0;
+  v_prev_merge := public.pb_merge_video_segments(v_row.covered_segments, '[]'::jsonb, v_dur);
+  v_new_merge := public.pb_merge_video_segments(v_row.covered_segments, p_new_segments, v_dur);
+
+  IF v_row.last_sync_at IS NULL THEN
+    -- First sync scales with playback rate: 19s at 1x, 26.5s at 1.5x, 34s at 2x
+    v_max_allowed := (15.0 * v_rate) + 4.0;
   ELSE
-    v_prev_merge := public.pb_merge_video_segments(v_row.covered_segments, '[]'::jsonb, v_dur);
-    v_new_merge := public.pb_merge_video_segments(v_row.covered_segments, p_new_segments, v_dur);
-    IF v_row.last_sync_at IS NULL THEN
-      v_max_allowed := 15.0;
-    ELSE
-      v_elapsed_sec := GREATEST(0, EXTRACT(EPOCH FROM (v_now - v_row.last_sync_at)));
-      v_max_allowed := (v_elapsed_sec * v_rate) + 4.0;
-    END IF;
+    v_elapsed_sec := GREATEST(0, EXTRACT(EPOCH FROM (v_now - v_row.last_sync_at)));
+    v_max_allowed := (v_elapsed_sec * v_rate) + 4.0;
   END IF;
 
   v_prev_total := COALESCE((v_prev_merge->>'totalSec')::numeric, 0);
@@ -316,35 +317,22 @@ BEGIN
 
   IF v_added_unique > v_max_allowed THEN
     v_rejected_jump := true;
-    IF v_row.id IS NULL THEN
-      RETURN public.pb_ok(jsonb_build_object(
-        'cardId', v_card_id,
-        'courseId', v_course_id,
-        'videoKey', v_video_key,
-        'coveredPct', 0,
-        'wallWatchSec', 0,
-        'endedSeen', false,
-        'isCompleted', false,
-        'manualCheckedAt', NULL,
-        'completionMode', 'EMBED_SEGMENTS',
-        'completedAt', NULL,
-        'rejectedJump', true
-      ));
-    ELSE
-      RETURN public.pb_ok(jsonb_build_object(
-        'cardId', v_row.card_id,
-        'courseId', v_row.course_id,
-        'videoKey', v_row.video_key,
-        'coveredPct', v_row.covered_pct,
-        'wallWatchSec', v_row.wall_watch_sec,
-        'endedSeen', v_row.ended_seen,
-        'isCompleted', v_row.is_completed,
-        'manualCheckedAt', v_row.manual_checked_at,
-        'completionMode', v_row.completion_mode,
-        'completedAt', v_row.completed_at,
-        'rejectedJump', true
-      ));
-    END IF;
+    RETURN public.pb_ok(jsonb_build_object(
+      'cardId', v_row.card_id,
+      'courseId', v_row.course_id,
+      'videoKey', v_row.video_key,
+      'durationSec', v_row.duration_sec,
+      'coveredSegments', v_row.covered_segments,
+      'coveredPct', v_row.covered_pct,
+      'wallWatchSec', v_row.wall_watch_sec,
+      'lastPositionSec', v_row.last_position_sec,
+      'endedSeen', v_row.ended_seen,
+      'isCompleted', v_row.is_completed,
+      'manualCheckedAt', v_row.manual_checked_at,
+      'completionMode', v_row.completion_mode,
+      'completedAt', v_row.completed_at,
+      'rejectedJump', true
+    ));
   END IF;
 
   IF v_dur > 0 THEN
@@ -353,7 +341,19 @@ BEGIN
     v_new_pct := COALESCE(v_row.covered_pct, 0);
   END IF;
 
-  v_wall_delta := LEAST(GREATEST(COALESCE(p_wall_delta_sec, 0), 0), GREATEST(15.0, v_max_allowed));
+  IF COALESCE(p_ended, false) = true OR (v_dur > 0 AND p_last_position_sec IS NOT NULL AND p_last_position_sec >= v_dur - 2) THEN
+    v_new_pos := 0;
+  ELSIF p_last_position_sec IS NOT NULL THEN
+    IF v_dur > 0 THEN
+      v_new_pos := ROUND(GREATEST(0, LEAST(v_dur, p_last_position_sec)), 2);
+    ELSE
+      v_new_pos := ROUND(GREATEST(0, p_last_position_sec), 2);
+    END IF;
+  ELSE
+    v_new_pos := COALESCE(v_row.last_position_sec, 0);
+  END IF;
+
+  v_wall_delta := LEAST(GREATEST(COALESCE(p_wall_delta_sec, 0), 0), GREATEST(19.0, v_max_allowed));
   v_new_wall := ROUND(COALESCE(v_row.wall_watch_sec, 0) + v_wall_delta, 2);
   v_new_max_rate := GREATEST(COALESCE(v_row.max_playback_rate, 1), v_rate);
   v_new_ended := COALESCE(v_row.ended_seen, false) OR COALESCE(p_ended, false);
@@ -365,41 +365,26 @@ BEGIN
     ELSE v_row.completed_at
   END;
   v_effective_mode := CASE
-    WHEN v_row.id IS NOT NULL AND v_row.completion_mode = 'ADMIN_OVERRIDE' THEN 'ADMIN_OVERRIDE'
+    WHEN v_row.completion_mode = 'ADMIN_OVERRIDE' THEN 'ADMIN_OVERRIDE'
     ELSE 'EMBED_SEGMENTS'
   END;
 
-  IF v_row.id IS NULL THEN
-    INSERT INTO public.student_video_progress (
-      user_id, course_id, card_id, video_key, completion_mode,
-      duration_sec, covered_segments, covered_pct, wall_watch_sec,
-      max_playback_rate, ended_seen, last_sync_at, is_completed,
-      manual_checked_at, completed_at, updated_at
-    )
-    VALUES (
-      v_uid, v_course_id, v_card_id, v_video_key, v_effective_mode,
-      v_dur, v_new_merge->'segments', v_new_pct, v_new_wall,
-      v_new_max_rate, v_new_ended, v_now, v_new_completed,
-      NULL, v_new_completed_at, v_now
-    )
-    RETURNING * INTO v_row;
-  ELSE
-    UPDATE public.student_video_progress
-    SET course_id = COALESCE(NULLIF(course_id, ''), v_course_id),
-        completion_mode = v_effective_mode,
-        duration_sec = v_dur,
-        covered_segments = v_new_merge->'segments',
-        covered_pct = v_new_pct,
-        wall_watch_sec = v_new_wall,
-        max_playback_rate = v_new_max_rate,
-        ended_seen = v_new_ended,
-        last_sync_at = v_now,
-        is_completed = v_new_completed,
-        completed_at = v_new_completed_at,
-        updated_at = v_now
-    WHERE id = v_row.id
-    RETURNING * INTO v_row;
-  END IF;
+  UPDATE public.student_video_progress
+  SET course_id = COALESCE(NULLIF(course_id, ''), v_course_id),
+      completion_mode = v_effective_mode,
+      duration_sec = v_dur,
+      covered_segments = v_new_merge->'segments',
+      covered_pct = v_new_pct,
+      wall_watch_sec = v_new_wall,
+      max_playback_rate = v_new_max_rate,
+      ended_seen = v_new_ended,
+      last_position_sec = v_new_pos,
+      last_sync_at = v_now,
+      is_completed = v_new_completed,
+      completed_at = v_new_completed_at,
+      updated_at = v_now
+  WHERE id = v_row.id
+  RETURNING * INTO v_row;
 
   RETURN public.pb_ok(jsonb_build_object(
     'cardId', v_row.card_id,
@@ -409,6 +394,7 @@ BEGIN
     'coveredSegments', v_row.covered_segments,
     'coveredPct', v_row.covered_pct,
     'wallWatchSec', v_row.wall_watch_sec,
+    'lastPositionSec', v_row.last_position_sec,
     'endedSeen', v_row.ended_seen,
     'isCompleted', v_row.is_completed,
     'manualCheckedAt', v_row.manual_checked_at,
@@ -419,8 +405,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.pb_student_upsert_video_progress(text, text, text, text, text, numeric, jsonb, numeric, numeric, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.pb_student_upsert_video_progress(text, text, text, text, text, numeric, jsonb, numeric, numeric, boolean) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.pb_student_upsert_video_progress(text, text, text, text, text, numeric, jsonb, numeric, numeric, boolean, numeric) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.pb_student_upsert_video_progress(text, text, text, text, text, numeric, jsonb, numeric, numeric, boolean, numeric) TO anon, authenticated, service_role;
 
 -- ============================================================================
 -- 5. RPC: pb_student_get_video_progress
@@ -459,6 +445,7 @@ BEGIN
       'wallWatchSec', r.wall_watch_sec,
       'maxPlaybackRate', r.max_playback_rate,
       'endedSeen', r.ended_seen,
+      'lastPositionSec', r.last_position_sec,
       'lastSyncAt', r.last_sync_at,
       'isCompleted', r.is_completed,
       'manualCheckedAt', r.manual_checked_at,
@@ -521,6 +508,7 @@ BEGIN
       'wallWatchSec', r.wall_watch_sec,
       'maxPlaybackRate', r.max_playback_rate,
       'endedSeen', r.ended_seen,
+      'lastPositionSec', r.last_position_sec,
       'lastSyncAt', r.last_sync_at,
       'isCompleted', r.is_completed,
       'manualCheckedAt', r.manual_checked_at,
@@ -631,6 +619,7 @@ BEGIN
         covered_pct = 0,
         wall_watch_sec = 0,
         ended_seen = false,
+        last_position_sec = 0,
         last_sync_at = NULL,
         is_completed = false,
         manual_checked_at = NULL,
