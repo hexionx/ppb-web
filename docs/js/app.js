@@ -33108,6 +33108,8 @@ var qrcode = (function() {
           modeWrapId: 'wrap-exam-editor-prereq-mode',
           minPctWrapId: 'wrap-exam-editor-prereq-min-pct',
           minPctInputId: 'input-exam-editor-prereq-min-pct',
+          minPctRangeId: 'range-exam-editor-prereq-min-pct',
+          minPctNoteId: 'note-exam-editor-prereq-min-pct',
           pillsHostId: 'admin-exam-editor-prereq-selected-pills',
           listHostId: 'admin-exam-editor-prereq-cards-list',
           countBadgeId: 'exam-editor-prereq-count-badge',
@@ -33123,6 +33125,8 @@ var qrcode = (function() {
           modeWrapId: 'wrap-forms-prereq-mode',
           minPctWrapId: 'wrap-forms-prereq-min-pct',
           minPctInputId: 'input-forms-prereq-min-pct',
+          minPctRangeId: 'range-forms-prereq-min-pct',
+          minPctNoteId: 'note-forms-prereq-min-pct',
           pillsHostId: 'admin-forms-prereq-selected-pills',
           listHostId: 'admin-forms-prereq-cards-list',
           countBadgeId: 'forms-prereq-count-badge',
@@ -33190,6 +33194,13 @@ var qrcode = (function() {
         return p;
       }
 
+      function updatePrereqSliderFill(rangeEl, pctVal) {
+        if (!rangeEl || !rangeEl.style) return;
+        var clamped = Math.max(1, Math.min(100, Number(pctVal) || 1));
+        var fillPct = ((clamped - 1) / 99) * 100;
+        rangeEl.style.setProperty('--pb-pct-fill', fillPct.toFixed(2) + '%');
+      }
+
       function syncModeAndPctUi(scopeKey) {
         var sc = scopes[scopeKey];
         if (!sc) return;
@@ -33204,19 +33215,38 @@ var qrcode = (function() {
             btns[i].setAttribute('aria-pressed', isAct ? 'true' : 'false');
           }
         }
+        var isChecklist = sc.mode === 'CHECKLIST';
         var pctWrap = document.getElementById(sc.minPctWrapId);
-        if (pctWrap) {
-          pctWrap.classList.toggle('hidden', sc.mode !== 'STRICT_WATCH');
-        }
         var pctInput = document.getElementById(sc.minPctInputId);
-        if (pctInput && String(pctInput.value) !== String(sc.minPct)) {
-          pctInput.value = String(sc.minPct);
+        var rangeInput = document.getElementById(sc.minPctRangeId);
+        var noteEl = document.getElementById(sc.minPctNoteId);
+
+        if (pctWrap) {
+          pctWrap.classList.remove('hidden');
+          pctWrap.classList.toggle('is-disabled', isChecklist);
+        }
+        if (pctInput) {
+          pctInput.disabled = isChecklist;
+          if (String(pctInput.value) !== String(sc.minPct)) {
+            pctInput.value = String(sc.minPct);
+          }
+        }
+        if (rangeInput) {
+          rangeInput.disabled = isChecklist;
+          if (String(rangeInput.value) !== String(sc.minPct)) {
+            rangeInput.value = String(sc.minPct);
+          }
+          updatePrereqSliderFill(rangeInput, sc.minPct);
+        }
+        if (noteEl) {
+          noteEl.classList.toggle('hidden', !isChecklist);
         }
         if (pctWrap) {
           var pills = pctWrap.querySelectorAll('.pb-prereq-pct-pill');
           for (var j = 0; j < pills.length; j++) {
             var pVal = parseInt(pills[j].getAttribute('data-prereq-pct'), 10);
             pills[j].classList.toggle('is-active', pVal === sc.minPct);
+            pills[j].disabled = isChecklist;
           }
         }
       }
@@ -33452,13 +33482,42 @@ var qrcode = (function() {
           });
         }
 
+        var rangeInp = document.getElementById(sc.minPctRangeId);
+        if (rangeInp && !(rangeInp.dataset && rangeInp.dataset.boundPrereqRange)) {
+          if (rangeInp.dataset) rangeInp.dataset.boundPrereqRange = '1';
+          updatePrereqSliderFill(rangeInp, sc.minPct);
+          rangeInp.addEventListener('input', function () {
+            var val = parseInt(rangeInp.value, 10);
+            if (!isFinite(val)) return;
+            sc.minPct = Math.max(1, Math.min(100, val));
+            var numInp = document.getElementById(sc.minPctInputId);
+            if (numInp && String(numInp.value) !== String(sc.minPct)) {
+              numInp.value = String(sc.minPct);
+            }
+            updatePrereqSliderFill(rangeInp, sc.minPct);
+            var wrap = document.getElementById(sc.minPctWrapId);
+            if (wrap) {
+              var pills = wrap.querySelectorAll('.pb-prereq-pct-pill');
+              for (var k = 0; k < pills.length; k++) {
+                pills[k].classList.toggle('is-active', parseInt(pills[k].getAttribute('data-prereq-pct'), 10) === sc.minPct);
+              }
+            }
+            if (typeof sc.onDirty === 'function') sc.onDirty();
+          });
+        }
+
         var pctInp = document.getElementById(sc.minPctInputId);
         if (pctInp && !(pctInp.dataset && pctInp.dataset.boundPrereqPct)) {
           if (pctInp.dataset) pctInp.dataset.boundPrereqPct = '1';
-          pctInp.addEventListener('input', function () {
+          var handleNumChange = function () {
             var val = parseInt(pctInp.value, 10);
             if (isFinite(val)) {
               sc.minPct = Math.max(1, Math.min(100, val));
+              var rng = document.getElementById(sc.minPctRangeId);
+              if (rng) {
+                rng.value = String(sc.minPct);
+                updatePrereqSliderFill(rng, sc.minPct);
+              }
               var wrap = document.getElementById(sc.minPctWrapId);
               if (wrap) {
                 var pills = wrap.querySelectorAll('.pb-prereq-pct-pill');
@@ -33468,7 +33527,9 @@ var qrcode = (function() {
               }
               if (typeof sc.onDirty === 'function') sc.onDirty();
             }
-          });
+          };
+          pctInp.addEventListener('input', handleNumChange);
+          pctInp.addEventListener('change', handleNumChange);
           pctInp.addEventListener('blur', function () {
             var val = parseInt(pctInp.value, 10);
             sc.minPct = isFinite(val) ? Math.max(1, Math.min(100, val)) : 100;

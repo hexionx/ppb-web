@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="74b29cea" />
+    <meta name="pb-build-version" content="59fbf613" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,7 +56,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=3d7c4871" />
+    <link rel="stylesheet" href="css/styles.min.css?v=86ea3891" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=446771d6" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" data-pb-async-css="1" />
@@ -9498,21 +9498,45 @@
                 </select>
               </div>
 
-              <div class="form-group" id="wrap-forms-prereq-min-pct" style="margin: 0;">
-                <label for="input-forms-prereq-min-pct" class="form-label">Required Watch Percentage (%)</label>
-                <div class="pb-prereq-pct-bar">
-                  <div class="pb-prereq-pct-pills" role="group" aria-label="Watch percentage presets">
-                    <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="forms" data-prereq-pct="50">50%</button>
-                    <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="forms" data-prereq-pct="75">75%</button>
-                    <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="forms" data-prereq-pct="80">80%</button>
-                    <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="forms" data-prereq-pct="90">90%</button>
-                    <button type="button" class="pb-prereq-pct-pill is-active" data-prereq-scope="forms" data-prereq-pct="100">100%</button>
-                  </div>
+              <div class="form-group pb-prereq-pct-group" id="wrap-forms-prereq-min-pct" style="margin: 0;">
+                <div class="pb-prereq-pct-head">
+                  <label for="input-forms-prereq-min-pct" class="form-label" style="margin: 0;">Required Watch Percentage</label>
                   <div class="pb-prereq-pct-input-wrap">
-                    <input type="number" id="input-forms-prereq-min-pct" class="form-input pb-prereq-pct-input" min="1" max="100" step="1" value="100" aria-label="Custom required watch percentage" />
+                    <input
+                      type="number"
+                      id="input-forms-prereq-min-pct"
+                      class="form-input pb-prereq-pct-input"
+                      min="1"
+                      max="100"
+                      step="1"
+                      value="100"
+                      aria-label="Custom required watch percentage"
+                    />
                     <span class="pb-prereq-pct-unit">%</span>
                   </div>
                 </div>
+
+                <div class="pb-prereq-pct-slider-wrap">
+                  <input
+                    type="range"
+                    id="range-forms-prereq-min-pct"
+                    class="pb-prereq-pct-slider"
+                    min="1"
+                    max="100"
+                    step="1"
+                    value="100"
+                    aria-label="Required watch percentage slider"
+                  />
+                </div>
+
+                <div class="pb-prereq-pct-marks" role="group" aria-label="Watch percentage quick presets">
+                  <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="forms" data-prereq-pct="50">50%</button>
+                  <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="forms" data-prereq-pct="75">75%</button>
+                  <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="forms" data-prereq-pct="80">80%</button>
+                  <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="forms" data-prereq-pct="90">90%</button>
+                  <button type="button" class="pb-prereq-pct-pill is-active" data-prereq-scope="forms" data-prereq-pct="100">100%</button>
+                </div>
+                <p class="pb-prereq-pct-checklist-note hidden" id="note-forms-prereq-min-pct">Not used in Checklist mode.</p>
               </div>
             </div>
 
@@ -9897,21 +9921,45 @@
               </select>
             </div>
 
-            <div class="form-group" id="wrap-exam-editor-prereq-min-pct" style="margin: 0;">
-              <label for="input-exam-editor-prereq-min-pct" class="form-label">Required Watch Percentage (%)</label>
-              <div class="pb-prereq-pct-bar">
-                <div class="pb-prereq-pct-pills" role="group" aria-label="Watch percentage presets">
-                  <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="classic" data-prereq-pct="50">50%</button>
-                  <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="classic" data-prereq-pct="75">75%</button>
-                  <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="classic" data-prereq-pct="80">80%</button>
-                  <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="classic" data-prereq-pct="90">90%</button>
-                  <button type="button" class="pb-prereq-pct-pill is-active" data-prereq-scope="classic" data-prereq-pct="100">100%</button>
-                </div>
+            <div class="form-group pb-prereq-pct-group" id="wrap-exam-editor-prereq-min-pct" style="margin: 0;">
+              <div class="pb-prereq-pct-head">
+                <label for="input-exam-editor-prereq-min-pct" class="form-label" style="margin: 0;">Required Watch Percentage</label>
                 <div class="pb-prereq-pct-input-wrap">
-                  <input type="number" id="input-exam-editor-prereq-min-pct" class="form-input pb-prereq-pct-input" min="1" max="100" step="1" value="100" aria-label="Custom required watch percentage" />
+                  <input
+                    type="number"
+                    id="input-exam-editor-prereq-min-pct"
+                    class="form-input pb-prereq-pct-input"
+                    min="1"
+                    max="100"
+                    step="1"
+                    value="100"
+                    aria-label="Custom required watch percentage"
+                  />
                   <span class="pb-prereq-pct-unit">%</span>
                 </div>
               </div>
+
+              <div class="pb-prereq-pct-slider-wrap">
+                <input
+                  type="range"
+                  id="range-exam-editor-prereq-min-pct"
+                  class="pb-prereq-pct-slider"
+                  min="1"
+                  max="100"
+                  step="1"
+                  value="100"
+                  aria-label="Required watch percentage slider"
+                />
+              </div>
+
+              <div class="pb-prereq-pct-marks" role="group" aria-label="Watch percentage quick presets">
+                <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="classic" data-prereq-pct="50">50%</button>
+                <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="classic" data-prereq-pct="75">75%</button>
+                <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="classic" data-prereq-pct="80">80%</button>
+                <button type="button" class="pb-prereq-pct-pill" data-prereq-scope="classic" data-prereq-pct="90">90%</button>
+                <button type="button" class="pb-prereq-pct-pill is-active" data-prereq-scope="classic" data-prereq-pct="100">100%</button>
+              </div>
+              <p class="pb-prereq-pct-checklist-note hidden" id="note-exam-editor-prereq-min-pct">Not used in Checklist mode.</p>
             </div>
           </div>
 
@@ -14682,6 +14730,6 @@
     <script defer src="js/drive-storage.min.js?v=69587326"></script>
     <script defer src="js/supabase-backend.min.js?v=63a319c8"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=1fc4faf0"></script>
+    <script defer src="js/app.min.js?v=ddd6449e"></script>
   </body>
 </html>
