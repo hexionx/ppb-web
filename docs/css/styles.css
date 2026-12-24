@@ -18360,6 +18360,9 @@
     font-weight: 700;
     cursor: not-allowed;
   }
+  #modal-admin-confirm-action {
+    z-index: 12000 !important;
+  }
   .pb-confirm-modal-dialog {
     max-width: 480px;
     width: calc(100% - 28px);

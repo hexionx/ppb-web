@@ -5356,10 +5356,13 @@
             els.submitBtn.textContent = els.submitBtn.getAttribute('data-loading-label') || 'Deleting...';
             if (els.cancelBtn) els.cancelBtn.disabled = true;
             if (els.closeBtn) els.closeBtn.disabled = true;
-            Promise.resolve()
-              .then(function () {
-                return handler();
-              })
+            var resultPromise;
+            try {
+              resultPromise = Promise.resolve(handler());
+            } catch (syncErr) {
+              resultPromise = Promise.reject(syncErr);
+            }
+            resultPromise
               .then(function () {
                 inFlight = false;
                 els.submitBtn.textContent = origText;

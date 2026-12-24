@@ -1185,7 +1185,7 @@
           '<h3 class="pb-eas-title">' + esc(d.examTitle || 'Exam Analytics Studio') + '</h3>' +
         '</div>' +
         '<div class="pb-eas-header-actions">' +
-          renderPrivacyToggleHtml() +
+          (state.activeTab !== 'growth' ? renderPrivacyToggleHtml() : '') +
           '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="refresh" title="Refresh Analytics">' + icon('refresh-sync', 14) + '<span>Refresh</span></button>' +
           '<div class="pb-eas-menu-wrap">' +
             '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="toggle-csv-menu" aria-haspopup="true" aria-expanded="false">' + icon('export-csv', 14) + '<span>Export CSV</span></button>' +
@@ -2037,11 +2037,13 @@
         '</div>' +
         '<div class="pb-eas-growth-actions">' +
           scopeCtrlHtml +
-          '<label class="pb-eas-growth-goal-chk" title="Include the latest Next Study Goal line in the printed report (private teacher notes are never printed)">' +
-            '<input type="checkbox" id="pb-eas-growth-include-goal"' + (state.growthIncludeGoalInPrint ? ' checked' : '') + '/>' +
-            '<span>Include Next Study Goal</span>' +
-          '</label>' +
-          '<button type="button" class="pb-eas-btn pb-eas-btn--primary pb-vbtn" data-eas-action="print-growth-report"' + (roster.length === 0 || !state.growthData || !state.growthData.student || state.growthLoading ? ' disabled' : '') + '>' + icon('student-report', 14) + '<span>Print Growth Report (PDF)</span></button>' +
+          '<div class="pb-eas-growth-export-group">' +
+            '<label class="pb-eas-growth-goal-chk" title="Include the latest Next Study Goal line in the printed report (private teacher notes are never printed)">' +
+              '<input type="checkbox" id="pb-eas-growth-include-goal"' + (state.growthIncludeGoalInPrint ? ' checked' : '') + '/>' +
+              '<span>Include Next Study Goal</span>' +
+            '</label>' +
+            '<button type="button" class="pb-eas-btn pb-eas-btn--primary pb-vbtn" data-eas-action="print-growth-report"' + (roster.length === 0 || !state.growthData || !state.growthData.student || state.growthLoading ? ' disabled' : '') + '>' + icon('student-report', 14) + '<span>Print Growth Report (PDF)</span></button>' +
+          '</div>' +
         '</div>' +
       '</div>';
 
