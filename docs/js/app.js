@@ -59589,7 +59589,7 @@ var qrcode = (function() {
               }
             }
           }
-          // Sync live character counters for .pb-writing-box fields & bind locked Start Exam nudge
+          // Sync live character counters + auto-grow for .pb-writing-box fields
           var syncWritingBoxCountersFn = function () {
             var wCounters = document.querySelectorAll('.pb-writing-counter[data-pb-writing-counter-for]');
             for (var wc = 0; wc < wCounters.length; wc++) {
@@ -59597,15 +59597,26 @@ var qrcode = (function() {
                 var targetId = ctrEl.getAttribute('data-pb-writing-counter-for') || '';
                 var ta = targetId ? document.getElementById(targetId) : null;
                 if (!ta) return;
+                var autoGrowTa = function () {
+                  ta.style.height = 'auto';
+                  if (ta.scrollHeight > 0) {
+                    ta.style.height = ta.scrollHeight + 'px';
+                  }
+                };
                 var updateCnt = function () {
                   var len = String(ta.value || '').length;
                   ctrEl.textContent = len === 1 ? '1 char' : (len + ' chars');
+                  autoGrowTa();
                 };
                 updateCnt();
+                if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+                  window.requestAnimationFrame(autoGrowTa);
+                }
                 if (!ta.dataset || !ta.dataset.pbWritingCounterBound) {
                   if (ta.dataset) ta.dataset.pbWritingCounterBound = '1';
                   ta.addEventListener('input', updateCnt);
                   ta.addEventListener('change', updateCnt);
+                  ta.addEventListener('focus', autoGrowTa);
                 }
               })(wCounters[wc]);
             }

@@ -32025,43 +32025,76 @@ textarea.form-input:focus-visible,
   border-radius: 12px;
   background: #ffffff;
   overflow: hidden;
-  transition: border-color 0.16s ease, box-shadow 0.18s ease;
+  transition: border-color 0.16s ease, box-shadow 0.18s ease, background-color 0.16s ease;
 }
 .pb-writing-box:hover {
   border-color: #94a3b8;
 }
 .pb-writing-box:focus-within {
+  background: #ffffff;
   border-color: #059669;
   box-shadow: 0 0 0 3.5px rgba(5, 150, 105, 0.14);
 }
+#pb-forms-builder-workspace .pb-writing-box textarea,
 .pb-writing-box textarea {
   display: block;
   width: 100%;
   border: none !important;
+  border-bottom: none !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
   outline: none;
-  resize: vertical;
-  padding: 10px 12px;
-  background: transparent;
-  min-height: 78px;
+  padding: 12px 14px !important;
+  margin: 0 !important;
+  resize: none !important;
+  overflow-y: hidden;
+  line-height: 1.6;
+  min-height: 54px;
+  background: transparent !important;
   box-sizing: border-box;
-}
-.pb-writing-box.pb-writing-box-forms-desc {
-  margin-top: 8px;
-}
-.pb-writing-box.pb-writing-box-forms-desc textarea {
-  min-height: 62px;
 }
 .pb-writing-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 12px;
+  padding: 6px 14px;
   background: #f8fafc;
   border-top: 1px solid #f1f5f9;
   font-size: 0.72rem;
   color: #64748b;
+  transition: max-height 0.18s ease, opacity 0.16s ease, padding 0.18s ease, border-color 0.16s ease;
+}
+.pb-writing-box.pb-writing-box-forms-desc {
+  margin-top: 8px;
+  border-color: transparent;
+  background: #f8fafc;
+}
+.pb-writing-box.pb-writing-box-forms-desc:hover {
+  border-color: #cbd5e1;
+  background: #ffffff;
+}
+.pb-writing-box.pb-writing-box-forms-desc:focus-within {
+  background: #ffffff;
+  border-color: #059669;
+  box-shadow: 0 0 0 3.5px rgba(5, 150, 105, 0.14);
+}
+.pb-writing-box.pb-writing-box-forms-desc .pb-writing-footer {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top-color: transparent;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pb-writing-box.pb-writing-box-forms-desc:focus-within .pb-writing-footer {
+  max-height: 36px;
+  opacity: 1;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  border-top-color: #f1f5f9;
+  pointer-events: auto;
 }
 .pb-writing-counter {
   font-weight: 700;
