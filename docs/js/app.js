@@ -21693,13 +21693,57 @@
                 resLabel.textContent = 'External Reading Resource Link:';
                 resLinkBar.appendChild(resLabel);
 
+                var resBtnGroup = document.createElement('div');
+                resBtnGroup.style.display = 'inline-flex';
+                resBtnGroup.style.alignItems = 'center';
+                resBtnGroup.style.gap = '6px';
+                resBtnGroup.style.flexWrap = 'wrap';
+
                 var resAnchor = document.createElement('a');
                 resAnchor.className = 'btn btn-secondary btn-sm';
                 resAnchor.href = crd.recordingUrl.trim();
                 resAnchor.target = '_blank';
                 resAnchor.rel = 'noopener noreferrer';
                 resAnchor.textContent = 'Open Resource Link (New Tab)';
-                resLinkBar.appendChild(resAnchor);
+                (function (cardRef, courseRef, barRef, grpRef) {
+                  var markDoneBadge = function () {
+                    var doneBadge = barRef.querySelector('.pb-ext-link-done-badge');
+                    if (!doneBadge) {
+                      doneBadge = document.createElement('span');
+                      doneBadge.className = 'badge badge-ok pb-ext-link-done-badge';
+                      setElementVectorIconLabel(doneBadge, 'check', 'Completed', 'pb-icon-xs');
+                      grpRef.appendChild(doneBadge);
+                    }
+                  };
+                  resAnchor.addEventListener('click', function () {
+                    if (window.PBVideoProgressTracker && typeof window.PBVideoProgressTracker.recordExternalClick === 'function') {
+                      window.PBVideoProgressTracker.recordExternalClick(cardRef.cardId, courseRef.courseId, markDoneBadge);
+                    }
+                  });
+                  grpRef.appendChild(resAnchor);
+                  if (!isCurrentSessionAdminUser()) {
+                    var extCheckBtn = document.createElement('button');
+                    extCheckBtn.type = 'button';
+                    extCheckBtn.className = 'btn btn-outline btn-sm';
+                    setBtnVectorIcon(extCheckBtn, 'check', 'Mark as Complete', 'Mark this external lesson as complete');
+                    extCheckBtn.addEventListener('click', function () {
+                      runButtonWithLoadingState(extCheckBtn, 'Saving...', function () {
+                        if (window.PBVideoProgressTracker && typeof window.PBVideoProgressTracker.recordManualCheck === 'function') {
+                          return window.PBVideoProgressTracker.recordManualCheck(cardRef.cardId, courseRef.courseId, function () {
+                            extCheckBtn.classList.add('hidden');
+                            markDoneBadge();
+                            if (typeof loadStudentCourseExamsCatalogPhase3 === 'function') {
+                              loadStudentCourseExamsCatalogPhase3(courseRef.courseId);
+                            }
+                          });
+                        }
+                        return Promise.resolve();
+                      });
+                    });
+                    grpRef.appendChild(extCheckBtn);
+                  }
+                })(crd, course, resLinkBar, resBtnGroup);
+                resLinkBar.appendChild(resBtnGroup);
 
                 itemBox.appendChild(resLinkBar);
               }
@@ -29234,11 +29278,17 @@ var qrcode = (function() {
         videoId = mShorts[1];
       }
       if (videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+        var ytOriginParam = '';
+        try {
+          if (typeof window !== 'undefined' && window.location && /^https?:\/\//i.test(String(window.location.origin || ''))) {
+            ytOriginParam = '&origin=' + encodeURIComponent(window.location.origin);
+          }
+        } catch (_eOrig) {}
         return {
           isYouTubeVideo: true,
           youtubeVideoId: videoId,
           youtubeEmbedUrl:
-            'https://www.youtube-nocookie.com/embed/' + videoId + '?rel=0',
+            'https://www.youtube-nocookie.com/embed/' + videoId + '?rel=0&enablejsapi=1' + ytOriginParam,
           youtubeWatchUrl: 'https://www.youtube.com/watch?v=' + videoId,
           youtubeThumbnailUrl: 'https://i.ytimg.com/vi/' + videoId + '/hqdefault.jpg',
           normalizedUrl: 'https://www.youtube.com/watch?v=' + videoId
@@ -29254,11 +29304,654 @@ var qrcode = (function() {
       };
     }
 
+    var PBVideoProgressTracker = (function () {
+      var progressCacheByCardId = {};
+      var activeSession = null;
+      var trackerSeq = 0;
+      var msgListenerBound = false;
+      var onModalCloseRefreshFn = null;
+
+      function hasActiveSessionToken() {
+        try {
+          if (typeof currentSessionMeta === 'object' && currentSessionMeta && currentSessionMeta.user && currentSessionMeta.user.userId) {
+            return true;
+          }
+          if (window.PBSupabaseBackend && typeof window.PBSupabaseBackend.getActiveSessionToken === 'function') {
+            return Boolean(window.PBSupabaseBackend.getActiveSessionToken());
+          }
+        } catch (_eSes) {}
+        return false;
+      }
+
+      function mergeSegmentsLocal(existing, incoming, durationSec) {
+        var dur = Math.max(0, Number(durationSec) || 0);
+        if (dur <= 0) return { segments: [], totalSec: 0, maxGap: 0 };
+        var raw = [];
+        var pushArr = function (arr) {
+          if (!Array.isArray(arr)) return;
+          for (var i = 0; i < arr.length; i++) {
+            var pair = arr[i];
+            if (!Array.isArray(pair) || pair.length < 2) continue;
+            var s = Math.max(0, Math.min(dur, Number(pair[0])));
+            var e = Math.max(0, Math.min(dur, Number(pair[1])));
+            if (isFinite(s) && isFinite(e) && e > s) {
+              raw.push([s, e]);
+            }
+          }
+        };
+        pushArr(existing);
+        pushArr(incoming);
+        raw.sort(function (a, b) {
+          return a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1];
+        });
+        var merged = [];
+        var total = 0;
+        var maxGap = 0;
+        for (var j = 0; j < raw.length; j++) {
+          var seg = raw[j];
+          if (merged.length === 0) {
+            merged.push([seg[0], seg[1]]);
+          } else {
+            var prev = merged[merged.length - 1];
+            if (seg[0] <= prev[1] + 0.05) {
+              if (seg[1] > prev[1]) prev[1] = seg[1];
+            } else {
+              var gap = seg[0] - prev[1];
+              if (gap > maxGap) maxGap = gap;
+              merged.push([seg[0], seg[1]]);
+            }
+          }
+        }
+        for (var k = 0; k < merged.length; k++) {
+          merged[k][0] = Math.round(merged[k][0] * 100) / 100;
+          merged[k][1] = Math.round(merged[k][1] * 100) / 100;
+          total += Math.max(0, merged[k][1] - merged[k][0]);
+        }
+        return {
+          segments: merged,
+          totalSec: Math.round(total * 1000) / 1000,
+          maxGap: Math.round(maxGap * 1000) / 1000
+        };
+      }
+
+      function cacheProgressRow(row) {
+        if (!row || !row.cardId) return;
+        if (!progressCacheByCardId[row.cardId]) progressCacheByCardId[row.cardId] = {};
+        var key = String(row.videoKey || '');
+        progressCacheByCardId[row.cardId][key] = Object.assign({}, progressCacheByCardId[row.cardId][key] || {}, row);
+      }
+
+      function getCachedProgress(cardId, videoKey) {
+        if (!cardId || !progressCacheByCardId[cardId]) return null;
+        var map = progressCacheByCardId[cardId];
+        var key = String(videoKey || '');
+        if (map[key]) return map[key];
+        var keys = Object.keys(map);
+        return keys.length > 0 ? map[keys[0]] : null;
+      }
+
+      function renderProgressBarUi(session) {
+        var host = document.getElementById('recording-modal-progress-wrap');
+        if (!host) return;
+        if (!session) {
+          host.classList.add('hidden');
+          while (host.firstChild) host.removeChild(host.firstChild);
+          return;
+        }
+        host.classList.remove('hidden');
+        while (host.firstChild) host.removeChild(host.firstChild);
+
+        var pctVal = Math.max(0, Math.min(100, Math.round(Number(session.coveredPct) || 0)));
+        var isDone = Boolean(session.isCompleted);
+
+        if (session.mode === 'EXTERNAL') {
+          var extDone = Boolean(session.manualCheckedAt || session.isCompleted);
+          host.className = 'pb-video-progress-bar-card ' + (extDone ? 'is-completed' : 'is-external');
+          var extRow = document.createElement('div');
+          extRow.className = 'pb-video-progress-top-row';
+
+          var extLeft = document.createElement('div');
+          extLeft.className = 'pb-video-progress-label';
+          setElementVectorIconLabel(
+            extLeft,
+            extDone ? 'check' : 'open-course',
+            extDone
+              ? 'External Lesson Completed'
+              : 'External Link (Click to Complete) — Open the video or mark complete below.',
+            'pb-icon-xs'
+          );
+          extRow.appendChild(extLeft);
+
+          if (!extDone) {
+            var extBtn = document.createElement('button');
+            extBtn.type = 'button';
+            extBtn.className = 'btn btn-secondary btn-sm';
+            setBtnVectorIcon(extBtn, 'check', 'Mark as Complete', 'Mark external lesson as complete');
+            extBtn.addEventListener('click', function () {
+              runButtonWithLoadingState(extBtn, 'Saving...', function () {
+                return recordManualCheck(session.cardId, session.courseId, function (resRow) {
+                  session.manualCheckedAt = (resRow && resRow.manualCheckedAt) || new Date().toISOString();
+                  renderProgressBarUi(session);
+                });
+              });
+            });
+            extRow.appendChild(extBtn);
+          }
+          host.appendChild(extRow);
+          return;
+        }
+
+        host.className = 'pb-video-progress-bar-card ' + (isDone ? 'is-completed' : 'is-tracking');
+        var topRow = document.createElement('div');
+        topRow.className = 'pb-video-progress-top-row';
+
+        var lbl = document.createElement('div');
+        lbl.className = 'pb-video-progress-label';
+        setElementVectorIconLabel(
+          lbl,
+          isDone ? 'check' : 'class-recordings',
+          isDone
+            ? ('Lesson Completed (' + pctVal + '%)')
+            : ('Watched ' + pctVal + '% \u00B7 Playback speed allowed \u00B7 No skipping'),
+          'pb-icon-xs'
+        );
+        topRow.appendChild(lbl);
+
+        var pctPill = document.createElement('span');
+        pctPill.className = 'pb-video-progress-pct-pill ' + (isDone ? 'is-done' : '');
+        pctPill.textContent = pctVal + '%';
+        topRow.appendChild(pctPill);
+        host.appendChild(topRow);
+
+        var track = document.createElement('div');
+        track.className = 'pb-video-progress-track';
+        var fill = document.createElement('div');
+        fill.className = 'pb-video-progress-fill ' + (isDone ? 'is-done' : '');
+        fill.style.width = pctVal + '%';
+        track.appendChild(fill);
+        host.appendChild(track);
+
+        if (session.skipHintVisible) {
+          var skipNote = document.createElement('div');
+          skipNote.className = 'pb-video-progress-skip-note';
+          skipNote.textContent = 'Skipped segments are not counted toward exam unlock.';
+          host.appendChild(skipNote);
+        }
+      }
+
+      function showSkipHint(session) {
+        if (!session) return;
+        session.skipHintVisible = true;
+        renderProgressBarUi(session);
+        if (session.skipNoticeTimer) clearTimeout(session.skipNoticeTimer);
+        session.skipNoticeTimer = setTimeout(function () {
+          if (activeSession === session) {
+            session.skipHintVisible = false;
+            renderProgressBarUi(session);
+          }
+        }, 5500);
+      }
+
+      function postToYouTube(iframeEl, payloadObj) {
+        if (!iframeEl || !iframeEl.contentWindow) return;
+        try {
+          iframeEl.contentWindow.postMessage(JSON.stringify(payloadObj), 'https://www.youtube-nocookie.com');
+        } catch (_ePost) {}
+      }
+
+      function sendHandshake(session) {
+        if (!session || !session.iframeEl) return;
+        postToYouTube(session.iframeEl, {
+          event: 'listening',
+          id: session.trackerId,
+          channel: 'widget'
+        });
+        postToYouTube(session.iframeEl, {
+          event: 'command',
+          func: 'addEventListener',
+          args: ['onStateChange'],
+          id: session.trackerId,
+          channel: 'widget'
+        });
+        postToYouTube(session.iframeEl, {
+          event: 'command',
+          func: 'addEventListener',
+          args: ['onPlaybackRateChange'],
+          id: session.trackerId,
+          channel: 'widget'
+        });
+      }
+
+      function flushSessionProgress(session, forceEnded) {
+        if (!session || session.mode !== 'EMBED' || !session.cardId) return Promise.resolve(null);
+        var hasSegments = Array.isArray(session.pendingSegments) && session.pendingSegments.length > 0;
+        var hasEnded = Boolean(forceEnded || session.endedSeen) && !session.flushedEnded;
+        if (!hasSegments && !hasEnded) return Promise.resolve(null);
+        if (!hasActiveSessionToken()) return Promise.resolve(null);
+
+        var segsToSend = session.pendingSegments.slice();
+        var wallToSend = Math.round((Number(session.pendingWallSec) || 0) * 100) / 100;
+        var rateToSend = Math.max(1, Math.min(2, Number(session.playbackRate) || 1));
+        var durToSend = Math.max(0, Number(session.durationSec) || 0);
+        var endedToSend = Boolean(forceEnded || session.endedSeen);
+
+        session.pendingSegments = [];
+        session.pendingWallSec = 0;
+        if (endedToSend) session.flushedEnded = true;
+
+        return rpcCallEnvelope('video.progress.upsert', {
+          cardId: session.cardId,
+          courseId: session.courseId || '',
+          videoKey: session.videoKey || '',
+          completionMode: 'EMBED_SEGMENTS',
+          durationSec: durToSend,
+          newSegments: segsToSend,
+          wallDeltaSec: wallToSend,
+          playbackRate: rateToSend,
+          ended: endedToSend
+        }, { suppressErrorBanner: true })
+          .then(function (env) {
+            var res = (env && env.data) || null;
+            if (res) {
+              cacheProgressRow(res);
+              if (activeSession === session) {
+                if (typeof res.coveredPct === 'number' && isFinite(res.coveredPct)) {
+                  session.coveredPct = Math.max(session.coveredPct, res.coveredPct);
+                }
+                if (Array.isArray(res.coveredSegments) && res.coveredSegments.length > 0) {
+                  var synced = mergeSegmentsLocal(res.coveredSegments, session.pendingSegments, session.durationSec || res.durationSec || 0);
+                  session.mergedSegments = synced.segments;
+                }
+                if (res.isCompleted) session.isCompleted = true;
+                if (res.rejectedJump) {
+                  showSkipHint(session);
+                } else {
+                  renderProgressBarUi(session);
+                }
+              }
+            }
+            return res;
+          })
+          .catch(function () {
+            return null;
+          });
+      }
+
+      function handleYouTubePostMessage(event) {
+        if (!event || (event.origin !== 'https://www.youtube-nocookie.com' && event.origin !== 'https://www.youtube.com')) {
+          return;
+        }
+        var session = activeSession;
+        if (!session || session.mode !== 'EMBED' || !session.iframeEl) return;
+        if (event.source !== session.iframeEl.contentWindow) return;
+
+        var msg = event.data;
+        if (typeof msg === 'string') {
+          if (msg.charAt(0) !== '{') return;
+          try {
+            msg = JSON.parse(msg);
+          } catch (_eJson) {
+            return;
+          }
+        }
+        if (!msg || typeof msg !== 'object') return;
+        session.handshakeReceived = true;
+        if (session.handshakeTimer) {
+          clearInterval(session.handshakeTimer);
+          session.handshakeTimer = null;
+        }
+
+        var info = (msg.info && typeof msg.info === 'object') ? msg.info : null;
+        if (info) {
+          if (typeof info.duration === 'number' && isFinite(info.duration) && info.duration > 0) {
+            session.durationSec = info.duration;
+          }
+          if (typeof info.playbackRate === 'number' && isFinite(info.playbackRate) && info.playbackRate > 0) {
+            session.playbackRate = info.playbackRate;
+          }
+          if (typeof info.playerState === 'number' && isFinite(info.playerState)) {
+            handleStateTransition(session, info.playerState, info.currentTime);
+          }
+          if (typeof info.currentTime === 'number' && isFinite(info.currentTime)) {
+            handleTimeUpdate(session, info.currentTime);
+          }
+        } else if (msg.event === 'onStateChange' && typeof msg.info === 'number') {
+          handleStateTransition(session, msg.info, null);
+        } else if (msg.event === 'onPlaybackRateChange' && typeof msg.info === 'number') {
+          session.playbackRate = msg.info;
+        }
+      }
+
+      function handleStateTransition(session, nextState, maybeTime) {
+        var prevState = session.playerState;
+        session.playerState = nextState;
+        if (nextState === 1) {
+          if (typeof maybeTime === 'number' && isFinite(maybeTime)) {
+            session.prevTime = maybeTime;
+          }
+          session.lastTickMs = Date.now();
+        } else if (nextState === 2) {
+          session.lastTickMs = null;
+          if (typeof maybeTime === 'number' && isFinite(maybeTime)) {
+            session.prevTime = maybeTime;
+          }
+          if (prevState === 1) {
+            flushSessionProgress(session, false);
+          }
+        } else if (nextState === 0) {
+          if (
+            session.prevTime !== null &&
+            session.durationSec > 0 &&
+            session.durationSec > session.prevTime &&
+            (session.durationSec - session.prevTime) <= 4.0
+          ) {
+            session.pendingSegments.push([session.prevTime, session.durationSec]);
+            var endMerged = mergeSegmentsLocal(session.mergedSegments, [[session.prevTime, session.durationSec]], session.durationSec);
+            session.mergedSegments = endMerged.segments;
+            session.coveredPct = Math.min(100, Math.round((endMerged.totalSec / session.durationSec) * 10000) / 100);
+            if (session.coveredPct >= 98.5 || (session.coveredPct >= 98.0 && endMerged.maxGap <= 3.0)) {
+              session.isCompleted = true;
+            }
+          }
+          session.endedSeen = true;
+          session.prevTime = null;
+          session.lastTickMs = null;
+          renderProgressBarUi(session);
+          flushSessionProgress(session, true);
+        } else {
+          session.lastTickMs = null;
+        }
+      }
+
+      function handleTimeUpdate(session, currTime) {
+        var nowMs = Date.now();
+        var isVisible = !document.visibilityState || document.visibilityState === 'visible';
+        if (session.playerState !== 1 || !isVisible) {
+          session.prevTime = currTime;
+          session.lastTickMs = null;
+          return;
+        }
+        if (session.prevTime === null || session.lastTickMs === null) {
+          session.prevTime = currTime;
+          session.lastTickMs = nowMs;
+          return;
+        }
+        var deltaWallSec = Math.max(0, (nowMs - session.lastTickMs) / 1000);
+        var deltaVideoSec = currTime - session.prevTime;
+        var effRate = Math.max(1, Math.min(2, Number(session.playbackRate) || 1));
+        var maxAllowedDelta = (deltaWallSec * effRate) + 1.5;
+
+        if (deltaVideoSec > 0 && deltaVideoSec <= maxAllowedDelta) {
+          var segStart = session.prevTime;
+          var segEnd = currTime;
+          session.pendingSegments.push([segStart, segEnd]);
+          session.pendingWallSec += deltaWallSec;
+          if (session.durationSec > 0) {
+            var wasDone = session.isCompleted;
+            var merged = mergeSegmentsLocal(session.mergedSegments, [[segStart, segEnd]], session.durationSec);
+            session.mergedSegments = merged.segments;
+            session.coveredPct = Math.min(100, Math.round((merged.totalSec / session.durationSec) * 10000) / 100);
+            if (session.coveredPct >= 98.5 || (session.coveredPct >= 98.0 && session.endedSeen && merged.maxGap <= 3.0)) {
+              session.isCompleted = true;
+            }
+            renderProgressBarUi(session);
+            if (!wasDone && session.isCompleted) {
+              flushSessionProgress(session, false);
+            }
+          }
+        } else if (deltaVideoSec > maxAllowedDelta) {
+          showSkipHint(session);
+        }
+        session.prevTime = currTime;
+        session.lastTickMs = nowMs;
+      }
+
+      function ensureGlobalListeners() {
+        if (msgListenerBound) return;
+        msgListenerBound = true;
+        window.addEventListener('message', handleYouTubePostMessage);
+        window.addEventListener('pagehide', function () {
+          if (activeSession && activeSession.mode === 'EMBED') {
+            flushSessionProgress(activeSession, false);
+          }
+        });
+        document.addEventListener('visibilitychange', function () {
+          if (!activeSession || activeSession.mode !== 'EMBED') return;
+          if (document.visibilityState === 'hidden') {
+            activeSession.lastTickMs = null;
+            flushSessionProgress(activeSession, false);
+          } else if (activeSession.playerState === 1) {
+            activeSession.lastTickMs = Date.now();
+          }
+        });
+      }
+
+      function startEmbedSession(cardObj, iframeEl, videoId) {
+        stopAndFlushActiveSession(true);
+        ensureGlobalListeners();
+        var cardId = (cardObj && cardObj.cardId) || '';
+        var courseId = (cardObj && cardObj.courseId) || currentStudentCourseId || '';
+        var videoKey = videoId ? ('yt:' + videoId) : '';
+        var cached = getCachedProgress(cardId, videoKey);
+        var session = {
+          mode: 'EMBED',
+          trackerId: ++trackerSeq,
+          iframeEl: iframeEl,
+          cardId: cardId,
+          courseId: courseId,
+          videoId: videoId,
+          videoKey: videoKey,
+          durationSec: Number(cached && cached.durationSec) || 0,
+          mergedSegments: Array.isArray(cached && cached.coveredSegments) ? cached.coveredSegments.slice() : [],
+          pendingSegments: [],
+          pendingWallSec: 0,
+          coveredPct: Number(cached && cached.coveredPct) || 0,
+          wallWatchSec: Number(cached && cached.wallWatchSec) || 0,
+          isCompleted: Boolean(cached && cached.isCompleted),
+          manualCheckedAt: (cached && cached.manualCheckedAt) || null,
+          endedSeen: Boolean(cached && cached.endedSeen),
+          flushedEnded: false,
+          playerState: -1,
+          playbackRate: 1,
+          prevTime: null,
+          lastTickMs: null,
+          handshakeReceived: false,
+          handshakeTimer: null,
+          flushTimer: null,
+          skipHintVisible: false,
+          skipNoticeTimer: null
+        };
+        activeSession = session;
+        renderProgressBarUi(session);
+
+        // Fetch authoritative progress from server so progress resumes across sessions/devices
+        if (cardId && hasActiveSessionToken()) {
+          rpcCallEnvelope('video.progress.list', { cardIds: [cardId] }, { suppressErrorBanner: true })
+            .then(function (env) {
+              var rows = (env && env.data && Array.isArray(env.data.progress)) ? env.data.progress : [];
+              rows.forEach(cacheProgressRow);
+              if (activeSession !== session) return;
+              var matched = rows.find(function (r) { return r && r.cardId === cardId && String(r.videoKey || '') === videoKey; }) || rows[0];
+              if (matched) {
+                if (Number(matched.durationSec) > session.durationSec) session.durationSec = Number(matched.durationSec);
+                if (Array.isArray(matched.coveredSegments) && matched.coveredSegments.length > 0) {
+                  var combined = mergeSegmentsLocal(matched.coveredSegments, session.mergedSegments, session.durationSec || matched.durationSec || 0);
+                  session.mergedSegments = combined.segments;
+                }
+                session.coveredPct = Math.max(session.coveredPct, Number(matched.coveredPct) || 0);
+                session.wallWatchSec = Math.max(session.wallWatchSec, Number(matched.wallWatchSec) || 0);
+                if (matched.isCompleted) session.isCompleted = true;
+                if (matched.endedSeen) session.endedSeen = true;
+                if (matched.manualCheckedAt) session.manualCheckedAt = matched.manualCheckedAt;
+                renderProgressBarUi(session);
+              }
+            })
+            .catch(function () {});
+        }
+
+        var handshakeAttempts = 0;
+        var triggerHandshake = function () {
+          if (activeSession !== session || session.handshakeReceived) {
+            if (session.handshakeTimer) {
+              clearInterval(session.handshakeTimer);
+              session.handshakeTimer = null;
+            }
+            return;
+          }
+          handshakeAttempts += 1;
+          sendHandshake(session);
+          if (handshakeAttempts >= 18 && session.handshakeTimer) {
+            clearInterval(session.handshakeTimer);
+            session.handshakeTimer = null;
+          }
+        };
+        iframeEl.addEventListener('load', function () {
+          triggerHandshake();
+          if (!session.handshakeTimer && !session.handshakeReceived) {
+            session.handshakeTimer = setInterval(triggerHandshake, 800);
+          }
+        });
+        session.flushTimer = setInterval(function () {
+          if (activeSession === session) {
+            flushSessionProgress(session, false);
+          }
+        }, 10000);
+      }
+
+      function startExternalSession(cardObj) {
+        stopAndFlushActiveSession(true);
+        var cardId = (cardObj && cardObj.cardId) || '';
+        var courseId = (cardObj && cardObj.courseId) || currentStudentCourseId || '';
+        var cached = getCachedProgress(cardId, '');
+        var session = {
+          mode: 'EXTERNAL',
+          cardId: cardId,
+          courseId: courseId,
+          videoKey: '',
+          coveredPct: Number(cached && cached.coveredPct) || 0,
+          isCompleted: Boolean(cached && cached.isCompleted),
+          manualCheckedAt: (cached && cached.manualCheckedAt) || null
+        };
+        activeSession = session;
+        renderProgressBarUi(session);
+        if (cardId && hasActiveSessionToken()) {
+          rpcCallEnvelope('video.progress.list', { cardIds: [cardId] }, { suppressErrorBanner: true })
+            .then(function (env) {
+              var rows = (env && env.data && Array.isArray(env.data.progress)) ? env.data.progress : [];
+              rows.forEach(cacheProgressRow);
+              if (activeSession !== session) return;
+              var matched = rows.find(function (r) { return r && r.cardId === cardId && (r.manualCheckedAt || r.isCompleted); });
+              if (matched) {
+                session.manualCheckedAt = matched.manualCheckedAt || session.manualCheckedAt;
+                session.isCompleted = Boolean(matched.isCompleted);
+                renderProgressBarUi(session);
+              }
+            })
+            .catch(function () {});
+        }
+      }
+
+      function stopAndFlushActiveSession(skipCloseCallback) {
+        var session = activeSession;
+        var closeCb = !skipCloseCallback ? onModalCloseRefreshFn : null;
+        if (!skipCloseCallback) onModalCloseRefreshFn = null;
+        if (!session) {
+          renderProgressBarUi(null);
+          if (typeof closeCb === 'function') closeCb();
+          return;
+        }
+        activeSession = null;
+        if (session.handshakeTimer) clearInterval(session.handshakeTimer);
+        if (session.flushTimer) clearInterval(session.flushTimer);
+        if (session.skipNoticeTimer) clearTimeout(session.skipNoticeTimer);
+        var flushP = session.mode === 'EMBED' ? flushSessionProgress(session, false) : Promise.resolve(null);
+        renderProgressBarUi(null);
+        if (typeof closeCb === 'function') {
+          flushP.then(function () { closeCb(); }, function () { closeCb(); });
+        }
+      }
+
+      function recordExternalClick(cardId, courseId, opt_onDone) {
+        if (!cardId || !hasActiveSessionToken()) return Promise.resolve(null);
+        return rpcCallEnvelope('video.progress.upsert', {
+          cardId: cardId,
+          courseId: courseId || '',
+          videoKey: '',
+          completionMode: 'EXTERNAL_CLICK',
+          durationSec: 0,
+          newSegments: [],
+          wallDeltaSec: 0,
+          playbackRate: 1,
+          ended: false
+        }, { suppressErrorBanner: true })
+          .then(function (env) {
+            var res = (env && env.data) || null;
+            if (res) {
+              cacheProgressRow(res);
+              if (activeSession && activeSession.cardId === cardId) {
+                activeSession.manualCheckedAt = res.manualCheckedAt || new Date().toISOString();
+                renderProgressBarUi(activeSession);
+              }
+            }
+            if (typeof opt_onDone === 'function') opt_onDone(res);
+            return res;
+          })
+          .catch(function () { return null; });
+      }
+
+      function recordManualCheck(cardId, courseId, opt_onDone) {
+        if (!cardId || !hasActiveSessionToken()) return Promise.resolve(null);
+        return rpcCallEnvelope('video.progress.upsert', {
+          cardId: cardId,
+          courseId: courseId || '',
+          videoKey: '',
+          completionMode: 'MANUAL_CHECK',
+          durationSec: 0,
+          newSegments: [],
+          wallDeltaSec: 0,
+          playbackRate: 1,
+          ended: false
+        })
+          .then(function (env) {
+            var res = (env && env.data) || null;
+            if (res) {
+              cacheProgressRow(res);
+              if (activeSession && activeSession.cardId === cardId) {
+                activeSession.manualCheckedAt = res.manualCheckedAt || new Date().toISOString();
+                renderProgressBarUi(activeSession);
+              }
+            }
+            if (typeof opt_onDone === 'function') opt_onDone(res);
+            return res;
+          });
+      }
+
+      function setOnModalCloseRefresh(fn) {
+        onModalCloseRefreshFn = typeof fn === 'function' ? fn : null;
+      }
+
+      return {
+        startEmbedSession: startEmbedSession,
+        startExternalSession: startExternalSession,
+        stopAndFlushActiveSession: stopAndFlushActiveSession,
+        recordExternalClick: recordExternalClick,
+        recordManualCheck: recordManualCheck,
+        setOnModalCloseRefresh: setOnModalCloseRefresh,
+        getCachedProgress: getCachedProgress
+      };
+    })();
+    if (typeof window !== 'undefined') {
+      window.PBVideoProgressTracker = PBVideoProgressTracker;
+    }
+
     /**
      * Phase 4: Unmounts any active video player inside `#recording-modal-video-player-wrap`
      * so audio/video playback stops immediately when the modal closes.
      */
     function unmountRecordingYouTubePlayer() {
+      if (typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker) {
+        PBVideoProgressTracker.stopAndFlushActiveSession(false);
+      }
       var wrap = document.getElementById('recording-modal-video-player-wrap');
       if (!wrap) return;
       while (wrap.firstChild) {
@@ -29279,8 +29972,7 @@ var qrcode = (function() {
 
       var rawUrl = (cardObj && cardObj.recordingUrl) || '';
       var ytMeta = extractAndNormalizeYouTubeUrlClient(rawUrl);
-      var embedUrl =
-        (cardObj && cardObj.youtubeEmbedUrl) || ytMeta.youtubeEmbedUrl || '';
+      var embedUrl = ytMeta.youtubeEmbedUrl || (cardObj && cardObj.youtubeEmbedUrl) || '';
 
       if (ytMeta.isYouTubeVideo && embedUrl) {
         var frameTagName = 'ifr' + 'ame';
@@ -29300,6 +29992,9 @@ var qrcode = (function() {
         playerEl.setAttribute('allowfullscreen', 'true');
         playerEl.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
         wrap.appendChild(playerEl);
+        if (typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker) {
+          PBVideoProgressTracker.startEmbedSession(cardObj, playerEl, ytMeta.youtubeVideoId);
+        }
         return playerEl;
       }
 
@@ -29328,12 +30023,23 @@ var qrcode = (function() {
         fbLink.target = '_blank';
         fbLink.rel = 'noopener noreferrer';
         fbLink.textContent = 'Watch Video in New Tab';
+        fbLink.addEventListener('click', function () {
+          if (cardObj && cardObj.cardId && typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker) {
+            PBVideoProgressTracker.recordExternalClick(cardObj.cardId, cardObj.courseId || currentStudentCourseId || '');
+          }
+        });
         fallbackBox.appendChild(fbLink);
 
         wrap.appendChild(fallbackBox);
+        if (typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker) {
+          PBVideoProgressTracker.startExternalSession(cardObj);
+        }
         return fallbackBox;
       }
 
+      if (typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker) {
+        PBVideoProgressTracker.stopAndFlushActiveSession(true);
+      }
       return null;
     }
 
@@ -29688,9 +30394,23 @@ var qrcode = (function() {
           watchLink.setAttribute('href', targetWatchHref);
           watchLink.setAttribute('target', '_blank');
           watchLink.setAttribute('rel', 'noopener noreferrer');
+          watchLink.dataset.pbCardId = cardObj.cardId || '';
+          watchLink.dataset.pbCourseId = cardObj.courseId || currentStudentCourseId || '';
+          if (!watchLink.dataset.pbBoundExtClick) {
+            watchLink.dataset.pbBoundExtClick = '1';
+            watchLink.addEventListener('click', function () {
+              var cid = watchLink.dataset.pbCardId || '';
+              var crsId = watchLink.dataset.pbCourseId || '';
+              if (cid && typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker) {
+                PBVideoProgressTracker.recordExternalClick(cid, crsId);
+              }
+            });
+          }
           watchLink.classList.remove('hidden');
         } else {
           watchLink.removeAttribute('href');
+          watchLink.dataset.pbCardId = '';
+          watchLink.dataset.pbCourseId = '';
           watchLink.classList.add('hidden');
         }
       }
@@ -32378,6 +33098,580 @@ var qrcode = (function() {
       }
     }
 
+    var PBAdminPrerequisiteEditor = (function () {
+      var courseCardsCache = {};
+      var courseFetchPromises = {};
+      var scopes = {
+        classic: {
+          courseSelectId: 'select-exam-editor-course',
+          modeSelectId: 'select-exam-editor-prereq-mode',
+          modeWrapId: 'wrap-exam-editor-prereq-mode',
+          minPctWrapId: 'wrap-exam-editor-prereq-min-pct',
+          minPctInputId: 'input-exam-editor-prereq-min-pct',
+          pillsHostId: 'admin-exam-editor-prereq-selected-pills',
+          listHostId: 'admin-exam-editor-prereq-cards-list',
+          countBadgeId: 'exam-editor-prereq-count-badge',
+          courseId: '',
+          selectedCardIds: [],
+          mode: 'STRICT_WATCH',
+          minPct: 100,
+          onDirty: null
+        },
+        forms: {
+          courseSelectId: 'select-forms-exam-course',
+          modeSelectId: 'select-forms-prereq-mode',
+          modeWrapId: 'wrap-forms-prereq-mode',
+          minPctWrapId: 'wrap-forms-prereq-min-pct',
+          minPctInputId: 'input-forms-prereq-min-pct',
+          pillsHostId: 'admin-forms-prereq-selected-pills',
+          listHostId: 'admin-forms-prereq-cards-list',
+          countBadgeId: 'forms-prereq-count-badge',
+          courseId: '',
+          selectedCardIds: [],
+          mode: 'STRICT_WATCH',
+          minPct: 100,
+          onDirty: function () {
+            if (typeof markFormsBuilderDirty === 'function') markFormsBuilderDirty();
+          }
+        }
+      };
+
+      function normalizeCardListFromDetail(detail) {
+        var out = [];
+        var secs = (detail && Array.isArray(detail.sections)) ? detail.sections : [];
+        for (var s = 0; s < secs.length; s++) {
+          var sec = secs[s];
+          if (!sec || String(sec.status || '').toUpperCase() === 'ARCHIVED') continue;
+          var secCards = Array.isArray(sec.cards) ? sec.cards : [];
+          for (var c = 0; c < secCards.length; c++) {
+            var crd = secCards[c];
+            if (!crd || !crd.cardId || String(crd.status || '').toUpperCase() === 'ARCHIVED') continue;
+            var recUrl = String(crd.recordingUrl || '').trim();
+            var ytMeta = extractAndNormalizeYouTubeUrlClient(recUrl);
+            out.push({
+              cardId: crd.cardId,
+              courseId: crd.courseId || (detail.course && detail.course.courseId) || '',
+              sectionTitle: sec.title || '',
+              title: crd.title || 'Untitled Lesson',
+              cardType: crd.cardType || '',
+              recordingUrl: recUrl,
+              hasRecordingUrl: Boolean(recUrl),
+              isEmbeddableYouTube: Boolean(ytMeta.isYouTubeVideo),
+              videoKey: ytMeta.isYouTubeVideo ? ('yt:' + ytMeta.youtubeVideoId) : ''
+            });
+          }
+        }
+        out.sort(function (a, b) {
+          var rankA = a.isEmbeddableYouTube ? 0 : (a.hasRecordingUrl ? 1 : 2);
+          var rankB = b.isEmbeddableYouTube ? 0 : (b.hasRecordingUrl ? 1 : 2);
+          if (rankA !== rankB) return rankA - rankB;
+          return 0;
+        });
+        return out;
+      }
+
+      function fetchCourseCards(courseId) {
+        var cid = String(courseId || '').trim();
+        if (!cid) return Promise.resolve([]);
+        if (courseCardsCache[cid]) return Promise.resolve(courseCardsCache[cid]);
+        if (courseFetchPromises[cid]) return courseFetchPromises[cid];
+        var p = rpcCallEnvelope('admin.getCourseEditorDetail', { courseId: cid }, { suppressErrorBanner: true })
+          .then(function (env) {
+            var cards = normalizeCardListFromDetail(env && env.data);
+            courseCardsCache[cid] = cards;
+            delete courseFetchPromises[cid];
+            return cards;
+          })
+          .catch(function () {
+            delete courseFetchPromises[cid];
+            return [];
+          });
+        courseFetchPromises[cid] = p;
+        return p;
+      }
+
+      function syncModeAndPctUi(scopeKey) {
+        var sc = scopes[scopeKey];
+        if (!sc) return;
+        var modeSel = document.getElementById(sc.modeSelectId);
+        if (modeSel) modeSel.value = sc.mode;
+        var modeWrap = document.getElementById(sc.modeWrapId);
+        if (modeWrap) {
+          var btns = modeWrap.querySelectorAll('.pb-prereq-mode-btn');
+          for (var i = 0; i < btns.length; i++) {
+            var isAct = btns[i].getAttribute('data-prereq-mode') === sc.mode;
+            btns[i].classList.toggle('is-active', isAct);
+            btns[i].setAttribute('aria-pressed', isAct ? 'true' : 'false');
+          }
+        }
+        var pctWrap = document.getElementById(sc.minPctWrapId);
+        if (pctWrap) {
+          pctWrap.classList.toggle('hidden', sc.mode !== 'STRICT_WATCH');
+        }
+        var pctInput = document.getElementById(sc.minPctInputId);
+        if (pctInput && String(pctInput.value) !== String(sc.minPct)) {
+          pctInput.value = String(sc.minPct);
+        }
+        if (pctWrap) {
+          var pills = pctWrap.querySelectorAll('.pb-prereq-pct-pill');
+          for (var j = 0; j < pills.length; j++) {
+            var pVal = parseInt(pills[j].getAttribute('data-prereq-pct'), 10);
+            pills[j].classList.toggle('is-active', pVal === sc.minPct);
+          }
+        }
+      }
+
+      function renderCardsList(scopeKey, cards) {
+        var sc = scopes[scopeKey];
+        if (!sc) return;
+        var listHost = document.getElementById(sc.listHostId);
+        var pillsHost = document.getElementById(sc.pillsHostId);
+        var countBadge = document.getElementById(sc.countBadgeId);
+        var cardsById = {};
+        for (var ci = 0; ci < cards.length; ci++) {
+          cardsById[cards[ci].cardId] = cards[ci];
+        }
+
+        if (sc.courseId && cards.length > 0) {
+          sc.selectedCardIds = sc.selectedCardIds.filter(function (id) { return Boolean(cardsById[id]); });
+        } else if (!sc.courseId) {
+          sc.selectedCardIds = [];
+        }
+
+        if (countBadge) {
+          if (sc.selectedCardIds.length > 0) {
+            countBadge.textContent = sc.selectedCardIds.length + (sc.selectedCardIds.length === 1 ? ' Lesson Required' : ' Lessons Required');
+            countBadge.className = 'badge badge-ok';
+          } else {
+            countBadge.textContent = 'Optional';
+            countBadge.className = 'badge';
+          }
+        }
+
+        if (pillsHost) {
+          while (pillsHost.firstChild) pillsHost.removeChild(pillsHost.firstChild);
+          if (sc.selectedCardIds.length === 0) {
+            pillsHost.classList.add('hidden');
+          } else {
+            pillsHost.classList.remove('hidden');
+            for (var pi = 0; pi < sc.selectedCardIds.length; pi++) {
+              (function (cid) {
+                var meta = cardsById[cid];
+                var pill = document.createElement('span');
+                pill.className = 'pb-prereq-selected-pill';
+                var txt = document.createElement('span');
+                txt.textContent = meta ? meta.title : cid;
+                pill.appendChild(txt);
+
+                var rmBtn = document.createElement('button');
+                rmBtn.type = 'button';
+                rmBtn.className = 'pb-prereq-pill-remove';
+                rmBtn.setAttribute('aria-label', 'Remove ' + (meta ? meta.title : cid));
+                rmBtn.appendChild(PBIcons.create('close', 'pb-icon-xs'));
+                rmBtn.addEventListener('click', function () {
+                  sc.selectedCardIds = sc.selectedCardIds.filter(function (x) { return x !== cid; });
+                  renderCardsList(scopeKey, cards);
+                  if (typeof sc.onDirty === 'function') sc.onDirty();
+                });
+                pill.appendChild(rmBtn);
+                pillsHost.appendChild(pill);
+              })(sc.selectedCardIds[pi]);
+            }
+          }
+        }
+
+        if (!listHost) return;
+        while (listHost.firstChild) listHost.removeChild(listHost.firstChild);
+
+        if (!sc.courseId) {
+          var emptyCourse = document.createElement('div');
+          emptyCourse.className = 'pb-prereq-empty-hint';
+          emptyCourse.textContent = 'Select a course above to choose required video lessons.';
+          listHost.appendChild(emptyCourse);
+          return;
+        }
+        if (cards.length === 0) {
+          var noCards = document.createElement('div');
+          noCards.className = 'pb-prereq-empty-hint';
+          noCards.textContent = 'No active lesson cards found in this course yet.';
+          listHost.appendChild(noCards);
+          return;
+        }
+
+        var selectedSet = {};
+        for (var si = 0; si < sc.selectedCardIds.length; si++) {
+          selectedSet[sc.selectedCardIds[si]] = true;
+        }
+
+        for (var i = 0; i < cards.length; i++) {
+          (function (crd) {
+            var row = document.createElement('label');
+            row.className = 'pb-prereq-card-option' + (selectedSet[crd.cardId] ? ' is-selected' : '');
+
+            var chk = document.createElement('input');
+            chk.type = 'checkbox';
+            chk.className = 'pb-prereq-card-checkbox';
+            chk.checked = Boolean(selectedSet[crd.cardId]);
+            chk.setAttribute('data-prereq-card-id', crd.cardId);
+            chk.addEventListener('change', function () {
+              if (chk.checked) {
+                if (sc.selectedCardIds.indexOf(crd.cardId) === -1) {
+                  sc.selectedCardIds.push(crd.cardId);
+                }
+              } else {
+                sc.selectedCardIds = sc.selectedCardIds.filter(function (x) { return x !== crd.cardId; });
+              }
+              renderCardsList(scopeKey, cards);
+              if (typeof sc.onDirty === 'function') sc.onDirty();
+            });
+            row.appendChild(chk);
+
+            var info = document.createElement('span');
+            info.className = 'pb-prereq-card-option-info';
+            var ttl = document.createElement('span');
+            ttl.className = 'pb-prereq-card-option-title';
+            ttl.textContent = crd.title;
+            info.appendChild(ttl);
+            if (crd.sectionTitle) {
+              var sub = document.createElement('span');
+              sub.className = 'pb-prereq-card-option-sub';
+              sub.textContent = crd.sectionTitle;
+              info.appendChild(sub);
+            }
+            row.appendChild(info);
+
+            var typeBadge = document.createElement('span');
+            typeBadge.className = 'pb-prereq-type-badge ' + (crd.isEmbeddableYouTube ? 'is-embed' : 'is-external');
+            typeBadge.textContent = crd.isEmbeddableYouTube ? 'Embed Video' : 'External Link';
+            row.appendChild(typeBadge);
+
+            listHost.appendChild(row);
+          })(cards[i]);
+        }
+      }
+
+      function loadAndRenderForCourse(scopeKey, courseId) {
+        var sc = scopes[scopeKey];
+        if (!sc) return;
+        var nextCrs = String(courseId || '').trim();
+        var changedCourse = sc.courseId !== nextCrs;
+        sc.courseId = nextCrs;
+        if (changedCourse && !nextCrs) {
+          sc.selectedCardIds = [];
+        }
+        var listHost = document.getElementById(sc.listHostId);
+        if (!nextCrs) {
+          renderCardsList(scopeKey, []);
+          return;
+        }
+        if (listHost && !courseCardsCache[nextCrs]) {
+          while (listHost.firstChild) listHost.removeChild(listHost.firstChild);
+          var ld = document.createElement('div');
+          ld.className = 'pb-prereq-empty-hint';
+          ld.textContent = 'Loading course lesson cards...';
+          listHost.appendChild(ld);
+        }
+        fetchCourseCards(nextCrs).then(function (cards) {
+          if (sc.courseId !== nextCrs) return;
+          renderCardsList(scopeKey, cards);
+        });
+      }
+
+      function setState(scopeKey, courseId, cardIds, mode, minPct) {
+        var sc = scopes[scopeKey];
+        if (!sc) return;
+        sc.courseId = String(courseId || '').trim();
+        sc.selectedCardIds = Array.isArray(cardIds) ? cardIds.map(function (x) { return String(x || '').trim(); }).filter(Boolean) : [];
+        sc.mode = String(mode || 'STRICT_WATCH').toUpperCase() === 'CHECKLIST' ? 'CHECKLIST' : 'STRICT_WATCH';
+        var parsedPct = parseInt(minPct, 10);
+        sc.minPct = isFinite(parsedPct) ? Math.max(1, Math.min(100, parsedPct)) : 100;
+        syncModeAndPctUi(scopeKey);
+        loadAndRenderForCourse(scopeKey, sc.courseId);
+      }
+
+      function getPayload(scopeKey) {
+        var sc = scopes[scopeKey];
+        if (!sc) {
+          return { prerequisiteCardIds: [], prerequisiteMode: 'STRICT_WATCH', prerequisiteMinPct: 100 };
+        }
+        var pctInput = document.getElementById(sc.minPctInputId);
+        var rawPct = pctInput ? parseInt(pctInput.value, 10) : sc.minPct;
+        var effPct = isFinite(rawPct) ? Math.max(1, Math.min(100, rawPct)) : 100;
+        sc.minPct = effPct;
+        return {
+          prerequisiteCardIds: sc.selectedCardIds.slice(),
+          prerequisiteMode: sc.mode === 'CHECKLIST' ? 'CHECKLIST' : 'STRICT_WATCH',
+          prerequisiteMinPct: effPct
+        };
+      }
+
+      function getSignature(scopeKey) {
+        var p = getPayload(scopeKey);
+        return p.prerequisiteMode + ':' + String(p.prerequisiteMinPct) + ':' + p.prerequisiteCardIds.join(',');
+      }
+
+      function bindScopeEvents(scopeKey) {
+        var sc = scopes[scopeKey];
+        if (!sc) return;
+        var crsEl = document.getElementById(sc.courseSelectId);
+        if (crsEl && !(crsEl.dataset && crsEl.dataset.boundPrereqCourse)) {
+          if (crsEl.dataset) crsEl.dataset.boundPrereqCourse = '1';
+          crsEl.addEventListener('change', function () {
+            sc.selectedCardIds = [];
+            loadAndRenderForCourse(scopeKey, crsEl.value || '');
+            if (typeof sc.onDirty === 'function') sc.onDirty();
+          });
+        }
+
+        var modeWrap = document.getElementById(sc.modeWrapId);
+        if (modeWrap && !(modeWrap.dataset && modeWrap.dataset.boundPrereqMode)) {
+          if (modeWrap.dataset) modeWrap.dataset.boundPrereqMode = '1';
+          modeWrap.addEventListener('click', function (ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest('.pb-prereq-mode-btn') : null;
+            if (!btn) return;
+            var nextMode = btn.getAttribute('data-prereq-mode') === 'CHECKLIST' ? 'CHECKLIST' : 'STRICT_WATCH';
+            if (sc.mode !== nextMode) {
+              sc.mode = nextMode;
+              syncModeAndPctUi(scopeKey);
+              if (typeof sc.onDirty === 'function') sc.onDirty();
+            }
+          });
+        }
+
+        var pctWrap = document.getElementById(sc.minPctWrapId);
+        if (pctWrap && !(pctWrap.dataset && pctWrap.dataset.boundPrereqPills)) {
+          if (pctWrap.dataset) pctWrap.dataset.boundPrereqPills = '1';
+          pctWrap.addEventListener('click', function (ev) {
+            var pill = ev.target && ev.target.closest ? ev.target.closest('.pb-prereq-pct-pill') : null;
+            if (!pill) return;
+            var val = parseInt(pill.getAttribute('data-prereq-pct'), 10);
+            if (!isFinite(val)) return;
+            sc.minPct = Math.max(1, Math.min(100, val));
+            syncModeAndPctUi(scopeKey);
+            if (typeof sc.onDirty === 'function') sc.onDirty();
+          });
+        }
+
+        var pctInp = document.getElementById(sc.minPctInputId);
+        if (pctInp && !(pctInp.dataset && pctInp.dataset.boundPrereqPct)) {
+          if (pctInp.dataset) pctInp.dataset.boundPrereqPct = '1';
+          pctInp.addEventListener('input', function () {
+            var val = parseInt(pctInp.value, 10);
+            if (isFinite(val)) {
+              sc.minPct = Math.max(1, Math.min(100, val));
+              var wrap = document.getElementById(sc.minPctWrapId);
+              if (wrap) {
+                var pills = wrap.querySelectorAll('.pb-prereq-pct-pill');
+                for (var k = 0; k < pills.length; k++) {
+                  pills[k].classList.toggle('is-active', parseInt(pills[k].getAttribute('data-prereq-pct'), 10) === sc.minPct);
+                }
+              }
+              if (typeof sc.onDirty === 'function') sc.onDirty();
+            }
+          });
+          pctInp.addEventListener('blur', function () {
+            var val = parseInt(pctInp.value, 10);
+            sc.minPct = isFinite(val) ? Math.max(1, Math.min(100, val)) : 100;
+            syncModeAndPctUi(scopeKey);
+          });
+        }
+      }
+
+      function formatWallTimeShort(sec) {
+        var total = Math.max(0, Math.round(Number(sec) || 0));
+        if (total < 60) return total + 's';
+        var mins = Math.floor(total / 60);
+        var rem = total % 60;
+        return mins + 'm ' + rem + 's';
+      }
+
+      function renderStudentOverridePanel(hostEl, examMeta, targetUserId) {
+        if (!hostEl) return Promise.resolve();
+        var reqIds = Array.isArray(examMeta && examMeta.prerequisiteCardIds) ? examMeta.prerequisiteCardIds : [];
+        var uid = String(targetUserId || '').trim();
+        while (hostEl.firstChild) hostEl.removeChild(hostEl.firstChild);
+
+        if (reqIds.length === 0) {
+          var noneDiv = document.createElement('div');
+          noneDiv.className = 'pb-prereq-empty-hint';
+          noneDiv.textContent = 'This examination has no video lesson prerequisites configured.';
+          hostEl.appendChild(noneDiv);
+          return Promise.resolve();
+        }
+        if (!uid) {
+          var pickDiv = document.createElement('div');
+          pickDiv.className = 'pb-prereq-empty-hint';
+          pickDiv.textContent = 'Select a student above to inspect and override their required video lessons.';
+          hostEl.appendChild(pickDiv);
+          return Promise.resolve();
+        }
+
+        var loadDiv = document.createElement('div');
+        loadDiv.className = 'pb-prereq-empty-hint';
+        loadDiv.textContent = 'Loading student video progress...';
+        hostEl.appendChild(loadDiv);
+
+        var crsId = (examMeta && examMeta.courseId) || '';
+        var mode = String((examMeta && examMeta.prerequisiteMode) || 'STRICT_WATCH').toUpperCase();
+        var minPct = Number((examMeta && examMeta.prerequisiteMinPct) || 100);
+
+        return Promise.all([
+          fetchCourseCards(crsId),
+          rpcCallEnvelope('admin.video.progress.list', { targetUserId: uid, cardIds: reqIds }, { suppressErrorBanner: true })
+        ]).then(function (resArr) {
+          var cards = resArr[0] || [];
+          var progData = (resArr[1] && resArr[1].data) || {};
+          var progRows = Array.isArray(progData.progress) ? progData.progress : [];
+          var cardsById = {};
+          cards.forEach(function (c) { cardsById[c.cardId] = c; });
+          var progByCard = {};
+          progRows.forEach(function (r) {
+            if (!r || !r.cardId) return;
+            if (!progByCard[r.cardId]) progByCard[r.cardId] = [];
+            progByCard[r.cardId].push(r);
+          });
+
+          while (hostEl.firstChild) hostEl.removeChild(hostEl.firstChild);
+          if (progData.migrationRequired) {
+            var migNote = document.createElement('div');
+            migNote.className = 'pb-prereq-empty-hint';
+            migNote.textContent = 'Run supabase/migrations/20261224_video_prerequisites.sql in Supabase SQL Editor to enable student progress inspection.';
+            hostEl.appendChild(migNote);
+            return;
+          }
+
+          reqIds.forEach(function (cid) {
+            var meta = cardsById[cid] || { cardId: cid, courseId: crsId, title: cid, isEmbeddableYouTube: false, videoKey: '' };
+            var rows = progByCard[cid] || [];
+            var isOverride = rows.some(function (r) { return r.completionMode === 'ADMIN_OVERRIDE' && r.isCompleted; });
+            var isChecked = rows.some(function (r) { return Boolean(r.manualCheckedAt); });
+            var bestRow = rows.find(function (r) { return meta.videoKey && r.videoKey === meta.videoKey; }) || rows[0] || null;
+            var pct = Math.round((Number(bestRow && bestRow.coveredPct) || 0) * 10) / 10;
+            var wall = Number(bestRow && bestRow.wallWatchSec) || 0;
+            var isStrictDone = isOverride || Boolean(bestRow && bestRow.isCompleted) || (minPct < 100 ? pct >= minPct : pct >= 98.5);
+            var isSatisfied = isOverride || ((mode === 'CHECKLIST' || !meta.isEmbeddableYouTube) ? isChecked : isStrictDone);
+
+            var itemEl = document.createElement('div');
+            itemEl.className = 'pb-prereq-override-row' + (isSatisfied ? ' is-done' : '');
+
+            var left = document.createElement('div');
+            left.className = 'pb-prereq-override-info';
+            var ttl = document.createElement('div');
+            ttl.className = 'pb-prereq-override-title';
+            ttl.textContent = meta.title;
+            left.appendChild(ttl);
+
+            var metaLine = document.createElement('div');
+            metaLine.className = 'pb-prereq-override-meta';
+            var parts = [];
+            if (meta.isEmbeddableYouTube) {
+              parts.push('Watched ' + pct + '% (Req: ' + minPct + '%)');
+              parts.push('Wall Time: ' + formatWallTimeShort(wall));
+            }
+            if (isChecked) parts.push('Checked');
+            if (isOverride) parts.push('Admin Override');
+            if (parts.length === 0) parts.push('Not started');
+            metaLine.textContent = parts.join(' \u00B7 ');
+            left.appendChild(metaLine);
+            itemEl.appendChild(left);
+
+            var actions = document.createElement('div');
+            actions.className = 'pb-prereq-override-actions';
+
+            var markBtn = document.createElement('button');
+            markBtn.type = 'button';
+            markBtn.className = 'btn btn-primary btn-sm';
+            markBtn.disabled = isOverride;
+            setBtnVectorIcon(markBtn, 'check', isOverride ? 'Overridden' : 'Mark Complete', 'Override lesson as completed for this student');
+            markBtn.addEventListener('click', function () {
+              runButtonWithLoadingState(markBtn, 'Saving...', function () {
+                return rpcCallEnvelope('admin.video.progress.override', {
+                  targetUserId: uid,
+                  cardId: cid,
+                  courseId: meta.courseId || crsId,
+                  videoKey: meta.videoKey || '',
+                  isCompleted: true,
+                  reason: 'Admin manual prerequisite unlock'
+                }).then(function () {
+                  PBNotify.toast('success', 'Lesson Unlocked', 'Marked "' + meta.title + '" complete for this student.');
+                  return renderStudentOverridePanel(hostEl, examMeta, uid);
+                });
+              });
+            });
+            actions.appendChild(markBtn);
+
+            var resetBtn = document.createElement('button');
+            resetBtn.type = 'button';
+            resetBtn.className = 'btn btn-outline btn-sm';
+            setBtnVectorIcon(resetBtn, 'rotate-cw', 'Reset', 'Reset lesson progress for this student');
+            resetBtn.addEventListener('click', function () {
+              runButtonWithLoadingState(resetBtn, 'Resetting...', function () {
+                return rpcCallEnvelope('admin.video.progress.override', {
+                  targetUserId: uid,
+                  cardId: cid,
+                  courseId: meta.courseId || crsId,
+                  videoKey: meta.videoKey || '',
+                  isCompleted: false,
+                  reason: 'Admin reset prerequisite progress'
+                }).then(function () {
+                  PBNotify.toast('info', 'Progress Reset', 'Cleared watch progress for "' + meta.title + '".');
+                  return renderStudentOverridePanel(hostEl, examMeta, uid);
+                });
+              });
+            });
+            actions.appendChild(resetBtn);
+
+            itemEl.appendChild(actions);
+            hostEl.appendChild(itemEl);
+          });
+        }).catch(function (err) {
+          while (hostEl.firstChild) hostEl.removeChild(hostEl.firstChild);
+          var errDiv = document.createElement('div');
+          errDiv.className = 'pb-prereq-empty-hint';
+          errDiv.textContent = 'Unable to load progress: ' + ((err && err.message) || 'Unknown error');
+          hostEl.appendChild(errDiv);
+        });
+      }
+
+      function init() {
+        bindScopeEvents('classic');
+        bindScopeEvents('forms');
+        var stuSel = document.getElementById('select-admin-prereq-override-student');
+        var refBtn = document.getElementById('btn-admin-prereq-override-refresh');
+        var triggerAssignOverride = function () {
+          var exId = ((document.getElementById('input-exam-assign-exam-id') || {}).value || '').trim() ||
+            ((document.getElementById('select-exam-assign-exam-set') || {}).value || '').trim();
+          var list = Array.isArray(currentAdminExamsListPhase3) ? currentAdminExamsListPhase3 : [];
+          var matched = list.find(function (e) { return e && e.examSetId === exId; }) || null;
+          var host = document.getElementById('admin-exam-prereq-override-list');
+          if (host && matched) {
+            renderStudentOverridePanel(host, matched, stuSel ? stuSel.value : '');
+          }
+        };
+        if (stuSel && !(stuSel.dataset && stuSel.dataset.boundPrereqOverride)) {
+          if (stuSel.dataset) stuSel.dataset.boundPrereqOverride = '1';
+          stuSel.addEventListener('change', triggerAssignOverride);
+        }
+        if (refBtn && !(refBtn.dataset && refBtn.dataset.boundPrereqOverride)) {
+          if (refBtn.dataset) refBtn.dataset.boundPrereqOverride = '1';
+          refBtn.addEventListener('click', triggerAssignOverride);
+        }
+      }
+
+      return {
+        init: init,
+        setState: setState,
+        getPayload: getPayload,
+        getSignature: getSignature,
+        loadAndRenderForCourse: loadAndRenderForCourse,
+        renderStudentOverridePanel: renderStudentOverridePanel,
+        invalidateCourseCache: function (courseId) {
+          if (courseId) delete courseCardsCache[courseId];
+          else courseCardsCache = {};
+        }
+      };
+    })();
+
     function resetAdminExamEditorFormPhase3() {
       populateAdminExamBuilderCourseAndStudentDropdownsPhase3();
       var idEl = document.getElementById('input-exam-editor-id');
@@ -32449,6 +33743,11 @@ var qrcode = (function() {
         defaultSel[currentQBankQuestionsPhase2[i].questionId] = true;
       }
       renderExamBuilderQuestionChecklistPhase3(defaultSel);
+      if (typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor) {
+        PBAdminPrerequisiteEditor.init();
+        var curEdCrs = (document.getElementById('select-exam-editor-course') || {}).value || '';
+        PBAdminPrerequisiteEditor.setState('classic', curEdCrs, [], 'STRICT_WATCH', 100);
+      }
     }
 
     function populateAdminExamEditorForEditPhase3(examDto) {
@@ -32486,6 +33785,16 @@ var qrcode = (function() {
       if (codeEl) codeEl.value = examDto.examCode || '';
       if (titleEl) titleEl.value = examDto.title || '';
       if (crsEl) crsEl.value = examDto.courseId || '';
+      if (typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor) {
+        PBAdminPrerequisiteEditor.init();
+        PBAdminPrerequisiteEditor.setState(
+          'classic',
+          examDto.courseId || '',
+          examDto.prerequisiteCardIds || [],
+          examDto.prerequisiteMode || 'STRICT_WATCH',
+          examDto.prerequisiteMinPct !== undefined ? examDto.prerequisiteMinPct : 100
+        );
+      }
       if (modeEl) modeEl.value = examDto.examMode || 'MOCK_EXAM';
       if (durEl) durEl.value = String(examDto.durationMinutes || 0);
       var resolvedEditorMaxAtt =
@@ -32621,6 +33930,27 @@ var qrcode = (function() {
 
       var crsSel = document.getElementById('select-exam-assign-course');
       if (crsSel && ex.courseId) crsSel.value = ex.courseId;
+
+      var prereqPanel = document.getElementById('admin-exam-prereq-override-panel');
+      var prereqListHost = document.getElementById('admin-exam-prereq-override-list');
+      var prereqStuSel = document.getElementById('select-admin-prereq-override-student');
+      var assignStuSel = document.getElementById('select-exam-assign-student');
+      if (prereqStuSel && assignStuSel) {
+        var prevStuVal = prereqStuSel.value;
+        while (prereqStuSel.firstChild) prereqStuSel.removeChild(prereqStuSel.firstChild);
+        for (var oi = 0; oi < assignStuSel.options.length; oi++) {
+          prereqStuSel.appendChild(assignStuSel.options[oi].cloneNode(true));
+        }
+        if (prevStuVal) prereqStuSel.value = prevStuVal;
+      }
+      var hasPrereqsForAssign = Array.isArray(ex.prerequisiteCardIds) && ex.prerequisiteCardIds.length > 0;
+      if (prereqPanel) {
+        prereqPanel.classList.toggle('hidden', !hasPrereqsForAssign);
+      }
+      if (hasPrereqsForAssign && prereqListHost && typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor) {
+        PBAdminPrerequisiteEditor.init();
+        PBAdminPrerequisiteEditor.renderStudentOverridePanel(prereqListHost, ex, prereqStuSel ? prereqStuSel.value : '');
+      }
 
       var tbody = document.getElementById('admin-exam-assignments-tbody');
       if (tbody) {
@@ -33206,6 +34536,7 @@ var qrcode = (function() {
         AVAILABLE: 'Open Now',
         IN_PROGRESS_RESUMABLE: 'In Progress',
         IN_PROGRESS: 'In Progress',
+        LOCKED_PREREQUISITE: 'Locked',
         UPCOMING: 'Upcoming',
         CLOSED: 'Closed',
         NOT_STARTED: 'Not Started',
@@ -33215,6 +34546,246 @@ var qrcode = (function() {
         PUBLISHED: 'Score Released'
       };
       return map[s] || s.replace(/_/g, ' ');
+    }
+
+    function findCourseCardFromBundle(bundle, cardId) {
+      if (!bundle || !Array.isArray(bundle.sections)) return { card: null, playlist: [] };
+      var matched = null;
+      var playlist = [];
+      for (var s = 0; s < bundle.sections.length; s++) {
+        var sec = bundle.sections[s];
+        var secCards = (sec && Array.isArray(sec.cards)) ? sec.cards : [];
+        for (var c = 0; c < secCards.length; c++) {
+          var crd = secCards[c];
+          if (!crd) continue;
+          if (crd.recordingUrl) playlist.push(crd);
+          if (crd.cardId === cardId) matched = crd;
+        }
+      }
+      return { card: matched, playlist: playlist };
+    }
+
+    function openStudentPrerequisiteLessonByCardId(item, courseId, onModalClosedRefresh) {
+      if (!item || !item.cardId) return Promise.resolve();
+      var cid = item.cardId;
+      var targetCrsId = item.courseId || courseId || currentStudentCourseId || '';
+      var registerRefresh = function () {
+        if (typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker && typeof onModalClosedRefresh === 'function') {
+          PBVideoProgressTracker.setOnModalCloseRefresh(onModalClosedRefresh);
+        }
+      };
+
+      var fromCurrent = (currentStudentCourseDetailBundle && (!targetCrsId || (currentStudentCourseDetailBundle.course && currentStudentCourseDetailBundle.course.courseId === targetCrsId)))
+        ? findCourseCardFromBundle(currentStudentCourseDetailBundle, cid)
+        : { card: null, playlist: [] };
+
+      if (fromCurrent.card) {
+        registerRefresh();
+        openRecordingDetailModal(fromCurrent.card, fromCurrent.playlist);
+        return Promise.resolve();
+      }
+
+      if (targetCrsId) {
+        return rpcCallEnvelope('student.getCourseDetail', { courseId: targetCrsId }, { suppressErrorBanner: true })
+          .then(function (env) {
+            var found = findCourseCardFromBundle(env && env.data, cid);
+            if (found.card) {
+              registerRefresh();
+              openRecordingDetailModal(found.card, found.playlist);
+              return;
+            }
+            if (item.recordingUrl && isSafeRichTextHref(item.recordingUrl)) {
+              registerRefresh();
+              openRecordingDetailModal({
+                cardId: cid,
+                courseId: targetCrsId,
+                title: item.title || 'Required Lesson',
+                recordingUrl: item.recordingUrl
+              }, []);
+            } else {
+              PBNotify.toast('warning', 'Lesson Unavailable', 'Could not locate this lesson card in the course.');
+            }
+          })
+          .catch(function () {
+            if (item.recordingUrl && isSafeRichTextHref(item.recordingUrl)) {
+              registerRefresh();
+              openRecordingDetailModal({
+                cardId: cid,
+                courseId: targetCrsId,
+                title: item.title || 'Required Lesson',
+                recordingUrl: item.recordingUrl
+              }, []);
+            }
+          });
+      }
+
+      if (item.recordingUrl && isSafeRichTextHref(item.recordingUrl)) {
+        registerRefresh();
+        openRecordingDetailModal({
+          cardId: cid,
+          courseId: targetCrsId,
+          title: item.title || 'Required Lesson',
+          recordingUrl: item.recordingUrl
+        }, []);
+      }
+      return Promise.resolve();
+    }
+
+    function buildStudentExamPrerequisitePanelDom(exam, opts) {
+      var ps = exam && exam.prerequisiteStatus;
+      if (!ps || !Number(ps.requiredCount) || !Array.isArray(ps.items) || ps.items.length === 0) {
+        return null;
+      }
+      var onRefresh = (opts && typeof opts.onRefresh === 'function') ? opts.onRefresh : null;
+
+      if (ps.isSatisfied) {
+        var doneBadge = document.createElement('div');
+        doneBadge.className = 'pb-student-prereq-done-banner';
+        setElementVectorIconLabel(
+          doneBadge,
+          'check',
+          'Prerequisites Completed (' + ps.completedCount + ' / ' + ps.requiredCount + (ps.requiredCount === 1 ? ' Lesson)' : ' Lessons)'),
+          'pb-icon-xs'
+        );
+        return doneBadge;
+      }
+
+      var panel = document.createElement('div');
+      panel.className = 'pb-student-prereq-panel';
+
+      var head = document.createElement('div');
+      head.className = 'pb-student-prereq-head';
+
+      var lockBadge = document.createElement('span');
+      lockBadge.className = 'pb-student-prereq-lock-badge';
+      setElementVectorIconLabel(lockBadge, 'modal-locked', 'Locked \u00B7 Complete Required Lessons', 'pb-icon-xs');
+      head.appendChild(lockBadge);
+
+      var progPill = document.createElement('span');
+      progPill.className = 'pb-student-prereq-count-pill';
+      progPill.textContent = String(ps.completedCount || 0) + ' / ' + String(ps.requiredCount) + ' Completed';
+      head.appendChild(progPill);
+      panel.appendChild(head);
+
+      var list = document.createElement('div');
+      list.className = 'pb-student-prereq-list';
+
+      for (var i = 0; i < ps.items.length; i++) {
+        (function (item) {
+          var isStrictEmbed = ps.mode === 'STRICT_WATCH' && Boolean(item.isEmbeddableYouTube);
+          var row = document.createElement('div');
+          row.className = 'pb-student-prereq-item' + (item.isSatisfied ? ' is-done' : '');
+
+          var mainCol = document.createElement('div');
+          mainCol.className = 'pb-student-prereq-item-main';
+
+          var ttlRow = document.createElement('div');
+          ttlRow.className = 'pb-student-prereq-item-title';
+          ttlRow.appendChild(PBIcons.create(item.isSatisfied ? 'check' : (isStrictEmbed ? 'class-recordings' : 'open-course'), 'pb-icon-xs'));
+          var ttlSpan = document.createElement('span');
+          ttlSpan.textContent = item.title || 'Required Lesson';
+          ttlRow.appendChild(ttlSpan);
+          mainCol.appendChild(ttlRow);
+
+          if (isStrictEmbed) {
+            var curPct = Math.max(0, Math.min(100, Math.round(Number(item.coveredPct) || 0)));
+            var reqPct = Math.max(1, Math.min(100, Number(item.requiredPct || ps.minPct || 100)));
+            var barWrap = document.createElement('div');
+            barWrap.className = 'pb-student-prereq-progress-wrap';
+
+            var barTrack = document.createElement('div');
+            barTrack.className = 'pb-student-prereq-progress-track';
+            var barFill = document.createElement('div');
+            barFill.className = 'pb-student-prereq-progress-fill' + (item.isSatisfied ? ' is-done' : '');
+            barFill.style.width = curPct + '%';
+            barTrack.appendChild(barFill);
+            barWrap.appendChild(barTrack);
+
+            var pctText = document.createElement('span');
+            pctText.className = 'pb-student-prereq-progress-text';
+            pctText.textContent = item.isSatisfied ? 'Completed' : (curPct + '% / ' + reqPct + '%');
+            barWrap.appendChild(pctText);
+            mainCol.appendChild(barWrap);
+          } else {
+            var extNote = document.createElement('div');
+            extNote.className = 'pb-student-prereq-sub-note';
+            extNote.textContent = item.isSatisfied
+              ? 'Completed'
+              : (!item.isEmbeddableYouTube ? 'External Link (Click to Complete)' : 'Checklist Lesson');
+            mainCol.appendChild(extNote);
+          }
+          row.appendChild(mainCol);
+
+          if (!item.isSatisfied) {
+            var actCol = document.createElement('div');
+            actCol.className = 'pb-student-prereq-item-actions';
+
+            if (isStrictEmbed) {
+              var watchBtn = document.createElement('button');
+              watchBtn.type = 'button';
+              watchBtn.className = 'btn btn-primary btn-sm';
+              setBtnVectorIcon(watchBtn, 'play', 'Watch Lesson', 'Watch required video lesson');
+              watchBtn.addEventListener('click', function () {
+                runButtonWithLoadingState(watchBtn, 'Opening...', function () {
+                  return openStudentPrerequisiteLessonByCardId(item, exam.courseId, onRefresh);
+                });
+              });
+              actCol.appendChild(watchBtn);
+            } else {
+              if (item.isEmbeddableYouTube) {
+                var openVidBtn = document.createElement('button');
+                openVidBtn.type = 'button';
+                openVidBtn.className = 'btn btn-outline btn-sm';
+                setBtnVectorIcon(openVidBtn, 'play', 'Open Lesson', 'Open lesson video');
+                openVidBtn.addEventListener('click', function () {
+                  runButtonWithLoadingState(openVidBtn, 'Opening...', function () {
+                    return openStudentPrerequisiteLessonByCardId(item, exam.courseId, onRefresh);
+                  });
+                });
+                actCol.appendChild(openVidBtn);
+              } else if (item.recordingUrl && isSafeRichTextHref(item.recordingUrl)) {
+                var openExtLink = document.createElement('a');
+                openExtLink.className = 'btn btn-outline btn-sm';
+                openExtLink.href = item.recordingUrl;
+                openExtLink.target = '_blank';
+                openExtLink.rel = 'noopener noreferrer';
+                setBtnVectorIcon(openExtLink, 'open-course', 'Open Lesson', 'Open external lesson link');
+                openExtLink.addEventListener('click', function () {
+                  if (typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker) {
+                    PBVideoProgressTracker.recordExternalClick(item.cardId, item.courseId || exam.courseId || '', function () {
+                      if (onRefresh) onRefresh();
+                    });
+                  }
+                });
+                actCol.appendChild(openExtLink);
+              }
+
+              var markBtn = document.createElement('button');
+              markBtn.type = 'button';
+              markBtn.className = 'btn btn-primary btn-sm';
+              setBtnVectorIcon(markBtn, 'check', 'Mark Complete', 'Mark required lesson as complete');
+              markBtn.addEventListener('click', function () {
+                runButtonWithLoadingState(markBtn, 'Saving...', function () {
+                  if (typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker) {
+                    return PBVideoProgressTracker.recordManualCheck(item.cardId, item.courseId || exam.courseId || '', function () {
+                      PBNotify.toast('success', 'Lesson Completed', 'Updated prerequisite progress for "' + (item.title || 'Lesson') + '".');
+                      if (onRefresh) onRefresh();
+                    });
+                  }
+                  return Promise.resolve();
+                });
+              });
+              actCol.appendChild(markBtn);
+            }
+            row.appendChild(actCol);
+          }
+
+          list.appendChild(row);
+        })(ps.items[i]);
+      }
+
+      panel.appendChild(list);
+      return panel;
     }
 
     function syncStudentExamHubMorphSlider() {
@@ -33887,6 +35458,21 @@ var qrcode = (function() {
             card.appendChild(pdfStrip);
           }
 
+          var isPrereqLockedCard = Boolean(
+            exam.prerequisiteStatus &&
+            !exam.prerequisiteStatus.isSatisfied &&
+            !exam.canResumeAttempt &&
+            !isCurrentSessionAdminUser()
+          );
+          var prereqCardNode = buildStudentExamPrerequisitePanelDom(exam, {
+            onRefresh: function () {
+              return loadStudentCourseExamsCatalogPhase3(exam.courseId || currentStudentCourseId);
+            }
+          });
+          if (prereqCardNode) {
+            card.appendChild(prereqCardNode);
+          }
+
           // Footer Action Buttons (Stacked pill buttons — exact 386c070 design + PWA Gate & Best-default Result)
           var footerRow = document.createElement('div');
           footerRow.className = 'pb-exam-set-footer';
@@ -33895,7 +35481,7 @@ var qrcode = (function() {
           var actBtn = document.createElement('button');
           actBtn.type = 'button';
           actBtn.className =
-            exam.canStartNewAttempt || exam.canResumeAttempt
+            (exam.canStartNewAttempt || exam.canResumeAttempt) && !isPrereqLockedCard
               ? 'btn btn-primary btn-sm'
               : 'btn btn-secondary btn-sm';
 
@@ -33910,13 +35496,19 @@ var qrcode = (function() {
           var isPrimaryViewResult = exam.primaryActionType === 'VIEW_RESULT' && exam.canViewPublishedResult;
           var actLabel = isPrimaryViewResult
             ? 'View Past Result'
+            : isPrereqLockedCard
+            ? 'Start Exam (Complete Lessons First)'
             : defaultCta || 'Open Examination';
           setBtnVectorIcon(
             actBtn,
-            isPrimaryViewResult ? 'view-past-result' : 'open-examination',
+            isPrimaryViewResult ? 'view-past-result' : (isPrereqLockedCard ? 'modal-locked' : 'open-examination'),
             actLabel,
             actLabel
           );
+          if (isPrereqLockedCard && !isPrimaryViewResult) {
+            actBtn.disabled = true;
+            actBtn.setAttribute('aria-disabled', 'true');
+          }
 
           actBtn.addEventListener('click', function () {
             if (isPrimaryViewResult) {
@@ -34437,9 +36029,33 @@ var qrcode = (function() {
           ackChk.checked = true;
         }
 
+        var instPrereqHost = document.getElementById('exam-inst-prereq-box');
+        var isPrereqLockedInst = Boolean(
+          !effectiveAdminPrev &&
+          !ex.canResumeAttempt &&
+          ex.prerequisiteStatus &&
+          !ex.prerequisiteStatus.isSatisfied
+        );
+        if (instPrereqHost) {
+          while (instPrereqHost.firstChild) instPrereqHost.removeChild(instPrereqHost.firstChild);
+          var instPrereqDom = buildStudentExamPrerequisitePanelDom(ex, {
+            onRefresh: function () {
+              loadStudentCourseExamsCatalogPhase3(ex.courseId || currentStudentCourseId);
+              return openStudentExamInstructionsModalPhase3(ex.examSetId, effectiveAdminPrev);
+            }
+          });
+          if (instPrereqDom) {
+            instPrereqHost.appendChild(instPrereqDom);
+            instPrereqHost.classList.remove('hidden');
+          } else {
+            instPrereqHost.classList.add('hidden');
+          }
+        }
+
         var startBtn = document.getElementById('btn-exam-inst-start-attempt');
         if (startBtn) {
           startBtn.classList.remove('is-btn-loading');
+          startBtn.removeAttribute('aria-disabled');
           if (effectiveAdminPrev) {
             startBtn.disabled = false;
             setBtnVectorIcon(
@@ -34456,6 +36072,24 @@ var qrcode = (function() {
             setText(
               'exam-inst-footer-note',
               'Admin Preview Mode: interactive test-drive does not affect student records.'
+            );
+          } else if (isPrereqLockedInst) {
+            startBtn.disabled = true;
+            startBtn.setAttribute('aria-disabled', 'true');
+            setBtnVectorIcon(
+              startBtn,
+              'modal-locked',
+              'Start Exam (Locked)',
+              'Complete all required video lessons to unlock this examination'
+            );
+            setText('exam-inst-status-title', 'Locked \u00B7 Complete Required Lessons');
+            setText(
+              'exam-inst-status-message',
+              'Please complete all required video lessons listed above before starting this examination.'
+            );
+            setText(
+              'exam-inst-footer-note',
+              'Once all required lessons are completed, Start Exam unlocks automatically.'
             );
           } else if (ex.canResumeAttempt) {
             startBtn.disabled = false;
@@ -38777,7 +40411,8 @@ var qrcode = (function() {
         readVal('input-forms-desktop-offscreen-limit'),
         String(Boolean((document.getElementById('chk-forms-enable-q0') || { checked: false }).checked)),
         readVal('select-forms-expected-set-code'),
-        String(Boolean((document.getElementById('chk-forms-cma-include-lab') || { checked: true }).checked))
+        String(Boolean((document.getElementById('chk-forms-cma-include-lab') || { checked: true }).checked)),
+        (typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor ? PBAdminPrerequisiteEditor.getSignature('forms') : '')
       ].join('|');
       var cardSigs = Array.isArray(formsBuilderQuestionCards)
         ? formsBuilderQuestionCards.map(serializeFormsCardSnapshot).join('||')
@@ -38952,6 +40587,10 @@ var qrcode = (function() {
       if (crsEl && !crsEl.value && crsEl.options.length > 1) {
         crsEl.selectedIndex = 1;
       }
+      if (typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor) {
+        PBAdminPrerequisiteEditor.init();
+        PBAdminPrerequisiteEditor.setState('forms', crsEl ? crsEl.value : '', [], 'STRICT_WATCH', 100);
+      }
 
       setText('pb-forms-status-badge', 'A-LEVEL BIO FORMAT');
       var prog = document.getElementById('pb-forms-progress-banner');
@@ -39037,6 +40676,16 @@ var qrcode = (function() {
       if (codeEl) codeEl.value = examDto.examCode || '';
       if (crsEl) crsEl.value = examDto.courseId || '';
       if (modeEl) modeEl.value = examDto.examMode || 'MOCK_EXAM';
+      if (typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor) {
+        PBAdminPrerequisiteEditor.init();
+        PBAdminPrerequisiteEditor.setState(
+          'forms',
+          examDto.courseId || '',
+          examDto.prerequisiteCardIds || [],
+          examDto.prerequisiteMode || 'STRICT_WATCH',
+          examDto.prerequisiteMinPct !== undefined ? examDto.prerequisiteMinPct : 100
+        );
+      }
       if (durEl) durEl.value = String(examDto.durationMinutes !== undefined ? examDto.durationMinutes : 45);
       if (passEl) passEl.value = String(examDto.passThresholdPct || 60);
       var resolvedFormsMaxAtt =
@@ -39640,6 +41289,15 @@ var qrcode = (function() {
           allowPerQuestionPracticeFeedback:
             examMode === 'PRACTICE' && Boolean((document.getElementById('chk-forms-practice-feedback') || {}).checked),
           copyPolicyEnabled: Boolean((document.getElementById('chk-forms-copy-policy') || { checked: true }).checked),
+          prerequisiteCardIds: (typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor)
+            ? PBAdminPrerequisiteEditor.getPayload('forms').prerequisiteCardIds
+            : undefined,
+          prerequisiteMode: (typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor)
+            ? PBAdminPrerequisiteEditor.getPayload('forms').prerequisiteMode
+            : undefined,
+          prerequisiteMinPct: (typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor)
+            ? PBAdminPrerequisiteEditor.getPayload('forms').prerequisiteMinPct
+            : undefined,
           descriptionRichText: descTxt,
           instructionsRichText: composeExamInstructionsRichTextWithPdfs(
             descTxt,
@@ -41238,6 +42896,15 @@ var qrcode = (function() {
           randomizeOptions: Boolean((document.getElementById('chk-exam-editor-rand-options') || {}).checked),
           allowPerQuestionPracticeFeedback: Boolean((document.getElementById('chk-exam-editor-practice-feedback') || {}).checked),
           copyPolicyEnabled: Boolean((document.getElementById('chk-exam-editor-copy-policy') || { checked: true }).checked),
+          prerequisiteCardIds: (typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor)
+            ? PBAdminPrerequisiteEditor.getPayload('classic').prerequisiteCardIds
+            : undefined,
+          prerequisiteMode: (typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor)
+            ? PBAdminPrerequisiteEditor.getPayload('classic').prerequisiteMode
+            : undefined,
+          prerequisiteMinPct: (typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor)
+            ? PBAdminPrerequisiteEditor.getPayload('classic').prerequisiteMinPct
+            : undefined,
           descriptionRichText: (document.getElementById('textarea-exam-editor-description') || {}).value || '',
           instructionsRichText: composeExamInstructionsRichTextWithPdfs(
             (document.getElementById('textarea-exam-editor-instructions') || {}).value || '',
@@ -44282,6 +45949,24 @@ var qrcode = (function() {
           var host = document.getElementById('admin-manual-grading-items-container');
           if (!host) return;
           while (host.firstChild) host.removeChild(host.firstChild);
+
+          var mgPrereqBox = document.getElementById('admin-manual-grading-prereq-box');
+          if (mgPrereqBox) {
+            var hasAttPrereqs = Array.isArray(att.prerequisiteCardIds) && att.prerequisiteCardIds.length > 0 && att.studentUserId;
+            mgPrereqBox.classList.toggle('hidden', !hasAttPrereqs);
+            if (hasAttPrereqs && typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor) {
+              while (mgPrereqBox.firstChild) mgPrereqBox.removeChild(mgPrereqBox.firstChild);
+              var mgPrereqHead = document.createElement('div');
+              mgPrereqHead.className = 'status-label';
+              mgPrereqHead.style.marginBottom = '8px';
+              mgPrereqHead.textContent = 'Student Video Lesson Prerequisites (' + (att.prerequisiteMode === 'CHECKLIST' ? 'Checklist' : ('Strict Watch ' + (att.prerequisiteMinPct || 100) + '%')) + ')';
+              mgPrereqBox.appendChild(mgPrereqHead);
+              var mgPrereqList = document.createElement('div');
+              mgPrereqList.className = 'pb-prereq-override-list';
+              mgPrereqBox.appendChild(mgPrereqList);
+              PBAdminPrerequisiteEditor.renderStudentOverridePanel(mgPrereqList, att, att.studentUserId);
+            }
+          }
 
           if (att.enableSetCodeQ0 || att.setCodeQ0) {
             var q0Banner = document.createElement('div');

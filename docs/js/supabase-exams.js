@@ -59,6 +59,132 @@
     return isFinite(n) && n >= 0 ? Math.round(n) : fallbackBp;
   }
 
+  function extractYouTubeVideoIdFromUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return '';
+    var trimmed = rawUrl.trim();
+    if (trimmed.indexOf('<') !== -1) {
+      var mIframe = trimmed.match(/\bsrc\s*=\s*["'](https:\/\/[^"'\s]+)["']/i);
+      if (mIframe && mIframe[1]) trimmed = mIframe[1].trim();
+    }
+    if (!trimmed || trimmed.length > 500 || !/^https:\/\//i.test(trimmed)) return '';
+    var mWatch = trimmed.match(/^https:\/\/(?:www\.|m\.)?youtube\.com\/watch\?(?:[^#\s]*&)?v=([A-Za-z0-9_-]{11})(?:[&#][^\s]*)?$/i);
+    if (mWatch && mWatch[1]) return mWatch[1];
+    var mShort = trimmed.match(/^https:\/\/youtu\.be\/([A-Za-z0-9_-]{11})(?:[?#][^\s]*)?$/i);
+    if (mShort && mShort[1]) return mShort[1];
+    var mEmbed = trimmed.match(/^https:\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\/([A-Za-z0-9_-]{11})(?:[?#][^\s]*)?$/i);
+    if (mEmbed && mEmbed[1]) return mEmbed[1];
+    var mShorts = trimmed.match(/^https:\/\/(?:www\.|m\.)?youtube\.com\/(?:shorts|live)\/([A-Za-z0-9_-]{11})(?:[?#][^\s]*)?$/i);
+    if (mShorts && mShorts[1]) return mShorts[1];
+    return '';
+  }
+
+  function normalizePrerequisiteMode(raw) {
+    return String(raw || 'STRICT_WATCH').trim().toUpperCase() === 'CHECKLIST' ? 'CHECKLIST' : 'STRICT_WATCH';
+  }
+
+  function normalizePrerequisiteMinPct(raw) {
+    var n = parseInt(raw, 10);
+    if (!isFinite(n)) return 100;
+    return Math.max(1, Math.min(100, n));
+  }
+
+  function normalizePrerequisiteCardIdsArray(raw) {
+    if (!Array.isArray(raw)) return [];
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < raw.length; i++) {
+      var id = clean(raw[i], 64);
+      if (id && !seen[id]) {
+        seen[id] = true;
+        out.push(id);
+      }
+    }
+    return out;
+  }
+
+  function computeExamPrerequisiteStatus(ex, cardsById, progressByCardId) {
+    var reqIds = normalizePrerequisiteCardIdsArray(ex && ex.prerequisite_card_ids);
+    if (reqIds.length === 0) return null;
+    var mode = normalizePrerequisiteMode(ex && ex.prerequisite_mode);
+    var minPct = normalizePrerequisiteMinPct(ex && ex.prerequisite_min_pct);
+    var items = [];
+    var completedCount = 0;
+
+    for (var i = 0; i < reqIds.length; i++) {
+      var cid = reqIds[i];
+      var card = cardsById[cid] || null;
+      var recUrl = card && card.recording_url ? String(card.recording_url).trim() : '';
+      var ytId = extractYouTubeVideoIdFromUrl(recUrl);
+      var isEmbedYT = Boolean(ytId);
+      var videoKey = ytId ? ('yt:' + ytId) : '';
+      var rows = progressByCardId[cid] || [];
+
+      var adminOverride = false;
+      var manualChecked = false;
+      var bestEmbedRow = null;
+
+      for (var rIdx = 0; rIdx < rows.length; rIdx++) {
+        var r = rows[rIdx];
+        if (!r) continue;
+        if (String(r.completionMode || '').toUpperCase() === 'ADMIN_OVERRIDE' && Boolean(r.isCompleted)) {
+          adminOverride = true;
+        }
+        if (r.manualCheckedAt) {
+          manualChecked = true;
+        }
+        if (videoKey && String(r.videoKey || '') === videoKey) {
+          bestEmbedRow = r;
+        } else if (!bestEmbedRow || (Number(r.coveredPct) || 0) > (Number(bestEmbedRow.coveredPct) || 0)) {
+          if (!videoKey || !bestEmbedRow || String(bestEmbedRow.videoKey || '') !== videoKey) {
+            bestEmbedRow = r;
+          }
+        }
+      }
+      if (adminOverride) manualChecked = true;
+
+      var coveredPct = Number(bestEmbedRow ? bestEmbedRow.coveredPct : 0) || 0;
+      var wallWatchSec = Number(bestEmbedRow ? bestEmbedRow.wallWatchSec : 0) || 0;
+      var isStrictCompleted = adminOverride || Boolean(bestEmbedRow && bestEmbedRow.isCompleted);
+
+      var itemSatisfied = false;
+      if (adminOverride) {
+        itemSatisfied = true;
+      } else if (mode === 'CHECKLIST' || !isEmbedYT) {
+        itemSatisfied = manualChecked;
+      } else {
+        itemSatisfied = minPct >= 100
+          ? (isStrictCompleted || coveredPct >= 98.5)
+          : (isStrictCompleted || coveredPct >= minPct);
+      }
+
+      if (itemSatisfied) completedCount += 1;
+      items.push({
+        cardId: cid,
+        title: card && card.title ? toArabic(card.title) : 'Required Lesson',
+        courseId: (card && card.course_id) || (ex && ex.course_id) || '',
+        sectionId: (card && card.section_id) || '',
+        recordingUrl: recUrl,
+        isEmbeddableYouTube: isEmbedYT,
+        videoKey: videoKey,
+        coveredPct: Math.round(coveredPct * 10) / 10,
+        wallWatchSec: Math.round(wallWatchSec),
+        requiredPct: minPct,
+        isSatisfied: itemSatisfied,
+        manualChecked: manualChecked,
+        adminOverride: adminOverride
+      });
+    }
+
+    return {
+      requiredCount: items.length,
+      completedCount: completedCount,
+      isSatisfied: items.length > 0 && completedCount >= items.length,
+      mode: mode,
+      minPct: minPct,
+      items: items
+    };
+  }
+
   async function fetchAllRowsPaged(tableName, selectExpr) {
     var out = [];
     var pageSize = 1000;
@@ -1495,6 +1621,9 @@
         validationReport: valRep,
         pdfConfig: asJsonObj(ex.pdf_config, {}),
         solutionAccessPolicy: normalizeSolutionAccessPolicy(asJsonObj(ex.pdf_config, {}).solutionAccessPolicy, ex),
+        prerequisiteCardIds: normalizePrerequisiteCardIdsArray(ex.prerequisite_card_ids),
+        prerequisiteMode: normalizePrerequisiteMode(ex.prerequisite_mode),
+        prerequisiteMinPct: normalizePrerequisiteMinPct(ex.prerequisite_min_pct),
         createdAtUtc: ex.created_at_utc || ex.updated_at_utc || '',
         createdAtBangkok: fmtBkk(ex.created_at_utc || ex.updated_at_utc || ''),
         updatedAtUtc: ex.updated_at_utc,
@@ -1562,6 +1691,27 @@
     var exRow = isCreate ? null : okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', examSetId).maybeSingle());
     if (!isCreate && !exRow) throw err('ERR_NOT_FOUND', 'Examination set not found.');
 
+    var hasPrereqCardIds = Object.prototype.hasOwnProperty.call(req, 'prerequisiteCardIds');
+    var hasPrereqMode = Object.prototype.hasOwnProperty.call(req, 'prerequisiteMode');
+    var hasPrereqMinPct = Object.prototype.hasOwnProperty.call(req, 'prerequisiteMinPct');
+    var validatedPrereqCardIds = [];
+    if (hasPrereqCardIds) {
+      var rawPrereqIds = normalizePrerequisiteCardIdsArray(req.prerequisiteCardIds);
+      if (rawPrereqIds.length > 0) {
+        if (!courseId) {
+          throw err('ERR_VALIDATION_FAILED', 'Select an Assigned Course before attaching prerequisite video lessons.', { prerequisiteCardIds: 'Assigned course required.' });
+        }
+        var prereqCardRows = okPg(await sb().from('cards').select('card_id,course_id').in('card_id', rawPrereqIds), 'Validate prerequisite cards') || [];
+        var validCardSet = {};
+        prereqCardRows.forEach(function (cr) {
+          if (cr && cr.card_id && cr.course_id === courseId) validCardSet[cr.card_id] = true;
+        });
+        validatedPrereqCardIds = rawPrereqIds.filter(function (cid) { return Boolean(validCardSet[cid]); });
+      }
+    }
+    var validatedPrereqMode = hasPrereqMode ? normalizePrerequisiteMode(req.prerequisiteMode) : null;
+    var validatedPrereqMinPct = hasPrereqMinPct ? normalizePrerequisiteMinPct(req.prerequisiteMinPct) : null;
+
     var draftVerId = exRow ? exRow.draft_exam_version_id : '';
     var draftVerRow = draftVerId ? okPg(await sb().from('exam_versions').select('*').eq('exam_version_id', draftVerId).maybeSingle()) : null;
     var createNewVer = !draftVerRow || draftVerRow.version_state === 'PUBLISHED';
@@ -1596,7 +1746,7 @@
 
     if (isCreate) {
       examSetId = genId('exs_');
-      exRow = okPg(await sb().from('exam_sets').insert({
+      var insertExObj = {
         exam_set_id: examSetId,
         course_id: courseId,
         exam_code: examCode,
@@ -1636,9 +1786,13 @@
         max_copy_warnings: INTEGRITY_DEFAULTS.MAX_COPY_WARNINGS,
         copy_suspension_seconds: INTEGRITY_DEFAULTS.SUSPENSION_SECONDS,
         max_integrity_invalidations_before_lock: INTEGRITY_DEFAULTS.MAX_INVALIDATIONS_BEFORE_LOCK
-      }).select('*').single(), 'Create exam set');
+      };
+      if (hasPrereqCardIds) insertExObj.prerequisite_card_ids = validatedPrereqCardIds;
+      if (hasPrereqMode) insertExObj.prerequisite_mode = validatedPrereqMode;
+      if (hasPrereqMinPct) insertExObj.prerequisite_min_pct = validatedPrereqMinPct;
+      exRow = okPg(await sb().from('exam_sets').insert(insertExObj).select('*').single(), 'Create exam set');
     } else {
-      exRow = okPg(await sb().from('exam_sets').update({
+      var updateExObj = {
         course_id: courseId,
         exam_code: examCode,
         title: title,
@@ -1669,7 +1823,11 @@
         pdf_config: mergedPdfCfg,
         copy_policy_enabled: copyPolicyEnabled,
         version: (Number(exRow.version) || 1) + 1
-      }).eq('exam_set_id', examSetId).select('*').single(), 'Update exam set');
+      };
+      if (hasPrereqCardIds) updateExObj.prerequisite_card_ids = validatedPrereqCardIds;
+      if (hasPrereqMode) updateExObj.prerequisite_mode = validatedPrereqMode;
+      if (hasPrereqMinPct) updateExObj.prerequisite_min_pct = validatedPrereqMinPct;
+      exRow = okPg(await sb().from('exam_sets').update(updateExObj).eq('exam_set_id', examSetId).select('*').single(), 'Update exam set');
     }
 
     var totalQ = 0, totalMaxBp = 0, anyNeg = false;
@@ -2138,7 +2296,7 @@
     var descDoc = asRichDoc(srcEx.description_richtext_json || '');
     var instDoc = asRichDoc(srcEx.instructions_richtext_json || '');
 
-    okPg(await sb().from('exam_sets').insert({
+    okPg(await sb().from('exam_sets').insert(Object.assign({
       exam_set_id: newExamSetId,
       course_id: targetCourseId,
       exam_code: rawCode,
@@ -2178,7 +2336,11 @@
       max_copy_warnings: Number(srcEx.max_copy_warnings) || INTEGRITY_DEFAULTS.MAX_COPY_WARNINGS,
       copy_suspension_seconds: Number(srcEx.copy_suspension_seconds) || INTEGRITY_DEFAULTS.SUSPENSION_SECONDS,
       max_integrity_invalidations_before_lock: Number(srcEx.max_integrity_invalidations_before_lock) || INTEGRITY_DEFAULTS.MAX_INVALIDATIONS_BEFORE_LOCK
-    }), 'Create duplicated exam set');
+    }, (targetCourseId === srcEx.course_id && Array.isArray(srcEx.prerequisite_card_ids) && srcEx.prerequisite_card_ids.length > 0 ? {
+      prerequisite_card_ids: normalizePrerequisiteCardIdsArray(srcEx.prerequisite_card_ids),
+      prerequisite_mode: normalizePrerequisiteMode(srcEx.prerequisite_mode),
+      prerequisite_min_pct: normalizePrerequisiteMinPct(srcEx.prerequisite_min_pct)
+    } : {}))), 'Create duplicated exam set');
 
     var secRowsToInsert = [];
     var itemRowsToInsert = [];
@@ -2828,6 +2990,41 @@
     var cardsRows = okPg(all[8]) || [], asmById = {}; (okPg(all[9]) || []).forEach(function (a) { asmById[a.assessment_id] = a; });
     var qbB = all[10];
 
+    var prereqCardIdSet = {};
+    var prereqCardIdList = [];
+    for (var pi = 0; pi < exsRows.length; pi++) {
+      var pIds = normalizePrerequisiteCardIdsArray(exsRows[pi] && exsRows[pi].prerequisite_card_ids);
+      for (var pj = 0; pj < pIds.length; pj++) {
+        if (!prereqCardIdSet[pIds[pj]]) {
+          prereqCardIdSet[pIds[pj]] = true;
+          prereqCardIdList.push(pIds[pj]);
+        }
+      }
+    }
+
+    var prereqCardsById = {};
+    var prereqProgByCardId = {};
+    if (prereqCardIdList.length > 0) {
+      var prereqFetch = await Promise.all([
+        fetchRowsByInChunks('cards', 'card_id,title,course_id,section_id,recording_url,status', 'card_id', prereqCardIdList),
+        sb().rpc('pb_student_get_video_progress', { p_session_token: token, p_card_ids: prereqCardIdList })
+      ]);
+      (prereqFetch[0] || []).forEach(function (cRow) {
+        if (cRow && cRow.card_id) prereqCardsById[cRow.card_id] = cRow;
+      });
+      var vpRpcRes = prereqFetch[1];
+      var vpRows = [];
+      if (vpRpcRes && !vpRpcRes.error) {
+        var unwrappedVp = B().unwrapRpcResult(vpRpcRes);
+        vpRows = (unwrappedVp && Array.isArray(unwrappedVp.progress)) ? unwrappedVp.progress : [];
+      }
+      vpRows.forEach(function (r) {
+        if (!r || !r.cardId) return;
+        if (!prereqProgByCardId[r.cardId]) prereqProgByCardId[r.cardId] = [];
+        prereqProgByCardId[r.cardId].push(r);
+      });
+    }
+
     var items = [], counts = { totalCatalogExams: 0, availableCount: 0, inProgressCount: 0, completedCount: 0, upcomingCount: 0, closedCount: 0 };
     for (var i = exsRows.length - 1; i >= 0; i--) {
       var ex = exsRows[i];
@@ -2839,6 +3036,17 @@
         assignByEx[ex.exam_set_id] || [], attByEx[ex.exam_set_id] || [], crsById, qbB.qbById, qbB.qvById, ses.role === 'ADMIN'
       );
       if (!entry) continue;
+      var prereqStatus = computeExamPrerequisiteStatus(ex, prereqCardsById, prereqProgByCardId);
+      entry.prerequisiteStatus = prereqStatus;
+      if (prereqStatus && !prereqStatus.isSatisfied && !entry.canResumeAttempt) {
+        entry.canStartNewAttempt = false;
+        if (entry.availabilityState === 'AVAILABLE') {
+          entry.availabilityState = 'LOCKED_PREREQUISITE';
+          if (entry.primaryActionType !== 'VIEW_RESULT') {
+            entry.primaryActionLabel = 'Complete Required Lessons';
+          }
+        }
+      }
       counts.totalCatalogExams += 1;
       if (entry.availabilityState === 'AVAILABLE' || entry.availabilityState === 'IN_PROGRESS_RESUMABLE') counts.availableCount += 1;
       else if (entry.availabilityState === 'UPCOMING') counts.upcomingCount += 1;
@@ -3339,6 +3547,14 @@
         inProg = okPg(await sb().from('exam_attempts').update({ active_lease_token: newLease, updated_at_utc: nowIso() }).eq('attempt_id', inProg.attempt_id).select('*').single());
         return await buildStudentWorkspaceBundle(inProg, ex, ver, qbB);
       }
+    }
+
+    if (entry.prerequisiteStatus && !entry.prerequisiteStatus.isSatisfied) {
+      throw err(
+        'ERR_PREREQUISITE_INCOMPLETE',
+        'Please complete all required video lessons before starting this examination.',
+        { prerequisiteStatus: entry.prerequisiteStatus }
+      );
     }
 
     var stuAsg = okPg(await sb().from('exam_assignments').select('*').eq('exam_set_id', examSetId).eq('target_type', 'STUDENT').eq('student_user_id', ses.userId).eq('assignment_status', 'ASSIGNED').maybeSingle());
@@ -4291,8 +4507,12 @@
       attempt: {
         attemptId: att.attempt_id,
         examSetId: att.exam_set_id,
+        courseId: ex ? (ex.course_id || '') : (att.course_id || ''),
         examCode: ex ? ex.exam_code : '',
         examTitle: ex ? ex.title : '',
+        prerequisiteCardIds: ex ? normalizePrerequisiteCardIdsArray(ex.prerequisite_card_ids) : [],
+        prerequisiteMode: ex ? normalizePrerequisiteMode(ex.prerequisite_mode) : 'STRICT_WATCH',
+        prerequisiteMinPct: ex ? normalizePrerequisiteMinPct(ex.prerequisite_min_pct) : 100,
         studentUserId: att.student_user_id,
         studentUsername: u ? u.username : '',
         studentFullName: u ? u.fullName : '',

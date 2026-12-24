@@ -3889,6 +3889,72 @@
         data = await handleAdminUpdateUnavailabilityNote(payload, token);
       } else if (action === 'admin.spreadsheet.parseGsheet') {
         data = await handleParseGsheetUrl(payload, token);
+      } else if (action === 'video.progress.upsert') {
+        await requireSession(token, ['STUDENT', 'ADMIN']);
+        var vpReq = payload || {};
+        var vpRes = await getSupabase().rpc('pb_student_upsert_video_progress', {
+          p_session_token: token,
+          p_card_id: cleanSingleLine(vpReq.cardId, 64),
+          p_course_id: cleanSingleLine(vpReq.courseId, 64),
+          p_video_key: cleanSingleLine(vpReq.videoKey, 128),
+          p_completion_mode: cleanSingleLine(vpReq.completionMode || 'EMBED_SEGMENTS', 32).toUpperCase(),
+          p_duration_sec: Math.max(0, Number(vpReq.durationSec) || 0),
+          p_new_segments: Array.isArray(vpReq.newSegments) ? vpReq.newSegments : [],
+          p_wall_delta_sec: Math.max(0, Number(vpReq.wallDeltaSec) || 0),
+          p_playback_rate: Math.max(0.25, Math.min(4, Number(vpReq.playbackRate) || 1)),
+          p_ended: Boolean(vpReq.ended)
+        });
+        if (vpRes && vpRes.error && (vpRes.error.code === 'PGRST202' || String(vpRes.error.message || '').indexOf('pb_student_upsert_video_progress') !== -1)) {
+          throw pbError('ERR_RPC_NOT_DEPLOYED', 'Video progress tracking requires running supabase/migrations/20261224_video_prerequisites.sql in Supabase SQL Editor.');
+        }
+        data = unwrapRpcResult(vpRes);
+      } else if (action === 'video.progress.list') {
+        await requireSession(token, ['STUDENT', 'ADMIN']);
+        var vlReq = payload || {};
+        var vlCardIds = Array.isArray(vlReq.cardIds)
+          ? vlReq.cardIds.map(function (c) { return cleanSingleLine(c, 64); }).filter(Boolean)
+          : null;
+        var vlRes = await getSupabase().rpc('pb_student_get_video_progress', {
+          p_session_token: token,
+          p_card_ids: vlCardIds && vlCardIds.length > 0 ? vlCardIds : null
+        });
+        if (vlRes && vlRes.error && (vlRes.error.code === 'PGRST202' || String(vlRes.error.message || '').indexOf('pb_student_get_video_progress') !== -1)) {
+          data = { progress: [] };
+        } else {
+          data = unwrapRpcResult(vlRes) || { progress: [] };
+        }
+      } else if (action === 'admin.video.progress.list') {
+        await requireSession(token, ['ADMIN']);
+        var avlReq = payload || {};
+        var avlCardIds = Array.isArray(avlReq.cardIds)
+          ? avlReq.cardIds.map(function (c) { return cleanSingleLine(c, 64); }).filter(Boolean)
+          : null;
+        var avlRes = await getSupabase().rpc('pb_admin_list_student_video_progress', {
+          p_session_token: token,
+          p_target_user_id: cleanSingleLine(avlReq.targetUserId || avlReq.studentUserId, 64),
+          p_card_ids: avlCardIds && avlCardIds.length > 0 ? avlCardIds : null
+        });
+        if (avlRes && avlRes.error && (avlRes.error.code === 'PGRST202' || String(avlRes.error.message || '').indexOf('pb_admin_list_student_video_progress') !== -1)) {
+          data = { progress: [], migrationRequired: true };
+        } else {
+          data = unwrapRpcResult(avlRes) || { progress: [] };
+        }
+      } else if (action === 'admin.video.progress.override') {
+        await requireSession(token, ['ADMIN']);
+        var avoReq = payload || {};
+        var avoRes = await getSupabase().rpc('pb_admin_override_video_progress', {
+          p_session_token: token,
+          p_target_user_id: cleanSingleLine(avoReq.targetUserId || avoReq.studentUserId, 64),
+          p_card_id: cleanSingleLine(avoReq.cardId, 64),
+          p_course_id: cleanSingleLine(avoReq.courseId, 64),
+          p_video_key: cleanSingleLine(avoReq.videoKey, 128),
+          p_is_completed: Boolean(avoReq.isCompleted),
+          p_reason: cleanSingleLine(avoReq.reason || '', 240)
+        });
+        if (avoRes && avoRes.error && (avoRes.error.code === 'PGRST202' || String(avoRes.error.message || '').indexOf('pb_admin_override_video_progress') !== -1)) {
+          throw pbError('ERR_RPC_NOT_DEPLOYED', 'Video prerequisite override requires running supabase/migrations/20261224_video_prerequisites.sql in Supabase SQL Editor.');
+        }
+        data = unwrapRpcResult(avoRes);
       } else if (
         DOMAIN_EXAM_ACTIONS_PREFIX.test(action) ||
         action === 'payment.seedSampleInstallments' ||
