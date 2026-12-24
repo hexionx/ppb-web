@@ -33453,6 +33453,7 @@ var qrcode = (function() {
           courseSelectId: 'select-exam-editor-course',
           modeSelectId: 'select-exam-editor-prereq-mode',
           modeWrapId: 'wrap-exam-editor-prereq-mode',
+          modeHintId: 'hint-exam-editor-prereq-mode',
           minPctWrapId: 'wrap-exam-editor-prereq-min-pct',
           minPctInputId: 'input-exam-editor-prereq-min-pct',
           minPctRangeId: 'range-exam-editor-prereq-min-pct',
@@ -33470,6 +33471,7 @@ var qrcode = (function() {
           courseSelectId: 'select-forms-exam-course',
           modeSelectId: 'select-forms-prereq-mode',
           modeWrapId: 'wrap-forms-prereq-mode',
+          modeHintId: 'hint-forms-prereq-mode',
           minPctWrapId: 'wrap-forms-prereq-min-pct',
           minPctInputId: 'input-forms-prereq-min-pct',
           minPctRangeId: 'range-forms-prereq-min-pct',
@@ -33559,8 +33561,18 @@ var qrcode = (function() {
           for (var i = 0; i < btns.length; i++) {
             var isAct = btns[i].getAttribute('data-prereq-mode') === sc.mode;
             btns[i].classList.toggle('is-active', isAct);
+            btns[i].setAttribute('aria-checked', isAct ? 'true' : 'false');
             btns[i].setAttribute('aria-pressed', isAct ? 'true' : 'false');
           }
+          if (modeWrap._pbPillController && typeof modeWrap._pbPillController.scheduleSync === 'function') {
+            modeWrap._pbPillController.scheduleSync();
+          }
+        }
+        var modeHintEl = document.getElementById(sc.modeHintId);
+        if (modeHintEl) {
+          modeHintEl.textContent = sc.mode === 'CHECKLIST'
+            ? 'Students unlock by opening the lesson link or clicking Mark Complete.'
+            : 'Tracks real video watch time (1x\u20132x speed allowed; forward skipping is not counted).';
         }
         var isChecklist = sc.mode === 'CHECKLIST';
         var pctWrap = document.getElementById(sc.minPctWrapId);
@@ -52661,6 +52673,182 @@ var qrcode = (function() {
         });
       });
 
+      var lastDriveOrganizePreview = null;
+
+      function renderAdminDriveOrganizePreview(d) {
+        var wrap = document.getElementById('admin-step8-drive-organize-preview-wrap');
+        if (!wrap) return;
+        while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+        var list = d && Array.isArray(d.plannedChanges) ? d.plannedChanges : [];
+        if (list.length === 0) {
+          wrap.classList.add('hidden');
+          return;
+        }
+        wrap.classList.remove('hidden');
+
+        var det = document.createElement('details');
+        det.open = true;
+        det.style.border = '1px solid var(--color-brand-border)';
+        det.style.borderRadius = '12px';
+        det.style.padding = '10px 12px';
+        det.style.background = '#FFFFFF';
+
+        var sum = document.createElement('summary');
+        sum.style.cursor = 'pointer';
+        sum.style.fontWeight = '700';
+        sum.style.fontSize = '0.88rem';
+        sum.style.color = 'var(--color-brand-deep)';
+        sum.textContent =
+          'Planned Google Drive Organization Changes (' +
+          list.length +
+          (list.length === 1 ? ' file' : ' files') +
+          ')';
+        det.appendChild(sum);
+
+        var tblWrap = document.createElement('div');
+        tblWrap.className = 'pb-scores-table-wrap';
+        tblWrap.style.marginTop = '10px';
+        tblWrap.style.maxHeight = '320px';
+        tblWrap.style.overflowY = 'auto';
+
+        var tbl = document.createElement('table');
+        tbl.className = 'pb-scores-table';
+        tbl.setAttribute('aria-label', 'Google Drive file organization preview plan');
+
+        var thead = document.createElement('thead');
+        var trH = document.createElement('tr');
+        ['Current Name', 'New Name', 'Target Folder', 'Action'].forEach(function (hTxt) {
+          var th = document.createElement('th');
+          th.scope = 'col';
+          th.textContent = hTxt;
+          trH.appendChild(th);
+        });
+        thead.appendChild(trH);
+        tbl.appendChild(thead);
+
+        var tbody = document.createElement('tbody');
+        for (var i = 0; i < list.length; i++) {
+          var item = list[i];
+          var tr = document.createElement('tr');
+
+          var tdCur = document.createElement('td');
+          var curDiv = document.createElement('div');
+          curDiv.className = 'pb-drive-org-cell-trunc';
+          curDiv.textContent = item.currentName || item.originalFilename || item.fileId;
+          curDiv.title = item.currentName || item.originalFilename || item.fileId;
+          tdCur.appendChild(curDiv);
+          tr.appendChild(tdCur);
+
+          var tdNew = document.createElement('td');
+          var newDiv = document.createElement('div');
+          newDiv.className = 'pb-drive-org-cell-trunc';
+          newDiv.style.fontWeight = '600';
+          newDiv.textContent = item.targetName || '-';
+          newDiv.title = item.targetName || '-';
+          tdNew.appendChild(newDiv);
+          tr.appendChild(tdNew);
+
+          var tdFld = document.createElement('td');
+          var fldDiv = document.createElement('div');
+          fldDiv.className = 'pb-drive-org-cell-trunc';
+          fldDiv.textContent = item.targetFolderPath || '-';
+          fldDiv.title = item.targetFolderPath || '-';
+          tdFld.appendChild(fldDiv);
+          tr.appendChild(tdFld);
+
+          var tdAct = document.createElement('td');
+          var pill = document.createElement('span');
+          if (item.willRename && item.willMove) {
+            pill.className = 'pb-drive-org-action-pill is-both';
+            pill.textContent = 'Rename & Move';
+          } else if (item.willRename) {
+            pill.className = 'pb-drive-org-action-pill is-rename';
+            pill.textContent = 'Rename';
+          } else {
+            pill.className = 'pb-drive-org-action-pill is-move';
+            pill.textContent = 'Move';
+          }
+          tdAct.appendChild(pill);
+          tr.appendChild(tdAct);
+
+          tbody.appendChild(tr);
+        }
+        tbl.appendChild(tbody);
+        tblWrap.appendChild(tbl);
+        det.appendChild(tblWrap);
+        wrap.appendChild(det);
+      }
+
+      bindActionButton('btn-admin-drive-organize-preview', function () {
+        setText('admin-step8-drive-organize-status', 'Scanning active files and Google Drive folders (read-only preview)...');
+        return rpcCallEnvelope('admin.organizeDriveFiles', {
+          dryRun: true,
+          mode: 'DRY_RUN'
+        }).then(function (env) {
+          var d = env.data || {};
+          lastDriveOrganizePreview = d;
+          var totalCnt = Number(d.totalActiveCount || 0);
+          var alreadyCnt = Number(d.alreadyOrganizedCount || 0);
+          var needsCnt = Number(d.needsActionCount || 0);
+          var slipsCnt = Number(d.skippedPaymentSlipsCount || 0);
+          var missingCnt = Number(d.missingInDriveCount || 0);
+          var msg = needsCnt === 0
+            ? ('All active Google Drive files are already organized (' + totalCnt + ' active files, ' + slipsCnt + ' payment slips kept as-is).')
+            : ('Preview Complete: ' + totalCnt + ' active files (' + alreadyCnt + ' already organized, ' + needsCnt + ' ready to organize, ' + slipsCnt + ' payment slips kept as-is' + (missingCnt > 0 ? (', ' + missingCnt + ' missing in Drive') : '') + ').');
+          setText('admin-step8-drive-organize-status', msg);
+          renderAdminDriveOrganizePreview(d);
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast('success', 'Drive Organization Preview Ready', msg);
+          }
+        });
+      });
+
+      bindActionButton('btn-admin-drive-organize-execute', function () {
+        var previewInfo = lastDriveOrganizePreview;
+        var needsCnt = previewInfo ? Number(previewInfo.needsActionCount || 0) : 0;
+        var targetDetail = needsCnt > 0
+          ? (needsCnt + (needsCnt === 1 ? ' file to rename/move' : ' files to rename/move'))
+          : 'All unorganized legacy files (up to 50 per batch)';
+        return PBConfirmModal.run({
+          badgeText: 'Confirm Drive Organization',
+          isWarning: false,
+          title: 'Organize Existing Google Drive Files?',
+          targetLabel: 'Files to Organize',
+          targetDetail: targetDetail,
+          message: 'Files will be renamed and moved into structured subfolders inside Google Drive. File IDs and all student/admin links remain unchanged.',
+          confirmText: 'Organize Files',
+          loadingText: 'Organizing Files...',
+          onConfirm: function () {
+            setText('admin-step8-drive-organize-status', 'Organizing Google Drive files into structured subfolders...');
+            return rpcCallEnvelope('admin.organizeDriveFiles', {
+              dryRun: false,
+              mode: 'EXECUTE',
+              batchSize: 50
+            }).then(function (env) {
+              var d = env.data || {};
+              var orgCnt = Number(d.organizedCount || 0);
+              var remCnt = Number(d.remainingCount || 0);
+              var failCnt = Number(d.failedCount || 0);
+              var doneMsg;
+              if (remCnt > 0) {
+                doneMsg = 'Batch Complete: ' + orgCnt + ' file(s) organized (' + remCnt + ' remaining \u2014 click Organize Existing Files again to continue)' + (failCnt > 0 ? (', ' + failCnt + ' failed.') : '.');
+                if (lastDriveOrganizePreview) {
+                  lastDriveOrganizePreview.needsActionCount = remCnt;
+                }
+              } else {
+                doneMsg = 'Organization Complete: ' + orgCnt + ' file(s) renamed/moved cleanly' + (failCnt > 0 ? (', ' + failCnt + ' failed.') : '.');
+                lastDriveOrganizePreview = { plannedChanges: [], needsActionCount: 0 };
+                renderAdminDriveOrganizePreview({ plannedChanges: [] });
+              }
+              setText('admin-step8-drive-organize-status', doneMsg);
+              if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                PBNotify.toast(failCnt > 0 ? 'warning' : 'success', remCnt > 0 ? 'Drive Organization Batch Complete' : 'Drive Organization Complete', doneMsg);
+              }
+            });
+          }
+        });
+      });
+
       bindActionButton('btn-admin-run-step8-security-tests', function () {
         setText(
           'admin-step8-orphan-status',
@@ -58727,6 +58915,8 @@ var qrcode = (function() {
         'btn-forms-save-draft': { busy: 'Saving...', done: 'Saved!', icon: 'save-draft' },
         'btn-exam-editor-save-draft': { busy: 'Saving...', done: 'Saved!', icon: 'save-draft' },
         'btn-admin-orphan-dry-run': { busy: 'Scanning...', done: 'Scan Complete!', icon: 'orphan-cleanup' },
+        'btn-admin-drive-organize-preview': { busy: 'Scanning...', done: 'Preview Ready', icon: 'scan-files' },
+        'btn-admin-drive-organize-execute': { busy: 'Organizing...', done: 'Organized', icon: 'apply' },
         'btn-pdf-export-print': { busy: 'Exporting...', done: 'PDF Ready!', icon: 'export-pdf' }
       };
 
@@ -58784,6 +58974,8 @@ var qrcode = (function() {
         'btn-admin-cms-reset-default': { icon: 'reset-default', pos: 'left' },
         'btn-admin-orphan-dry-run': { icon: 'orphan-cleanup', pos: 'left' },
         'btn-admin-orphan-execute': { icon: 'remove-files', pos: 'left' },
+        'btn-admin-drive-organize-preview': { icon: 'scan-files', pos: 'left' },
+        'btn-admin-drive-organize-execute': { icon: 'apply', pos: 'left' },
         'btn-admin-manage-exclusions': { icon: 'score-exclude', pos: 'left' },
         'btn-payment-upload-receipt': { icon: 'drag-drop-upload', pos: 'left' },
         'btn-assessment-editor-upload-pdf': { icon: 'drag-drop-upload', pos: 'left' },
@@ -59532,6 +59724,15 @@ var qrcode = (function() {
               minItems: 2
             });
           }
+        }
+
+        var prereqModeTracks = document.querySelectorAll('.pb-prereq-mode-seg');
+        for (var pm = 0; pm < prereqModeTracks.length; pm++) {
+          attachElasticDraggablePillTrack(prereqModeTracks[pm], {
+            autoInjectPill: true,
+            itemSelector: '.pb-prereq-mode-btn:not(.hidden)',
+            minItems: 2
+          });
         }
       }
 

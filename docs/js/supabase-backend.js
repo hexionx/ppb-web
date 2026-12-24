@@ -887,6 +887,134 @@
     return new Blob([arr], { type: mimeType || 'application/octet-stream' });
   }
 
+  var DRIVE_PURPOSE_PREFIX_MAP = {
+    PDF_ATTACHMENT: 'PDF',
+    QUESTION_IMAGE: 'QIMG',
+    EXPLANATION_ATTACHMENT: 'EXPL',
+    RICHTEXT_IMAGE: 'RTIMG',
+    COURSE_COVER: 'COVER',
+    CARD_IMAGE: 'CARD',
+    HERO_SHUFFLE_CARD: 'HERO',
+    SCHOOL_LOGO: 'LOGO',
+    INSTRUCTOR_PORTRAIT: 'PORTRAIT',
+    PROMPTPAY_QR_IMAGE: 'QR'
+  };
+
+  function formatBangkokYyyyMmDd(rawTs) {
+    var ms = rawTs ? Date.parse(String(rawTs)) : NaN;
+    if (!isFinite(ms)) ms = Date.now();
+    var bkk = new Date(ms + 7 * 3600 * 1000);
+    return (
+      String(bkk.getUTCFullYear()) +
+      String(bkk.getUTCMonth() + 1).padStart(2, '0') +
+      String(bkk.getUTCDate()).padStart(2, '0')
+    );
+  }
+
+  function sanitizeDriveSlugSegment(raw, maxLen) {
+    var s = String(raw || '')
+      .replace(/[\\/:*?"<>|#%]+/g, ' ')
+      .replace(/\s+/g, '-')
+      .replace(/-{2,}/g, '-')
+      .replace(/_{2,}/g, '_')
+      .replace(/^[-_]+|[-_]+$/g, '');
+    if (maxLen && s.length > maxLen) {
+      s = s.slice(0, maxLen).replace(/[-_]+$/g, '');
+    }
+    return s;
+  }
+
+  function buildCourseFolderSlug(courseId, courseInfo) {
+    var code = courseInfo && courseInfo.courseCode ? sanitizeDriveSlugSegment(courseInfo.courseCode, 24) : '';
+    var title = courseInfo && courseInfo.title ? sanitizeDriveSlugSegment(courseInfo.title, 36) : '';
+    if (code && title) {
+      var joined = code + '_' + title;
+      if (joined.length > 56) joined = joined.slice(0, 56).replace(/[-_]+$/g, '');
+      return joined;
+    }
+    if (code) return code;
+    if (title) return title.slice(0, 56);
+    return sanitizeDriveSlugSegment(courseId || 'Course', 56) || 'Course';
+  }
+
+  function buildSystematicDrivePlan(opts) {
+    var o = opts && typeof opts === 'object' ? opts : {};
+    var fileId = String(o.fileId || '').trim();
+    var purpose = String(o.purpose || 'FILE').trim().toUpperCase();
+    var prefix = DRIVE_PURPOSE_PREFIX_MAP[purpose] || 'FILE';
+    var mime = String(o.mimeType || '').trim().toLowerCase();
+    var orig = String(o.originalFilename || '').trim();
+    var datePart = formatBangkokYyyyMmDd(o.createdAtUtc);
+
+    var mimeExtMap = {
+      'application/pdf': 'pdf',
+      'image/jpeg': 'jpg',
+      'image/jpg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+      'image/gif': 'gif'
+    };
+    var extMatch = orig.match(/\.([A-Za-z0-9]{1,8})$/);
+    var extFromName = extMatch ? extMatch[1].toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+    var ext = mimeExtMap[mime] || extFromName || 'bin';
+
+    // Clean base name (preserve Thai Unicode \u0E00-\u0E7F + ASCII, avoid double-prefixing)
+    var base = orig.replace(/^fil_[A-Za-z0-9_-]+_/i, '');
+    var existingPrefixRx = new RegExp('^' + prefix + '_\\d{8}_', 'i');
+    base = base.replace(existingPrefixRx, '');
+    base = base.replace(/\.[^./\\]+$/, '');
+    base = base.replace(/_[a-z0-9]{6}$/i, '');
+    base = sanitizeDriveSlugSegment(base, 60);
+    if (!base) {
+      base = ext === 'pdf' || mime === 'application/pdf'
+        ? 'document'
+        : (mime.indexOf('image/') === 0 ? 'image' : 'file');
+    }
+
+    var shortId = String(fileId).replace(/^fil_/i, '').replace(/[^A-Za-z0-9]/g, '').toLowerCase().slice(0, 6);
+    if (!shortId) {
+      shortId = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+    }
+    var storageFilename = prefix + '_' + datePart + '_' + base + '_' + shortId + '.' + ext;
+
+    var courseId = String(o.courseId || '').trim();
+    var courseInfo = o.courseInfo && typeof o.courseInfo === 'object' ? o.courseInfo : null;
+    var isExamPdf = Boolean(o.isExamPdf);
+    var pathSegments = [];
+
+    if (purpose === 'PDF_ATTACHMENT') {
+      if (courseId) {
+        pathSegments = ['Courses', buildCourseFolderSlug(courseId, courseInfo), 'PDFs'];
+      } else if (isExamPdf) {
+        pathSegments = ['Exam_Bank', 'Exam_PDFs'];
+      } else {
+        pathSegments = ['General_PDFs'];
+      }
+    } else if (purpose === 'COURSE_COVER' || purpose === 'CARD_IMAGE' || purpose === 'RICHTEXT_IMAGE') {
+      if (courseId) {
+        pathSegments = ['Courses', buildCourseFolderSlug(courseId, courseInfo), 'Media'];
+      } else {
+        pathSegments = ['General_Media'];
+      }
+    } else if (purpose === 'QUESTION_IMAGE') {
+      pathSegments = ['Exam_Bank', 'Question_Images'];
+    } else if (purpose === 'EXPLANATION_ATTACHMENT') {
+      pathSegments = ['Exam_Bank', 'Explanations'];
+    } else if (purpose === 'SCHOOL_LOGO' || purpose === 'INSTRUCTOR_PORTRAIT' || purpose === 'HERO_SHUFFLE_CARD') {
+      pathSegments = ['Site_Assets', 'Branding'];
+    } else if (purpose === 'PROMPTPAY_QR_IMAGE') {
+      pathSegments = ['Site_Assets', 'Billing'];
+    } else {
+      pathSegments = ['Misc_Files'];
+    }
+
+    return {
+      storageFilename: storageFilename,
+      pathSegments: pathSegments,
+      folderPathDisplay: pathSegments.join('/')
+    };
+  }
+
   async function handleDirectFileUpload(payload, sessionToken, isAdminOnly) {
     var ses = await requireSession(sessionToken, isAdminOnly ? ['ADMIN'] : ['STUDENT', 'ADMIN']);
     var req = payload && typeof payload === 'object' ? payload : {};
@@ -917,6 +1045,7 @@
     var storageFilename = fileId + '_' + safeName;
     var driveCategory = cleanSingleLine(req.category, 80) || '';
     var driveSubFolder = cleanSingleLine(req.subFolder, 80) || '';
+    var drivePathSegments = null;
     var slipTargetInvoiceIds = [];
 
     var sb = getSupabase();
@@ -953,6 +1082,37 @@
       var mimeExtMap = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf' };
       var resolvedExt = mimeExtMap[String(req.mimeType || sourceBlob.type || '').toLowerCase()] || (extMatch ? extMatch[1].toLowerCase() : 'jpg');
       storageFilename = 'INV-' + invNoStr + '-' + String(invYearNum) + '_' + studentSlug + '.' + resolvedExt;
+    } else if (purpose !== 'PAYMENT_RECEIPT') {
+      var courseInfoForPlan = null;
+      if (courseId) {
+        try {
+          var crsQ = await sb.from('courses').select('course_code,title').eq('course_id', courseId).maybeSingle();
+          if (crsQ && crsQ.data) {
+            courseInfoForPlan = {
+              courseCode: crsQ.data.course_code || '',
+              title: crsQ.data.title || ''
+            };
+          }
+        } catch (_eCrsPlan) {}
+      }
+      var isExamPdfFlag =
+        targetType === 'EXAM_SET' ||
+        targetType === 'EXAM_PDF' ||
+        String(req.category || '').toUpperCase().indexOf('EXAM') !== -1;
+      var sysPlan = buildSystematicDrivePlan({
+        fileId: fileId,
+        purpose: purpose,
+        originalFilename: safeName,
+        mimeType: req.mimeType || sourceBlob.type,
+        createdAtUtc: nowUtcIso(),
+        courseId: courseId,
+        courseInfo: courseInfoForPlan,
+        isExamPdf: isExamPdfFlag
+      });
+      storageFilename = sysPlan.storageFilename;
+      if (!driveCategory && !driveSubFolder) {
+        drivePathSegments = sysPlan.pathSegments;
+      }
     }
 
     var useServerProxiedSlipUpload =
@@ -971,6 +1131,7 @@
           storageFilename: storageFilename,
           category: driveCategory,
           subFolder: driveSubFolder,
+          pathSegments: drivePathSegments,
           purpose: purpose,
           allowPublicReader: (purpose === 'HERO_SHUFFLE_CARD' || purpose === 'SCHOOL_LOGO'),
           mimeType: req.mimeType || sourceBlob.type,
@@ -1499,6 +1660,289 @@
       failedCount: failedCount,
       failedDetails: failedDetails,
       eligibleOrphans: []
+    };
+  }
+
+  async function runWithBoundedConcurrency(items, maxWorkers, workerFn) {
+    var list = Array.isArray(items) ? items : [];
+    if (list.length === 0) return;
+    var limit = Math.max(1, Math.min(maxWorkers || 4, list.length));
+    var cursor = 0;
+    var runners = [];
+    for (var w = 0; w < limit; w++) {
+      runners.push((async function () {
+        while (cursor < list.length) {
+          var idx = cursor++;
+          await workerFn(list[idx], idx);
+        }
+      })());
+    }
+    await Promise.all(runners);
+  }
+
+  async function handleAdminOrganizeDriveFiles(payload, sessionToken) {
+    var ses = await requireSession(sessionToken, ['ADMIN']);
+    if (!global.PB_DRIVE || typeof global.PB_DRIVE.getRootFolderId !== 'function') {
+      throw pbError('ERR_CONFIG_MISSING', 'PB_DRIVE helper module is not loaded.');
+    }
+    var rootFolderId = global.PB_DRIVE.getRootFolderId();
+    if (!rootFolderId) {
+      throw pbError('ERR_CONFIG_MISSING', 'GOOGLE_DRIVE_FOLDER_ID is not configured.');
+    }
+
+    var req = payload && typeof payload === 'object' ? payload : {};
+    var isDryRun = req.dryRun !== undefined
+      ? Boolean(req.dryRun)
+      : String(req.mode || 'DRY_RUN').trim().toUpperCase() !== 'EXECUTE';
+    var rawBatchSize = parseInt(req.batchSize, 10);
+    var batchSize = isFinite(rawBatchSize) ? Math.max(1, Math.min(100, rawBatchSize)) : 50;
+    var includePaymentSlips = Boolean(req.includePaymentSlips);
+
+    var sb = getSupabase();
+    var fetched = await Promise.all([
+      fetchAllPaginatedTableRows(
+        sb,
+        'files',
+        'file_id,drive_file_id,original_filename,purpose,course_id,mime_type,size_bytes,created_at_utc,status',
+        'status',
+        'ACTIVE'
+      ),
+      fetchAllPaginatedTableRows(sb, 'courses', 'course_id,course_code,title'),
+      fetchAllPaginatedTableRows(sb, 'exam_sets', '*'),
+      fetchAllPaginatedTableRows(sb, 'cards', '*')
+    ]);
+
+    var activeFiles = fetched[0] || [];
+    var courseRows = fetched[1] || [];
+    var examRows = fetched[2] || [];
+    var cardRows = fetched[3] || [];
+
+    var courseMap = {};
+    courseRows.forEach(function (c) {
+      if (c && c.course_id) {
+        courseMap[c.course_id] = { courseCode: c.course_code || '', title: c.title || '' };
+      }
+    });
+
+    var filRx = /\bfil_[A-Za-z0-9_-]{8,64}\b/g;
+    var examReferencedFileIds = {};
+    examRows.forEach(function (ex) {
+      if (!ex) return;
+      var blob = JSON.stringify(ex);
+      var m;
+      filRx.lastIndex = 0;
+      while ((m = filRx.exec(blob)) !== null) {
+        examReferencedFileIds[m[0]] = true;
+      }
+    });
+
+    var inferredCourseByFileId = {};
+    cardRows.forEach(function (crd) {
+      if (!crd || !crd.course_id) return;
+      var blob = JSON.stringify(crd);
+      var m;
+      filRx.lastIndex = 0;
+      while ((m = filRx.exec(blob)) !== null) {
+        if (!inferredCourseByFileId[m[0]]) {
+          inferredCourseByFileId[m[0]] = crd.course_id;
+        }
+      }
+    });
+
+    var skippedPaymentSlipsCount = 0;
+    var skippedNoDriveIdCount = 0;
+    var candidates = [];
+
+    for (var i = 0; i < activeFiles.length; i++) {
+      var fRow = activeFiles[i];
+      if (!fRow) continue;
+      var purpose = String(fRow.purpose || 'FILE').trim().toUpperCase();
+      if (purpose === 'PAYMENT_RECEIPT' && !includePaymentSlips) {
+        skippedPaymentSlipsCount += 1;
+        continue;
+      }
+      var dFid = String(fRow.drive_file_id || '').trim();
+      if (!dFid) {
+        skippedNoDriveIdCount += 1;
+        continue;
+      }
+      var effectiveCourseId = String(fRow.course_id || '').trim();
+      if (!effectiveCourseId && (purpose === 'PDF_ATTACHMENT' || purpose === 'CARD_IMAGE' || purpose === 'RICHTEXT_IMAGE')) {
+        effectiveCourseId = inferredCourseByFileId[fRow.file_id] || '';
+      }
+      var plan = buildSystematicDrivePlan({
+        fileId: fRow.file_id,
+        purpose: purpose,
+        originalFilename: fRow.original_filename || '',
+        mimeType: fRow.mime_type || '',
+        createdAtUtc: fRow.created_at_utc || '',
+        courseId: effectiveCourseId,
+        courseInfo: effectiveCourseId ? (courseMap[effectiveCourseId] || null) : null,
+        isExamPdf: Boolean(examReferencedFileIds[fRow.file_id])
+      });
+      candidates.push({
+        fileId: fRow.file_id,
+        driveFileId: dFid,
+        purpose: purpose,
+        originalFilename: fRow.original_filename || '',
+        plan: plan
+      });
+    }
+
+    var token = await global.PB_DRIVE.fetchDriveOAuthToken(false);
+
+    // Resolve existing target folder IDs read-only first (zero folders created during DRY_RUN)
+    var uniqueFolderPaths = {};
+    candidates.forEach(function (c) {
+      uniqueFolderPaths[c.plan.folderPathDisplay] = c.plan.pathSegments;
+    });
+    var existingFolderIdByPath = {};
+    var folderPathKeys = Object.keys(uniqueFolderPaths);
+    await runWithBoundedConcurrency(folderPathKeys, 4, async function (pathKey) {
+      try {
+        var found = await global.PB_DRIVE.findDriveSubfolderPathReadOnly(token, rootFolderId, uniqueFolderPaths[pathKey]);
+        existingFolderIdByPath[pathKey] = (found && found.exists && found.folderId) ? found.folderId : '';
+      } catch (_eFld) {
+        existingFolderIdByPath[pathKey] = '';
+      }
+    });
+
+    var alreadyOrganizedCount = 0;
+    var missingInDriveCount = 0;
+    var plannedChanges = [];
+
+    await runWithBoundedConcurrency(candidates, 4, async function (cand) {
+      var meta;
+      try {
+        meta = await global.PB_DRIVE.getDriveFileMetadataSafe(cand.driveFileId);
+      } catch (_eMeta) {
+        missingInDriveCount += 1;
+        return;
+      }
+      if (!meta || !meta.exists || meta.trashed) {
+        missingInDriveCount += 1;
+        return;
+      }
+      var targetFolderId = existingFolderIdByPath[cand.plan.folderPathDisplay] || '';
+      var willRename = meta.name !== cand.plan.storageFilename;
+      var inExactTargetFolder = Boolean(
+        targetFolderId &&
+        meta.parents.indexOf(targetFolderId) !== -1 &&
+        meta.parents.length === 1
+      );
+      var willMove = !inExactTargetFolder;
+
+      if (!willRename && !willMove) {
+        alreadyOrganizedCount += 1;
+        return;
+      }
+      plannedChanges.push({
+        fileId: cand.fileId,
+        driveFileId: cand.driveFileId,
+        purpose: cand.purpose,
+        originalFilename: cand.originalFilename,
+        currentName: meta.name,
+        targetName: cand.plan.storageFilename,
+        targetFolderPath: cand.plan.folderPathDisplay,
+        pathSegments: cand.plan.pathSegments,
+        willRename: willRename,
+        willMove: willMove,
+        currentParents: meta.parents
+      });
+    });
+
+    if (isDryRun) {
+      return {
+        dryRun: true,
+        totalActiveCount: activeFiles.length,
+        alreadyOrganizedCount: alreadyOrganizedCount,
+        skippedPaymentSlipsCount: skippedPaymentSlipsCount,
+        skippedNoDriveIdCount: skippedNoDriveIdCount,
+        missingInDriveCount: missingInDriveCount,
+        needsActionCount: plannedChanges.length,
+        plannedChanges: plannedChanges.map(function (item) {
+          return {
+            fileId: item.fileId,
+            driveFileId: item.driveFileId,
+            purpose: item.purpose,
+            originalFilename: item.originalFilename,
+            currentName: item.currentName,
+            targetName: item.targetName,
+            targetFolderPath: item.targetFolderPath,
+            willRename: item.willRename,
+            willMove: item.willMove
+          };
+        })
+      };
+    }
+
+    var batch = plannedChanges.slice(0, batchSize);
+    var organizedCount = 0;
+    var renamedCount = 0;
+    var movedCount = 0;
+    var failedCount = 0;
+    var failedDetails = [];
+
+    await runWithBoundedConcurrency(batch, 3, async function (item) {
+      try {
+        var ensured = await global.PB_DRIVE.ensureDriveSubfolderPath(token, rootFolderId, item.pathSegments);
+        var res = await global.PB_DRIVE.renameAndMoveDriveFileSafe(item.driveFileId, {
+          targetName: item.targetName,
+          targetFolderId: ensured && ensured.folderId ? ensured.folderId : rootFolderId,
+          currentName: item.currentName,
+          currentParents: item.currentParents,
+          appProperties: {
+            pbFileId: item.fileId,
+            pbPurpose: item.purpose
+          }
+        });
+        if (res && res.skippedMissing) {
+          missingInDriveCount += 1;
+        } else if (res && res.alreadyOrganized) {
+          alreadyOrganizedCount += 1;
+        } else {
+          organizedCount += 1;
+          if (res && res.renamed) renamedCount += 1;
+          if (res && res.moved) movedCount += 1;
+        }
+      } catch (errOrg) {
+        failedCount += 1;
+        if (failedDetails.length < 25) {
+          failedDetails.push({
+            fileId: item.fileId,
+            currentName: item.currentName,
+            targetFolderPath: item.targetFolderPath,
+            error: (errOrg && errOrg.message) || 'Rename/move failed'
+          });
+        }
+      }
+      await new Promise(function (resolve) { setTimeout(resolve, 150); });
+    });
+
+    await writeAuditEvent(ses.userId, 'ADMIN', 'ADMIN_DRIVE_FILES_ORGANIZED', 'FileStorage', 'DRIVE_ORGANIZER', {
+      totalActiveCount: activeFiles.length,
+      processedBatchCount: batch.length,
+      organizedCount: organizedCount,
+      renamedCount: renamedCount,
+      movedCount: movedCount,
+      remainingCount: Math.max(0, plannedChanges.length - batch.length),
+      failedCount: failedCount
+    });
+
+    return {
+      dryRun: false,
+      totalActiveCount: activeFiles.length,
+      processedBatchCount: batch.length,
+      organizedCount: organizedCount,
+      renamedCount: renamedCount,
+      movedCount: movedCount,
+      alreadyOrganizedCount: alreadyOrganizedCount,
+      skippedPaymentSlipsCount: skippedPaymentSlipsCount,
+      skippedNoDriveIdCount: skippedNoDriveIdCount,
+      missingInDriveCount: missingInDriveCount,
+      remainingCount: Math.max(0, plannedChanges.length - batch.length),
+      failedCount: failedCount,
+      failedDetails: failedDetails
     };
   }
 
@@ -3814,6 +4258,8 @@
         data = await handleAdminRemoveFileReference(payload, token);
       } else if (action === 'admin.cleanupOrphanFiles') {
         data = await handleAdminCleanupOrphanFiles(payload, token);
+      } else if (action === 'admin.organizeDriveFiles') {
+        data = await handleAdminOrganizeDriveFiles(payload, token);
       } else if (action === 'admin.listCourses') {
         data = await handleAdminListCourses(payload, token);
       } else if (action === 'admin.getCourseEditorDetail') {

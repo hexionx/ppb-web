@@ -480,6 +480,60 @@
     return inFlightSubfolderPromises[cacheKey];
   }
 
+  async function findSingleDriveSubfolderReadOnly(token, parentFolderId, folderName) {
+    var cleanName = sanitizeDriveFolderSegment(folderName);
+    if (!cleanName || !parentFolderId) return '';
+    var cacheKey = parentFolderId + '::' + cleanName.toLowerCase();
+    if (cachedSubfolderIds[cacheKey]) {
+      return cachedSubfolderIds[cacheKey];
+    }
+    var escapedName = cleanName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    var q =
+      "mimeType='application/vnd.google-apps.folder' and trashed=false and '" +
+      parentFolderId +
+      "' in parents and name='" +
+      escapedName +
+      "'";
+    var searchUrl =
+      'https://www.googleapis.com/drive/v3/files?q=' +
+      encodeURIComponent(q) +
+      '&fields=files(id,name)&pageSize=5&supportsAllDrives=true&includeItemsFromAllDrives=true';
+    var searchRes = await fetchWithTimeout(
+      searchUrl,
+      {
+        method: 'GET',
+        mode: 'cors',
+        headers: { Authorization: 'Bearer ' + token }
+      },
+      20000
+    );
+    if (searchRes.ok) {
+      var searchJson = await searchRes.json().catch(function () { return null; });
+      if (searchJson && Array.isArray(searchJson.files) && searchJson.files.length > 0 && searchJson.files[0].id) {
+        cachedSubfolderIds[cacheKey] = searchJson.files[0].id;
+        return searchJson.files[0].id;
+      }
+    }
+    return '';
+  }
+
+  async function findDriveSubfolderPathReadOnly(token, rootFolderId, pathSegments) {
+    var currentParent = rootFolderId;
+    var cleanSegments = [];
+    var segs = Array.isArray(pathSegments) ? pathSegments : [];
+    for (var i = 0; i < segs.length; i++) {
+      var clean = sanitizeDriveFolderSegment(segs[i]);
+      if (!clean) continue;
+      cleanSegments.push(clean);
+      var foundId = await findSingleDriveSubfolderReadOnly(token, currentParent, clean);
+      if (!foundId) {
+        return { exists: false, folderId: '', folderName: cleanSegments.join('/') };
+      }
+      currentParent = foundId;
+    }
+    return { exists: true, folderId: currentParent, folderName: cleanSegments.join('/') };
+  }
+
   async function ensureDriveSubfolderPath(token, rootFolderId, pathSegments) {
     var currentParent = rootFolderId;
     var cleanSegments = [];
@@ -643,8 +697,25 @@
     prepared.sizeBytes = fileBytes.byteLength;
 
     var pathSegments = [];
-    if (meta.category) pathSegments.push(String(meta.category));
-    if (meta.subFolder) pathSegments.push(String(meta.subFolder));
+    if (Array.isArray(meta.pathSegments) && meta.pathSegments.length > 0) {
+      for (var psi = 0; psi < meta.pathSegments.length; psi++) {
+        var cleanSeg = sanitizeDriveFolderSegment(meta.pathSegments[psi]);
+        if (cleanSeg) pathSegments.push(cleanSeg);
+      }
+    } else {
+      if (meta.category) {
+        String(meta.category).split('/').forEach(function (part) {
+          var cleanPart = sanitizeDriveFolderSegment(part);
+          if (cleanPart) pathSegments.push(cleanPart);
+        });
+      }
+      if (meta.subFolder) {
+        String(meta.subFolder).split('/').forEach(function (part) {
+          var cleanPart = sanitizeDriveFolderSegment(part);
+          if (cleanPart) pathSegments.push(cleanPart);
+        });
+      }
+    }
     var resolvedFolderInfo = { folderId: folderId, folderName: '' };
     var useResumable =
       finalMime.toLowerCase() === 'application/pdf' ||
@@ -979,6 +1050,160 @@
     };
   }
 
+  function delayMs(ms) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  async function driveApiRequestWithRetry(url, initBuilder, timeoutMs) {
+    var backoffSchedule = [500, 1500];
+    var token = await fetchDriveOAuthToken(false);
+    var retried401 = false;
+    var retryIdx = 0;
+    while (true) {
+      var res = await fetchWithTimeout(url, initBuilder(token), timeoutMs || 25000);
+      if (res.status === 401 && !retried401) {
+        retried401 = true;
+        token = await fetchDriveOAuthToken(true);
+        continue;
+      }
+      if ((res.status === 429 || (res.status >= 500 && res.status <= 504)) && retryIdx < backoffSchedule.length) {
+        await delayMs(backoffSchedule[retryIdx]);
+        retryIdx += 1;
+        continue;
+      }
+      return res;
+    }
+  }
+
+  async function getDriveFileMetadataSafe(driveFileId) {
+    var fid = String(driveFileId || '').trim();
+    if (!fid) {
+      return { exists: false, trashed: false, name: '', parents: [] };
+    }
+    var url =
+      'https://www.googleapis.com/drive/v3/files/' +
+      encodeURIComponent(fid) +
+      '?fields=id,name,parents,trashed&supportsAllDrives=true';
+    var res = await driveApiRequestWithRetry(
+      url,
+      function (token) {
+        return {
+          method: 'GET',
+          mode: 'cors',
+          headers: { Authorization: 'Bearer ' + token }
+        };
+      },
+      20000
+    );
+    if (res.status === 404) {
+      return { exists: false, trashed: false, name: '', parents: [] };
+    }
+    if (!res.ok) {
+      var errJson = await res.json().catch(function () { return null; });
+      var msg = (errJson && errJson.error && errJson.error.message) || ('Drive metadata lookup failed (HTTP ' + res.status + ').');
+      throw new Error(msg);
+    }
+    var data = (await res.json().catch(function () { return null; })) || {};
+    return {
+      exists: true,
+      id: data.id || fid,
+      name: data.name || '',
+      parents: Array.isArray(data.parents) ? data.parents.slice() : [],
+      trashed: Boolean(data.trashed)
+    };
+  }
+
+  async function renameAndMoveDriveFileSafe(driveFileId, opts) {
+    var fid = String(driveFileId || '').trim();
+    if (!fid) {
+      return { ok: true, skippedMissing: true };
+    }
+    var o = opts && typeof opts === 'object' ? opts : {};
+    var targetName = String(o.targetName || '').trim();
+    var targetFolderId = String(o.targetFolderId || '').trim();
+    var meta;
+    if (typeof o.currentName === 'string' && Array.isArray(o.currentParents)) {
+      meta = {
+        exists: true,
+        trashed: false,
+        name: o.currentName,
+        parents: o.currentParents.slice()
+      };
+    } else {
+      meta = await getDriveFileMetadataSafe(fid);
+    }
+    if (!meta.exists || meta.trashed) {
+      return { ok: true, skippedMissing: true };
+    }
+
+    var needsRename = Boolean(targetName && meta.name !== targetName);
+    var hasTargetParent = Boolean(targetFolderId && meta.parents.indexOf(targetFolderId) !== -1);
+    var extraParents = targetFolderId
+      ? meta.parents.filter(function (p) { return p && p !== targetFolderId; })
+      : [];
+    var needsMove = Boolean(targetFolderId && (!hasTargetParent || extraParents.length > 0));
+
+    if (!needsRename && !needsMove) {
+      return {
+        ok: true,
+        alreadyOrganized: true,
+        name: meta.name,
+        parents: meta.parents
+      };
+    }
+
+    var patchUrl =
+      'https://www.googleapis.com/drive/v3/files/' +
+      encodeURIComponent(fid) +
+      '?supportsAllDrives=true&fields=id,name,parents';
+    if (targetFolderId && !hasTargetParent) {
+      patchUrl += '&addParents=' + encodeURIComponent(targetFolderId);
+    }
+    if (targetFolderId && extraParents.length > 0) {
+      patchUrl += '&removeParents=' + encodeURIComponent(extraParents.join(','));
+    }
+
+    var bodyObj = {};
+    if (targetName) bodyObj.name = targetName;
+    if (o.appProperties && typeof o.appProperties === 'object') {
+      bodyObj.appProperties = o.appProperties;
+    }
+
+    var res = await driveApiRequestWithRetry(
+      patchUrl,
+      function (token) {
+        return {
+          method: 'PATCH',
+          mode: 'cors',
+          headers: {
+            Authorization: 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(bodyObj)
+        };
+      },
+      25000
+    );
+    if (res.status === 404) {
+      return { ok: true, skippedMissing: true };
+    }
+    if (!res.ok) {
+      var errJson = await res.json().catch(function () { return null; });
+      var msg = (errJson && errJson.error && errJson.error.message) || ('Drive rename/move failed (HTTP ' + res.status + ').');
+      throw new Error(msg);
+    }
+    var updated = (await res.json().catch(function () { return null; })) || {};
+    return {
+      ok: true,
+      renamed: needsRename,
+      moved: needsMove,
+      name: updated.name || targetName || meta.name,
+      parents: Array.isArray(updated.parents) ? updated.parents : (targetFolderId ? [targetFolderId] : meta.parents)
+    };
+  }
+
   global.getGoogleDriveImageUrl = getGoogleDriveImageUrl;
   global.PB_DRIVE = Object.freeze({
     DIRECT_BLOB_PREFIX: DIRECT_BLOB_PREFIX,
@@ -992,6 +1217,13 @@
     consumePendingBlob: consumePendingBlob,
     fetchDriveOAuthToken: fetchDriveOAuthToken,
     clearTokenCache: clearTokenCache,
+    ensureDriveSubfolderPath: ensureDriveSubfolderPath,
+    findDriveSubfolderPathReadOnly: findDriveSubfolderPathReadOnly,
+    getDriveFileMetadataSafe: getDriveFileMetadataSafe,
+    renameAndMoveDriveFileSafe: renameAndMoveDriveFileSafe,
+    getRootFolderId: function () {
+      return String(getCfg().GOOGLE_DRIVE_FOLDER_ID || '').trim();
+    },
     uploadFileDirectToDrive: uploadFileDirectToDrive,
     uploadPaymentSlipProxied: uploadPaymentSlipProxied,
     downloadDriveFileBlobAuthorized: downloadDriveFileBlobAuthorized,
