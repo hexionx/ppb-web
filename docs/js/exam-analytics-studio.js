@@ -307,7 +307,8 @@
           '</div>' +
         '</div>' +
         '<div id="pb-eas-projector-zoom-host"></div>' +
-      '</div>';
+      '</div>' +
+      '<div id="pb-eas-projector-mobile-dock-host"></div>';
     if (document.body) {
       document.body.appendChild(portal);
     }
@@ -2504,20 +2505,34 @@
           '<span class="pb-eas-code-pill">PROJECTION</span>' +
           '<span class="pb-eas-proj-exam-code" title="' + esc(d.examCode || '') + '">' + esc(d.examCode || '') + '</span>' +
           '<span class="pb-eas-proj-anon-note"> &middot; Anonymous</span>' +
+          '<button type="button" class="pb-eas-btn pb-eas-proj-brand-exit" data-eas-action="close-projector" title="Exit Projection (Esc)">Exit</button>' +
         '</div>' +
         '<div class="pb-eas-projector-controls">' +
           '<button type="button" class="pb-eas-btn pb-vbtn' + (isSummary ? ' is-active' : '') + '" data-eas-action="proj-open-summary" title="Anonymous Class Summary (Shortcut: S)">' + icon('analytics', 13) + '<span>Summary</span></button>' +
           '<button type="button" class="pb-eas-btn pb-vbtn' + (isHardest ? ' is-active-amber' : '') + '" data-eas-action="proj-toggle-filter" aria-pressed="' + (isHardest ? 'true' : 'false') + '" title="Toggle Hardest Questions Filter (Shortcut: H)">' + icon('filter', 13) + '<span class="pb-eas-proj-long">' + esc(filterLabelLong) + '</span><span class="pb-eas-proj-short">' + esc(filterLabelShort) + '</span></button>' +
-          '<button type="button" class="pb-eas-btn" data-eas-proj-nav="-1"' + (isSummary ? ' disabled' : '') + ' title="Previous Slide (Left Arrow)"><span>Prev</span><span class="pb-eas-proj-long"> Q</span></button>' +
+          '<button type="button" class="pb-eas-btn pb-eas-proj-nav-btn" data-eas-proj-nav="-1"' + (isSummary ? ' disabled' : '') + ' title="Previous Slide (Left Arrow)"><span>Prev</span><span class="pb-eas-proj-long"> Q</span></button>' +
           '<select id="pb-eas-proj-jump-select" class="pb-eas-proj-jump-select" aria-label="Jump to slide or question">' + jumpOptionsHtml + '</select>' +
-          '<button type="button" class="pb-eas-btn" data-eas-proj-nav="1"' + (!isSummary && state.projectorIndex >= activeItems.length - 1 ? ' disabled' : '') + ' title="Next Slide (Right Arrow)"><span>Next</span><span class="pb-eas-proj-long"> Q</span></button>' +
-          '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="proj-toggle-key"' + (isSummary ? ' disabled' : '') + ' title="Toggle Answer Key (Shortcut: K)"><span>' + (revealed ? 'Hide' : 'Reveal') + '</span><span class="pb-eas-proj-long"> Answer</span><span> Key</span></button>' +
+          '<button type="button" class="pb-eas-btn pb-eas-proj-nav-btn" data-eas-proj-nav="1"' + (!isSummary && state.projectorIndex >= activeItems.length - 1 ? ' disabled' : '') + ' title="Next Slide (Right Arrow)"><span>Next</span><span class="pb-eas-proj-long"> Q</span></button>' +
+          '<button type="button" class="pb-eas-btn pb-eas-btn--primary pb-eas-proj-key-btn" data-eas-action="proj-toggle-key"' + (isSummary ? ' disabled' : '') + ' title="Toggle Answer Key (Shortcut: K)"><span>' + (revealed ? 'Hide' : 'Reveal') + '</span><span class="pb-eas-proj-long"> Answer</span><span> Key</span></button>' +
           (hasPdf
             ? '<button type="button" class="pb-eas-btn pb-vbtn' + (state.projectorSplitPdf ? ' is-active' : '') + '" data-eas-action="proj-toggle-split-pdf" aria-pressed="' + (state.projectorSplitPdf ? 'true' : 'false') + '" title="Toggle Split-Screen Exam Booklet PDF">' + icon('split-pdf', 16) + '<span class="pb-eas-proj-long">Split PDF</span><span class="pb-eas-proj-short">PDF</span></button>'
             : '') +
           '<button type="button" class="pb-eas-btn pb-vbtn" data-eas-action="proj-toggle-fullscreen" aria-pressed="' + (isFs ? 'true' : 'false') + '" title="Toggle Fullscreen (Shortcut: F)">' + icon('zoom-fit', 14) + '<span class="pb-eas-proj-long">' + (isFs ? 'Exit Fullscreen' : 'Fullscreen') + '</span></button>' +
-          '<button type="button" class="pb-eas-btn" data-eas-action="close-projector" title="Exit Projection (Esc)">Exit</button>' +
+          '<button type="button" class="pb-eas-btn pb-eas-proj-exit-btn" data-eas-action="close-projector" title="Exit Projection (Esc)">Exit</button>' +
         '</div>' +
+      '</div>'
+    );
+  }
+
+  function buildProjectorMobileDockHtml(d, activeItems) {
+    var isSummary = state.projectorView === 'summary';
+    var revealed = Boolean(state.projectorRevealAnswer);
+    var isAtLast = !isSummary && state.projectorIndex >= activeItems.length - 1;
+    return (
+      '<div class="pb-eas-projector-mobile-dock" role="toolbar" aria-label="Classroom projection quick controls">' +
+        '<button type="button" class="pb-eas-btn" data-eas-proj-nav="-1"' + (isSummary ? ' disabled' : '') + ' aria-label="Previous slide">Prev</button>' +
+        '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="proj-toggle-key"' + (isSummary ? ' disabled' : '') + ' aria-label="' + (revealed ? 'Hide Answer Key' : 'Reveal Answer Key') + '">' + (revealed ? 'Hide Key' : 'Reveal Key') + '</button>' +
+        '<button type="button" class="pb-eas-btn" data-eas-proj-nav="1"' + (isAtLast ? ' disabled' : '') + ' aria-label="Next slide">Next</button>' +
       '</div>'
     );
   }
@@ -2943,9 +2958,11 @@
     }
     var topbarHost = portal.querySelector('#pb-eas-projector-topbar-host');
     var stageHost = portal.querySelector('#pb-eas-projector-stage-host');
+    var mobileDockHost = portal.querySelector('#pb-eas-projector-mobile-dock-host');
     if (!isOpen) {
       if (topbarHost) topbarHost.innerHTML = '';
       if (stageHost) stageHost.innerHTML = '';
+      if (mobileDockHost) mobileDockHost.innerHTML = '';
       syncProjectorPdfPane(portal, state.data, false);
       paintProjectorZoom();
       return;
@@ -2962,6 +2979,9 @@
     var thisToken = projectorRenderToken;
     if (topbarHost) {
       topbarHost.innerHTML = buildProjectorTopbarHtml(state.data, activeItems);
+    }
+    if (mobileDockHost) {
+      mobileDockHost.innerHTML = buildProjectorMobileDockHtml(state.data, activeItems);
     }
     syncProjectorPdfPane(portal, state.data, false);
     if (stageHost) {
@@ -3108,6 +3128,36 @@
         }
       }
     });
+
+    var swipeStageHost = portalEl.querySelector('#pb-eas-projector-stage-host');
+    if (swipeStageHost) {
+      var touchStartX = 0;
+      var touchStartY = 0;
+      var touchTracking = false;
+      swipeStageHost.addEventListener('touchstart', function (ev) {
+        touchTracking = false;
+        if (!state.projectorOpen || state.zoomImage) return;
+        if (!ev.touches || ev.touches.length !== 1) return;
+        var tgt = ev.target;
+        if (tgt && tgt.closest && tgt.closest('select, button, input, .pb-rt-table-wrap')) return;
+        touchStartX = ev.touches[0].clientX;
+        touchStartY = ev.touches[0].clientY;
+        touchTracking = true;
+      }, { passive: true });
+
+      swipeStageHost.addEventListener('touchend', function (ev) {
+        if (!touchTracking) return;
+        touchTracking = false;
+        if (!state.projectorOpen || state.zoomImage) return;
+        var ch = ev.changedTouches && ev.changedTouches[0];
+        if (!ch) return;
+        var dx = ch.clientX - touchStartX;
+        var dy = ch.clientY - touchStartY;
+        if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          navigateProjectorStep(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+    }
   }
 
   // ==================== MAIN RENDER & EVENT DELEGATION ====================

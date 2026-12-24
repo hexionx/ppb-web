@@ -1113,6 +1113,10 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
 .pb-eas-projector-portal {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
   z-index: 12300;
   background:
     radial-gradient(circle at 18% 12%, rgba(16, 185, 129, 0.14), transparent 46%),
@@ -1142,7 +1146,9 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   align-items: center;
   justify-content: flex-start;
   padding: 12px clamp(14px, 3vw, 28px) 20px clamp(14px, 3vw, 28px);
+  overflow-x: hidden;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
 }
 .pb-eas-projector-overlay.hidden {
@@ -1151,11 +1157,22 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
 .pb-eas-projector-shell {
   max-width: 1160px;
   width: 100%;
+  min-width: 0;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
   box-sizing: border-box;
+}
+.pb-eas-projector-workspace,
+.pb-eas-projector-stage,
+.pb-eas-projector-card {
+  min-width: 0;
+  max-width: 100%;
+}
+.pb-eas-proj-brand-exit,
+.pb-eas-projector-mobile-dock {
+  display: none;
 }
 .pb-eas-projector-shell.is-split-pdf {
   max-width: min(1440px, 96vw);
@@ -2687,14 +2704,169 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
     grid-template-columns: 1fr;
   }
   .pb-eas-projector-overlay {
-    padding: 12px 10px;
+    padding: max(10px, env(safe-area-inset-top)) 10px calc(76px + env(safe-area-inset-bottom)) 10px;
+  }
+  .pb-eas-projector-shell {
+    gap: 10px;
   }
   .pb-eas-projector-card {
-    padding: 16px 14px;
+    padding: 14px 12px;
+    border-radius: 16px;
     gap: 12px;
   }
   .pb-eas-proj-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pb-eas-projector-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .pb-eas-projector-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+  }
+  .pb-eas-proj-exam-code {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pb-eas-proj-anon-note,
+  .pb-eas-proj-long,
+  .pb-eas-projector-controls .pb-eas-proj-nav-btn,
+  .pb-eas-projector-controls .pb-eas-proj-key-btn,
+  .pb-eas-projector-controls .pb-eas-proj-exit-btn {
+    display: none !important;
+  }
+  .pb-eas-proj-short {
+    display: inline;
+  }
+  .pb-eas-proj-brand-exit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    flex-shrink: 0;
+    height: 32px;
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    color: #f8fafc;
+  }
+  .pb-eas-proj-brand-exit:hover,
+  .pb-eas-proj-brand-exit:focus-visible {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.4);
+    color: #ffffff;
+  }
+  .pb-eas-projector-controls {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 6px;
+  }
+  .pb-eas-projector-controls .pb-select-wrap,
+  .pb-eas-projector-controls select.pb-eas-proj-jump-select {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
+    order: -1;
+  }
+  .pb-eas-projector-controls .pb-select-trigger {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 38px !important;
+    min-height: 38px !important;
+  }
+  .pb-eas-projector-controls .pb-eas-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 0.74rem;
+    justify-content: center;
+  }
+  .pb-eas-proj-vchart {
+    gap: 6px;
+    padding: 10px 8px 8px;
+  }
+  .pb-eas-proj-vcol {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+  .pb-eas-proj-vtrack {
+    height: 124px;
+  }
+  .pb-eas-proj-vbar {
+    width: min(80%, 52px);
+  }
+  .pb-eas-proj-vval {
+    font-size: 0.78rem;
+  }
+  .pb-eas-proj-choice-card {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+  .pb-eas-projector-mobile-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 12350;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px 10px max(10px, env(safe-area-inset-bottom)) 10px;
+    background: rgba(11, 18, 32, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(148, 163, 184, 0.24);
+    box-sizing: border-box;
+  }
+  .pb-eas-projector-mobile-dock .pb-eas-btn {
+    width: 100%;
+    height: 42px;
+    min-height: 42px;
+    font-size: 0.84rem;
+    font-weight: 800;
+    border-radius: 11px;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #f8fafc;
+  }
+  .pb-eas-projector-mobile-dock .pb-eas-btn:hover:not(:disabled),
+  .pb-eas-projector-mobile-dock .pb-eas-btn:focus-visible:not(:disabled) {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.38);
+    color: #ffffff;
+  }
+  .pb-eas-projector-mobile-dock .pb-eas-btn.pb-eas-btn--primary {
+    background: #059669;
+    border-color: #10b981;
+    color: #ffffff;
+  }
+  .pb-eas-projector-mobile-dock .pb-eas-btn.pb-eas-btn--primary:hover:not(:disabled),
+  .pb-eas-projector-mobile-dock .pb-eas-btn.pb-eas-btn--primary:focus-visible:not(:disabled) {
+    background: #047857;
+    border-color: #34d399;
+    color: #ffffff;
+  }
+  .pb-eas-projector-mobile-dock .pb-eas-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
 }
 

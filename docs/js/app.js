@@ -4597,6 +4597,9 @@
       }
       currentSessionMeta = null;
       currentStorageMode = 'NONE';
+      if (typeof PBPortalRouter === 'object' && PBPortalRouter && typeof PBPortalRouter.clearHistory === 'function') {
+        PBPortalRouter.clearHistory();
+      }
       if (isLocalStorageAvailable()) {
         try {
           window.localStorage.removeItem(STORAGE_KEY_SESSION_TOKEN);
@@ -5710,6 +5713,130 @@
       var isRestoringRoute = false;
       var pendingPostAuthHash = '';
       var initialized = false;
+      var routeStack = [];
+      var currentTrackedHash = '';
+      var MAX_ROUTE_STACK = 30;
+
+      function describeHashLabel(rawHash) {
+        var d = parseHash(rawHash);
+        if (!d) return 'Previous Page';
+        if (d.view === 'landing') return 'Home';
+        if (d.view === 'contact') return 'Contact';
+        if (d.view === 'profile') return 'My Courses';
+        if (d.view === 'payments') return 'Billing & Payments';
+        if (d.view === 'calendar') return 'Class Calendar';
+        if (d.view === 'courseDetail') return 'Course Details';
+        if (d.view === 'examPreview') return 'Exam Preview';
+        if (d.view === 'admin-exams') {
+          var st = String(d.studioTab || 'builder').toLowerCase();
+          if (st === 'analytics') return 'Exam Analytics';
+          if (st === 'student-growth') return 'Student Growth';
+          return 'Exams & Quizzes';
+        }
+        if (d.view === 'admin') {
+          var at = String(d.adminTab || 'overview').toLowerCase();
+          if (at === 'overview') return 'Admin Overview';
+          if (at === 'users') return 'Users';
+          if (at === 'courses') return 'Courses';
+          if (at === 'billing' || at === 'tuition' || at === 'payments') return 'Billing';
+          if (at === 'calendar' || at === 'unavailability') return 'Calendar';
+          if (at === 'announcements') return 'Announcements';
+          if (at === 'settings') return 'Settings';
+          return 'Admin Overview';
+        }
+        return 'Previous Page';
+      }
+
+      function syncBackButtonState() {
+        if (typeof document === 'undefined') return;
+        var btn = document.getElementById('btn-header-history-back');
+        if (!btn) return;
+        var blockedView =
+          currentActiveViewName === 'examWorkspace' ||
+          currentActiveViewName === 'loading' ||
+          currentActiveViewName === 'fatalError';
+        var canShow = !blockedView && routeStack.length > 0;
+        btn.classList.toggle('hidden', !canShow);
+        if (canShow) {
+          var prevHash = routeStack[routeStack.length - 1];
+          var lbl = 'Back to ' + describeHashLabel(prevHash);
+          btn.setAttribute('title', lbl);
+          btn.setAttribute('aria-label', lbl);
+        }
+      }
+
+      function clearHistory() {
+        routeStack = [];
+        currentTrackedHash = '';
+        syncBackButtonState();
+      }
+
+      function canGoBack() {
+        return routeStack.length > 0 && currentActiveViewName !== 'examWorkspace';
+      }
+
+      function goBack() {
+        if (routeStack.length === 0 || currentActiveViewName === 'examWorkspace') {
+          syncBackButtonState();
+          return false;
+        }
+        if (typeof setMobileMenuOpen === 'function') {
+          setMobileMenuOpen(false);
+        }
+        if (typeof closeExamAnalyticsProjectorIfOpen === 'function') {
+          closeExamAnalyticsProjectorIfOpen();
+        }
+        if (
+          typeof confirmDiscardUnsavedChangesIfNeeded === 'function' &&
+          !confirmDiscardUnsavedChangesIfNeeded('returning to the previous page')
+        ) {
+          return false;
+        }
+        var usr = currentSessionMeta && currentSessionMeta.user ? currentSessionMeta.user : null;
+        while (routeStack.length > 0) {
+          var candidate = routeStack.pop();
+          if (!candidate || candidate === currentTrackedHash || /^#\/exam\//i.test(candidate)) continue;
+          var desc = parseHash(candidate);
+          if (!desc) continue;
+          if (desc.view === 'examWorkspace') continue;
+          if ((desc.view === 'admin' || desc.view === 'admin-exams' || desc.view === 'examPreview') && (!usr || usr.role !== 'ADMIN')) {
+            continue;
+          }
+          if (desc.view === 'landing' && usr) continue;
+          isRestoringRoute = true;
+          var applied = false;
+          try {
+            applied = applyDescriptor(desc, usr);
+          } finally {
+            isRestoringRoute = false;
+          }
+          if (applied) {
+            var resolvedHash = computeCurrentHash();
+            currentTrackedHash = resolvedHash;
+            try {
+              if (window.history && typeof window.history.replaceState === 'function') {
+                window.history.replaceState({ pbHash: resolvedHash }, '', resolvedHash);
+              } else if (window.location) {
+                window.location.hash = resolvedHash;
+              }
+            } catch (_) {}
+            syncBackButtonState();
+            return true;
+          }
+        }
+        syncBackButtonState();
+        return false;
+      }
+
+      function bindHeaderBackButtonOnce() {
+        if (typeof document === 'undefined') return;
+        var btn = document.getElementById('btn-header-history-back');
+        if (!btn || (btn.dataset && btn.dataset.pbHistoryBackBound === '1')) return;
+        if (btn.dataset) btn.dataset.pbHistoryBackBound = '1';
+        btn.addEventListener('click', function () {
+          goBack();
+        });
+      }
 
       function parseHash(rawHash) {
         var h = String(rawHash || '').trim();
@@ -5785,27 +5912,47 @@
       }
 
       function syncHashForCurrentState(useReplace) {
-        if (isRestoringRoute || typeof window === 'undefined' || !window.location) return;
-        if (currentActiveViewName === 'loading' || currentActiveViewName === 'fatalError') return;
+        if (isRestoringRoute || typeof window === 'undefined' || !window.location) {
+          syncBackButtonState();
+          return;
+        }
+        if (currentActiveViewName === 'loading' || currentActiveViewName === 'fatalError') {
+          syncBackButtonState();
+          return;
+        }
         if (currentSessionMeta && currentSessionMeta.user && currentSessionMeta.user.requiresPrivacyAck) {
           if (!pendingPostAuthHash && window.location.hash && window.location.hash !== '#/landing') {
             pendingPostAuthHash = window.location.hash;
           }
+          syncBackButtonState();
           return;
         }
         var nextHash = computeCurrentHash();
-        if (window.location.hash === nextHash) return;
-        try {
-          if (window.history && typeof window.history.pushState === 'function') {
-            if (useReplace) {
-              window.history.replaceState({ pbHash: nextHash }, '', nextHash);
-            } else {
-              window.history.pushState({ pbHash: nextHash }, '', nextHash);
+        if (!useReplace && currentTrackedHash && currentTrackedHash !== nextHash) {
+          var isLiveExamPrev = /^#\/exam\//i.test(currentTrackedHash);
+          var isLiveExamNext = /^#\/exam\//i.test(nextHash);
+          if (!isLiveExamPrev && !isLiveExamNext && routeStack[routeStack.length - 1] !== currentTrackedHash) {
+            routeStack.push(currentTrackedHash);
+            if (routeStack.length > MAX_ROUTE_STACK) {
+              routeStack.shift();
             }
-          } else {
-            window.location.hash = nextHash;
           }
-        } catch (_) {}
+        }
+        currentTrackedHash = nextHash;
+        if (window.location.hash !== nextHash) {
+          try {
+            if (window.history && typeof window.history.pushState === 'function') {
+              if (useReplace) {
+                window.history.replaceState({ pbHash: nextHash }, '', nextHash);
+              } else {
+                window.history.pushState({ pbHash: nextHash }, '', nextHash);
+              }
+            } else {
+              window.location.hash = nextHash;
+            }
+          } catch (_) {}
+        }
+        syncBackButtonState();
       }
 
       function setPendingHash(hashOrView) {
@@ -5936,6 +6083,10 @@
       function init() {
         if (initialized || typeof window === 'undefined' || !window.addEventListener) return;
         initialized = true;
+        bindHeaderBackButtonOnce();
+        if (typeof document !== 'undefined' && document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', bindHeaderBackButtonOnce, { once: true });
+        }
         // Capture any deep link passed before bootstrap overwrites location
         if (window.location && window.location.hash) {
           var initDesc = parseHash(window.location.hash);
@@ -6005,6 +6156,12 @@
           } finally {
             isRestoringRoute = false;
           }
+          var poppedHash = computeCurrentHash();
+          currentTrackedHash = poppedHash;
+          if (routeStack.length > 0 && routeStack[routeStack.length - 1] === poppedHash) {
+            routeStack.pop();
+          }
+          syncBackButtonState();
         });
       }
 
@@ -6032,6 +6189,10 @@
         clearPendingHash: function () {
           pendingPostAuthHash = '';
         },
+        goBack: goBack,
+        canGoBack: canGoBack,
+        clearHistory: clearHistory,
+        syncBackButtonState: syncBackButtonState,
         syncHashForCurrentState: syncHashForCurrentState,
         restoreFromLocationOrPending: restoreFromLocationOrPending
       });
@@ -40422,6 +40583,11 @@ var qrcode = (function() {
     ];
 
     function getPdfPresetBlocks(presetKey) {
+      if (presetKey === 'custom_start_q1') {
+        return [
+          { questionType: 'SINGLE_CHOICE', count: 1, optionCount: 5, points: '1' }
+        ];
+      }
       if (presetKey === 'alevel_bio_40') {
         return [
           { questionType: 'SINGLE_CHOICE', count: 35, optionCount: 5, points: '2.4' },
@@ -40753,9 +40919,24 @@ var qrcode = (function() {
       renderFormsPdfQuickKeyGrid();
     }
 
+    function ensurePdfStructureBuilderExpanded() {
+      var col = document.getElementById('pb-forms-pdfkey-blocks-collapse');
+      var tBtn = document.getElementById('btn-forms-toggle-structure-builder');
+      if (col) col.classList.add('is-open');
+      if (tBtn) {
+        tBtn.setAttribute('aria-expanded', 'true');
+        tBtn.textContent = 'Hide Structure Builder';
+      }
+    }
+
     function generateFormsPdfAnswerKeyCards(opts) {
       var o = opts && typeof opts === 'object' ? opts : {};
       var preset = o.preset || ((document.getElementById('select-forms-pdfkey-preset') || {}).value) || 'cma_mcq';
+      if (preset === 'custom_start_q1') {
+        applyPdfStructureBlocksToGrid(getPdfPresetBlocks('custom_start_q1'));
+        ensurePdfStructureBuilderExpanded();
+        return;
+      }
       if (o.count && preset === 'cma_mcq') {
         var cNum = Math.max(1, Math.min(300, Number(o.count) || 40));
         var chNum = Math.max(2, Math.min(5, Number(o.numChoices || 5)));
@@ -40843,7 +41024,7 @@ var qrcode = (function() {
               '<input type="number" class="pb-pdfkey-pts-input" data-pdfkey-input="points" data-idx="' + idx + '" min="0" max="100" step="0.1" value="' + escapeHtmlClient(ptsVal) + '"' + (isFree ? ' disabled' : '') + ' aria-label="Points for Q' + qNum + '" />' +
               '<span class="pb-pdfkey-pts-unit">pts</span>' +
             '</span>' +
-            '<button type="button" class="pb-pdfkey-remove-btn" data-pdfkey-action="remove-item" data-idx="' + idx + '" title="Remove Q' + qNum + '" aria-label="Remove Q' + qNum + '">' +
+            '<button type="button" class="pb-pdfkey-remove-btn" data-pdfkey-action="remove-item" data-idx="' + idx + '" title="Remove Q' + qNum + '" aria-label="Remove Q' + qNum + '"' + (cards.length <= 1 ? ' disabled' : '') + '>' +
               trashSvg +
             '</button>' +
           '</div>';
@@ -40944,7 +41125,124 @@ var qrcode = (function() {
       );
 
       host.innerHTML = html.join('');
+      renderFormsPdfAddQuestionBar();
       updateFormsPdfQuickKeySummaryOnly();
+    }
+
+    function renderFormsPdfAddQuestionBar(opt_forceFromLast) {
+      var barHost = document.getElementById('forms-pdfkey-add-question-bar');
+      if (!barHost) return;
+      var cards = Array.isArray(formsBuilderQuestionCards) ? formsBuilderQuestionCards : [];
+      var lastCard = cards.length > 0 ? cards[cards.length - 1] : null;
+      var prevTypeEl = !opt_forceFromLast ? document.getElementById('select-forms-pdfkey-next-type') : null;
+      var prevOptsEl = !opt_forceFromLast ? document.getElementById('select-forms-pdfkey-next-opts') : null;
+      var prevPtsEl = !opt_forceFromLast ? document.getElementById('input-forms-pdfkey-next-pts') : null;
+
+      var fallbackType = (lastCard && PB_PDFKEY_TYPE_META[lastCard.questionType]) ? lastCard.questionType : 'SINGLE_CHOICE';
+      var selType = (prevTypeEl && PB_PDFKEY_TYPE_META[prevTypeEl.value]) ? prevTypeEl.value : fallbackType;
+      var meta = PB_PDFKEY_TYPE_META[selType] || PB_PDFKEY_TYPE_META.SINGLE_CHOICE;
+
+      var fallbackOpts = meta.hasOpts && lastCard && lastCard.questionType === selType && Array.isArray(lastCard.options)
+        ? Math.max(meta.minOpts, Math.min(meta.maxOpts, lastCard.options.length))
+        : meta.defOpts;
+      var selOpts = meta.hasOpts
+        ? Math.max(meta.minOpts, Math.min(meta.maxOpts, Number(prevOptsEl && prevOptsEl.value) || fallbackOpts))
+        : meta.defOpts;
+
+      var fallbackPts = lastCard && lastCard.questionType === selType && !lastCard.isFreeQuestion && lastCard.points !== undefined && lastCard.points !== ''
+        ? String(lastCard.points)
+        : meta.defPts;
+      var selPts = (prevPtsEl && String(prevPtsEl.value || '').trim() !== '') ? String(prevPtsEl.value) : fallbackPts;
+
+      var nextNum = cards.length + 1;
+      var atMax = cards.length >= 300;
+      var typeOptsHtml = PB_PDFKEY_TYPE_ORDER.map(function (tk) {
+        return '<option value="' + tk + '"' + (tk === selType ? ' selected' : '') + '>' + escapeHtmlClient(PB_PDFKEY_TYPE_META[tk].label) + '</option>';
+      }).join('');
+
+      var optChoiceHtml = '';
+      if (meta.hasOpts) {
+        for (var n = meta.minOpts; n <= meta.maxOpts; n++) {
+          optChoiceHtml += '<option value="' + n + '"' + (n === selOpts ? ' selected' : '') + '>' + n + ' ' + escapeHtmlClient(meta.optUnit) + '</option>';
+        }
+      }
+
+      barHost.innerHTML =
+        '<div class="pb-pdfkey-add-bar-field is-type">' +
+          '<label for="select-forms-pdfkey-next-type">Next Question Type</label>' +
+          '<select id="select-forms-pdfkey-next-type" class="form-input">' + typeOptsHtml + '</select>' +
+        '</div>' +
+        '<div class="pb-pdfkey-add-bar-field is-opts' + (meta.hasOpts ? '' : ' hidden') + '" id="wrap-forms-pdfkey-next-opts">' +
+          '<label for="select-forms-pdfkey-next-opts" id="lbl-forms-pdfkey-next-opts">' + escapeHtmlClient(meta.optUnit || 'Choices') + '</label>' +
+          '<select id="select-forms-pdfkey-next-opts" class="form-input">' + optChoiceHtml + '</select>' +
+        '</div>' +
+        '<div class="pb-pdfkey-add-bar-field is-pts">' +
+          '<label for="input-forms-pdfkey-next-pts">Points</label>' +
+          '<input type="number" id="input-forms-pdfkey-next-pts" class="form-input" step="0.1" min="0" max="100" value="' + escapeHtmlClient(selPts) + '" />' +
+        '</div>' +
+        '<div class="pb-pdfkey-add-bar-action">' +
+          '<button type="button" class="btn btn-primary btn-sm" id="btn-forms-pdfkey-append-one"' + (atMax ? ' disabled' : '') + '>' +
+            '+ Add Question #' + nextNum +
+          '</button>' +
+        '</div>';
+
+      if (!barHost.dataset || barHost.dataset.boundAddQuestionBar !== '1') {
+        if (barHost.dataset) barHost.dataset.boundAddQuestionBar = '1';
+        barHost.addEventListener('change', function (ev) {
+          var t = ev.target;
+          if (!t || t.id !== 'select-forms-pdfkey-next-type') return;
+          var nextMeta = PB_PDFKEY_TYPE_META[t.value] || PB_PDFKEY_TYPE_META.SINGLE_CHOICE;
+          var optsWrap = document.getElementById('wrap-forms-pdfkey-next-opts');
+          var optsLbl = document.getElementById('lbl-forms-pdfkey-next-opts');
+          var optsSel = document.getElementById('select-forms-pdfkey-next-opts');
+          var ptsInp = document.getElementById('input-forms-pdfkey-next-pts');
+          if (optsWrap) optsWrap.classList.toggle('hidden', !nextMeta.hasOpts);
+          if (optsLbl && nextMeta.optUnit) optsLbl.textContent = nextMeta.optUnit;
+          if (optsSel && nextMeta.hasOpts) {
+            var oHtml = '';
+            for (var k = nextMeta.minOpts; k <= nextMeta.maxOpts; k++) {
+              oHtml += '<option value="' + k + '"' + (k === nextMeta.defOpts ? ' selected' : '') + '>' + k + ' ' + escapeHtmlClient(nextMeta.optUnit) + '</option>';
+            }
+            optsSel.innerHTML = oHtml;
+          }
+          if (ptsInp) ptsInp.value = String(nextMeta.defPts);
+        });
+
+        barHost.addEventListener('click', function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('#btn-forms-pdfkey-append-one') : null;
+          if (!btn || btn.disabled) return;
+          if (!Array.isArray(formsBuilderQuestionCards)) formsBuilderQuestionCards = [];
+          if (formsBuilderQuestionCards.length >= 300) return;
+          var typeEl = document.getElementById('select-forms-pdfkey-next-type');
+          var optsEl = document.getElementById('select-forms-pdfkey-next-opts');
+          var ptsEl = document.getElementById('input-forms-pdfkey-next-pts');
+          var chosenType = (typeEl && PB_PDFKEY_TYPE_META[typeEl.value]) ? typeEl.value : 'SINGLE_CHOICE';
+          var chosenMeta = PB_PDFKEY_TYPE_META[chosenType];
+          var chosenOpts = chosenMeta.hasOpts
+            ? Math.max(chosenMeta.minOpts, Math.min(chosenMeta.maxOpts, Number(optsEl && optsEl.value) || chosenMeta.defOpts))
+            : chosenMeta.defOpts;
+          var chosenPts = (ptsEl && String(ptsEl.value || '').trim() !== '') ? String(ptsEl.value).trim() : chosenMeta.defPts;
+          var prevLast = formsBuilderQuestionCards.length > 0 ? formsBuilderQuestionCards[formsBuilderQuestionCards.length - 1] : null;
+          var inheritedPart = (prevLast && prevLast.blueprintSection) ? prevLast.blueprintSection : 'PART_1';
+          var nextCard = buildFormsPdfCardByType(formsBuilderQuestionCards.length + 1, chosenType, chosenOpts, chosenPts, null, inheritedPart);
+          if (prevLast && prevLast.topicTags) {
+            nextCard.topicTags = prevLast.topicTags;
+          }
+          formsBuilderQuestionCards.push(nextCard);
+          formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
+          var countInp = document.getElementById('input-forms-pdfkey-count');
+          if (countInp) countInp.value = String(formsBuilderQuestionCards.length);
+          markFormsBuilderDirty();
+          renderPdfStructureBlocksEditor();
+          renderFormsBuilderQuestionCards({ restoreScroll: true, skipScrollIntoView: true });
+          renderFormsPdfQuickKeyGrid();
+          var addedIdx = formsBuilderQuestionCards.length - 1;
+          var addedCardEl = document.querySelector('#forms-pdfkey-grid-host .pb-pdfkey-item[data-idx="' + addedIdx + '"]');
+          if (addedCardEl && typeof addedCardEl.scrollIntoView === 'function') {
+            try { addedCardEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_scAddErr) {}
+          }
+        });
+      }
     }
 
     function applyBulkPastedAnswerKey(rawStr) {
@@ -43882,6 +44180,10 @@ var qrcode = (function() {
             formsPdfStructureBlocks = getPdfPresetBlocks(pdfPresetSel.value);
             renderPdfStructureBlocksEditor();
             applyPdfStructureBlocksToGrid(formsPdfStructureBlocks);
+            renderFormsPdfAddQuestionBar(true);
+            if (pdfPresetSel.value === 'custom_start_q1') {
+              ensurePdfStructureBuilderExpanded();
+            }
           }
         });
       }
@@ -43895,7 +44197,11 @@ var qrcode = (function() {
             formsPdfStructureBlocks = getPdfPresetBlocks(pVal);
           }
           applyPdfStructureBlocksToGrid(formsPdfStructureBlocks);
-          PBNotify.toast('success', 'Template Loaded', 'Answer-key grid updated for ' + formsBuilderQuestionCards.length + ' items.');
+          renderFormsPdfAddQuestionBar(true);
+          if (pVal === 'custom_start_q1') {
+            ensurePdfStructureBuilderExpanded();
+          }
+          PBNotify.toast('success', 'Template Loaded', 'Answer-key grid updated for ' + formsBuilderQuestionCards.length + (formsBuilderQuestionCards.length === 1 ? ' item.' : ' items.'));
         });
       }
 
@@ -44015,6 +44321,8 @@ var qrcode = (function() {
             }
             formsBuilderQuestionCards.push(appendedCard);
             formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
+            var cntAddInp = document.getElementById('input-forms-pdfkey-count');
+            if (cntAddInp) cntAddInp.value = String(formsBuilderQuestionCards.length);
             markFormsBuilderDirty();
             renderPdfStructureBlocksEditor();
             renderFormsBuilderQuestionCards({ restoreScroll: true, skipScrollIntoView: true });
@@ -44033,6 +44341,8 @@ var qrcode = (function() {
             }
             formsBuilderQuestionCards.splice(idx, 1);
             formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
+            var cntRemInp = document.getElementById('input-forms-pdfkey-count');
+            if (cntRemInp) cntRemInp.value = String(formsBuilderQuestionCards.length);
             markFormsBuilderDirty();
             renderPdfStructureBlocksEditor();
             renderFormsBuilderQuestionCards({ restoreScroll: true, skipScrollIntoView: true });

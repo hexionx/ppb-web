@@ -32171,6 +32171,151 @@ textarea.form-input:focus-visible,
   }
 }
 
+/* =========================================================================
+   CUSTOM Q1 PDF ANSWER-KEY ADD COMPOSER BAR & SMART HEADER BACK BUTTON
+   ========================================================================= */
+.pb-pdfkey-add-bar {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background: linear-gradient(180deg, #f8fafc 0%, #f0fdf4 100%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  box-sizing: border-box;
+}
+.pb-pdfkey-add-bar.hidden {
+  display: none !important;
+}
+.pb-pdfkey-add-bar-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.pb-pdfkey-add-bar-field.is-type {
+  flex: 1 1 200px;
+}
+.pb-pdfkey-add-bar-field.is-opts {
+  flex: 0 1 140px;
+}
+.pb-pdfkey-add-bar-field.is-pts {
+  flex: 0 0 94px;
+}
+.pb-pdfkey-add-bar-field.hidden {
+  display: none !important;
+}
+.pb-pdfkey-add-bar-field label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+  line-height: 1.2;
+}
+.pb-pdfkey-add-bar-field .form-input,
+.pb-pdfkey-add-bar-field select.form-input,
+.pb-pdfkey-add-bar-field input.form-input {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 0.82rem;
+  border-radius: 9px;
+  box-sizing: border-box;
+}
+.pb-pdfkey-add-bar-action {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.pb-pdfkey-add-bar-action .btn {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.pb-pdfkey-remove-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+@media (max-width: 640px) {
+  .pb-pdfkey-add-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .pb-pdfkey-add-bar-field.is-type {
+    flex: 1 1 100%;
+  }
+  .pb-pdfkey-add-bar-field.is-opts,
+  .pb-pdfkey-add-bar-field.is-pts {
+    flex: 1 1 calc(50% - 4px);
+  }
+  .pb-pdfkey-add-bar-action {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+  .pb-pdfkey-add-bar-action .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Smart In-App Header Back Button */
+.pb-header-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 11px 0 8px;
+  border-radius: 9999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+.pb-header-back-btn.hidden {
+  display: none !important;
+}
+.pb-header-back-btn:hover {
+  background: #f0fdfa;
+  border-color: #14b8a6;
+  color: #0f766e;
+  transform: translateX(-1px);
+}
+.pb-header-back-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.25);
+}
+@media (max-width: 900px) {
+  .pb-header-back-btn {
+    width: 36px;
+    min-width: 36px;
+    padding: 0;
+  }
+  .pb-header-back-label {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-header-back-btn {
+    transition: none !important;
+    transform: none !important;
+  }
+  .pb-header-back-btn:hover {
+    transform: none !important;
+  }
+}
+
 @media print {
     #pb-seasonal-fx-canvas,
     #pb-seasonal-header-badge,
