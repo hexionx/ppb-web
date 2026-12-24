@@ -26679,21 +26679,19 @@
   #pb-forms-builder-workspace .pb-forms-desc-input {
     width: 100%;
     margin-top: 6px;
-    font-size: 0.9rem !important;
-    color: #334155 !important;
-    border: none !important;
-    border-bottom: 1.5px solid transparent !important;
-    border-radius: 0 !important;
-    padding: 4px 0 !important;
-    background: transparent !important;
-    resize: vertical;
-    min-height: 44px;
+    font-size: 0.9rem;
+    color: #475569;
+    border: none;
+    border-bottom: 1.5px solid transparent;
+    border-radius: 0;
+    padding: 4px 0;
+    background: transparent;
     box-shadow: none;
     transition: border-color var(--pb-fb-fast) var(--pb-fb-ease);
   }
   #pb-forms-builder-workspace .pb-forms-desc-input:focus {
     outline: none;
-    border-bottom-color: var(--pb-fb-brand) !important;
+    border-bottom-color: var(--pb-fb-brand);
   }
 
   #pb-forms-builder-workspace .pb-fb-summary-strip {

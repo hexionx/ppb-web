@@ -2382,8 +2382,9 @@
 }
 #exam-lobby-lab-toggle-row input[type="checkbox"],
 #modal-exam-pdf-export input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
   accent-color: #059669;
   cursor: pointer;
   flex-shrink: 0;
