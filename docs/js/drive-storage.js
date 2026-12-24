@@ -404,10 +404,12 @@
       .slice(0, 100);
   }
 
-  async function getOrCreateSingleDriveSubfolder(token, parentFolderId, folderName) {
+  var inFlightReadOnlySubfolderPromises = Object.create(null);
+
+  async function getOrCreateSingleDriveSubfolder(_token, parentFolderId, folderName) {
     var cleanName = sanitizeDriveFolderSegment(folderName);
     if (!cleanName) return parentFolderId;
-    var cacheKey = parentFolderId + '::' + cleanName;
+    var cacheKey = parentFolderId + '::' + cleanName.toLowerCase();
     if (cachedSubfolderIds[cacheKey]) {
       return cachedSubfolderIds[cacheKey];
     }
@@ -429,49 +431,54 @@
           'https://www.googleapis.com/drive/v3/files?q=' +
           encodeURIComponent(q) +
           '&fields=files(id,name)&pageSize=5&supportsAllDrives=true&includeItemsFromAllDrives=true';
-        var searchRes = await fetchWithTimeout(
+        var searchRes = await driveApiRequestWithRetry(
           searchUrl,
-          {
-            method: 'GET',
-            mode: 'cors',
-            headers: { Authorization: 'Bearer ' + token }
+          function (activeToken) {
+            return {
+              method: 'GET',
+              mode: 'cors',
+              headers: { Authorization: 'Bearer ' + activeToken }
+            };
           },
           20000
         );
-        if (searchRes.ok) {
-          var searchJson = await searchRes.json().catch(function () { return null; });
-          if (searchJson && Array.isArray(searchJson.files) && searchJson.files.length > 0 && searchJson.files[0].id) {
-            cachedSubfolderIds[cacheKey] = searchJson.files[0].id;
-            return searchJson.files[0].id;
-          }
+        if (!searchRes.ok) {
+          throw new Error('Drive subfolder search failed (HTTP ' + searchRes.status + ') for "' + cleanName + '".');
+        }
+        var searchJson = await searchRes.json().catch(function () { return null; });
+        if (searchJson && Array.isArray(searchJson.files) && searchJson.files.length > 0 && searchJson.files[0].id) {
+          cachedSubfolderIds[cacheKey] = searchJson.files[0].id;
+          return searchJson.files[0].id;
         }
 
-        var createRes = await fetchWithTimeout(
+        var createRes = await driveApiRequestWithRetry(
           'https://www.googleapis.com/drive/v3/files?fields=id,name&supportsAllDrives=true',
-          {
-            method: 'POST',
-            mode: 'cors',
-            headers: {
-              Authorization: 'Bearer ' + token,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              name: cleanName,
-              mimeType: 'application/vnd.google-apps.folder',
-              parents: [parentFolderId]
-            })
+          function (activeToken) {
+            return {
+              method: 'POST',
+              mode: 'cors',
+              headers: {
+                Authorization: 'Bearer ' + activeToken,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                name: cleanName,
+                mimeType: 'application/vnd.google-apps.folder',
+                parents: [parentFolderId]
+              })
+            };
           },
           20000
         );
         if (!createRes.ok) {
-          return parentFolderId;
+          throw new Error('Drive subfolder creation failed (HTTP ' + createRes.status + ') for "' + cleanName + '".');
         }
         var created = await createRes.json().catch(function () { return null; });
         if (created && created.id) {
           cachedSubfolderIds[cacheKey] = created.id;
           return created.id;
         }
-        return parentFolderId;
+        throw new Error('Drive subfolder creation failed (missing folder ID) for "' + cleanName + '".');
       } finally {
         delete inFlightSubfolderPromises[cacheKey];
       }
@@ -480,41 +487,57 @@
     return inFlightSubfolderPromises[cacheKey];
   }
 
-  async function findSingleDriveSubfolderReadOnly(token, parentFolderId, folderName) {
+  async function findSingleDriveSubfolderReadOnly(_token, parentFolderId, folderName) {
     var cleanName = sanitizeDriveFolderSegment(folderName);
     if (!cleanName || !parentFolderId) return '';
     var cacheKey = parentFolderId + '::' + cleanName.toLowerCase();
     if (cachedSubfolderIds[cacheKey]) {
       return cachedSubfolderIds[cacheKey];
     }
-    var escapedName = cleanName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    var q =
-      "mimeType='application/vnd.google-apps.folder' and trashed=false and '" +
-      parentFolderId +
-      "' in parents and name='" +
-      escapedName +
-      "'";
-    var searchUrl =
-      'https://www.googleapis.com/drive/v3/files?q=' +
-      encodeURIComponent(q) +
-      '&fields=files(id,name)&pageSize=5&supportsAllDrives=true&includeItemsFromAllDrives=true';
-    var searchRes = await fetchWithTimeout(
-      searchUrl,
-      {
-        method: 'GET',
-        mode: 'cors',
-        headers: { Authorization: 'Bearer ' + token }
-      },
-      20000
-    );
-    if (searchRes.ok) {
-      var searchJson = await searchRes.json().catch(function () { return null; });
-      if (searchJson && Array.isArray(searchJson.files) && searchJson.files.length > 0 && searchJson.files[0].id) {
-        cachedSubfolderIds[cacheKey] = searchJson.files[0].id;
-        return searchJson.files[0].id;
-      }
+    if (inFlightReadOnlySubfolderPromises[cacheKey]) {
+      return inFlightReadOnlySubfolderPromises[cacheKey];
     }
-    return '';
+
+    inFlightReadOnlySubfolderPromises[cacheKey] = (async function () {
+      try {
+        var escapedName = cleanName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        var escapedParent = String(parentFolderId).replace(/'/g, "\\'");
+        var q =
+          "mimeType='application/vnd.google-apps.folder' and trashed=false and '" +
+          escapedParent +
+          "' in parents and name='" +
+          escapedName +
+          "'";
+        var searchUrl =
+          'https://www.googleapis.com/drive/v3/files?q=' +
+          encodeURIComponent(q) +
+          '&fields=files(id,name)&pageSize=5&supportsAllDrives=true&includeItemsFromAllDrives=true';
+        var searchRes = await driveApiRequestWithRetry(
+          searchUrl,
+          function (activeToken) {
+            return {
+              method: 'GET',
+              mode: 'cors',
+              headers: { Authorization: 'Bearer ' + activeToken }
+            };
+          },
+          20000
+        );
+        if (!searchRes.ok) {
+          throw new Error('Drive subfolder lookup failed (HTTP ' + searchRes.status + ') for "' + cleanName + '".');
+        }
+        var searchJson = await searchRes.json().catch(function () { return null; });
+        if (searchJson && Array.isArray(searchJson.files) && searchJson.files.length > 0 && searchJson.files[0].id) {
+          cachedSubfolderIds[cacheKey] = searchJson.files[0].id;
+          return searchJson.files[0].id;
+        }
+        return '';
+      } finally {
+        delete inFlightReadOnlySubfolderPromises[cacheKey];
+      }
+    })();
+
+    return inFlightReadOnlySubfolderPromises[cacheKey];
   }
 
   async function findDriveSubfolderPathReadOnly(token, rootFolderId, pathSegments) {

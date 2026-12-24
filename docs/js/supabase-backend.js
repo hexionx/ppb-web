@@ -958,22 +958,27 @@
     var extFromName = extMatch ? extMatch[1].toLowerCase().replace(/[^a-z0-9]/g, '') : '';
     var ext = mimeExtMap[mime] || extFromName || 'bin';
 
-    // Clean base name (preserve Thai Unicode \u0E00-\u0E7F + ASCII, avoid double-prefixing)
+    var shortId = String(fileId).replace(/^fil_/i, '').replace(/[^A-Za-z0-9]/g, '').toLowerCase().slice(0, 6);
+    if (!shortId) {
+      shortId = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+    }
+
+    // Clean base name (preserve Thai Unicode \u0E00-\u0E7F + ASCII, avoid stripping legitimate 6-char suffixes)
     var base = orig.replace(/^fil_[A-Za-z0-9_-]+_/i, '');
     var existingPrefixRx = new RegExp('^' + prefix + '_\\d{8}_', 'i');
+    var hadSystematicPrefix = existingPrefixRx.test(base);
     base = base.replace(existingPrefixRx, '');
     base = base.replace(/\.[^./\\]+$/, '');
-    base = base.replace(/_[a-z0-9]{6}$/i, '');
+    if (hadSystematicPrefix) {
+      base = base.replace(/_[a-z0-9]{6}$/i, '');
+    } else if (shortId && base.toLowerCase().slice(-(shortId.length + 1)) === '_' + shortId) {
+      base = base.slice(0, -(shortId.length + 1));
+    }
     base = sanitizeDriveSlugSegment(base, 60);
     if (!base) {
       base = ext === 'pdf' || mime === 'application/pdf'
         ? 'document'
         : (mime.indexOf('image/') === 0 ? 'image' : 'file');
-    }
-
-    var shortId = String(fileId).replace(/^fil_/i, '').replace(/[^A-Za-z0-9]/g, '').toLowerCase().slice(0, 6);
-    if (!shortId) {
-      shortId = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
     }
     var storageFilename = prefix + '_' + datePart + '_' + base + '_' + shortId + '.' + ext;
 
@@ -1797,26 +1802,49 @@
       uniqueFolderPaths[c.plan.folderPathDisplay] = c.plan.pathSegments;
     });
     var existingFolderIdByPath = {};
+    var folderLookupErrorByPath = {};
     var folderPathKeys = Object.keys(uniqueFolderPaths);
     await runWithBoundedConcurrency(folderPathKeys, 4, async function (pathKey) {
       try {
         var found = await global.PB_DRIVE.findDriveSubfolderPathReadOnly(token, rootFolderId, uniqueFolderPaths[pathKey]);
         existingFolderIdByPath[pathKey] = (found && found.exists && found.folderId) ? found.folderId : '';
-      } catch (_eFld) {
+      } catch (eFld) {
         existingFolderIdByPath[pathKey] = '';
+        folderLookupErrorByPath[pathKey] = (eFld && eFld.message) || 'Subfolder lookup failed';
       }
     });
 
     var alreadyOrganizedCount = 0;
     var missingInDriveCount = 0;
+    var lookupFailedCount = 0;
+    var lookupFailedDetails = [];
     var plannedChanges = [];
 
     await runWithBoundedConcurrency(candidates, 4, async function (cand) {
+      var fldErr = folderLookupErrorByPath[cand.plan.folderPathDisplay];
+      if (fldErr) {
+        lookupFailedCount += 1;
+        if (lookupFailedDetails.length < 25) {
+          lookupFailedDetails.push({
+            fileId: cand.fileId,
+            driveFileId: cand.driveFileId,
+            error: fldErr
+          });
+        }
+        return;
+      }
       var meta;
       try {
         meta = await global.PB_DRIVE.getDriveFileMetadataSafe(cand.driveFileId);
-      } catch (_eMeta) {
-        missingInDriveCount += 1;
+      } catch (eMeta) {
+        lookupFailedCount += 1;
+        if (lookupFailedDetails.length < 25) {
+          lookupFailedDetails.push({
+            fileId: cand.fileId,
+            driveFileId: cand.driveFileId,
+            error: (eMeta && eMeta.message) || 'Drive metadata lookup failed'
+          });
+        }
         return;
       }
       if (!meta || !meta.exists || meta.trashed) {
@@ -1859,6 +1887,8 @@
         skippedPaymentSlipsCount: skippedPaymentSlipsCount,
         skippedNoDriveIdCount: skippedNoDriveIdCount,
         missingInDriveCount: missingInDriveCount,
+        lookupFailedCount: lookupFailedCount,
+        lookupFailedDetails: lookupFailedDetails,
         needsActionCount: plannedChanges.length,
         plannedChanges: plannedChanges.map(function (item) {
           return {
@@ -1940,6 +1970,8 @@
       skippedPaymentSlipsCount: skippedPaymentSlipsCount,
       skippedNoDriveIdCount: skippedNoDriveIdCount,
       missingInDriveCount: missingInDriveCount,
+      lookupFailedCount: lookupFailedCount,
+      lookupFailedDetails: lookupFailedDetails,
       remainingCount: Math.max(0, plannedChanges.length - batch.length),
       failedCount: failedCount,
       failedDetails: failedDetails

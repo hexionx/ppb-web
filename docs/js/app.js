@@ -52792,13 +52792,14 @@ var qrcode = (function() {
           var needsCnt = Number(d.needsActionCount || 0);
           var slipsCnt = Number(d.skippedPaymentSlipsCount || 0);
           var missingCnt = Number(d.missingInDriveCount || 0);
-          var msg = needsCnt === 0
+          var lookupFailCnt = Number(d.lookupFailedCount || 0);
+          var msg = needsCnt === 0 && lookupFailCnt === 0
             ? ('All active Google Drive files are already organized (' + totalCnt + ' active files, ' + slipsCnt + ' payment slips kept as-is).')
-            : ('Preview Complete: ' + totalCnt + ' active files (' + alreadyCnt + ' already organized, ' + needsCnt + ' ready to organize, ' + slipsCnt + ' payment slips kept as-is' + (missingCnt > 0 ? (', ' + missingCnt + ' missing in Drive') : '') + ').');
+            : ('Preview Complete: ' + totalCnt + ' active files (' + alreadyCnt + ' already organized, ' + needsCnt + ' ready to organize, ' + slipsCnt + ' payment slips kept as-is' + (missingCnt > 0 ? (', ' + missingCnt + ' missing in Drive') : '') + (lookupFailCnt > 0 ? (', ' + lookupFailCnt + ' lookup error(s)') : '') + ').');
           setText('admin-step8-drive-organize-status', msg);
           renderAdminDriveOrganizePreview(d);
           if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-            PBNotify.toast('success', 'Drive Organization Preview Ready', msg);
+            PBNotify.toast(lookupFailCnt > 0 ? 'warning' : 'success', 'Drive Organization Preview Ready', msg);
           }
         });
       });
