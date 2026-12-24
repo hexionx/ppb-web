@@ -18397,6 +18397,16 @@
     border: 1px solid #FECACA;
     background: #FEF2F2;
   }
+  .pb-confirm-highlight-box.is-warning {
+    background: #FFFBEB !important;
+    border-color: #FDE68A !important;
+  }
+  .pb-confirm-highlight-box.is-warning .status-label {
+    color: #92400E !important;
+  }
+  .pb-confirm-highlight-box.is-warning .status-value {
+    color: #78350F !important;
+  }
   .pb-confirm-modal-footer {
     display: flex;
     justify-content: flex-end;
@@ -18404,6 +18414,10 @@
     flex-wrap: wrap;
     padding-top: 12px;
     border-top: 1px solid #E2E8F0;
+  }
+  .pb-confirm-modal-footer.is-nudge-stay {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
   }
 
   /* ==========================================================================

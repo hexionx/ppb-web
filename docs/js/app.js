@@ -5279,10 +5279,16 @@
       var activeResolver = null;
       var activeOnConfirm = null;
       var inFlight = false;
+      var TRASH_ICON_SVG =
+        '<svg class="pb-icon pb-icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>';
+      var WARNING_ICON_SVG =
+        '<svg class="pb-icon pb-icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>';
 
       function getEls() {
+        var bd = document.getElementById('modal-admin-confirm-action');
         return {
-          backdrop: document.getElementById('modal-admin-confirm-action'),
+          backdrop: bd,
+          footer: bd ? bd.querySelector('.pb-confirm-modal-footer') : null,
           badge: document.getElementById('confirm-action-modal-badge'),
           title: document.getElementById('confirm-action-modal-title'),
           icon: document.getElementById('confirm-action-modal-icon'),
@@ -5303,6 +5309,22 @@
         if (els.backdrop) {
           els.backdrop.classList.add('hidden');
           els.backdrop.setAttribute('aria-hidden', 'true');
+        }
+        var recWrapClose = document.getElementById('recording-modal-video-player-wrap');
+        if (recWrapClose && recWrapClose.dataset && recWrapClose.dataset.pbHiddenForConfirm === '1') {
+          recWrapClose.style.visibility = '';
+          delete recWrapClose.dataset.pbHiddenForConfirm;
+        }
+        var recIframeClose = document.getElementById('recording-modal-youtube-player');
+        if (recIframeClose && recIframeClose.dataset && recIframeClose.dataset.pbTuckedForConfirm === '1') {
+          recIframeClose.style.position = '';
+          recIframeClose.style.left = '';
+          recIframeClose.style.top = '';
+          recIframeClose.style.width = '';
+          recIframeClose.style.height = '';
+          recIframeClose.style.opacity = '';
+          recIframeClose.style.pointerEvents = '';
+          delete recIframeClose.dataset.pbTuckedForConfirm;
         }
         inFlight = false;
         if (els.cancelBtn) els.cancelBtn.disabled = false;
@@ -5393,17 +5415,20 @@
           return typeof opts.onConfirm === 'function' ? Promise.resolve(opts.onConfirm()) : Promise.resolve(true);
         }
         activeOnConfirm = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
+        var isWarnMode = Boolean(opts.isWarning || opts.iconVariant === 'warning');
         if (els.badge) {
           els.badge.textContent = opts.badgeText || 'Confirm Permanent Action';
-          els.badge.className = opts.isWarning ? 'badge badge-incomplete' : 'badge badge-danger';
+          els.badge.className = isWarnMode ? 'badge badge-incomplete' : 'badge badge-danger';
         }
         if (els.icon) {
-          els.icon.classList.toggle('is-warning', Boolean(opts.isWarning));
+          els.icon.className = isWarnMode ? 'pb-confirm-modal-icon is-warning' : 'pb-confirm-modal-icon';
+          els.icon.innerHTML = isWarnMode ? WARNING_ICON_SVG : TRASH_ICON_SVG;
         }
         if (els.title) els.title.textContent = opts.title || 'Confirm Action';
         if (els.msg) els.msg.textContent = opts.message || '';
         if (els.err) els.err.textContent = '';
         if (els.hiBox && els.hiLbl && els.hiVal) {
+          els.hiBox.classList.toggle('is-warning', isWarnMode);
           if (opts.targetDetail) {
             els.hiLbl.textContent = opts.targetLabel || 'Target Item';
             els.hiVal.textContent = opts.targetDetail;
@@ -5412,19 +5437,40 @@
             els.hiBox.classList.add('hidden');
           }
         }
+        var confirmVar =
+          opts.confirmVariant === 'primary' || opts.confirmVariant === 'outline'
+            ? opts.confirmVariant
+            : 'danger';
+        var cancelVar = opts.cancelVariant === 'primary' ? 'primary' : 'outline';
         if (els.submitBtn) {
           els.submitBtn.textContent = opts.confirmText || 'Delete Permanently';
           els.submitBtn.setAttribute('data-loading-label', opts.loadingText || 'Deleting...');
-          var usePrimaryBtn = opts.confirmVariant === 'primary';
-          els.submitBtn.classList.toggle('btn-danger', !usePrimaryBtn);
-          els.submitBtn.classList.toggle('btn-primary', usePrimaryBtn);
+          els.submitBtn.classList.remove('btn-danger', 'btn-primary', 'btn-outline');
+          els.submitBtn.classList.add('btn-' + confirmVar);
           els.submitBtn.disabled = false;
         }
         if (els.cancelBtn) {
           els.cancelBtn.textContent = opts.cancelText || 'Cancel';
+          els.cancelBtn.classList.remove('btn-danger', 'btn-primary', 'btn-outline');
+          els.cancelBtn.classList.add('btn-' + cancelVar);
           els.cancelBtn.disabled = false;
         }
+        if (els.footer) {
+          els.footer.classList.toggle('is-nudge-stay', cancelVar === 'primary');
+        }
         if (els.closeBtn) els.closeBtn.disabled = false;
+        var recModalOpen = document.getElementById('modal-recording-detail');
+        var recIframeOpen = document.getElementById('recording-modal-youtube-player');
+        if (recModalOpen && !recModalOpen.classList.contains('hidden') && recIframeOpen) {
+          recIframeOpen.style.position = 'fixed';
+          recIframeOpen.style.left = '-9999px';
+          recIframeOpen.style.top = '-9999px';
+          recIframeOpen.style.width = '1px';
+          recIframeOpen.style.height = '1px';
+          recIframeOpen.style.opacity = '0';
+          recIframeOpen.style.pointerEvents = 'none';
+          if (recIframeOpen.dataset) recIframeOpen.dataset.pbTuckedForConfirm = '1';
+        }
         els.backdrop.classList.remove('hidden');
         els.backdrop.setAttribute('aria-hidden', 'false');
         if (els.cancelBtn) els.cancelBtn.focus();
@@ -30860,14 +30906,17 @@ var qrcode = (function() {
               };
               if (typeof PBConfirmModal === 'object' && PBConfirmModal && typeof PBConfirmModal.run === 'function') {
                 PBConfirmModal.run({
-                  badgeText: 'External Video Warning',
+                  badgeText: 'Keep Learning in Portal',
                   isWarning: true,
-                  title: 'Open Video on YouTube?',
-                  targetLabel: 'Watch Progress',
-                  targetDetail: 'Progress will NOT be tracked on YouTube',
-                  message: 'Opening this video on YouTube will not record or update your watch progress. To complete lesson prerequisites, please continue watching inside this portal player.',
+                  iconVariant: 'warning',
+                  title: 'Watch Here to Track Your Progress',
+                  targetLabel: 'Why Stay in the Portal?',
+                  targetDetail: 'Auto-tracks watch progress, resumes where you paused, and unlocks lesson exams',
+                  message: 'Videos opened on YouTube cannot record your watch time or update lesson prerequisites. Stay inside this portal player so every minute counts toward your course completion.',
                   confirmText: 'Open on YouTube Anyway',
+                  confirmVariant: 'outline',
                   cancelText: 'Stay & Keep Watching',
+                  cancelVariant: 'primary',
                   loadingText: 'Opening YouTube...',
                   onConfirm: openExternal
                 });
