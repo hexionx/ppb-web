@@ -271,9 +271,29 @@
         return buildResult(dp1, tp1, ft1);
       }
 
-      /* 2. ISO 8601 ("YYYY-MM-DDTHH:mm:ss.sssZ" or "+07:00") */
+      /* 2. ISO 8601 ("YYYY-MM-DDTHH:mm:ss.sssZ", "+07:00", or naive "YYYY-MM-DDTHH:mm[:ss]") */
       var mIso = full.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
       if (mIso) {
+        var hasTzOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(full);
+        if (!hasTzOffset) {
+          var mNaive = full.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
+          if (mNaive) {
+            var dpN = fmtDatePart(mNaive[1], mNaive[2], mNaive[3]);
+            var tpN = mNaive[4] + ':' + mNaive[5];
+            var ftN =
+              mNaive[1] +
+              '-' +
+              mNaive[2] +
+              '-' +
+              mNaive[3] +
+              ' ' +
+              tpN +
+              ':' +
+              (mNaive[6] || '00') +
+              ' ICT (UTC+07:00)';
+            return buildResult(dpN, tpN, ftN);
+          }
+        }
         var dt = new Date(full);
         if (!isNaN(dt.getTime())) {
           var bkk = new Date(dt.getTime() + 7 * 60 * 60 * 1000);
