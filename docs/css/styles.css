@@ -32145,12 +32145,35 @@
 
   /* Group 1.4: Rank in-set pill when viewing All Examination Sets */
   .pb-lb-rank-pill.is-set-rank {
-    background: #F1F5F9;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 9999px;
+    background: #F8FAFC;
     color: #334155;
     border: 1px solid #CBD5E1;
-    font-size: 0.72rem;
-    padding: 2px 8px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  .pb-lb-rank-pill.is-set-rank.is-rank-1 {
+    background: #FEF3C7;
+    border-color: #F59E0B;
+    color: #92400E;
+  }
+  .pb-lb-rank-pill.is-set-rank.is-rank-2 {
+    background: #F1F5F9;
+    border-color: #94A3B8;
+    color: #1E293B;
+  }
+  .pb-lb-rank-pill.is-set-rank.is-rank-3 {
+    background: #FFEDD5;
+    border-color: #EA580C;
+    color: #9A3412;
   }
 
   /* Group 1.7: What's New close X button + soft emerald focus-visible + zero card focus outline */

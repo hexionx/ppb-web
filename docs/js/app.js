@@ -47572,7 +47572,7 @@ var qrcode = (function() {
         'admin-attempts-status-banner',
         selExam
           ? ('Ranked leaderboard for [' + selExam.examCode + '] ' + selExam.title + ' • Counting rule: ' + ruleLabel + ' per student • Tie-break: Score DESC, then shorter Time Spent ASC.')
-          : 'Select a specific Examination Set above to view exact Rank 1, 2, 3 leaderboard ordering and class benchmark snapshot.'
+          : 'Showing in-set ranks across all examinations • Select a specific Examination Set above for a focused single-exam leaderboard and class benchmark snapshot.'
       );
 
       var tbody = document.getElementById('admin-attempts-table-tbody');
@@ -47641,19 +47641,46 @@ var qrcode = (function() {
           var tdRank = document.createElement('td');
           tdRank.style.textAlign = 'center';
           var rPill = document.createElement('span');
-          if (att.rank && !att.isExcludedFromStats && selExam) {
-            rPill.className = 'pb-lb-rank-pill' +
-              (att.rank === 1 ? ' is-rank-1' : (att.rank === 2 ? ' is-rank-2' : (att.rank === 3 ? ' is-rank-3' : '')));
+          var hasSpecificExam = Boolean(selExam && selExam !== 'ALL');
+          var isInProgressAttempt = String(att.attemptStatus || '').toUpperCase() === 'IN_PROGRESS';
+          var isRankableAttempt = Boolean(
+            att.rank &&
+            Number(att.rank) >= 1 &&
+            !att.isExcludedFromStats &&
+            !att.isNonCountingDuplicateAttempt &&
+            !isInProgressAttempt
+          );
+          var medalCls =
+            Number(att.rank) === 1
+              ? ' is-rank-1'
+              : Number(att.rank) === 2
+              ? ' is-rank-2'
+              : Number(att.rank) === 3
+              ? ' is-rank-3'
+              : '';
+          if (isRankableAttempt && hasSpecificExam) {
+            rPill.className = 'pb-lb-rank-pill' + medalCls;
             rPill.textContent = '#' + String(att.rank);
             rPill.title = 'Rank #' + att.rank + ' (Score DESC, Time ASC)';
+          } else if (isRankableAttempt) {
+            rPill.className = 'pb-lb-rank-pill is-set-rank' + medalCls;
+            rPill.textContent = '#' + String(att.rank);
+            rPill.title =
+              'Rank #' +
+              att.rank +
+              ' in ' +
+              (att.examCode || att.examTitle || 'this exam set') +
+              ' (Score DESC, Time ASC)';
           } else {
             rPill.className = 'pb-lb-rank-pill is-unranked';
             rPill.textContent = '\u2014';
-            rPill.title = !selExam
-              ? 'Select a specific Examination Set above to view ranked leaderboard positions'
-              : (att.isExcludedFromStats
-                ? 'Excluded from Rankings & Class Statistics'
-                : (att.isNonCountingDuplicateAttempt ? 'Secondary attempt (not counted under multi-attempt rule)' : 'Not ranked yet'));
+            rPill.title = att.isExcludedFromStats
+              ? 'Excluded from Rankings & Class Statistics'
+              : att.isNonCountingDuplicateAttempt
+              ? 'Secondary attempt (not counted under multi-attempt rule)'
+              : isInProgressAttempt
+              ? 'Attempt in progress (not ranked yet)'
+              : 'Not ranked yet';
           }
           tdRank.appendChild(rPill);
           tr.appendChild(tdRank);
