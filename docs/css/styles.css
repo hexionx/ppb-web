@@ -27966,28 +27966,30 @@
     display: none !important;
   }
   .pb-seasonal-header-badge {
-    position: static;
+    position: absolute;
+    bottom: -10px;
+    left: 26px;
     transform: none;
+    z-index: 12;
     pointer-events: none;
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 22px;
-    margin-left: 8px;
-    margin-right: auto;
-    padding: 0 9px;
+    height: 18px;
+    margin: 0;
+    padding: 0 8px;
     border-radius: 9999px;
     background: #FFFFFF;
-    font-size: 0.67rem;
-    font-weight: 700;
+    font-size: 0.63rem;
+    font-weight: 800;
     letter-spacing: 0.02em;
     white-space: nowrap;
-    flex-shrink: 0;
-    box-shadow: none;
-    transition: opacity 0.2s ease;
+    box-shadow: 0 3px 10px -3px rgba(15, 23, 42, 0.16);
+    transition: opacity 0.2s ease, transform 0.2s ease;
   }
   .site-header.is-scrolled .pb-seasonal-header-badge {
-    opacity: 0.72;
+    opacity: 0;
+    transform: translateY(-6px);
   }
   html[data-pb-season="christmas"] .pb-seasonal-header-badge {
     color: #065F46;
@@ -27998,14 +28000,8 @@
     border: 1px solid #FDE68A;
     background: #FFFBEB;
   }
-  @media (max-width: 1180px) {
+  @media (max-width: 520px) {
     .pb-seasonal-header-badge {
-      display: none !important;
-    }
-  }
-  @media (max-width: 1520px) {
-    body.pb-role-admin .pb-seasonal-header-badge,
-    .site-header:has(#nav-desktop-admin:not(.hidden)) .pb-seasonal-header-badge {
       display: none !important;
     }
   }
@@ -31682,17 +31678,35 @@
     padding: 4px 6px !important;
   }
   .pb-seasonal-header-badge {
-    position: static;
+    position: absolute;
+    bottom: -10px;
+    left: 26px;
     transform: none;
-    height: 22px;
-    margin-left: 8px;
-    margin-right: auto;
-    padding: 0 9px;
-    font-size: 0.67rem;
-    font-weight: 700;
-    box-shadow: none;
-    flex-shrink: 0;
+    z-index: 12;
+    pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 18px;
+    margin: 0;
+    padding: 0 8px;
+    border-radius: 9999px;
+    background: #FFFFFF;
+    font-size: 0.63rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
     white-space: nowrap;
+    box-shadow: 0 3px 10px -3px rgba(15, 23, 42, 0.16);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .site-header.is-scrolled .pb-seasonal-header-badge {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  @media (max-width: 520px) {
+    .pb-seasonal-header-badge {
+      display: none !important;
+    }
   }
   .pb-admin-overview-kpi-grid {
     align-items: stretch;
