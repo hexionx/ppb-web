@@ -4908,19 +4908,6 @@
      * @param {string} modalId DOM ID of the `.modal-backdrop` element.
      * @param {string=} opt_initialFocusId Optional element ID inside the modal to focus first.
      */
-    /**
-     * Self-healing DOM guard:
-     * - Removes any legacy Step 4 `#view-login` card so its `#form-login` / `#input-login-*` IDs
-     *   never collide with Step 5's `#modal-login`.
-     * - Injects `#modal-login` and `#modal-privacy-gate` if they are missing from the DOM.
-     */
-    function ensureStep5ModalsExist() {
-      var legacyLoginCard = document.getElementById('view-login');
-      if (legacyLoginCard && legacyLoginCard.parentNode) {
-        legacyLoginCard.parentNode.removeChild(legacyLoginCard);
-      }
-    }
-
     function setLoginModalPaneMode(mode) {
       var isRecovery = mode === 'recovery';
       var signinPane = document.getElementById('login-view-signin-pane');
@@ -4948,7 +4935,6 @@
     }
 
     function openModalDialog(modalId, opt_initialFocusId) {
-      ensureStep5ModalsExist();
       if (modalId === 'modal-login') {
         setLoginModalPaneMode('signin');
         if (isRunningAsInstalledPwaClient()) {
@@ -5393,7 +5379,6 @@
           hiVal: document.getElementById('confirm-action-highlight-value'),
           msg: document.getElementById('confirm-action-modal-message'),
           err: document.getElementById('confirm-action-modal-error'),
-          closeBtn: document.getElementById('btn-confirm-action-close'),
           cancelBtn: document.getElementById('btn-confirm-action-cancel'),
           submitBtn: document.getElementById('btn-confirm-action-submit')
         };
@@ -5425,7 +5410,6 @@
         inFlight = false;
         if (els.cancelBtn) els.cancelBtn.disabled = false;
         if (els.submitBtn) els.submitBtn.disabled = false;
-        if (els.closeBtn) els.closeBtn.disabled = false;
         var res = activeResolver;
         activeResolver = null;
         activeOnConfirm = null;
@@ -5437,11 +5421,6 @@
         var els = getEls();
         if (!els.backdrop) return;
         bound = true;
-        if (els.closeBtn) {
-          els.closeBtn.addEventListener('click', function () {
-            close(false);
-          });
-        }
         if (els.cancelBtn) {
           els.cancelBtn.addEventListener('click', function () {
             close(false);
@@ -5473,7 +5452,6 @@
             els.submitBtn.disabled = true;
             els.submitBtn.textContent = els.submitBtn.getAttribute('data-loading-label') || 'Deleting...';
             if (els.cancelBtn) els.cancelBtn.disabled = true;
-            if (els.closeBtn) els.closeBtn.disabled = true;
             var resultPromise;
             try {
               resultPromise = Promise.resolve(handler());
@@ -5491,7 +5469,6 @@
                 els.submitBtn.disabled = false;
                 els.submitBtn.textContent = origText;
                 if (els.cancelBtn) els.cancelBtn.disabled = false;
-                if (els.closeBtn) els.closeBtn.disabled = false;
                 if (els.err) {
                   els.err.textContent = (err && err.message) || 'Action failed. Please try again.';
                 }
@@ -6410,24 +6387,6 @@
       toggleHidden('nav-mobile-exams', !isAdmin);
       toggleHidden('nav-desktop-admin', !isAdmin);
       toggleHidden('nav-mobile-admin', !isAdmin);
-
-      /* Update Developer Drawer session indicator and quick sign-in button */
-      var devBadge = document.getElementById('dev-drawer-session-badge');
-      if (devBadge) {
-        if (isSignedIn) {
-          devBadge.className = 'badge badge-ok';
-          devBadge.textContent =
-            'Signed In as ' +
-            String(userSummary.username || userSummary.userId) +
-            ' (' +
-            String(userSummary.role || 'USER') +
-            ')' +
-            (userSummary.requiresPrivacyAck ? ' — Privacy Ack Pending' : '');
-        } else {
-          devBadge.className = 'badge badge-incomplete';
-          devBadge.textContent = 'Signed Out (No Active Session Token)';
-        }
-      }
       toggleHidden('btn-dev-open-login', isSignedIn);
     }
 
@@ -9174,9 +9133,6 @@
         }
       }, 10000);
 
-      try {
-        ensureStep5ModalsExist();
-      } catch (ignoreModalInitErr) {}
       var candidateToken =
         inMemorySessionToken || window.__PB_SESSION_TOKEN__ || null;
       var hadPersistedToken = false;
@@ -16085,9 +16041,7 @@
           typeof window.PB_DRIVE.registerPendingBlob === 'function'
         );
         var courseIdVal =
-          ((document.getElementById('select-forms-exam-course') || {}).value || '').trim() ||
-          ((document.getElementById('select-admin-exam-course') || {}).value || '').trim() ||
-          '';
+          ((document.getElementById('select-forms-exam-course') || {}).value || '').trim();
 
         var prepPromise;
         if (useDirectDriveBlob) {
@@ -29246,10 +29200,6 @@ var qrcode = (function() {
       if (!modal || modal.getAttribute('data-pb-bound') === '1') return;
       modal.setAttribute('data-pb-bound', '1');
 
-      var closeTop = document.getElementById('btn-admin-preview-popup-close-top');
-      if (closeTop) {
-        closeTop.addEventListener('click', closeAdminAssignedAssessmentPreviewPopup);
-      }
       var closeFooter = document.getElementById('btn-admin-preview-popup-close-footer');
       if (closeFooter) {
         closeFooter.addEventListener('click', closeAdminAssignedAssessmentPreviewPopup);
@@ -39805,42 +39755,6 @@ var qrcode = (function() {
       setText('pb-forms-tab-q-count', String(count));
       updateFormsGlanceableSummaryStrip();
       renderFormsOutlineDrawerContent();
-
-      var p5El = document.getElementById('pb-alevel-count-5opt');
-      if (p5El) {
-        p5El.textContent = '5-Option MC: ' + count5Opt + ' / ' + PB_ALEVEL_66_BIO_BLUEPRINT.singleChoiceTargetCount;
-        p5El.classList.toggle('is-target-met', count5Opt === PB_ALEVEL_66_BIO_BLUEPRINT.singleChoiceTargetCount);
-      }
-      var pCxEl = document.getElementById('pb-alevel-count-complex');
-      if (pCxEl) {
-        pCxEl.textContent = 'Complex MC (Yes/No): ' + countComplex + ' / ' + PB_ALEVEL_66_BIO_BLUEPRINT.complexMcTargetCount;
-        pCxEl.classList.toggle('is-target-met', countComplex === PB_ALEVEL_66_BIO_BLUEPRINT.complexMcTargetCount);
-      }
-      var pScEl = document.getElementById('pb-alevel-score-total');
-      if (pScEl) {
-        pScEl.textContent = 'Total Score: ' + totalPts.toFixed(2) + ' / 100.00';
-        pScEl.classList.toggle('is-target-met', Math.abs(totalPts - 100) < 0.01);
-      }
-
-      var stripEl = document.getElementById('pb-alevel-blueprint-sections');
-      if (stripEl) {
-        while (stripEl.firstChild) stripEl.removeChild(stripEl.firstChild);
-        for (var s = 0; s < PB_ALEVEL_66_BIO_BLUEPRINT.sections.length; s++) {
-          (function (sec) {
-            var btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'pb-alevel-sec-pill' + (activeFormsBlueprintSectionId === sec.id ? ' is-active' : '');
-            var cNum = secCounts[sec.id] || 0;
-            btn.textContent = sec.shortLabel + ': ' + cNum + ' (' + sec.targetRangeText + ')';
-            btn.title = sec.title + ' — Click to set as active section for new questions';
-            btn.addEventListener('click', function () {
-              activeFormsBlueprintSectionId = sec.id;
-              updateFormsBuilderSummaryBadge();
-            });
-            stripEl.appendChild(btn);
-          })(PB_ALEVEL_66_BIO_BLUEPRINT.sections[s]);
-        }
-      }
     }
 
     function renderFormsBuilderQuestionCards(opt_renderOpts) {
@@ -48091,10 +48005,8 @@ var qrcode = (function() {
     }
 
     function initExamPhase6SubmissionAndGradingBindings() {
-      var closeReceiptBtn = document.getElementById('btn-exam-receipt-header-close');
       var returnCourseBtn = document.getElementById('btn-exam-receipt-return-course');
       var viewResultBtn = document.getElementById('btn-exam-receipt-view-result');
-      if (closeReceiptBtn) closeReceiptBtn.addEventListener('click', closeStudentSubmissionReceiptAndReturnPhase6);
       if (returnCourseBtn) returnCourseBtn.addEventListener('click', closeStudentSubmissionReceiptAndReturnPhase6);
       if (viewResultBtn) {
         viewResultBtn.addEventListener('click', function () {
@@ -48158,13 +48070,11 @@ var qrcode = (function() {
 
       // Wire Permanent Delete Attempt Confirmation Modal
       var delModal = document.getElementById('modal-admin-delete-attempt-confirm');
-      var delClose1 = document.getElementById('btn-delete-attempt-header-close');
       var delClose2 = document.getElementById('btn-delete-attempt-cancel');
       var delForm = document.getElementById('form-admin-delete-attempt-confirm');
       function closeDelModal() {
         closeModalDialog('modal-admin-delete-attempt-confirm');
       }
-      if (delClose1) delClose1.addEventListener('click', closeDelModal);
       if (delClose2) delClose2.addEventListener('click', closeDelModal);
       if (delModal && !delModal.dataset.boundBackdrop) {
         delModal.dataset.boundBackdrop = '1';
@@ -51434,7 +51344,6 @@ var qrcode = (function() {
     try { initExamIntegrityPhaseDBindings(); } catch (e) {}
 
     function bindNavigationAndDiagnosticEvents() {
-      ensureStep5ModalsExist();
       var menuBtn = document.getElementById('btn-mobile-menu');
       var mobileDrawer = document.getElementById('mobile-nav-drawer');
       var mobileBackdrop = document.getElementById('mobile-nav-backdrop');
@@ -53258,84 +53167,6 @@ var qrcode = (function() {
             );
           });
       });
-
-      /* Warning-Banner-Free #sandboxFrame Embed Wrapper Generator */
-      function buildSandboxFrameEmbedSnippet(rawSrcUrl, opt_cropTopBanner) {
-        var cleanSrc = String(rawSrcUrl || '').trim();
-        if (!cleanSrc || cleanSrc.indexOf('/userCodeAppPanel') !== -1) {
-          cleanSrc = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
-        } else if (/\/dev(|\?|#|$)/.test(cleanSrc)) {
-          cleanSrc = cleanSrc.replace(/\/dev(|\?|#|$)/, '/exec$1');
-        }
-        var cropChk = document.getElementById('chk-admin-sandbox-crop-banner');
-        var useCrop =
-          opt_cropTopBanner !== undefined
-            ? Boolean(opt_cropTopBanner)
-            : Boolean(cropChk && cropChk.checked);
-        var frameStyle = useCrop
-          ? 'position:fixed;left:0;right:0;top:-38px;width:100%;height:calc(100dvh + 38px);border:0;margin:0;padding:0;'
-          : 'position:fixed;inset:0;width:100%;height:100dvh;border:0;margin:0;padding:0;';
-        var openTag = '<' + 'iframe';
-        var closeTag = '</' + 'iframe>';
-        return (
-          '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />\n  <title>Pattanabhumi Biology — Learning Portal</title>\n  <style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#F4FAFC;}</style>\n</head>\n<body>\n  ' +
-          openTag +
-          ' id="sandboxFrame" title="Pattanabhumi Biology — Learning Portal"' +
-          ' style="' + frameStyle + '"' +
-          ' allow="accelerometer *; autoplay *; camera *; clipboard-read *; clipboard-write *; encrypted-media *; fullscreen *; geolocation *; gyroscope *; local-network-access *; magnetometer *; microphone *; midi *; payment *; picture-in-picture *; screen-wake-lock *; sync-xhr *; usb *; web-share *"' +
-          ' sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-top-navigation-by-user-activation allow-storage-access-by-user-activation"' +
-          ' src="' + cleanSrc.replace(/"/g, '&quot;') + '">' +
-          closeTag +
-          '\n</body>\n</html>'
-        );
-      }
-
-      var sandboxSrcInp = document.getElementById('input-admin-sandbox-iframe-src');
-      var sandboxPreviewArea = document.getElementById('textarea-admin-sandbox-iframe-preview');
-      var sandboxCropChk = document.getElementById('chk-admin-sandbox-crop-banner');
-      if (sandboxPreviewArea) {
-        sandboxPreviewArea.value = buildSandboxFrameEmbedSnippet(sandboxSrcInp ? sandboxSrcInp.value : '');
-      }
-      if (sandboxSrcInp && sandboxPreviewArea) {
-        sandboxSrcInp.addEventListener('input', function () {
-          sandboxPreviewArea.value = buildSandboxFrameEmbedSnippet(sandboxSrcInp.value);
-        });
-      }
-      if (sandboxCropChk && sandboxPreviewArea) {
-        sandboxCropChk.addEventListener('change', function () {
-          sandboxPreviewArea.value = buildSandboxFrameEmbedSnippet(sandboxSrcInp ? sandboxSrcInp.value : '');
-        });
-      }
-      var copySandboxBtn = document.getElementById('btn-admin-copy-sandbox-iframe-code');
-      if (copySandboxBtn) {
-        copySandboxBtn.addEventListener('click', function () {
-          var snippet = buildSandboxFrameEmbedSnippet(sandboxSrcInp ? sandboxSrcInp.value : '');
-          if (sandboxPreviewArea) sandboxPreviewArea.value = snippet;
-          copyContactChannelValue(snippet, 'Wrapper HTML');
-        });
-      }
-      var downloadSandboxBtn = document.getElementById('btn-admin-download-sandbox-iframe-html');
-      if (downloadSandboxBtn) {
-        downloadSandboxBtn.addEventListener('click', function () {
-          var snippet = buildSandboxFrameEmbedSnippet(sandboxSrcInp ? sandboxSrcInp.value : '');
-          if (sandboxPreviewArea) sandboxPreviewArea.value = snippet;
-          try {
-            var blob = new Blob([snippet], { type: 'text/html;charset=utf-8' });
-            var url = URL.createObjectURL(blob);
-            var a = document.createElement('a');
-            a.href = url;
-            a.download = 'index.html';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(function () {
-              URL.revokeObjectURL(url);
-            }, 3000);
-          } catch (dlErr) {
-            copyContactChannelValue(snippet, 'Wrapper HTML');
-          }
-        });
-      }
 
       var scoreEditorForm = document.getElementById('form-admin-score-editor');
       if (scoreEditorForm) {
@@ -57175,26 +57006,6 @@ var qrcode = (function() {
             onChange: cfg.onChange || null,
             onRemove: cfg.onRemove || null,
             showInlineUploadBtn: false
-          });
-        });
-      }
-
-      var dblClickBtn = document.getElementById('btn-test-double-click');
-      if (dblClickBtn) {
-        dblClickBtn.addEventListener('click', function () {
-          hideUiErrorBanner();
-          var call1 = rpcCallEnvelope('system.ping', {
-            echoMessage: 'First call'
-          });
-          var call2 = rpcCallEnvelope('system.ping', {
-            echoMessage: 'Second simultaneous duplicate call'
-          });
-
-          Promise.allSettled([call1, call2]).then(function (outcomes) {
-            renderDiagnosticResult(
-              'PASS: First call ran while simultaneous duplicate call was blocked with ERR_DUPLICATE_IN_FLIGHT',
-              outcomes
-            );
           });
         });
       }
@@ -61850,14 +61661,16 @@ var qrcode = (function() {
 
       function resolveBuildVersionString() {
         if (window.__PB_PORTAL_VERSION_TAG__) return String(window.__PB_PORTAL_VERSION_TAG__);
-        var el = document.getElementById('footer-build-version') || document.querySelector('[data-build-version]');
-        if (el && el.textContent && el.textContent.trim()) return el.textContent.trim();
-        var sc = document.querySelector('script[src*="js/app.js?v="]');
+        var metaEl = document.querySelector('meta[name="pb-build-version"]');
+        if (metaEl && metaEl.content && metaEl.content.trim()) return metaEl.content.trim();
+        var attrEl = document.querySelector('[data-build-version]');
+        if (attrEl && attrEl.textContent && attrEl.textContent.trim()) return attrEl.textContent.trim();
+        var sc = document.querySelector('script[src*="js/app.min.js?v="], script[src*="js/app.js?v="]');
         if (sc) {
           var m = String(sc.getAttribute('src') || '').match(/v=([a-z0-9]+)/i);
           if (m && m[1]) return m[1];
         }
-        return 'live';
+        return 'unknown';
       }
 
       var preloadScheduled = false;

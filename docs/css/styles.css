@@ -3932,6 +3932,7 @@
     box-shadow: var(--pb-shadow-card-luminous);
     position: relative;
     overflow: hidden;
+    overflow-x: clip;
   }
 
   .pb-hero-vibrant-shell::after {
@@ -4900,8 +4901,9 @@
 
   .pb-hero-ambient-blob {
     position: absolute;
-    width: 320px;
-    height: 320px;
+    width: 280px;
+    height: 280px;
+    max-width: 72%;
     border-radius: 9999px;
     filter: none;
     opacity: 0.32;
@@ -4912,16 +4914,41 @@
   }
 
   .pb-hero-ambient-blob.is-cyan {
-    top: -48px;
-    left: -48px;
+    top: -36px;
+    left: 24px;
     background: radial-gradient(circle, rgba(103, 232, 249, 0.55) 0%, rgba(103, 232, 249, 0) 70%);
   }
 
   .pb-hero-ambient-blob.is-emerald {
-    top: -40px;
-    right: -48px;
+    top: -32px;
+    right: 44px;
     background: radial-gradient(circle, rgba(110, 231, 183, 0.55) 0%, rgba(110, 231, 183, 0) 70%);
     animation-delay: 2s;
+  }
+
+  @media (max-width: 768px) {
+    .pb-hero-ambient-blob {
+      width: 220px;
+      height: 220px;
+      max-width: 65%;
+    }
+    .pb-hero-ambient-blob.is-emerald {
+      right: 40px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .pb-hero-ambient-blob {
+      width: 180px;
+      height: 180px;
+      max-width: 58%;
+    }
+    .pb-hero-ambient-blob.is-cyan {
+      left: 12px;
+    }
+    .pb-hero-ambient-blob.is-emerald {
+      right: 36px;
+    }
   }
 
   .pb-hero-vibrant-shell .pb-hero-split-grid {
@@ -13184,6 +13211,7 @@
 
   #landing-section-hero.pb-hero-vibrant-shell {
     overflow: hidden;
+    overflow-x: clip;
   }
 
   /* Responsive Images & Media Polish */

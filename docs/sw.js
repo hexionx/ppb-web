@@ -1,5 +1,5 @@
-/* Pattanabhumi Biology — Minimal Pass-Through Service Worker
- * Enables PWA installability (beforeinstallprompt) without aggressive caching
+/* Pattanabhumi Biology — Minimal Service Worker
+ * Keeps PWA lifecycle clean without intercepting network requests,
  * so version.json and portal assets always load fresh from network.
  */
 self.addEventListener('install', function () {
@@ -8,8 +8,4 @@ self.addEventListener('install', function () {
 
 self.addEventListener('activate', function (event) {
   event.waitUntil(self.clients.claim());
-});
-
-self.addEventListener('fetch', function () {
-  // Pass-through: always use default browser network fetch (no stale cache).
 });
