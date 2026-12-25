@@ -29889,6 +29889,7 @@ var qrcode = (function() {
 
       function renderProgressBarUi(session) {
         var host = document.getElementById('recording-modal-progress-wrap');
+        var strictNote = document.getElementById('recording-modal-strict-watch-note');
         if (!host) return;
         if (!session) {
           host.classList.add('hidden');
@@ -29896,6 +29897,7 @@ var qrcode = (function() {
           return;
         }
         host.classList.remove('hidden');
+        if (strictNote) strictNote.classList.add('hidden');
         while (host.firstChild) host.removeChild(host.firstChild);
 
         var pctVal = Math.max(0, Math.min(100, Math.round(Number(session.coveredPct) || 0)));
@@ -29903,21 +29905,35 @@ var qrcode = (function() {
 
         if (session.mode === 'EXTERNAL') {
           var extDone = Boolean(session.manualCheckedAt || session.isCompleted);
-          host.className = 'pb-video-progress-bar-card ' + (extDone ? 'is-completed' : 'is-external');
+          host.className = 'pb-video-progress-bar-card is-docked ' + (extDone ? 'is-completed' : 'is-external');
           var extRow = document.createElement('div');
           extRow.className = 'pb-video-progress-top-row';
 
-          var extLeft = document.createElement('div');
-          extLeft.className = 'pb-video-progress-label';
-          setElementVectorIconLabel(
-            extLeft,
-            extDone ? 'checklist-complete' : 'open-course',
-            extDone
-              ? 'External Lesson Completed'
-              : 'External Link (Click to Complete) — Open the video or mark complete below.',
-            'pb-icon-xs'
-          );
-          extRow.appendChild(extLeft);
+          var extLeftWrap = document.createElement('div');
+          extLeftWrap.className = 'pb-video-progress-left';
+
+          var extIconTile = document.createElement('div');
+          extIconTile.className = 'pb-video-progress-icon-tile' + (extDone ? ' is-done' : '');
+          extIconTile.setAttribute('aria-hidden', 'true');
+          if (typeof PBIcons === 'object' && PBIcons && typeof PBIcons.create === 'function') {
+            extIconTile.appendChild(PBIcons.create(extDone ? 'checklist-complete' : 'open-course', 'pb-icon-sm'));
+          }
+          extLeftWrap.appendChild(extIconTile);
+
+          var extTextCol = document.createElement('div');
+          extTextCol.className = 'pb-video-progress-text-stack';
+          var extPri = document.createElement('div');
+          extPri.className = 'pb-video-progress-primary';
+          extPri.textContent = extDone ? 'External Lesson Completed' : 'External Link Lesson';
+          var extSec = document.createElement('div');
+          extSec.className = 'pb-video-progress-secondary';
+          extSec.textContent = extDone
+            ? 'Exam prerequisite unlocked'
+            : 'Open the external video or mark this lesson complete below';
+          extTextCol.appendChild(extPri);
+          extTextCol.appendChild(extSec);
+          extLeftWrap.appendChild(extTextCol);
+          extRow.appendChild(extLeftWrap);
 
           if (!extDone) {
             var extBtn = document.createElement('button');
@@ -29933,26 +29949,50 @@ var qrcode = (function() {
               });
             });
             extRow.appendChild(extBtn);
+          } else {
+            var extDonePill = document.createElement('span');
+            extDonePill.className = 'pb-video-progress-pct-pill is-done';
+            extDonePill.textContent = '100%';
+            extRow.appendChild(extDonePill);
           }
           host.appendChild(extRow);
           return;
         }
 
-        host.className = 'pb-video-progress-bar-card ' + (isDone ? 'is-completed' : 'is-tracking');
+        host.className = 'pb-video-progress-bar-card is-docked ' + (isDone ? 'is-completed' : 'is-tracking');
         var topRow = document.createElement('div');
         topRow.className = 'pb-video-progress-top-row';
 
-        var lbl = document.createElement('div');
-        lbl.className = 'pb-video-progress-label';
-        setElementVectorIconLabel(
-          lbl,
-          isDone ? 'checklist-complete' : 'watch-progress',
-          isDone
-            ? ('Lesson Completed (' + pctVal + '%)')
-            : ('Watched ' + pctVal + '% \u00B7 Playback speed allowed \u00B7 No skipping'),
-          'pb-icon-xs'
-        );
-        topRow.appendChild(lbl);
+        var leftWrap = document.createElement('div');
+        leftWrap.className = 'pb-video-progress-left';
+
+        var iconTile = document.createElement('div');
+        iconTile.className = 'pb-video-progress-icon-tile' + (isDone ? ' is-done' : '');
+        iconTile.setAttribute('aria-hidden', 'true');
+        if (typeof PBIcons === 'object' && PBIcons && typeof PBIcons.create === 'function') {
+          iconTile.appendChild(PBIcons.create(isDone ? 'checklist-complete' : 'watch-progress', 'pb-icon-sm'));
+        }
+        leftWrap.appendChild(iconTile);
+
+        var textStack = document.createElement('div');
+        textStack.className = 'pb-video-progress-text-stack';
+
+        var priLine = document.createElement('div');
+        priLine.className = 'pb-video-progress-primary';
+        priLine.textContent = isDone
+          ? ('Lesson Completed (' + pctVal + '%)')
+          : ('Watched ' + pctVal + '% \u00B7 Strict Watch Active');
+        textStack.appendChild(priLine);
+
+        var secLine = document.createElement('div');
+        secLine.className = 'pb-video-progress-secondary';
+        secLine.textContent = isDone
+          ? 'Exam prerequisite unlocked'
+          : 'Speed 1x\u20132x allowed \u00B7 Reach 80% without skipping to unlock exam';
+        textStack.appendChild(secLine);
+
+        leftWrap.appendChild(textStack);
+        topRow.appendChild(leftWrap);
 
         var pctPill = document.createElement('span');
         pctPill.className = 'pb-video-progress-pct-pill ' + (isDone ? 'is-done' : '');
@@ -29966,6 +30006,11 @@ var qrcode = (function() {
         fill.className = 'pb-video-progress-fill ' + (isDone ? 'is-done' : '');
         fill.style.width = pctVal + '%';
         track.appendChild(fill);
+        var tick = document.createElement('span');
+        tick.className = 'pb-video-progress-threshold-tick';
+        tick.setAttribute('aria-hidden', 'true');
+        tick.title = '80% unlock threshold';
+        track.appendChild(tick);
         host.appendChild(track);
 
         var showRestart = (Number(session.currentPosSec) || 0) >= 3 || (Number(session.initialResumeSec) || 0) >= 3;
@@ -30766,13 +30811,13 @@ var qrcode = (function() {
       if (countBadge) {
         countBadge.textContent =
           String(docs.length) + (docs.length === 1 ? ' PDF' : ' PDFs');
+        countBadge.classList.toggle('is-emerald', docs.length >= 1);
+        countBadge.classList.toggle('is-muted', docs.length === 0);
       }
 
       if (docs.length === 0) {
         var emptyP = document.createElement('p');
-        emptyP.style.margin = '0';
-        emptyP.style.fontSize = '0.88rem';
-        emptyP.style.color = 'var(--color-text-secondary)';
+        emptyP.className = 'pb-yt-empty-docs-note';
         emptyP.textContent = 'No lesson documents are attached to this recording.';
         listHost.appendChild(emptyP);
         return docs;
@@ -30869,11 +30914,61 @@ var qrcode = (function() {
       return docs;
     }
 
+    function formatShortBangkokDateLabel(rawDateStr) {
+      var s = String(rawDateStr || '').trim();
+      if (!s || s === '-') return '-';
+      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      var mIso = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+      if (mIso) {
+        var y = parseInt(mIso[1], 10);
+        var mo = parseInt(mIso[2], 10);
+        var d = parseInt(mIso[3], 10);
+        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+          return String(d) + ' ' + months[mo - 1] + ' ' + String(y);
+        }
+      }
+      var parsedMs = Date.parse(s);
+      if (isFinite(parsedMs)) {
+        var dt = new Date(parsedMs + 7 * 3600 * 1000);
+        return String(dt.getUTCDate()) + ' ' + months[dt.getUTCMonth()] + ' ' + String(dt.getUTCFullYear());
+      }
+      return s;
+    }
+
+    function hasMeaningfulRichTextContent(rtDoc) {
+      if (!rtDoc) return false;
+      if (typeof rtDoc === 'string') return rtDoc.trim().length > 0;
+      if (typeof rtDoc !== 'object') return false;
+      var blocks = Array.isArray(rtDoc.blocks) ? rtDoc.blocks : [];
+      for (var i = 0; i < blocks.length; i++) {
+        var blk = blocks[i];
+        if (!blk || typeof blk !== 'object') continue;
+        if (blk.type === 'image' || blk.type === 'table' || blk.type === 'pdf_attachment' || blk.type === 'file_attachment' || blk.fileId || blk.src || blk.url) {
+          return true;
+        }
+        if (typeof blk.text === 'string' && blk.text.trim()) return true;
+        var runs = Array.isArray(blk.runs) ? blk.runs : (Array.isArray(blk.spans) ? blk.spans : (Array.isArray(blk.inlines) ? blk.inlines : []));
+        for (var r = 0; r < runs.length; r++) {
+          var run = runs[r];
+          if (run && typeof run.text === 'string' && run.text.trim()) return true;
+        }
+        if (Array.isArray(blk.rows) && blk.rows.length > 0) return true;
+        if (Array.isArray(blk.items) && blk.items.length > 0) {
+          for (var li = 0; li < blk.items.length; li++) {
+            var itm = blk.items[li];
+            if (typeof itm === 'string' && itm.trim()) return true;
+            if (itm && typeof itm.text === 'string' && itm.text.trim()) return true;
+          }
+        }
+      }
+      return false;
+    }
+
     function renderRecordingModalPlaylistSidebar(activeCardObj, playlistCards) {
       var cardPanel = document.getElementById('recording-modal-playlist-card');
       var listHost = document.getElementById('recording-modal-playlist-list');
       var countBadge = document.getElementById('recording-modal-playlist-count');
-      if (!cardPanel || !listHost) return;
+      if (!cardPanel || !listHost) return { items: [], activeEpIndex: 0 };
 
       while (listHost.firstChild) {
         listHost.removeChild(listHost.firstChild);
@@ -30897,13 +30992,21 @@ var qrcode = (function() {
         items = [activeCardObj];
       }
 
+      var activeEpIndex = 0;
+      for (var ai = 0; ai < items.length; ai++) {
+        if (activeCardObj && items[ai] && items[ai].cardId === activeCardObj.cardId) {
+          activeEpIndex = ai;
+          break;
+        }
+      }
+
       if (countBadge) {
         countBadge.textContent = String(items.length) + (items.length === 1 ? ' video' : ' videos');
       }
 
       if (items.length <= 0) {
         cardPanel.classList.add('hidden');
-        return;
+        return { items: items, activeEpIndex: 0 };
       }
 
       cardPanel.classList.remove('hidden');
@@ -30915,15 +31018,33 @@ var qrcode = (function() {
           btn.className = 'pb-yt-playlist-item' + (isPlaying ? ' is-playing' : '');
           btn.setAttribute('aria-current', isPlaying ? 'true' : 'false');
 
+          var ytItemMeta = extractAndNormalizeYouTubeUrlClient(itemCrd.recordingUrl || '');
+          var cachedProg =
+            typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker && typeof PBVideoProgressTracker.getCachedProgress === 'function'
+              ? PBVideoProgressTracker.getCachedProgress(itemCrd.cardId, ytItemMeta.youtubeVideoId || '')
+              : null;
+          var cachedPct = cachedProg && cachedProg.coveredPct !== undefined && cachedProg.coveredPct !== null
+            ? Math.max(0, Math.min(100, Math.round(Number(cachedProg.coveredPct) || 0)))
+            : null;
+          var isItemCompleted = Boolean(cachedProg && (cachedProg.isCompleted || cachedProg.manualCheckedAt || (cachedPct !== null && cachedPct >= 80)));
+
           var thumbWrap = document.createElement('div');
           thumbWrap.className = 'pb-yt-playlist-thumb';
-          var ytItemMeta = extractAndNormalizeYouTubeUrlClient(itemCrd.recordingUrl || '');
           if (ytItemMeta.isYouTubeVideo && ytItemMeta.youtubeThumbnailUrl) {
             var thImg = document.createElement('img');
             thImg.src = ytItemMeta.youtubeThumbnailUrl;
             thImg.alt = '';
             thImg.setAttribute('referrerpolicy', 'no-referrer');
             thumbWrap.appendChild(thImg);
+          }
+          if (isItemCompleted) {
+            var doneCorner = document.createElement('span');
+            doneCorner.className = 'pb-yt-playlist-thumb-check';
+            doneCorner.title = 'Completed';
+            if (typeof PBIcons === 'object' && PBIcons && typeof PBIcons.create === 'function') {
+              doneCorner.appendChild(PBIcons.create('check', 'pb-icon-xs'));
+            }
+            thumbWrap.appendChild(doneCorner);
           }
           if (!isPlaying) {
             var epBadge = document.createElement('span');
@@ -30949,14 +31070,24 @@ var qrcode = (function() {
           }
           infoCol.appendChild(ttlRow);
 
-          var metaEl = document.createElement('div');
+          var metaRow = document.createElement('div');
+          metaRow.className = 'pb-yt-playlist-item-meta-row';
+          var metaEl = document.createElement('span');
           metaEl.className = 'pb-yt-playlist-item-meta';
+          var rawItemDate = itemCrd.recordingUploadedAtBangkok || itemCrd.recordingUploadedAtUtc || itemCrd.updatedAtBangkok || '';
+          var shortItemDate = rawItemDate ? formatShortBangkokDateLabel(rawItemDate) : '';
           metaEl.textContent = isPlaying
-            ? (ytItemMeta.isYouTubeVideo ? 'Now Streaming \u2022 YouTube HD' : 'Now Streaming')
-            : (itemCrd.recordingUploadedAtBangkok ||
-              itemCrd.updatedAtBangkok ||
-              (ytItemMeta.isYouTubeVideo ? 'YouTube HD' : 'Class Session'));
-          infoCol.appendChild(metaEl);
+            ? (shortItemDate || (ytItemMeta.isYouTubeVideo ? 'Now Streaming' : 'Class Session'))
+            : (shortItemDate || (ytItemMeta.isYouTubeVideo ? 'Class Recording' : 'Class Session'));
+          metaRow.appendChild(metaEl);
+
+          if (cachedPct !== null && (cachedPct > 0 || isItemCompleted)) {
+            var pctTag = document.createElement('span');
+            pctTag.className = 'pb-yt-playlist-item-pct' + (isItemCompleted ? ' is-done' : '');
+            pctTag.textContent = (isItemCompleted && cachedPct < 100 && cachedProg && cachedProg.manualCheckedAt ? 100 : cachedPct) + '%';
+            metaRow.appendChild(pctTag);
+          }
+          infoCol.appendChild(metaRow);
 
           btn.appendChild(infoCol);
           btn.addEventListener('click', function () {
@@ -30966,6 +31097,7 @@ var qrcode = (function() {
           listHost.appendChild(btn);
         })(items[i], i);
       }
+      return { items: items, activeEpIndex: activeEpIndex };
     }
 
     function openRecordingDetailModal(cardObj, opt_playlistCards, opt_switchInPlace) {
@@ -30976,17 +31108,25 @@ var qrcode = (function() {
         cardObj.recordingUploadedAtBangkok ||
         cardObj.recordingUploadedAtUtc ||
         cardObj.updatedAtBangkok ||
-        '-';
-      setText(
-        'recording-modal-upload-date',
-        'Upload Date (Asia/Bangkok): ' + uploadStr
-      );
+        '';
+      var shortDateStr = formatShortBangkokDateLabel(uploadStr);
+      setText('recording-modal-upload-date', shortDateStr);
+      var dateWrapEl = document.getElementById('recording-modal-upload-date-wrap');
+      if (dateWrapEl) {
+        dateWrapEl.classList.toggle('hidden', !shortDateStr || shortDateStr === '-');
+      }
       setText('recording-modal-title', cardObj.title || 'Class Recording');
-      setText('recording-modal-subtitle', cardObj.subtitle || '');
-      setText(
-        'recording-modal-caption',
-        cardObj.imageCaption || 'No additional session caption.'
-      );
+      var subText = String(cardObj.subtitle || '').trim();
+      setText('recording-modal-subtitle', subText);
+      var subEl = document.getElementById('recording-modal-subtitle');
+      if (subEl) subEl.classList.toggle('hidden', !subText);
+
+      var captionText = String(cardObj.imageCaption || '').trim();
+      setText('recording-modal-caption', captionText);
+      var captionBoxEl = document.getElementById('recording-modal-caption-box');
+      if (captionBoxEl) {
+        captionBoxEl.classList.toggle('hidden', !captionText);
+      }
 
       var ytMeta = extractAndNormalizeYouTubeUrlClient(cardObj.recordingUrl || '');
       var hasValidUrl = Boolean(
@@ -30996,52 +31136,71 @@ var qrcode = (function() {
       setText(
         'recording-modal-channel-meta',
         ytMeta.isYouTubeVideo
-          ? 'HD 16:9 Lesson Stream & Session Handouts'
+          ? 'Stay in portal to auto-track progress & unlock lesson exams'
           : hasValidUrl
           ? 'External Lesson Stream & Session Handouts'
           : 'Class Session Overview & Handouts'
       );
 
+      var playlistMeta = renderRecordingModalPlaylistSidebar(cardObj, opt_playlistCards);
+      var epNum = (playlistMeta && typeof playlistMeta.activeEpIndex === 'number' ? playlistMeta.activeEpIndex : 0) + 1;
+      var courseCodeLabel = String(
+        cardObj.courseCode ||
+        (typeof currentStudentCourseDetailBundle === 'object' && currentStudentCourseDetailBundle && currentStudentCourseDetailBundle.course && currentStudentCourseDetailBundle.course.courseCode) ||
+        ''
+      ).trim();
+
       var sourceBadge = document.getElementById('recording-modal-source-badge');
       if (sourceBadge) {
-        if (ytMeta.isYouTubeVideo) {
-          sourceBadge.textContent = 'YouTube 16:9 Player (' + ytMeta.youtubeVideoId + ')';
-          sourceBadge.classList.remove('hidden');
-        } else if (hasValidUrl) {
-          sourceBadge.textContent = 'External Recording Link';
-          sourceBadge.classList.remove('hidden');
-        } else {
-          sourceBadge.classList.add('hidden');
-        }
+        while (sourceBadge.firstChild) sourceBadge.removeChild(sourceBadge.firstChild);
+        var dotSpan = document.createElement('span');
+        dotSpan.className = 'pb-yt-source-dot';
+        dotSpan.setAttribute('aria-hidden', 'true');
+        sourceBadge.appendChild(dotSpan);
+        var lblSpan = document.createElement('span');
+        lblSpan.textContent = (courseCodeLabel || 'Class Recording') + ' \u00B7 Ep ' + String(epNum);
+        sourceBadge.appendChild(lblSpan);
+        sourceBadge.classList.remove('hidden');
       }
 
       var videoSection = document.getElementById('recording-modal-video-section');
+      var stageDock = document.getElementById('recording-modal-stage-dock');
       var unavailableBox = document.getElementById('recording-modal-unavailable-notice');
 
       if (hasValidUrl) {
+        if (stageDock) stageDock.classList.remove('hidden');
         if (videoSection) videoSection.classList.remove('hidden');
         mountRecordingYouTubePlayer(cardObj);
       } else {
         unmountRecordingYouTubePlayer();
         if (videoSection) videoSection.classList.add('hidden');
+        if (stageDock) stageDock.classList.add('hidden');
       }
 
       if (unavailableBox) {
         unavailableBox.classList.toggle('hidden', hasValidUrl);
       }
 
-      renderRecordingModalPlaylistSidebar(cardObj, opt_playlistCards);
-
       renderRecordingLessonDocumentsList(
         cardObj,
         cardObj.courseId || currentStudentCourseId
       );
 
-      renderRichTextDocumentToDom(
-        document.getElementById('recording-modal-content-box'),
-        cardObj.contentRichText,
-        cardObj.courseId || currentStudentCourseId
-      );
+      var notesCardEl = document.getElementById('recording-modal-notes-card');
+      var contentBoxEl = document.getElementById('recording-modal-content-box');
+      var hasNotesContent = hasMeaningfulRichTextContent(cardObj.contentRichText);
+      if (notesCardEl) {
+        notesCardEl.classList.toggle('hidden', !hasNotesContent);
+      }
+      if (hasNotesContent && contentBoxEl) {
+        renderRichTextDocumentToDom(
+          contentBoxEl,
+          cardObj.contentRichText,
+          cardObj.courseId || currentStudentCourseId
+        );
+      } else if (contentBoxEl) {
+        while (contentBoxEl.firstChild) contentBoxEl.removeChild(contentBoxEl.firstChild);
+      }
 
       var watchLink = document.getElementById('link-modal-watch-recording');
       if (watchLink) {
@@ -31103,8 +31262,8 @@ var qrcode = (function() {
       var strictNoteEl = document.getElementById('recording-modal-strict-watch-note');
       if (strictNoteEl) {
         var progWrapEl = document.getElementById('recording-modal-progress-wrap');
-        var isStrictTracked = Boolean(hasValidUrl && ytMeta.isYouTubeVideo && progWrapEl && !progWrapEl.classList.contains('hidden'));
-        strictNoteEl.classList.toggle('hidden', !isStrictTracked);
+        var isDockVisible = Boolean(progWrapEl && !progWrapEl.classList.contains('hidden'));
+        strictNoteEl.classList.toggle('hidden', isDockVisible || !hasValidUrl || !ytMeta.isYouTubeVideo);
       }
 
       if (!opt_switchInPlace) {

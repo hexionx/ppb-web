@@ -2441,7 +2441,8 @@
   function buildCmaOmrSheetPagesHtml(examDto, totalQuestions, cfg, wmHtml, startPageNo, examTitleLabel) {
     var shadeKey = Boolean(cfg && (cfg.exportMode === 'answer_key' || cfg.includeAnswerKey));
     var itemByNum = extractOrderedExamItemsForOmr(examDto);
-    var count = Math.max(10, Number(totalQuestions) || 50);
+    var actualItemCount = Math.max(0, itemByNum.length - 1);
+    var count = actualItemCount > 0 ? actualItemCount : Math.max(10, Number(totalQuestions) || 50);
 
     var mcqNums = [];
     var complexEntriesCma = [];
@@ -2514,70 +2515,95 @@
       var cmaRangeLbl = formatOmrComplexRangeLabel(complexEntriesCma);
       var cmaLegendLine = buildOmrComplexLegendLine(complexEntriesCma);
       var cmaTotSub = complexEntriesCma.reduce(function (acc, e) { return acc + e.truths.length; }, 0);
-      var cmaNeedsSeparate = mcqNums.length > 0 && (mcqNums.length > 24 || cmaTotSub > 12 || complexEntriesCma.some(function (e) { return e.truths.length >= 6; }));
+      var cmaMaxSub = complexEntriesCma.reduce(function (acc, e) { return Math.max(acc, e.truths.length); }, 0);
 
-      if (!cmaNeedsSeparate) {
-        var cmaInlineCards = complexEntriesCma.map(function (ce) {
+      var MAX_CMA_UNITS = 28;
+      var cmaChunks = [];
+      var cmaCur = [];
+      var cmaUnits = 0;
+      for (var cmi = 0; cmi < complexEntriesCma.length; cmi++) {
+        var ceC = complexEntriesCma[cmi];
+        var uC = ceC.truths.length >= 6 ? (Math.ceil(ceC.truths.length / 2) + 2.6) : ((ceC.truths.length + 2.2) * 0.55);
+        if (cmaCur.length > 0 && (cmaUnits + uC) > MAX_CMA_UNITS) {
+          cmaChunks.push(cmaCur);
+          cmaCur = [];
+          cmaUnits = 0;
+        }
+        cmaCur.push(ceC);
+        cmaUnits += uC;
+      }
+      if (cmaCur.length > 0) cmaChunks.push(cmaCur);
+
+      function buildCmaComplexContPageHtml(chEntries, pNoC) {
+        var chRange = formatOmrComplexRangeLabel(chEntries);
+        var chCards = chEntries.map(function (ce) {
+          return buildOmrComplexCardHtml(ce.qNum, ce.truths, shadeKey, ce.item);
+        });
+        return (
+          '<section class="pb-pdf-page pb-pdf-tpl-cma pb-cma-omr-page pb-al-omr-page-cont">' +
+            wmHtml +
+            '<div class="pb-pdf-q-flow">' +
+              '<div class="pb-cma-doc-title">กระดาษคำตอบ แบบเชิงซ้อน (Complex Yes/No OMR) &mdash; ' + escHtml(examTitleLabel) + '</div>' +
+              '<div class="pb-cma-cover-banner" style="margin-bottom:8px;">' +
+                '<div class="pb-cma-cover-examinee-grid">' +
+                  '<div><strong>ชื่อ–นามสกุล:</strong> ......................................................</div>' +
+                  '<div><strong>เลขประจำตัวสอบ:</strong> ....................................</div>' +
+                  '<div><strong>เลขที่นั่งสอบ:</strong> ........................</div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="pb-al-omr-box">' +
+                '<div class="pb-al-omr-sec-bar is-accent">' +
+                  '<span>แบบเชิงซ้อน (' + escHtml(chRange) + ' | Complex Yes/No)</span>' +
+                  '<span>' + escHtml(cmaLegendLine) + '</span>' +
+                '</div>' +
+                '<div class="pb-al-omr-complex-grid is-cont-grid">' + chCards.join('') + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<footer class="pb-cma-page-footer">' +
+              '<span>' + escHtml(examTitleLabel) + ' &mdash; OMR Answer Sheet (Complex Yes/No)</span>' +
+              '<span>Page ' + pNoC + '</span>' +
+            '</footer>' +
+          '</section>'
+        );
+      }
+
+      if (mcqNums.length === 0) {
+        // 100% Complex MCQ exam: put chunk 0 on Page 1 and chunk 1..n on sequential continuation pages
+        var firstChunk = cmaChunks[0] || [];
+        var firstRangeLbl = formatOmrComplexRangeLabel(firstChunk);
+        var firstCards = firstChunk.map(function (ce) {
           return buildOmrComplexCardHtml(ce.qNum, ce.truths, shadeKey, ce.item);
         });
         cmaComplexInlineHtml =
           '<div class="pb-al-omr-box" style="margin-top:8px;">' +
             '<div class="pb-al-omr-sec-bar is-accent">' +
-              '<span>แบบเชิงซ้อน (' + escHtml(cmaRangeLbl) + ' | Complex Yes/No)</span>' +
+              '<span>แบบเชิงซ้อน (' + escHtml(firstRangeLbl) + ' | Complex Yes/No)</span>' +
               '<span>' + escHtml(cmaLegendLine) + '</span>' +
             '</div>' +
-            '<div class="pb-al-omr-complex-grid is-cont-grid">' + cmaInlineCards.join('') + '</div>' +
+            '<div class="pb-al-omr-complex-grid is-cont-grid">' + firstCards.join('') + '</div>' +
           '</div>';
-      } else {
-        var MAX_CMA_UNITS = 28;
-        var cmaChunks = [];
-        var cmaCur = [];
-        var cmaUnits = 0;
-        for (var cmi = 0; cmi < complexEntriesCma.length; cmi++) {
-          var ceC = complexEntriesCma[cmi];
-          var uC = ceC.truths.length >= 6 ? (Math.ceil(ceC.truths.length / 2) + 2.6) : ((ceC.truths.length + 2.2) * 0.55);
-          if (cmaCur.length > 0 && (cmaUnits + uC) > MAX_CMA_UNITS) {
-            cmaChunks.push(cmaCur);
-            cmaCur = [];
-            cmaUnits = 0;
-          }
-          cmaCur.push(ceC);
-          cmaUnits += uC;
+        for (var ciCont = 1; ciCont < cmaChunks.length; ciCont++) {
+          cmaComplexContPages.push(buildCmaComplexContPageHtml(cmaChunks[ciCont], startPageNo + ciCont));
         }
-        if (cmaCur.length > 0) cmaChunks.push(cmaCur);
-        cmaChunks.forEach(function (chEntries, chIdx) {
-          var pNoC = startPageNo + 1 + chIdx;
-          var chRange = formatOmrComplexRangeLabel(chEntries);
-          var chCards = chEntries.map(function (ce) {
+      } else {
+        var cmaNeedsSeparate = mcqNums.length > 24 || cmaTotSub > 12 || cmaMaxSub >= 6;
+        if (!cmaNeedsSeparate) {
+          var cmaInlineCards = complexEntriesCma.map(function (ce) {
             return buildOmrComplexCardHtml(ce.qNum, ce.truths, shadeKey, ce.item);
           });
-          cmaComplexContPages.push(
-            '<section class="pb-pdf-page pb-pdf-tpl-cma pb-cma-omr-page pb-al-omr-page-cont">' +
-              wmHtml +
-              '<div class="pb-pdf-q-flow">' +
-                '<div class="pb-cma-doc-title">กระดาษคำตอบ แบบเชิงซ้อน (Complex Yes/No OMR) &mdash; ' + escHtml(examTitleLabel) + '</div>' +
-                '<div class="pb-cma-cover-banner" style="margin-bottom:8px;">' +
-                  '<div class="pb-cma-cover-examinee-grid">' +
-                    '<div><strong>ชื่อ–นามสกุล:</strong> ......................................................</div>' +
-                    '<div><strong>เลขประจำตัวสอบ:</strong> ....................................</div>' +
-                    '<div><strong>เลขที่นั่งสอบ:</strong> ........................</div>' +
-                  '</div>' +
-                '</div>' +
-                '<div class="pb-al-omr-box">' +
-                  '<div class="pb-al-omr-sec-bar is-accent">' +
-                    '<span>แบบเชิงซ้อน (' + escHtml(chRange) + ' | Complex Yes/No)</span>' +
-                    '<span>' + escHtml(cmaLegendLine) + '</span>' +
-                  '</div>' +
-                  '<div class="pb-al-omr-complex-grid is-cont-grid">' + chCards.join('') + '</div>' +
-                '</div>' +
+          cmaComplexInlineHtml =
+            '<div class="pb-al-omr-box" style="margin-top:8px;">' +
+              '<div class="pb-al-omr-sec-bar is-accent">' +
+                '<span>แบบเชิงซ้อน (' + escHtml(cmaRangeLbl) + ' | Complex Yes/No)</span>' +
+                '<span>' + escHtml(cmaLegendLine) + '</span>' +
               '</div>' +
-              '<footer class="pb-cma-page-footer">' +
-                '<span>' + escHtml(examTitleLabel) + ' &mdash; OMR Answer Sheet (Complex Yes/No)</span>' +
-                '<span>Page ' + pNoC + '</span>' +
-              '</footer>' +
-            '</section>'
-          );
-        });
+              '<div class="pb-al-omr-complex-grid is-cont-grid">' + cmaInlineCards.join('') + '</div>' +
+            '</div>';
+        } else {
+          cmaChunks.forEach(function (chEntries, chIdx) {
+            cmaComplexContPages.push(buildCmaComplexContPageHtml(chEntries, startPageNo + 1 + chIdx));
+          });
+        }
       }
     }
 
