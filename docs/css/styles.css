@@ -28605,18 +28605,28 @@
     pointer-events: none;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
-    height: 18px;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    height: 20px;
     margin: 0;
-    padding: 0 8px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    flex-shrink: 0;
     border-radius: 9999px;
     background: #FFFFFF;
     font-size: 0.63rem;
     font-weight: 800;
+    line-height: 1;
     letter-spacing: 0.02em;
     white-space: nowrap;
     box-shadow: 0 3px 10px -3px rgba(15, 23, 42, 0.16);
     transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .pb-seasonal-header-badge svg,
+  .pb-seasonal-header-badge .pb-icon {
+    flex-shrink: 0;
   }
   .site-header.is-scrolled .pb-seasonal-header-badge {
     opacity: 0;
@@ -28630,6 +28640,16 @@
     color: #92400E;
     border: 1px solid #FDE68A;
     background: #FFFBEB;
+  }
+  @media (min-width: 901px) and (max-width: 1140px) {
+    .pb-seasonal-header-badge {
+      left: 0;
+      transform: none;
+    }
+    .site-header.is-scrolled .pb-seasonal-header-badge {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
   }
   @media (max-width: 520px) {
     .pb-seasonal-header-badge {
@@ -32412,22 +32432,73 @@
     pointer-events: none;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
-    height: 18px;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    height: 20px;
     margin: 0;
-    padding: 0 8px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    flex-shrink: 0;
     border-radius: 9999px;
     background: #FFFFFF;
     font-size: 0.63rem;
     font-weight: 800;
+    line-height: 1;
     letter-spacing: 0.02em;
     white-space: nowrap;
     box-shadow: 0 3px 10px -3px rgba(15, 23, 42, 0.16);
     transition: opacity 0.2s ease, transform 0.2s ease;
   }
+  .pb-seasonal-header-badge svg,
+  .pb-seasonal-header-badge .pb-icon {
+    flex-shrink: 0;
+  }
   .site-header.is-scrolled .pb-seasonal-header-badge {
     opacity: 0;
     transform: translate(-50%, -6px);
+  }
+  @media (min-width: 901px) and (max-width: 1140px) {
+    .pb-seasonal-header-badge {
+      left: 0;
+      transform: none;
+    }
+    .site-header.is-scrolled .pb-seasonal-header-badge {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  @media (min-width: 641px) and (max-width: 900px) {
+    .site-header .header-inner {
+      display: grid !important;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+    .site-header .header-inner > #btn-header-history-back {
+      grid-column: 1;
+      justify-self: start;
+    }
+    .site-header .header-inner > .brand-group {
+      grid-column: 2;
+      justify-self: center;
+    }
+    .site-header .header-inner > .mobile-controls {
+      grid-column: 3;
+      justify-self: end;
+    }
+    .site-header .brand-logo-img {
+      max-height: 40px;
+      max-width: 164px;
+    }
+  }
+  @media (max-width: 640px) {
+    .site-header .header-inner {
+      display: flex !important;
+      align-items: center;
+      justify-content: space-between;
+    }
   }
   @media (max-width: 520px) {
     .pb-seasonal-header-badge {
