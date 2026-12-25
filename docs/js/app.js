@@ -21810,9 +21810,7 @@
             : 'Course Module';
 
         var secH2 = document.createElement('h2');
-        secH2.style.margin = '6px 0 0 0';
-        secH2.style.fontSize = '1.28rem';
-        secH2.style.color = 'var(--color-brand-deep)';
+        secH2.className = 'pb-course-section-heading';
         secH2.textContent = (sIdx + 1) + '. ' + sec.title;
 
         secTitleWrap.appendChild(secBadge);
@@ -22047,9 +22045,7 @@
 
               var titleCol = document.createElement('div');
               var h3 = document.createElement('h3');
-              h3.style.margin = '0 0 4px 0';
-              h3.style.fontSize = '1.1rem';
-              h3.style.color = 'var(--color-brand-deep)';
+              h3.className = 'pb-course-card-heading';
               h3.textContent = crd.title;
               titleCol.appendChild(h3);
 
@@ -31288,7 +31284,7 @@ var qrcode = (function() {
       if (!opt_switchInPlace) {
         openModalDialog(
           'modal-recording-detail',
-          hasValidUrl ? 'link-modal-watch-recording' : 'btn-close-recording-modal-footer'
+          hasValidUrl ? 'link-modal-watch-recording' : 'btn-close-recording-modal'
         );
       }
     }
@@ -52502,14 +52498,11 @@ var qrcode = (function() {
         }
       });
 
-      var closeRecModalIds = ['btn-close-recording-modal', 'btn-close-recording-modal-footer'];
-      for (var rm = 0; rm < closeRecModalIds.length; rm++) {
-        var rmBtn = document.getElementById(closeRecModalIds[rm]);
-        if (rmBtn) {
-          rmBtn.addEventListener('click', function () {
-            closeModalDialog('modal-recording-detail');
-          });
-        }
+      var closeRecModalBtn = document.getElementById('btn-close-recording-modal');
+      if (closeRecModalBtn) {
+        closeRecModalBtn.addEventListener('click', function () {
+          closeModalDialog('modal-recording-detail');
+        });
       }
 
       var recModalBackdrop = document.getElementById('modal-recording-detail');
@@ -55598,12 +55591,6 @@ var qrcode = (function() {
       var btnCloseRecModal = document.getElementById('btn-close-admin-receipt-modal');
       if (btnCloseRecModal) {
         btnCloseRecModal.addEventListener('click', function () {
-          closeAdminFullSizeReceiptModalStep12();
-        });
-      }
-      var btnCloseRecModalFooter = document.getElementById('btn-close-admin-receipt-modal-footer');
-      if (btnCloseRecModalFooter) {
-        btnCloseRecModalFooter.addEventListener('click', function () {
           closeAdminFullSizeReceiptModalStep12();
         });
       }

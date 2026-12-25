@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="0cc8101d" />
+    <meta name="pb-build-version" content="27cd09f7" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,7 +56,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=550917ae" />
+    <link rel="stylesheet" href="css/styles.min.css?v=4074b3d5" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=d7a470c8" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" data-pb-async-css="1" />
@@ -2041,14 +2041,14 @@
   </div>
 
   <!-- Phase 3 Student Course Online Examination & Practice Quiz Catalog (#student-course-native-exams-card) -->
-  <div class="card pb-exam-catalog-section-card" id="student-course-native-exams-card">
+  <div class="card pb-exam-catalog-section-card pb-course-assessment-themed-card" id="student-course-native-exams-card" data-category-tone="ASSESSMENT">
     <div class="pb-exam-catalog-header-row">
       <div>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <span class="badge badge-ok" id="student-course-exams-count-badge">0 Practice Quizzes &amp; Exams</span>
-          <span class="badge" style="background: #F0FDFA; color: #0F766E; border: 1px solid rgba(13, 148, 136, 0.28);">Self-Paced Quizzes &amp; Timed Exams</span>
+          <span class="badge pb-cat-badge-assessment" id="student-course-exams-count-badge">0 Practice Quizzes &amp; Exams</span>
+          <span class="badge" style="background: #FFFBEB; color: #92400E; border: 1px solid #FDE68A;">Self-Paced Quizzes &amp; Timed Exams</span>
         </div>
-        <h2 style="margin: 8px 0 4px 0; font-size: 1.28rem; color: var(--color-brand-deep);">
+        <h2 class="pb-course-section-heading" style="margin: 8px 0 4px 0;">
           Practice Quizzes &amp; Course Examinations
         </h2>
         <p style="margin: 0; font-size: 0.9rem; color: var(--color-text-secondary); max-width: 720px;">
@@ -2154,11 +2154,11 @@
 
 
   <!-- Phase 4 Student Course Published Scores Card (#student-course-published-scores-card) -->
-  <div class="card" id="student-course-published-scores-card">
+  <div class="card pb-course-assessment-themed-card" id="student-course-published-scores-card" data-category-tone="SCORES">
     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
       <div>
-        <span class="badge badge-ok" id="student-course-scores-count-badge">0 Published Scores</span>
-        <h2 style="margin: 6px 0 2px 0; font-size: 1.24rem; color: var(--color-brand-deep);">
+        <span class="badge pb-cat-badge-scores" id="student-course-scores-count-badge">0 Published Scores</span>
+        <h2 class="pb-course-section-heading" style="margin: 6px 0 2px 0; font-size: 1.24rem;">
           My Published Assessment Scores in This Course
         </h2>
       </div>
@@ -12438,19 +12438,6 @@
         </aside>
       </div>
     </div>
-
-    <div
-      class="pb-yt-modal-footer"
-      style="display: flex; align-items: center; justify-content: flex-end; gap: 12px;"
-    >
-      <button
-        type="button"
-        class="btn btn-outline"
-        id="btn-close-recording-modal-footer"
-      >
-        Close Player
-      </button>
-    </div>
   </div>
 </div>
 
@@ -12515,7 +12502,7 @@
     </div>
 
     <div
-      style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;"
+      style="display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px;"
     >
       <button
         type="button"
@@ -12523,13 +12510,6 @@
         id="btn-admin-receipt-open-new-tab"
       >
         Open Full-Size Receipt Blob in New Tab / Download
-      </button>
-      <button
-        type="button"
-        class="btn btn-outline btn-sm"
-        id="btn-close-admin-receipt-modal-footer"
-      >
-        Close Receipt Viewer
       </button>
     </div>
   </div>
@@ -14916,6 +14896,6 @@
     <script defer src="js/drive-storage.min.js?v=abdc3a9b"></script>
     <script defer src="js/supabase-backend.min.js?v=964db25a"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=f0a34a03"></script>
+    <script defer src="js/app.min.js?v=b7b7a9dc"></script>
   </body>
 </html>

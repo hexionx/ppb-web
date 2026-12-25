@@ -1678,18 +1678,18 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Interactive Class Recording Card */
+  /* Interactive Class Recording Card (Rose Theme) */
   .recording-card-clickable {
     cursor: pointer;
-    border: 2px solid var(--color-brand-border);
+    border: 1.5px solid #E2E8F0;
     transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
   }
 
   .recording-card-clickable:hover,
   .recording-card-clickable:focus-visible {
-    transform: scale(1.015);
-    border-color: var(--color-brand-deep);
-    box-shadow: var(--focus-ring);
+    transform: translateY(-3px);
+    border-color: #FB7185;
+    box-shadow: 0 18px 34px -14px rgba(225, 29, 72, 0.25);
     outline: none;
   }
 
@@ -3215,7 +3215,7 @@
     padding: 10px 12px;
     border-radius: var(--pb-radius-sm, 8px);
     background-color: #FFFFFF;
-    border: 1px solid var(--pb-border-subtle, #D5E2DA);
+    border: 1px solid #E2E8F0;
   }
 
   .pb-lesson-doc-info {
@@ -3229,12 +3229,22 @@
   .pb-lesson-doc-title {
     font-size: 0.94rem;
     font-weight: 700;
-    color: var(--pb-brand-deep, #163A27);
+    color: #0F172A;
   }
 
   .pb-lesson-doc-meta {
     font-size: 0.8rem;
-    color: var(--pb-text-muted, #5A7165);
+    color: #64748B;
+  }
+
+  #modal-recording-detail .pb-lesson-doc-row {
+    border-color: #FECDD3;
+    background-color: #FFFDFD;
+  }
+
+  #modal-recording-detail .pb-lesson-doc-row:hover {
+    border-color: #FDA4AF;
+    background-color: #FFF1F2;
   }
 
   .pb-lesson-doc-actions {
@@ -15489,19 +15499,19 @@
   .pb-cat-dot.tone-assigned { background: #D97706; }
   .pb-cat-dot.tone-reading { background: #0284C7; }
   .pb-cat-dot.tone-recording { background: #E11D48; }
-  .pb-cat-dot.tone-scores { background: #0D9488; }
+  .pb-cat-dot.tone-scores { background: #D97706; }
   .pb-cat-dot.tone-custom { background: #7C3AED; }
 
   /* Reusable Category Badges & Attempt Pills */
   .pb-cat-badge-reading {
     background: #E0F2FE;
-    color: #075985;
+    color: #0369A1;
     border: 1px solid #7DD3FC;
     font-weight: 700;
   }
   .pb-cat-badge-recording {
     background: #FFE4E6;
-    color: #9F1239;
+    color: #BE123C;
     border: 1px solid #FDA4AF;
     font-weight: 700;
   }
@@ -15512,9 +15522,9 @@
     font-weight: 700;
   }
   .pb-cat-badge-scores {
-    background: #CCFBF1;
-    color: #0F766E;
-    border: 1px solid #5EEAD4;
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #FCD34D;
     font-weight: 700;
   }
   .pb-cat-badge-custom {
@@ -15599,16 +15609,16 @@
   }
 
   .section-selector-card[data-category-tone="SCORES"] {
-    border-top-color: #0D9488;
-    background: linear-gradient(180deg, #F0FDFA 0%, #FFFFFF 100%);
+    border-top-color: #D97706;
+    background: linear-gradient(180deg, #FFFBEB 0%, #FFFFFF 100%);
   }
   .section-selector-card[data-category-tone="SCORES"]:hover {
-    border-color: #5EEAD4;
-    background: #CCFBF1;
+    border-color: #FCD34D;
+    background: #FEF3C7;
   }
   .section-selector-card[data-category-tone="SCORES"].is-active {
-    background: linear-gradient(135deg, #0F766E 0%, #0D9488 100%) !important;
-    border-color: #0F766E !important;
+    background: linear-gradient(135deg, #D97706 0%, #F59E0B 100%) !important;
+    border-color: #D97706 !important;
     color: #FFFFFF !important;
   }
 
@@ -15626,22 +15636,122 @@
     color: #FFFFFF !important;
   }
 
-  /* Rendered Course Section Containers by Tone */
+  /* Rendered Course Section Containers & Scoped Child Cards by Category Tone */
+  .pb-course-section-heading {
+    margin: 6px 0 0 0;
+    font-size: 1.28rem;
+    font-weight: 800;
+    color: #0F172A;
+  }
+  .pb-course-card-heading {
+    margin: 0 0 4px 0;
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #0F172A;
+  }
+
   .course-section-box[data-category-tone="READING"] {
+    border-color: #BAE6FD;
     border-left: 5px solid #0284C7;
     background: linear-gradient(180deg, rgba(240, 249, 255, 0.65) 0%, #FFFFFF 110px);
   }
+  .course-section-box[data-category-tone="READING"] .pb-course-section-heading {
+    color: #075985;
+  }
+  .course-section-box[data-category-tone="READING"] .course-card-item {
+    background-color: #FFFFFF;
+    border-color: #BAE6FD;
+  }
+  .course-section-box[data-category-tone="READING"] .course-card-item:hover {
+    border-color: #38BDF8;
+    box-shadow: 0 12px 26px -14px rgba(2, 132, 199, 0.24);
+  }
+  .course-section-box[data-category-tone="READING"] .pb-course-card-heading {
+    color: #0C4A6E;
+  }
+  .course-section-box[data-category-tone="READING"] .pb-rt-pdf-attachment-card,
+  .course-section-box[data-category-tone="READING"] .pb-rt-attachment-figure {
+    background: #F0F9FF;
+    border-color: #BAE6FD;
+  }
+  .course-section-box[data-category-tone="READING"] .pb-rt-attachment-img {
+    border-color: #BAE6FD;
+  }
+  .course-section-box[data-category-tone="READING"] .pb-rt-link {
+    color: #0284C7;
+  }
+
   .course-section-box[data-category-tone="RECORDING"] {
+    border-color: #FECDD3;
     border-left: 5px solid #E11D48;
     background: linear-gradient(180deg, rgba(255, 241, 242, 0.58) 0%, #FFFFFF 110px);
   }
-  .course-section-box[data-category-tone="ASSESSMENT"] {
+  .course-section-box[data-category-tone="RECORDING"] .pb-course-section-heading {
+    color: #9F1239;
+  }
+
+  .course-section-box[data-category-tone="ASSESSMENT"],
+  .pb-course-assessment-themed-card {
+    border-color: #FDE68A;
     border-left: 5px solid #D97706;
     background: linear-gradient(180deg, rgba(255, 251, 235, 0.68) 0%, #FFFFFF 110px);
   }
+  .course-section-box[data-category-tone="ASSESSMENT"] .pb-course-section-heading,
+  .pb-course-assessment-themed-card .pb-course-section-heading {
+    color: #92400E;
+  }
+  .course-section-box[data-category-tone="ASSESSMENT"] .course-card-item {
+    background-color: #FFFFFF;
+    border-color: #FDE68A;
+  }
+  .course-section-box[data-category-tone="ASSESSMENT"] .course-card-item:hover {
+    border-color: #F59E0B;
+    box-shadow: 0 12px 26px -14px rgba(217, 119, 6, 0.24);
+  }
+  .course-section-box[data-category-tone="ASSESSMENT"] .pb-course-card-heading {
+    color: #78350F;
+  }
+  .course-section-box[data-category-tone="ASSESSMENT"] .pb-rt-pdf-attachment-card,
+  .course-section-box[data-category-tone="ASSESSMENT"] .pb-rt-attachment-figure {
+    background: #FFFBEB;
+    border-color: #FDE68A;
+  }
+  .course-section-box[data-category-tone="ASSESSMENT"] .pb-rt-attachment-img {
+    border-color: #FDE68A;
+  }
+  .course-section-box[data-category-tone="ASSESSMENT"] .pb-rt-link {
+    color: #B45309;
+  }
+
   .course-section-box[data-category-tone="CUSTOM"] {
+    border-color: #DDD6FE;
     border-left: 5px solid #7C3AED;
     background: linear-gradient(180deg, rgba(245, 243, 255, 0.62) 0%, #FFFFFF 110px);
+  }
+  .course-section-box[data-category-tone="CUSTOM"] .pb-course-section-heading {
+    color: #5B21B6;
+  }
+  .course-section-box[data-category-tone="CUSTOM"] .course-card-item {
+    background-color: #FFFFFF;
+    border-color: #DDD6FE;
+  }
+  .course-section-box[data-category-tone="CUSTOM"] .course-card-item:hover {
+    border-color: #8B5CF6;
+    box-shadow: 0 12px 26px -14px rgba(124, 58, 237, 0.24);
+  }
+  .course-section-box[data-category-tone="CUSTOM"] .pb-course-card-heading {
+    color: #4C1D95;
+  }
+  .course-section-box[data-category-tone="CUSTOM"] .pb-rt-pdf-attachment-card,
+  .course-section-box[data-category-tone="CUSTOM"] .pb-rt-attachment-figure {
+    background: #F5F3FF;
+    border-color: #DDD6FE;
+  }
+  .course-section-box[data-category-tone="CUSTOM"] .pb-rt-attachment-img {
+    border-color: #DDD6FE;
+  }
+  .course-section-box[data-category-tone="CUSTOM"] .pb-rt-link {
+    color: #6D28D9;
   }
 
   /* Admin Category Workspace Pills Color Separation */
@@ -15832,7 +15942,7 @@
     height: 38px;
     border-radius: 999px;
     flex: 0 0 38px;
-    background: linear-gradient(135deg, #E11D48 0%, #9F1239 100%);
+    background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%);
     color: #FFFFFF;
     font-size: 0.82rem;
     font-weight: 800;
@@ -16370,8 +16480,12 @@
     font-size: 0.69rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
-    color: #047857;
+    color: #64748B;
     flex-shrink: 0;
+  }
+
+  .pb-yt-playlist-item.is-playing .pb-yt-playlist-item-pct:not(.is-done) {
+    color: #BE123C;
   }
 
   .pb-yt-playlist-item-pct.is-done {
@@ -16395,14 +16509,6 @@
     font-size: 0.78rem;
     line-height: 1.45;
     color: #475569;
-  }
-
-  .pb-yt-modal-footer {
-    flex-shrink: 0;
-    padding: 10px 20px 12px 20px;
-    margin: 0;
-    border-top: 1px solid #E2E8F0;
-    background: #FFFFFF;
   }
 
   /* ==========================================================================
@@ -23139,6 +23245,33 @@
     background: #FFE4E6 !important;
     color: #BE123C !important;
   }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="CUSTOM"] > .badge {
+    background: #EDE9FE !important;
+    color: #5B21B6 !important;
+  }
+
+  /* Inactive Hover Borders & Subtle Tints by Category Tone */
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="ALL"]:hover:not(.is-selected):not(.is-active) {
+    border-color: #5EEAD4 !important;
+    background: #F0FDFA !important;
+  }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="ASSESSMENT"]:hover:not(.is-selected):not(.is-active),
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="SCORES"]:hover:not(.is-selected):not(.is-active) {
+    border-color: #FCD34D !important;
+    background: #FFFBEB !important;
+  }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="READING"]:hover:not(.is-selected):not(.is-active) {
+    border-color: #7DD3FC !important;
+    background: #F0F9FF !important;
+  }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="RECORDING"]:hover:not(.is-selected):not(.is-active) {
+    border-color: #FDA4AF !important;
+    background: #FFF1F2 !important;
+  }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="CUSTOM"]:hover:not(.is-selected):not(.is-active) {
+    border-color: #C4B5FD !important;
+    background: #F5F3FF !important;
+  }
 
   /* Selected Per-Card Adaptive Gradients & White Typography */
   #student-course-section-cards-nav .section-selector-card.is-selected,
@@ -23207,6 +23340,18 @@
   #student-course-section-cards-nav .section-selector-card[data-category-tone="RECORDING"].is-active > .badge {
     background: #FFE4E6 !important;
     color: #BE123C !important;
+  }
+
+  /* Custom Module -> Violet (#6d28d9 -> #7c3aed) */
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="CUSTOM"].is-selected,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="CUSTOM"].is-active {
+    background: linear-gradient(135deg, #6D28D9 0%, #7C3AED 100%) !important;
+    box-shadow: 0 10px 24px -6px rgba(109, 40, 217, 0.42) !important;
+  }
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="CUSTOM"].is-selected > .badge,
+  #student-course-section-cards-nav .section-selector-card[data-category-tone="CUSTOM"].is-active > .badge {
+    background: #EDE9FE !important;
+    color: #5B21B6 !important;
   }
 
   /* 5. Modern 2-Column Calendar Component Redesign */
@@ -31103,9 +31248,9 @@
     height: 32px;
     flex: 0 0 32px;
     border-radius: 8px;
-    background: #ECFDF5;
-    border: 1px solid #A7F3D0;
-    color: #059669;
+    background: #FFF1F2;
+    border: 1px solid #FECDD3;
+    color: #BE123C;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -31152,9 +31297,9 @@
     font-variant-numeric: tabular-nums;
     padding: 3px 10px;
     border-radius: 999px;
-    background: #ECFDF5;
-    border: 1px solid #A7F3D0;
-    color: #047857;
+    background: #FFF1F2;
+    border: 1px solid #FECDD3;
+    color: #BE123C;
     flex-shrink: 0;
   }
   .pb-video-progress-pct-pill.is-done {
@@ -31174,7 +31319,7 @@
     height: 100%;
     width: 0%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #10B981, #059669);
+    background: linear-gradient(90deg, #F43F5E, #E11D48);
     transition: width 240ms ease;
   }
   .pb-video-progress-fill.is-done {
@@ -31210,8 +31355,11 @@
   .pb-video-progress-pos-cue {
     font-size: 0.74rem;
     font-weight: 700;
-    color: #047857;
+    color: #BE123C;
     font-variant-numeric: tabular-nums;
+  }
+  .pb-video-progress-bar-card.is-completed .pb-video-progress-pos-cue {
+    color: #047857;
   }
   .pb-video-restart-btn {
     display: inline-flex;
@@ -31766,7 +31914,7 @@
   .pb-student-prereq-progress-fill {
     height: 100%;
     border-radius: 999px;
-    background: #0D9488;
+    background: #D97706;
     transition: width 220ms ease;
   }
   .pb-student-prereq-progress-fill.is-done {
@@ -31885,9 +32033,9 @@
     border-radius: 999px;
   }
   .pb-admin-card-video-badge.is-yt {
-    background: #ECFDF5;
-    color: #047857;
-    border: 1px solid #A7F3D0;
+    background: #FFF1F2;
+    color: #BE123C;
+    border: 1px solid #FECDD3;
   }
   .pb-admin-card-video-badge.is-ext {
     background: #EFF6FF;
