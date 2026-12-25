@@ -30811,7 +30811,7 @@ var qrcode = (function() {
       if (countBadge) {
         countBadge.textContent =
           String(docs.length) + (docs.length === 1 ? ' PDF' : ' PDFs');
-        countBadge.classList.toggle('is-emerald', docs.length >= 1);
+        countBadge.classList.toggle('is-rose', docs.length >= 1);
         countBadge.classList.toggle('is-muted', docs.length === 0);
       }
 

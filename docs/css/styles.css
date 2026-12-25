@@ -15829,7 +15829,7 @@
     height: 38px;
     border-radius: 999px;
     flex: 0 0 38px;
-    background: #059669;
+    background: linear-gradient(135deg, #E11D48 0%, #9F1239 100%);
     color: #FFFFFF;
     font-size: 0.82rem;
     font-weight: 800;
@@ -15882,22 +15882,25 @@
     color: #64748B;
   }
 
-  /* Theater Watch Modal Layout — Pattanabhumi Emerald & Clean Slate */
+  /* Theater Watch Modal Layout — Cohesive Rose/Crimson Theme + Pinned Flex Scroll */
   .modal-dialog.pb-yt-theater-dialog {
-    max-width: min(96vw, 1140px);
+    display: flex;
+    flex-direction: column;
+    max-width: min(96vw, 1080px);
+    max-height: calc(100dvh - 28px);
     width: 100%;
     padding: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: hidden !important;
     border-radius: 20px;
     background: #FFFFFF;
   }
 
   .pb-yt-modal-header {
-    padding: 16px 22px;
+    flex-shrink: 0;
+    padding: 12px 20px;
     margin: 0;
-    border-bottom: 1px solid #E2E8F0;
-    background: #FFFFFF;
+    border-bottom: 1px solid #FECDD3;
+    background: linear-gradient(135deg, #FFFFFF 0%, #FFF1F2 100%);
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -15914,18 +15917,18 @@
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
 
   .pb-yt-source-pill {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 10px;
+    padding: 2px 10px;
     border-radius: 999px;
-    background: #ECFDF5;
-    border: 1px solid #A7F3D0;
-    color: #047857;
+    background: #FFF1F2;
+    border: 1px solid #FECDD3;
+    color: #BE123C;
     font-size: 0.72rem;
     font-weight: 700;
     line-height: 1.3;
@@ -15936,7 +15939,7 @@
     width: 6px;
     height: 6px;
     border-radius: 999px;
-    background: #10B981;
+    background: #E11D48;
     flex-shrink: 0;
   }
 
@@ -15958,67 +15961,72 @@
 
   .pb-yt-modal-title {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: 1.14rem;
     font-weight: 800;
     color: #0F172A;
-    line-height: 1.32;
+    line-height: 1.3;
   }
 
   .pb-yt-modal-subtitle {
-    margin: 3px 0 0 0;
-    font-size: 0.86rem;
+    margin: 2px 0 0 0;
+    font-size: 0.84rem;
     color: #64748B;
-    line-height: 1.45;
+    line-height: 1.4;
   }
 
   .pb-yt-close-btn {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
     border-radius: 999px;
-    border: 1px solid #E2E8F0;
+    border: 1px solid #FECDD3;
     background: #FFFFFF;
-    color: #475569;
+    color: #9F1239;
     flex-shrink: 0;
     transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
   }
 
   .pb-yt-close-btn:hover {
-    background: #F8FAFC;
-    border-color: #CBD5E1;
-    color: #0F172A;
+    background: #FFF1F2;
+    border-color: #FDA4AF;
+    color: #881337;
   }
 
   .pb-yt-watch-body {
-    padding: 20px 22px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding: 16px 20px 20px;
     background: #F8FAFC;
   }
 
   .pb-yt-watch-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(275px, 1fr);
-    gap: 18px;
+    grid-template-columns: minmax(0, 1.65fr) minmax(268px, 1fr);
+    gap: 16px;
     align-items: start;
   }
 
   @media (max-width: 780px) {
     .pb-yt-watch-grid {
       grid-template-columns: 1fr;
-      gap: 14px;
+      gap: 12px;
     }
     .pb-yt-modal-header {
-      padding: 14px 16px;
+      padding: 12px 14px;
     }
     .pb-yt-watch-body {
-      padding: 14px;
+      padding: 12px 14px 16px;
     }
   }
 
   .pb-yt-primary-col {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
     min-width: 0;
   }
 
@@ -16047,11 +16055,11 @@
   .pb-yt-watch-info-card {
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
-    border-radius: 16px;
-    padding: 14px 18px;
+    border-radius: 14px;
+    padding: 12px 16px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
   }
 
   .pb-yt-watch-title-row {
@@ -16067,7 +16075,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
     padding-top: 10px;
     border-top: 1px solid #F1F5F9;
   }
@@ -16075,20 +16083,20 @@
   .pb-yt-channel-chip {
     display: inline-flex;
     align-items: center;
-    gap: 11px;
+    gap: 10px;
     min-width: 0;
-    flex: 1 1 220px;
+    flex: 1 1 210px;
   }
 
   .pb-yt-channel-name {
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     font-weight: 800;
     color: #0F172A;
     line-height: 1.3;
   }
 
   .pb-yt-channel-sub {
-    font-size: 0.77rem;
+    font-size: 0.76rem;
     color: #64748B;
     line-height: 1.35;
     margin-top: 1px;
@@ -16102,20 +16110,20 @@
   }
 
   .pb-yt-ext-btn:hover {
-    background: #F8FAFC;
-    border-color: #94A3B8;
-    color: #0F172A;
+    background: #FFF1F2;
+    border-color: #FDA4AF;
+    color: #9F1239;
   }
 
   .pb-yt-caption-box {
-    padding: 10px 13px;
+    padding: 9px 12px;
     border-radius: 12px;
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
+    background: #FFF1F2;
+    border: 1px solid #FECDD3;
   }
 
   .pb-yt-caption-label {
-    color: #047857;
+    color: #9F1239;
     font-size: 0.71rem;
     font-weight: 800;
     text-transform: uppercase;
@@ -16123,29 +16131,29 @@
   }
 
   .pb-yt-caption-text {
-    font-size: 0.88rem;
+    font-size: 0.87rem;
     color: #0F172A;
-    margin-top: 3px;
-    line-height: 1.48;
+    margin-top: 2px;
+    line-height: 1.46;
   }
 
   .pb-yt-watch-desc-card {
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
-    border-radius: 16px;
-    padding: 14px 18px;
+    border-radius: 14px;
+    padding: 12px 16px;
   }
 
   .pb-yt-sidebar-col {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
     min-width: 0;
   }
 
   .pb-yt-sidebar-heading {
     margin: 0;
-    font-size: 0.94rem;
+    font-size: 0.92rem;
     font-weight: 800;
     color: #0F172A;
     line-height: 1.3;
@@ -16160,6 +16168,12 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  .pb-yt-count-pill.is-rose {
+    background: #FFF1F2;
+    border: 1px solid #FECDD3;
+    color: #BE123C;
   }
 
   .pb-yt-count-pill.is-emerald {
@@ -16177,8 +16191,8 @@
   .pb-yt-docs-card {
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
-    border-radius: 16px;
-    padding: 14px 16px;
+    border-radius: 14px;
+    padding: 12px 14px;
   }
 
   .pb-yt-docs-heading {
@@ -16188,22 +16202,22 @@
   }
 
   .pb-yt-docs-icon {
-    color: #059669;
+    color: #BE123C;
     flex-shrink: 0;
   }
 
   .pb-yt-empty-docs-note {
     margin: 0;
-    font-size: 0.84rem;
+    font-size: 0.83rem;
     color: #64748B;
-    line-height: 1.45;
+    line-height: 1.42;
   }
 
   .pb-yt-playlist-card {
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
-    border-radius: 16px;
-    padding: 14px 16px;
+    border-radius: 14px;
+    padding: 12px 14px;
     font-family: 'Sarabun', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
   }
 
@@ -16212,14 +16226,14 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
 
   .pb-yt-playlist-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    max-height: 360px;
+    gap: 7px;
+    max-height: 320px;
     overflow-y: auto;
     padding-right: 2px;
     font-family: 'Sarabun', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
@@ -16227,11 +16241,11 @@
 
   .pb-yt-playlist-item {
     display: grid;
-    grid-template-columns: 104px minmax(0, 1fr);
-    gap: 10px;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 9px;
     align-items: center;
-    padding: 7px;
-    border-radius: 12px;
+    padding: 6px;
+    border-radius: 11px;
     border: 1.5px solid #E2E8F0;
     background: #FFFFFF;
     cursor: pointer;
@@ -16242,21 +16256,21 @@
   }
 
   .pb-yt-playlist-item:hover {
-    border-color: #A7F3D0;
-    background: #F0FDF4;
+    border-color: #FDA4AF;
+    background: #FFF1F2;
   }
 
   .pb-yt-playlist-item.is-playing {
-    border-color: #10B981;
-    background: #ECFDF5;
-    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.12);
+    border-color: #E11D48;
+    background: linear-gradient(135deg, #FFF1F2 0%, #FFE4E6 100%);
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.14);
   }
 
   .pb-yt-playlist-thumb {
     position: relative;
-    width: 104px;
+    width: 96px;
     aspect-ratio: 16 / 9;
-    border-radius: 8px;
+    border-radius: 7px;
     overflow: hidden;
     background: #0F172A;
   }
@@ -16296,7 +16310,7 @@
   }
 
   .pb-yt-playlist-item.is-playing .pb-yt-playlist-thumb-badge {
-    background: #059669;
+    background: #E11D48;
   }
 
   .pb-yt-playlist-item-title-row {
@@ -16310,7 +16324,7 @@
     flex-shrink: 0;
     padding: 1px 7px;
     border-radius: 9999px;
-    background: #059669;
+    background: #E11D48;
     color: #FFFFFF;
     font-size: 0.65rem;
     font-weight: 800;
@@ -16320,10 +16334,10 @@
 
   .pb-yt-playlist-item-title {
     font-family: 'Sarabun', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
-    font-size: 0.84rem;
+    font-size: 0.83rem;
     font-weight: 700;
     color: #0F172A;
-    line-height: 1.38;
+    line-height: 1.35;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -16381,7 +16395,8 @@
   }
 
   .pb-yt-modal-footer {
-    padding: 12px 22px 16px 22px;
+    flex-shrink: 0;
+    padding: 10px 20px 12px 20px;
     margin: 0;
     border-top: 1px solid #E2E8F0;
     background: #FFFFFF;
@@ -31048,7 +31063,8 @@
     border: none;
     border-top: 1px solid #E2E8F0;
     border-radius: 0;
-    padding: 13px 16px;
+    padding: 10px 14px;
+    gap: 7px;
   }
   .pb-video-progress-bar-card.is-completed {
     background: #F0FDF4;
