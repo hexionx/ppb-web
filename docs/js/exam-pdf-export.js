@@ -960,6 +960,28 @@
 
     if (qType === 'COMPLEX_MULTIPLE_CHOICE') {
       // Official A-Level Complex MCQ statement table (ข้อความ | ใช่ | ไม่ใช่)
+      var gSpecCmc = (qp.privateGradingData && qp.privateGradingData.gradingSpec) || qp.gradingSpecPrivate || {};
+      var cmcRule = String(qp.complexScoringRule || gSpecCmc.scoringRule || '').trim().toUpperCase();
+      var cmcRawPass = (qp.complexMinCorrectToPass !== undefined && qp.complexMinCorrectToPass !== null && String(qp.complexMinCorrectToPass).trim() !== '')
+        ? qp.complexMinCorrectToPass
+        : gSpecCmc.minCorrectToPass;
+      var cmcRawPart = (qp.complexMinCorrectForPartial !== undefined && qp.complexMinCorrectForPartial !== null && String(qp.complexMinCorrectForPartial).trim() !== '')
+        ? qp.complexMinCorrectForPartial
+        : gSpecCmc.minCorrectForPartial;
+      var cmcThresholdNoteHtml = '';
+      if (cmcRule === 'MIN_CORRECT_THRESHOLD' && options.length > 0) {
+        var parsedCmcPass = parseInt(cmcRawPass, 10);
+        if (isFinite(parsedCmcPass) && parsedCmcPass >= 1) {
+          var clampedPass = Math.max(1, Math.min(options.length, parsedCmcPass));
+          var parsedCmcPart = parseInt(cmcRawPart, 10);
+          var clampedPart = (isFinite(parsedCmcPart) && parsedCmcPart >= 1 && parsedCmcPart < clampedPass) ? parsedCmcPart : null;
+          cmcThresholdNoteHtml =
+            '<div class="pb-pdf-cmc-threshold-note">เกณฑ์คะแนน: ตอบถูกอย่างน้อย ' +
+            clampedPass + ' จาก ' + options.length + ' ข้อย่อย (ได้เต็ม)' +
+            (clampedPart !== null ? (' | ถูกอย่างน้อย ' + clampedPart + ' ข้อย่อย (ได้ครึ่งคะแนน)') : '') +
+            '</div>';
+        }
+      }
       var rowsHtml = options.map(function (opt, idx) {
         var cHtml = renderRichDocToHtml(opt.contentRichText, fileUrlMap, true) || escHtmlWithArabicSubSup(opt.plainText || '');
         var oImg = opt.imageFileId && fileUrlMap[opt.imageFileId]
@@ -975,8 +997,9 @@
         );
       }).join('');
       bodyHtml =
-        '<table class="pb-pdf-cmc-table">' +
-        '<thead><tr><th style="width:42px;">ข้อ</th><th>ข้อความ</th><th style="width:48px;">ใช่</th><th style="width:52px;">ไม่ใช่</th></tr></thead>' +
+        cmcThresholdNoteHtml +
+        '<table class="pb-pdf-cmc-table' + (options.length >= 6 ? ' is-many-stmts' : '') + '">' +
+        '<thead><tr><th style="width:48px;">ข้อ</th><th>ข้อความ</th><th style="width:48px;">ใช่</th><th style="width:52px;">ไม่ใช่</th></tr></thead>' +
         '<tbody>' + rowsHtml + '</tbody>' +
         '</table>';
     } else if (qType === 'SINGLE_CHOICE' || qType === 'MULTIPLE_SELECT' || qType === 'TRUE_FALSE') {
@@ -1060,10 +1083,11 @@
         '</div>';
     }
 
+    var longCmcCls = (qType === 'COMPLEX_MULTIPLE_CHOICE' && options.length >= 6) ? ' is-long-cmc' : '';
     if (cfg.template === 'cma') {
       var paddedItemNo = String(qNumber).padStart(3, '0');
       parts.push(
-        '<div class="pb-pdf-question-item pb-cma-question-item" id="cma-q-' + qNumber + '">' +
+        '<div class="pb-pdf-question-item pb-cma-question-item' + longCmcCls + '" id="cma-q-' + qNumber + '">' +
         '<div class="pb-cma-question-row">' +
         '<div class="pb-cma-item-label">Item: ' + paddedItemNo + '</div>' +
         '<div class="pb-cma-item-body">' + stemHtml + stemImgHtml + bodyHtml + reviewMetaHtml + '</div>' +
@@ -1072,7 +1096,7 @@
       );
     } else {
       parts.push(
-        '<div class="pb-pdf-question-item">' +
+        '<div class="pb-pdf-question-item' + longCmcCls + '">' +
         '<div class="pb-pdf-question-row">' +
         '<span class="pb-pdf-q-num">' + qNumber + '.</span>' +
         '<div class="pb-pdf-q-body">' + stemHtml + stemImgHtml + bodyHtml + reviewMetaHtml + '</div>' +
@@ -1991,24 +2015,128 @@
   }
 
   function resolveItemComplexSubTruths(item, minCount) {
-    var count = Math.max(3, Number(minCount) || 3);
+    var fallbackCount = Math.max(2, Number(minCount) || 3);
     var qp = item && item.questionPreview ? item.questionPreview : null;
     var qType = qp ? String(qp.questionType || item.questionType || '').toUpperCase() : '';
     if (!qp || qType !== 'COMPLEX_MULTIPLE_CHOICE' || !Array.isArray(qp.options) || qp.options.length === 0) {
       var blanks = [];
-      for (var b = 0; b < count; b++) blanks.push(null);
+      for (var b = 0; b < fallbackCount; b++) blanks.push(null);
       return blanks;
     }
     var gSpec = (qp.privateGradingData && qp.privateGradingData.gradingSpec) || qp.gradingSpecPrivate || {};
     var map = gSpec.statementTruthMap || {};
-    var res = qp.options.map(function (o) {
+    return qp.options.map(function (o) {
       if (!o) return false;
       return map[o.optionId] !== undefined
         ? Boolean(map[o.optionId])
         : Boolean(o.isCorrect || o.isCorrectPrivate || o.is_correct_private);
     });
-    while (res.length < count) res.push(null);
-    return res;
+  }
+
+  function buildOmrComplexCardHtml(cq, truths, shadeKey, itemObj) {
+    var list = Array.isArray(truths) ? truths : [];
+    var isMany = list.length >= 6;
+    var qp = itemObj && itemObj.questionPreview ? itemObj.questionPreview : null;
+    var gSpec = (qp && qp.privateGradingData && qp.privateGradingData.gradingSpec) || (qp && qp.gradingSpecPrivate) || {};
+    var cmcRule = String((qp && qp.complexScoringRule) || gSpec.scoringRule || '').trim().toUpperCase();
+    var rawPass = (qp && qp.complexMinCorrectToPass !== undefined && qp.complexMinCorrectToPass !== null && String(qp.complexMinCorrectToPass).trim() !== '')
+      ? qp.complexMinCorrectToPass
+      : gSpec.minCorrectToPass;
+    var passBadge = '';
+    if (cmcRule === 'MIN_CORRECT_THRESHOLD' && list.length > 0) {
+      var pVal = parseInt(rawPass, 10);
+      if (isFinite(pVal) && pVal >= 1) {
+        passBadge = ' &bull; ผ่าน &ge;' + Math.max(1, Math.min(list.length, pVal)) + '/' + list.length;
+      }
+    }
+
+    if (isMany) {
+      var subCells = [];
+      for (var mi = 0; mi < list.length; mi++) {
+        var mTruth = list[mi];
+        var mYes = shadeKey && mTruth === true;
+        var mNo = shadeKey && mTruth === false;
+        subCells.push(
+          '<div class="pb-al-omr-complex-subcell">' +
+            '<span class="pb-al-omr-complex-subno">' + cq + '.' + (mi + 1) + '</span>' +
+            '<span class="pb-al-omr-yn-cell is-compact">' +
+              '<span class="pb-al-omr-bubble is-xs' + (mYes ? ' is-shaded' : '') + '">1</span>' +
+              '<span>ใช่</span>' +
+            '</span>' +
+            '<span class="pb-al-omr-yn-cell is-compact">' +
+              '<span class="pb-al-omr-bubble is-xs' + (mNo ? ' is-shaded' : '') + '">2</span>' +
+              '<span>ไม่ใช่</span>' +
+            '</span>' +
+          '</div>'
+        );
+      }
+      return (
+        '<div class="pb-al-omr-complex-card is-many-stmts">' +
+          '<div class="pb-al-omr-complex-head">' +
+            '<span>ข้อที่ ' + cq + ' (' + list.length + ' ข้อย่อย)</span>' +
+            '<span style="font-size:8pt;color:#334155;">1 = ใช่ &bull; 2 = ไม่ใช่' + passBadge + '</span>' +
+          '</div>' +
+          '<div class="pb-al-omr-complex-2col">' + subCells.join('') + '</div>' +
+        '</div>'
+      );
+    }
+
+    var subRows = [];
+    for (var si = 0; si < list.length; si++) {
+      var truthVal = list[si];
+      var shadeYes = shadeKey && truthVal === true;
+      var shadeNo = shadeKey && truthVal === false;
+      subRows.push(
+        '<tr>' +
+          '<td style="font-weight:700;width:11mm;background:#F8FAFC;font-variant-numeric:tabular-nums;">' + cq + '.' + (si + 1) + '</td>' +
+          '<td style="text-align:center;">' +
+            '<span class="pb-al-omr-yn-cell">' +
+              '<span class="pb-al-omr-bubble' + (shadeYes ? ' is-shaded' : '') + '">1</span>' +
+              '<span>ใช่ (Yes)</span>' +
+            '</span>' +
+          '</td>' +
+          '<td style="text-align:center;">' +
+            '<span class="pb-al-omr-yn-cell">' +
+              '<span class="pb-al-omr-bubble' + (shadeNo ? ' is-shaded' : '') + '">2</span>' +
+              '<span>ไม่ใช่ (No)</span>' +
+            '</span>' +
+          '</td>' +
+        '</tr>'
+      );
+    }
+    return (
+      '<div class="pb-al-omr-complex-card">' +
+        '<div class="pb-al-omr-complex-head">' +
+          '<span>ข้อที่ ' + cq + '</span>' +
+          '<span style="font-size:8.2pt;color:#334155;">1 = ใช่ &bull; 2 = ไม่ใช่' + passBadge + '</span>' +
+        '</div>' +
+        '<table class="pb-al-omr-complex-table"><tbody>' + subRows.join('') + '</tbody></table>' +
+      '</div>'
+    );
+  }
+
+  function buildOmrComplexLegendLine(entries) {
+    var list = Array.isArray(entries) ? entries : [];
+    if (list.length === 0) return 'ต้องระบายให้ครบทุกข้อย่อยของแต่ละข้อ';
+    var firstLen = list[0].truths.length;
+    var allSame = list.every(function (e) { return e.truths.length === firstLen; });
+    if (allSame && firstLen >= 2) {
+      return 'ต้องระบายให้ครบทั้ง ' + firstLen + ' ข้อย่อย (.1–.' + firstLen + ')';
+    }
+    return 'ต้องระบายให้ครบทุกข้อย่อยของแต่ละข้อ';
+  }
+
+  function formatOmrComplexRangeLabel(entries) {
+    var list = Array.isArray(entries) ? entries : [];
+    if (list.length === 0) return 'ข้อที่ 36 – 40';
+    var nums = list.map(function (e) { return e.qNum; });
+    if (nums.length === 1) return 'ข้อที่ ' + nums[0];
+    var isContiguous = true;
+    for (var i = 1; i < nums.length; i++) {
+      if (nums[i] !== nums[i - 1] + 1) { isContiguous = false; break; }
+    }
+    if (isContiguous) return 'ข้อที่ ' + nums[0] + ' – ' + nums[nums.length - 1];
+    return 'ข้อที่ ' + nums.join(', ');
   }
 
   function buildOmrTimingTrackHtml(extraClass) {
@@ -2129,54 +2257,144 @@
       );
     }).join('');
 
-    // Right Side Section 3: Complex-Type Questions 36-40 (Bubble 1 = Yes / ใช่, Bubble 2 = No / ไม่ใช่)
-    var complexCardsHtml = [];
-    for (var cq = 36; cq <= 40; cq++) {
-      var truths = resolveItemComplexSubTruths(itemByNum[cq], 3);
-      var subRows = [];
-      for (var si = 0; si < truths.length; si++) {
-        var truthVal = truths[si];
-        var shadeYes = shadeKey && truthVal === true;
-        var shadeNo = shadeKey && truthVal === false;
-        subRows.push(
-          '<tr>' +
-            '<td style="font-weight:700;width:11mm;background:#F8FAFC;font-variant-numeric:tabular-nums;">' + cq + '.' + (si + 1) + '</td>' +
-            '<td style="text-align:center;">' +
-              '<span class="pb-al-omr-yn-cell">' +
-                '<span class="pb-al-omr-bubble' + (shadeYes ? ' is-shaded' : '') + '">1</span>' +
-                '<span>ใช่ (Yes)</span>' +
-              '</span>' +
-            '</td>' +
-            '<td style="text-align:center;">' +
-              '<span class="pb-al-omr-yn-cell">' +
-                '<span class="pb-al-omr-bubble' + (shadeNo ? ' is-shaded' : '') + '">2</span>' +
-                '<span>ไม่ใช่ (No)</span>' +
-              '</span>' +
-            '</td>' +
-          '</tr>'
-        );
+    // Right Side Section 3: Complex-Type Questions (Dynamic 2-20 sub-statements; automatic continuation page when tall)
+    var complexEntries = [];
+    for (var ciScan = 1; ciScan < itemByNum.length; ciScan++) {
+      var candItem = itemByNum[ciScan];
+      var candQp = candItem && candItem.questionPreview ? candItem.questionPreview : null;
+      var candType = candQp ? String(candQp.questionType || candItem.questionType || '').toUpperCase() : '';
+      if (candType === 'COMPLEX_MULTIPLE_CHOICE') {
+        complexEntries.push({
+          qNum: ciScan,
+          item: candItem,
+          truths: resolveItemComplexSubTruths(candItem, 3)
+        });
       }
-      complexCardsHtml.push(
-        '<div class="pb-al-omr-complex-card">' +
-          '<div class="pb-al-omr-complex-head">' +
-            '<span>ข้อที่ ' + cq + '</span>' +
-            '<span style="font-size:8.2pt;color:#334155;">1 = ใช่ &bull; 2 = ไม่ใช่</span>' +
-          '</div>' +
-          '<table class="pb-al-omr-complex-table"><tbody>' + subRows.join('') + '</tbody></table>' +
-        '</div>'
-      );
     }
-    // Balance the 2x3 grid cell #6 with an official legend / verification stamp box
-    complexCardsHtml.push(
-      '<div class="pb-al-omr-complex-card" style="display:flex;flex-direction:column;justify-content:center;padding:2mm 2.5mm;background:#F8FAFC;">' +
-        '<div style="font-size:9.2pt;font-weight:700;color:#065F46;margin-bottom:1mm;">เกณฑ์การระบายตอนที่ 2 (ข้อ 36–40)</div>' +
+    if (complexEntries.length === 0) {
+      for (var cqDef = 36; cqDef <= 40; cqDef++) {
+        complexEntries.push({
+          qNum: cqDef,
+          item: itemByNum[cqDef] || null,
+          truths: resolveItemComplexSubTruths(itemByNum[cqDef], 3)
+        });
+      }
+    }
+
+    var complexRangeLbl = formatOmrComplexRangeLabel(complexEntries);
+    var complexLegendLine = buildOmrComplexLegendLine(complexEntries);
+    var totalComplexSubRows = 0;
+    var maxComplexSubRows = 0;
+    complexEntries.forEach(function (ce) {
+      var ln = ce.truths.length;
+      totalComplexSubRows += ln;
+      if (ln > maxComplexSubRows) maxComplexSubRows = ln;
+    });
+    var needsContinuationPage = (maxComplexSubRows > 5 || totalComplexSubRows > 18 || complexEntries.length > 5);
+
+    var legendCardHtml =
+      '<div class="pb-al-omr-complex-card pb-al-omr-complex-legend" style="display:flex;flex-direction:column;justify-content:center;padding:2mm 2.5mm;background:#F8FAFC;">' +
+        '<div style="font-size:9.2pt;font-weight:700;color:#065F46;margin-bottom:1mm;">เกณฑ์การระบายตอนที่ 2 (' + escHtml(complexRangeLbl) + ')</div>' +
         '<div style="font-size:8.6pt;line-height:1.32;color:#1E293B;">' +
           '<div>&bull; ระบาย <strong>วงกลม 1</strong> เมื่อข้อความย่อย <strong>"ใช่" (Yes)</strong></div>' +
           '<div>&bull; ระบาย <strong>วงกลม 2</strong> เมื่อข้อความย่อย <strong>"ไม่ใช่" (No)</strong></div>' +
-          '<div>&bull; ต้องระบายให้ครบทั้ง 3 ข้อย่อย (.1, .2, .3)</div>' +
+          '<div>&bull; ' + escHtml(complexLegendLine) + '</div>' +
         '</div>' +
-      '</div>'
-    );
+      '</div>';
+
+    var rightColComplexSectionHtml = '';
+    var continuationPagesHtml = [];
+
+    if (!needsContinuationPage) {
+      var inlineCardsHtml = complexEntries.map(function (ce) {
+        return buildOmrComplexCardHtml(ce.qNum, ce.truths, shadeKey, ce.item);
+      });
+      inlineCardsHtml.push(legendCardHtml);
+      rightColComplexSectionHtml =
+        '<div class="pb-al-omr-box" style="flex:1 1 auto;">' +
+          '<div class="pb-al-omr-sec-bar is-accent">' +
+            '<span>ตอนที่ 2 : แบบเชิงซ้อน (' + escHtml(complexRangeLbl) + ' | Complex Yes/No)</span>' +
+            '<span>1 = ใช่ (Yes) &nbsp;|&nbsp; 2 = ไม่ใช่ (No)</span>' +
+          '</div>' +
+          '<div class="pb-al-omr-complex-grid">' + inlineCardsHtml.join('') + '</div>' +
+        '</div>';
+    } else {
+      var contStartNo = startPageNo + 1;
+      rightColComplexSectionHtml =
+        '<div class="pb-al-omr-box" style="flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:2mm;background:#F8FAFC;">' +
+          '<div class="pb-al-omr-sec-bar is-accent">' +
+            '<span>ตอนที่ 2 : แบบเชิงซ้อน (' + escHtml(complexRangeLbl) + ' | Complex Yes/No)</span>' +
+            '<span>ต่อหน้าถัดไป (Page ' + contStartNo + ')</span>' +
+          '</div>' +
+          '<div style="font-size:9.2pt;line-height:1.4;color:#1E293B;padding:1.5mm 1mm;">' +
+            '<div>ข้อสอบตอนที่ 2 มีจำนวนข้อย่อยมากเพื่อความคมชัดในการระบาย โปรดระบายคำตอบตอนที่ 2 (' + escHtml(complexRangeLbl) + ') ในกระดาษคำตอบหน้าถัดไป (<strong>Page ' + contStartNo + '</strong>)</div>' +
+            '<div style="margin-top:1mm;color:#065F46;font-weight:700;">&bull; ' + escHtml(complexLegendLine) + '</div>' +
+          '</div>' +
+        '</div>';
+
+      // Chunk Complex MCQ cards cleanly across A4 continuation pages so no bubbles ever clip
+      var MAX_ROW_UNITS_PER_CONT_PAGE = 30;
+      var contChunks = [];
+      var curChunk = [];
+      var curUnits = 0;
+      for (var ck = 0; ck < complexEntries.length; ck++) {
+        var entry = complexEntries[ck];
+        var lenE = entry.truths.length;
+        // Full-width 2-col card for >= 6 stmts uses ceil(len/2) + 2.4 row units; standard 1-col card (2 per row) uses (len + 2) * 0.55
+        var estUnits = lenE >= 6 ? (Math.ceil(lenE / 2) + 2.6) : ((lenE + 2.2) * 0.55);
+        if (curChunk.length > 0 && (curUnits + estUnits) > MAX_ROW_UNITS_PER_CONT_PAGE) {
+          contChunks.push(curChunk);
+          curChunk = [];
+          curUnits = 0;
+        }
+        curChunk.push(entry);
+        curUnits += estUnits;
+      }
+      if (curChunk.length > 0) contChunks.push(curChunk);
+
+      contChunks.forEach(function (chunkEntries, chunkIdx) {
+        var pageNumCont = contStartNo + chunkIdx;
+        var chunkRangeLbl = formatOmrComplexRangeLabel(chunkEntries);
+        var chunkCardsHtml = chunkEntries.map(function (ce) {
+          return buildOmrComplexCardHtml(ce.qNum, ce.truths, shadeKey, ce.item);
+        });
+        if (chunkIdx === contChunks.length - 1) {
+          chunkCardsHtml.push(legendCardHtml);
+        }
+        continuationPagesHtml.push(
+          '<section class="pb-pdf-page pb-pdf-tpl-' + escHtml(cfg.template || 'alevel') + ' pb-al-omr-page pb-al-omr-page-cont">' +
+            wmHtml +
+            buildOmrTimingTrackHtml('') +
+            '<div class="pb-al-omr-cont-body">' +
+              '<div class="pb-al-omr-box pb-al-omr-cont-header">' +
+                '<div class="pb-al-omr-brand-head" style="margin-bottom:1.2mm;padding-bottom:1.2mm;">' +
+                  logoImgHtml +
+                  '<div style="flex:1 1 auto;">' +
+                    '<div class="pb-al-omr-sheet-title">กระดาษคำตอบ ตอนที่ 2 (Answer Sheet &mdash; Complex Yes/No)</div>' +
+                    '<div class="pb-al-omr-sheet-sub">วิชา <strong>' + subjLabel + '</strong> &bull; รหัส <strong>' + codeLabel + '</strong>' +
+                      (shadeKey ? ' &bull; <strong style="color:#065F46;">[เฉลย / Answer Key]</strong>' : '') +
+                    '</div>' +
+                  '</div>' +
+                  '<span style="font-size:8.8pt;font-weight:700;color:#475569;">Page ' + pageNumCont + '</span>' +
+                '</div>' +
+                '<div class="pb-al-omr-cont-id-row">' +
+                  '<div class="pb-al-omr-fill-line"><strong>ชื่อ–สกุล</strong><span class="pb-al-omr-dots"></span></div>' +
+                  '<div class="pb-al-omr-fill-line" style="flex:0 0 42%;"><strong>เลขที่นั่งสอบ</strong><span class="pb-al-omr-dots"></span><strong>ชุดที่</strong><span class="pb-al-omr-dots" style="max-width:14mm;"></span></div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="pb-al-omr-box" style="flex:1 1 auto;">' +
+                '<div class="pb-al-omr-sec-bar is-accent">' +
+                  '<span>ตอนที่ 2 : แบบเชิงซ้อน (' + escHtml(chunkRangeLbl) + ' | Complex Yes/No)</span>' +
+                  '<span>1 = ใช่ (Yes) &nbsp;|&nbsp; 2 = ไม่ใช่ (No)</span>' +
+                '</div>' +
+                '<div class="pb-al-omr-complex-grid is-cont-grid">' + chunkCardsHtml.join('') + '</div>' +
+              '</div>' +
+            '</div>' +
+            buildOmrTimingTrackHtml('is-bottom') +
+          '</section>'
+        );
+      });
+    }
 
     var rightColHtml =
       '<div class="pb-al-omr-right-col">' +
@@ -2196,13 +2414,7 @@
           '<div class="pb-al-omr-mcq-3col">' + mcqColsHtml + '</div>' +
         '</div>' +
 
-        '<div class="pb-al-omr-box" style="flex:1 1 auto;">' +
-          '<div class="pb-al-omr-sec-bar is-accent">' +
-            '<span>ตอนที่ 2 : แบบเชิงซ้อน (ข้อที่ 36 – 40 | Complex Yes/No)</span>' +
-            '<span>1 = ใช่ (Yes) &nbsp;|&nbsp; 2 = ไม่ใช่ (No)</span>' +
-          '</div>' +
-          '<div class="pb-al-omr-complex-grid">' + complexCardsHtml.join('') + '</div>' +
-        '</div>' +
+        rightColComplexSectionHtml +
       '</div>';
 
     var pageHtml =
@@ -2216,7 +2428,7 @@
         buildOmrTimingTrackHtml('is-bottom') +
       '</section>';
 
-    return [pageHtml];
+    return [pageHtml].concat(continuationPagesHtml);
   }
 
   function buildConfiguredOmrSheetPagesHtml(examDto, totalQuestions, cfg, assets, wmHtml, startPageNo, examTitleLabel) {
@@ -2228,34 +2440,55 @@
 
   function buildCmaOmrSheetPagesHtml(examDto, totalQuestions, cfg, wmHtml, startPageNo, examTitleLabel) {
     var shadeKey = Boolean(cfg && (cfg.exportMode === 'answer_key' || cfg.includeAnswerKey));
-    var itemByNum = shadeKey ? extractOrderedExamItemsForOmr(examDto) : [];
+    var itemByNum = extractOrderedExamItemsForOmr(examDto);
     var count = Math.max(10, Number(totalQuestions) || 50);
-    var perCol = Math.max(10, Math.ceil(Math.min(count, 100) / 4));
+
+    var mcqNums = [];
+    var complexEntriesCma = [];
+    for (var qScan = 1; qScan <= count; qScan++) {
+      var itC = itemByNum[qScan];
+      var qpC = itC && itC.questionPreview ? itC.questionPreview : null;
+      var qTypeC = qpC ? String(qpC.questionType || itC.questionType || '').toUpperCase() : '';
+      if (qTypeC === 'COMPLEX_MULTIPLE_CHOICE') {
+        complexEntriesCma.push({
+          qNum: qScan,
+          item: itC,
+          truths: resolveItemComplexSubTruths(itC, 3)
+        });
+      } else {
+        mcqNums.push(qScan);
+      }
+    }
+
     var cols = [];
-    for (var c = 0; c < 4; c++) {
-      var startQ = c * perCol + 1;
-      var endQ = Math.min(count, (c + 1) * perCol);
-      if (startQ > count) break;
-      var trs = [];
-      for (var q = startQ; q <= endQ; q++) {
-        var shaded = shadeKey ? resolveItemMcqShadedIndexSet(itemByNum[q]) : {};
-        trs.push(
-          '<tr>' +
-          '<td style="font-weight:700;">' + q + '</td>' +
-          '<td><span class="pb-cma-omr-circle' + (shaded[1] ? ' is-shaded' : '') + '">1</span></td>' +
-          '<td><span class="pb-cma-omr-circle' + (shaded[2] ? ' is-shaded' : '') + '">2</span></td>' +
-          '<td><span class="pb-cma-omr-circle' + (shaded[3] ? ' is-shaded' : '') + '">3</span></td>' +
-          '<td><span class="pb-cma-omr-circle' + (shaded[4] ? ' is-shaded' : '') + '">4</span></td>' +
-          '<td><span class="pb-cma-omr-circle' + (shaded[5] ? ' is-shaded' : '') + '">5</span></td>' +
-          '</tr>'
+    if (mcqNums.length > 0) {
+      var mcqShown = mcqNums.slice(0, 100);
+      var perCol = Math.max(1, Math.ceil(mcqShown.length / 4));
+      for (var c = 0; c < 4; c++) {
+        var sliceQ = mcqShown.slice(c * perCol, (c + 1) * perCol);
+        if (sliceQ.length === 0) break;
+        var trs = [];
+        for (var si = 0; si < sliceQ.length; si++) {
+          var q = sliceQ[si];
+          var shaded = shadeKey ? resolveItemMcqShadedIndexSet(itemByNum[q]) : {};
+          trs.push(
+            '<tr>' +
+            '<td style="font-weight:700;">' + q + '</td>' +
+            '<td><span class="pb-cma-omr-circle' + (shaded[1] ? ' is-shaded' : '') + '">1</span></td>' +
+            '<td><span class="pb-cma-omr-circle' + (shaded[2] ? ' is-shaded' : '') + '">2</span></td>' +
+            '<td><span class="pb-cma-omr-circle' + (shaded[3] ? ' is-shaded' : '') + '">3</span></td>' +
+            '<td><span class="pb-cma-omr-circle' + (shaded[4] ? ' is-shaded' : '') + '">4</span></td>' +
+            '<td><span class="pb-cma-omr-circle' + (shaded[5] ? ' is-shaded' : '') + '">5</span></td>' +
+            '</tr>'
+          );
+        }
+        cols.push(
+          '<table class="pb-cma-omr-print-table">' +
+          '<thead><tr><th>ข้อ</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>' +
+          '<tbody>' + trs.join('') + '</tbody>' +
+          '</table>'
         );
       }
-      cols.push(
-        '<table class="pb-cma-omr-print-table">' +
-        '<thead><tr><th>ข้อ</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>' +
-        '<tbody>' + trs.join('') + '</tbody>' +
-        '</table>'
-      );
     }
     var cmaQ0BannerHtml = '';
     if (cfg && cfg.enableSetCodeQ0) {
@@ -2273,6 +2506,81 @@
           '</div>' +
         '</div>';
     }
+
+    var pagesOut = [];
+    var cmaComplexInlineHtml = '';
+    var cmaComplexContPages = [];
+    if (complexEntriesCma.length > 0) {
+      var cmaRangeLbl = formatOmrComplexRangeLabel(complexEntriesCma);
+      var cmaLegendLine = buildOmrComplexLegendLine(complexEntriesCma);
+      var cmaTotSub = complexEntriesCma.reduce(function (acc, e) { return acc + e.truths.length; }, 0);
+      var cmaNeedsSeparate = mcqNums.length > 0 && (mcqNums.length > 24 || cmaTotSub > 12 || complexEntriesCma.some(function (e) { return e.truths.length >= 6; }));
+
+      if (!cmaNeedsSeparate) {
+        var cmaInlineCards = complexEntriesCma.map(function (ce) {
+          return buildOmrComplexCardHtml(ce.qNum, ce.truths, shadeKey, ce.item);
+        });
+        cmaComplexInlineHtml =
+          '<div class="pb-al-omr-box" style="margin-top:8px;">' +
+            '<div class="pb-al-omr-sec-bar is-accent">' +
+              '<span>แบบเชิงซ้อน (' + escHtml(cmaRangeLbl) + ' | Complex Yes/No)</span>' +
+              '<span>' + escHtml(cmaLegendLine) + '</span>' +
+            '</div>' +
+            '<div class="pb-al-omr-complex-grid is-cont-grid">' + cmaInlineCards.join('') + '</div>' +
+          '</div>';
+      } else {
+        var MAX_CMA_UNITS = 28;
+        var cmaChunks = [];
+        var cmaCur = [];
+        var cmaUnits = 0;
+        for (var cmi = 0; cmi < complexEntriesCma.length; cmi++) {
+          var ceC = complexEntriesCma[cmi];
+          var uC = ceC.truths.length >= 6 ? (Math.ceil(ceC.truths.length / 2) + 2.6) : ((ceC.truths.length + 2.2) * 0.55);
+          if (cmaCur.length > 0 && (cmaUnits + uC) > MAX_CMA_UNITS) {
+            cmaChunks.push(cmaCur);
+            cmaCur = [];
+            cmaUnits = 0;
+          }
+          cmaCur.push(ceC);
+          cmaUnits += uC;
+        }
+        if (cmaCur.length > 0) cmaChunks.push(cmaCur);
+        cmaChunks.forEach(function (chEntries, chIdx) {
+          var pNoC = startPageNo + 1 + chIdx;
+          var chRange = formatOmrComplexRangeLabel(chEntries);
+          var chCards = chEntries.map(function (ce) {
+            return buildOmrComplexCardHtml(ce.qNum, ce.truths, shadeKey, ce.item);
+          });
+          cmaComplexContPages.push(
+            '<section class="pb-pdf-page pb-pdf-tpl-cma pb-cma-omr-page pb-al-omr-page-cont">' +
+              wmHtml +
+              '<div class="pb-pdf-q-flow">' +
+                '<div class="pb-cma-doc-title">กระดาษคำตอบ แบบเชิงซ้อน (Complex Yes/No OMR) &mdash; ' + escHtml(examTitleLabel) + '</div>' +
+                '<div class="pb-cma-cover-banner" style="margin-bottom:8px;">' +
+                  '<div class="pb-cma-cover-examinee-grid">' +
+                    '<div><strong>ชื่อ–นามสกุล:</strong> ......................................................</div>' +
+                    '<div><strong>เลขประจำตัวสอบ:</strong> ....................................</div>' +
+                    '<div><strong>เลขที่นั่งสอบ:</strong> ........................</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="pb-al-omr-box">' +
+                  '<div class="pb-al-omr-sec-bar is-accent">' +
+                    '<span>แบบเชิงซ้อน (' + escHtml(chRange) + ' | Complex Yes/No)</span>' +
+                    '<span>' + escHtml(cmaLegendLine) + '</span>' +
+                  '</div>' +
+                  '<div class="pb-al-omr-complex-grid is-cont-grid">' + chCards.join('') + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<footer class="pb-cma-page-footer">' +
+                '<span>' + escHtml(examTitleLabel) + ' &mdash; OMR Answer Sheet (Complex Yes/No)</span>' +
+                '<span>Page ' + pNoC + '</span>' +
+              '</footer>' +
+            '</section>'
+          );
+        });
+      }
+    }
+
     var pageOmr =
       '<section class="pb-pdf-page pb-pdf-tpl-cma pb-cma-omr-page">' +
       wmHtml +
@@ -2286,14 +2594,16 @@
           '</div>' +
         '</div>' +
         cmaQ0BannerHtml +
-        '<div class="pb-cma-omr-print-grid">' + cols.join('') + '</div>' +
+        (cols.length > 0 ? '<div class="pb-cma-omr-print-grid">' + cols.join('') + '</div>' : '') +
+        cmaComplexInlineHtml +
       '</div>' +
       '<footer class="pb-cma-page-footer">' +
         '<span>' + escHtml(examTitleLabel) + ' &mdash; OMR Answer Sheet</span>' +
         '<span>Page ' + startPageNo + '</span>' +
       '</footer>' +
       '</section>';
-    return [pageOmr];
+    pagesOut.push(pageOmr);
+    return pagesOut.concat(cmaComplexContPages);
   }
 
   function buildCmaDocumentHtml(examDto, cfg, assets, paged) {

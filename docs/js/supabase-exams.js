@@ -678,6 +678,7 @@
         spec.correctOptionIds = correctIds;
         spec.scoringRule = cmcRule;
         var stmtTotal = Math.max(2, normOptions.length || rawOptions.length || 2);
+        var isAutoCmcInstruction = !selectionInstruction || /^Complex Multiple Choice:\s*Evaluate\b/i.test(selectionInstruction);
         if (cmcRule === 'MIN_CORRECT_THRESHOLD') {
           var rawMinPass = req.complexMinCorrectToPass !== undefined && req.complexMinCorrectToPass !== null && String(req.complexMinCorrectToPass).trim() !== ''
             ? req.complexMinCorrectToPass
@@ -691,13 +692,13 @@
           var minPartial = (isFinite(parsedMinPart) && parsedMinPart >= 1 && parsedMinPart < minPass) ? parsedMinPart : null;
           spec.minCorrectToPass = minPass;
           spec.minCorrectForPartial = minPartial;
-          if (!selectionInstruction) {
+          if (isAutoCmcInstruction) {
             selectionInstruction = minPartial !== null
               ? ('Complex Multiple Choice: Evaluate all ' + stmtTotal + ' sub-statements and select Yes or No (' + minPass + '/' + stmtTotal + ' = 100%, ' + minPartial + '/' + stmtTotal + ' = 50%).')
               : ('Complex Multiple Choice: Evaluate all ' + stmtTotal + ' sub-statements and select Yes or No (at least ' + minPass + '/' + stmtTotal + ' correct to pass).');
           }
         } else {
-          if (!selectionInstruction) {
+          if (isAutoCmcInstruction) {
             selectionInstruction = stmtTotal === 3
               ? 'Complex Multiple Choice: Evaluate each sub-statement and select Yes or No (3/3 = 100%, 2/3 = 50%, 0-1/3 = 0%).'
               : ('Complex Multiple Choice: Evaluate all ' + stmtTotal + ' sub-statements and select Yes or No (all correct = 100%, miss 1 = 50%).');

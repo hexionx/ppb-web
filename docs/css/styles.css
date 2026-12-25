@@ -20747,6 +20747,84 @@
     font-size: 8.8pt;
     font-weight: 700;
   }
+  .pb-al-omr-yn-cell.is-compact {
+    gap: 0.9mm;
+    font-size: 8pt;
+  }
+  .pb-al-omr-bubble.is-xs {
+    width: 3.4mm;
+    height: 3.4mm;
+    font-size: 6.8pt;
+    line-height: 3.1mm;
+  }
+  .pb-al-omr-complex-card.is-many-stmts {
+    grid-column: 1 / -1;
+  }
+  .pb-al-omr-complex-2col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+  .pb-al-omr-complex-subcell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.4mm;
+    padding: 0.65mm 1.8mm;
+    border-top: 0.65px solid #CBD5E1;
+    border-right: 0.65px solid #CBD5E1;
+    font-size: 8.2pt;
+    line-height: 1.05;
+    box-sizing: border-box;
+  }
+  .pb-al-omr-complex-subcell:nth-child(even) {
+    border-right: none;
+  }
+  .pb-al-omr-complex-subno {
+    font-weight: 700;
+    min-width: 10mm;
+    color: #0F172A;
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-al-omr-cont-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2.4mm;
+    margin: 2mm 0;
+  }
+  .pb-al-omr-cont-id-row {
+    display: flex;
+    align-items: center;
+    gap: 4mm;
+  }
+  .pb-al-omr-cont-id-row .pb-al-omr-fill-line {
+    flex: 1 1 auto;
+    margin: 0;
+  }
+  .pb-al-omr-complex-grid.is-cont-grid {
+    gap: 2.2mm;
+  }
+  .pb-pdf-cmc-threshold-note {
+    font-size: 0.88em;
+    font-weight: 700;
+    color: #065F46;
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+    border-radius: 4px;
+    padding: 2px 7px;
+    margin: 3px 0 4px 0;
+    display: inline-block;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pb-pdf-cmc-table thead {
+    display: table-header-group;
+  }
+  .pb-pdf-cmc-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 
   .pb-pdf-watermark {
     position: absolute;
@@ -30024,6 +30102,16 @@
     #pb-pdf-print-root .pb-pdf-question-item,
     #pb-pdf-print-root .pb-pdf-stimulus-box,
     #pb-pdf-print-root .pb-pdf-figure {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+
+    #pb-pdf-print-root .pb-pdf-question-item.is-long-cmc {
+      break-inside: auto !important;
+      page-break-inside: auto !important;
+    }
+
+    #pb-pdf-print-root .pb-pdf-cmc-table tr {
       break-inside: avoid !important;
       page-break-inside: avoid !important;
     }
