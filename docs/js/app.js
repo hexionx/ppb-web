@@ -24592,10 +24592,10 @@ var qrcode = (function() {
           pillEl.classList.remove('is-completed', 'is-in-progress', 'is-pending');
           if (isDone) {
             pillEl.classList.add('is-completed');
-            pillEl.textContent = 'Completed';
+            pillEl.textContent = 'Done';
           } else if (isCurrent) {
             pillEl.classList.add('is-in-progress');
-            pillEl.textContent = 'In Progress';
+            pillEl.textContent = 'Active';
           } else {
             pillEl.classList.add('is-pending');
             pillEl.textContent = 'Pending';

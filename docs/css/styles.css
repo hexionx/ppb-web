@@ -7338,9 +7338,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 3px 9px;
+    padding: 2px 8px;
     border-radius: 9999px;
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     font-weight: 800;
     white-space: nowrap;
     flex-shrink: 0;
@@ -10272,6 +10272,10 @@
     opacity: 0.55;
     pointer-events: none;
     user-select: none;
+  }
+  #view-payments #payment-unpaid-table-wrap.hidden,
+  #view-payments #payment-select-bulk-toolbar.hidden {
+    display: none !important;
   }
 
   .pb-promptpay-qr-banner {
