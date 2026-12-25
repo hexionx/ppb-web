@@ -15218,7 +15218,6 @@
     }
 
     function bindQuestionTableEditorModalEvents() {
-      var closeBtn = document.getElementById('btn-pb-table-editor-close');
       var cancelBtn = document.getElementById('btn-pb-table-editor-cancel');
       var saveBtn = document.getElementById('btn-pb-table-save');
       var backdrop = document.getElementById('modal-pb-table-editor');
@@ -15228,7 +15227,6 @@
       function closeTbl() {
         closeModalDialog('modal-pb-table-editor');
       }
-      if (closeBtn) closeBtn.addEventListener('click', closeTbl);
       if (cancelBtn) cancelBtn.addEventListener('click', closeTbl);
       if (backdrop) {
         backdrop.addEventListener('click', function (evt) {
@@ -35788,7 +35786,7 @@ var qrcode = (function() {
           contactLineId: pub.contactLineId || '',
           contactPhone: pub.contactPhone || ''
         };
-        window.PBExamPdfExport.openModal(examDto, {
+        return window.PBExamPdfExport.openModal(examDto, {
           schoolMeta: schoolMeta,
           onConfigSaved: function (savedExamId, savedPdfCfg) {
             if (Array.isArray(currentAdminExamsListPhase3)) {
@@ -51895,12 +51893,6 @@ var qrcode = (function() {
       var openPwModalBtn = document.getElementById('btn-profile-open-change-password');
       if (openPwModalBtn) {
         openPwModalBtn.addEventListener('click', openChangePasswordModal);
-      }
-      var closePwModalX = document.getElementById('btn-change-password-modal-close-x');
-      if (closePwModalX) {
-        closePwModalX.addEventListener('click', function () {
-          closeModalDialog('modal-change-password');
-        });
       }
       var closePwModalCancel = document.getElementById('btn-change-password-modal-cancel');
       if (closePwModalCancel) {

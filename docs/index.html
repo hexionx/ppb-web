@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="4ccdaef4" />
+    <meta name="pb-build-version" content="ce31dc34" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,7 +56,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=3d6d8ebf" />
+    <link rel="stylesheet" href="css/styles.min.css?v=18ab204a" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=d7a470c8" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" data-pb-async-css="1" />
@@ -4959,119 +4959,6 @@
         </div>
       </div>
 
-      <!-- Admin Add Calendar Event Modal Card -->
-      <div
-        id="modal-admin-calendar-event"
-        class="modal-backdrop hidden"
-        role="dialog"
-        aria-modal="true"
-        aria-hidden="true"
-        aria-labelledby="modal-admin-cal-event-title"
-      >
-        <div class="modal-dialog" role="document" style="max-width: 560px;">
-          <div class="modal-header">
-            <div>
-              <span class="badge badge-ok">Schedule Manager</span>
-              <h2 id="modal-admin-cal-event-title" style="margin: 6px 0 2px 0; font-size: 1.25rem; color: var(--color-brand-deep);">
-                Add Class or School-Wide Calendar Event
-              </h2>
-            </div>
-          </div>
-
-          <form id="form-admin-calendar-event" novalidate>
-            <div class="modal-body">
-              <div class="form-group">
-                <label class="form-label" for="input-cal-event-title">Event Title *</label>
-                <input
-                  type="text"
-                  class="form-input"
-                  id="input-cal-event-title"
-                  placeholder="e.g. BIO-101 Live Lecture: Cellular Respiration"
-                  maxlength="160"
-                  required
-                />
-              </div>
-
-              <div class="form-grid-2col pb-date-range-grid">
-                <div class="form-group">
-                  <label class="form-label" for="select-cal-event-scope">Event Audience *</label>
-                  <select class="form-input" id="select-cal-event-scope">
-                    <option value="COURSE">Specific Biology Course</option>
-                    <option value="SCHOOL_WIDE">All Students (School-Wide)</option>
-                  </select>
-                </div>
-
-                <div class="form-group" id="group-cal-event-course">
-                  <label class="form-label" for="select-cal-event-course">Select Course *</label>
-                  <select class="form-input" id="select-cal-event-course">
-                    <option value="">-- Select Course --</option>
-                  </select>
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label" for="input-cal-event-start-date">Start Date (ICT) *</label>
-                  <div class="pb-dtp-field-host" data-pb-dtp-host="input-cal-event-start-date">
-                    <input type="text" readonly class="pb-dtp-hidden-input" id="input-cal-event-start-date" data-pb-dtp="1" data-pb-dtp-mode="date" data-pb-dtp-placeholder="Select start date" autocomplete="off" required />
-                  </div>
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label" for="input-cal-event-end-date">End Date (ICT) *</label>
-                  <div class="pb-dtp-field-host" data-pb-dtp-host="input-cal-event-end-date">
-                    <input type="text" readonly class="pb-dtp-hidden-input" id="input-cal-event-end-date" data-pb-dtp="1" data-pb-dtp-mode="date" data-pb-dtp-placeholder="Select end date" autocomplete="off" required />
-                  </div>
-                </div>
-              </div>
-
-              <div class="checkbox-card" style="margin-bottom: 12px;">
-                <label class="checkbox-label" for="chk-cal-event-all-day">
-                  <input type="checkbox" id="chk-cal-event-all-day" />
-                  <span>All-Day Event</span>
-                </label>
-              </div>
-
-              <div class="form-grid-2col pb-date-range-grid" id="group-cal-event-times">
-                <div class="form-group">
-                  <label class="form-label" for="input-cal-event-start-time">Start Time (24h ICT)</label>
-                  <div class="pb-dtp-field-host" data-pb-dtp-host="input-cal-event-start-time">
-                    <input type="text" readonly class="pb-dtp-hidden-input" id="input-cal-event-start-time" data-pb-dtp="1" data-pb-dtp-mode="time" data-pb-dtp-placeholder="Select start time" value="09:00" autocomplete="off" />
-                  </div>
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label" for="input-cal-event-end-time">End Time (24h ICT)</label>
-                  <div class="pb-dtp-field-host" data-pb-dtp-host="input-cal-event-end-time">
-                    <input type="text" readonly class="pb-dtp-hidden-input" id="input-cal-event-end-time" data-pb-dtp="1" data-pb-dtp-mode="time" data-pb-dtp-placeholder="Select end time" value="11:00" autocomplete="off" />
-                  </div>
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="input-cal-event-location">Location / Room / Live Stream</label>
-                <input
-                  type="text"
-                  class="form-input"
-                  id="input-cal-event-location"
-                  placeholder="e.g. Room 302 or Live Zoom Classroom"
-                  maxlength="160"
-                />
-              </div>
-
-              <p id="admin-cal-event-modal-status" role="status" aria-live="polite" style="margin: 8px 0 0 0; font-size: 0.86rem; font-weight: 600; color: var(--color-brand-medium);"></p>
-            </div>
-
-            <div class="pb-modal-footer" style="display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--color-border);">
-              <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-admin-cal-event-modal">
-                Cancel
-              </button>
-              <button type="submit" class="btn btn-primary btn-sm" id="btn-cal-event-submit">
-                Save Calendar Event
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-
       <!-- Loading & Error Banners -->
       <div id="calendar-loading-state" class="pb-mcal-loading-bar hidden" role="status" aria-live="polite" aria-hidden="true">
         Loading class schedule...
@@ -7232,7 +7119,7 @@
               <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-delete-user-modal">
                 Cancel
               </button>
-              <button type="submit" class="btn btn-primary btn-sm" id="btn-confirm-delete-user-submit" style="background: #DC2626; border-color: #B91C1C;">
+              <button type="submit" class="btn btn-danger btn-sm" id="btn-confirm-delete-user-submit">
                 Confirm &amp; Delete User
               </button>
             </div>
@@ -11528,7 +11415,7 @@
       </div>
 
       <!-- Summary Metrics Strip -->
-      <div class="status-grid" style="margin-bottom: 16px;">
+      <div class="status-grid pb-admin-overview-kpi-grid" style="margin-bottom: 16px;">
         <div class="status-item">
           <div class="status-label">Total Recorded Requests</div>
           <div class="status-value" id="admin-unavail-count-total">0</div>
@@ -12257,7 +12144,7 @@
               id="input-login-recovery-identifier"
               autocomplete="username"
               maxlength="80"
-              placeholder="Enter your school username or email"
+              placeholder="School username or email"
             />
           </div>
         </div>
@@ -14060,16 +13947,6 @@
           Upload an Excel (.xlsx), Google Sheet pointer (.gsheet), or CSV/TSV file, paste rows from a spreadsheet, or edit cells directly.
         </p>
       </div>
-      <div class="pb-pdf-viewer-header-actions">
-        <button
-          type="button"
-          class="btn btn-outline btn-sm"
-          id="btn-pb-table-editor-close"
-          aria-label="Close table editor"
-        >
-          Cancel
-        </button>
-      </div>
     </div>
 
     <div class="pb-modal-body pb-table-editor-body">
@@ -14173,6 +14050,119 @@
       <button type="button" class="btn btn-outline btn-sm" id="btn-pb-table-editor-cancel">Cancel</button>
       <button type="button" class="btn btn-primary btn-sm" id="btn-pb-table-save">Apply Table to Question</button>
     </div>
+  </div>
+</div>
+
+<!-- Admin Add Calendar Event Modal (Root Layer — avoids .pb-mcal-shell stacking context) -->
+<div
+  id="modal-admin-calendar-event"
+  class="modal-backdrop hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-hidden="true"
+  aria-labelledby="modal-admin-cal-event-title"
+>
+  <div class="modal-dialog" role="document" style="max-width: 560px;">
+    <div class="modal-header">
+      <div>
+        <span class="badge badge-ok">Schedule Manager</span>
+        <h2 id="modal-admin-cal-event-title" style="margin: 6px 0 2px 0; font-size: 1.25rem; color: var(--color-brand-deep);">
+          Add Class or School-Wide Calendar Event
+        </h2>
+      </div>
+    </div>
+
+    <form id="form-admin-calendar-event" novalidate>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="input-cal-event-title">Event Title *</label>
+          <input
+            type="text"
+            class="form-input"
+            id="input-cal-event-title"
+            placeholder="e.g. BIO-101 Live Lecture: Cellular Respiration"
+            maxlength="160"
+            required
+          />
+        </div>
+
+        <div class="form-grid-2col pb-date-range-grid">
+          <div class="form-group">
+            <label class="form-label" for="select-cal-event-scope">Event Audience *</label>
+            <select class="form-input" id="select-cal-event-scope">
+              <option value="COURSE">Specific Biology Course</option>
+              <option value="SCHOOL_WIDE">All Students (School-Wide)</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="group-cal-event-course">
+            <label class="form-label" for="select-cal-event-course">Select Course *</label>
+            <select class="form-input" id="select-cal-event-course">
+              <option value="">-- Select Course --</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="input-cal-event-start-date">Start Date (ICT) *</label>
+            <div class="pb-dtp-field-host" data-pb-dtp-host="input-cal-event-start-date">
+              <input type="text" readonly class="pb-dtp-hidden-input" id="input-cal-event-start-date" data-pb-dtp="1" data-pb-dtp-mode="date" data-pb-dtp-placeholder="Select start date" autocomplete="off" required />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="input-cal-event-end-date">End Date (ICT) *</label>
+            <div class="pb-dtp-field-host" data-pb-dtp-host="input-cal-event-end-date">
+              <input type="text" readonly class="pb-dtp-hidden-input" id="input-cal-event-end-date" data-pb-dtp="1" data-pb-dtp-mode="date" data-pb-dtp-placeholder="Select end date" autocomplete="off" required />
+            </div>
+          </div>
+        </div>
+
+        <div class="checkbox-card" style="margin-bottom: 12px;">
+          <label class="checkbox-label" for="chk-cal-event-all-day">
+            <input type="checkbox" id="chk-cal-event-all-day" />
+            <span>All-Day Event</span>
+          </label>
+        </div>
+
+        <div class="form-grid-2col pb-date-range-grid" id="group-cal-event-times">
+          <div class="form-group">
+            <label class="form-label" for="input-cal-event-start-time">Start Time (24h ICT)</label>
+            <div class="pb-dtp-field-host" data-pb-dtp-host="input-cal-event-start-time">
+              <input type="text" readonly class="pb-dtp-hidden-input" id="input-cal-event-start-time" data-pb-dtp="1" data-pb-dtp-mode="time" data-pb-dtp-placeholder="Select start time" value="09:00" autocomplete="off" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="input-cal-event-end-time">End Time (24h ICT)</label>
+            <div class="pb-dtp-field-host" data-pb-dtp-host="input-cal-event-end-time">
+              <input type="text" readonly class="pb-dtp-hidden-input" id="input-cal-event-end-time" data-pb-dtp="1" data-pb-dtp-mode="time" data-pb-dtp-placeholder="Select end time" value="11:00" autocomplete="off" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="input-cal-event-location">Location / Room / Live Stream</label>
+          <input
+            type="text"
+            class="form-input"
+            id="input-cal-event-location"
+            placeholder="e.g. Room 302 or Live Zoom Classroom"
+            maxlength="160"
+          />
+        </div>
+
+        <p id="admin-cal-event-modal-status" role="status" aria-live="polite" style="margin: 8px 0 0 0; font-size: 0.86rem; font-weight: 600; color: var(--color-brand-medium);"></p>
+      </div>
+
+      <div class="pb-modal-footer" style="display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--color-border);">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-admin-cal-event-modal">
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btn-cal-event-submit">
+          Save Calendar Event
+        </button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -14854,7 +14844,6 @@
           Change Account Password
         </h3>
       </div>
-      <button type="button" class="modal-close-btn pb-icon-only-btn" id="btn-change-password-modal-close-x" aria-label="Close change password modal" title="Close"><svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
 
     <form id="form-modal-change-password" novalidate style="display: flex; flex-direction: column; gap: 14px; padding-top: 12px;">
@@ -15086,7 +15075,7 @@
     </footer>
 
     <!-- Core boot scripts (deferred, exact execution order) + strict-CSP JSON lazy asset manifest -->
-    <script id="pb-lazy-assets-manifest" type="application/json">{"pdfExport":"js/exam-pdf-export.min.js?v=ddd2e45e","cmaModule":"js/cma-exam-module.min.js?v=c9c9c68d","tuitionInvoice":"js/tuition-invoice.min.js?v=3e4e523f","examAnalyticsJs":"js/exam-analytics-studio.min.js?v=a7cf8da2","examAnalyticsCss":"css/pb_exam_analytics.min.css?v=1abb74fa","supabaseExamsJs":"js/supabase-exams.min.js?v=6c350bcd","qrCode":"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js","qrCodeIntegrity":"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"}</script>
+    <script id="pb-lazy-assets-manifest" type="application/json">{"pdfExport":"js/exam-pdf-export.min.js?v=9534de6d","cmaModule":"js/cma-exam-module.min.js?v=c9c9c68d","tuitionInvoice":"js/tuition-invoice.min.js?v=3e4e523f","examAnalyticsJs":"js/exam-analytics-studio.min.js?v=a7cf8da2","examAnalyticsCss":"css/pb_exam_analytics.min.css?v=1abb74fa","supabaseExamsJs":"js/supabase-exams.min.js?v=6c350bcd","qrCode":"https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js","qrCodeIntegrity":"sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"}</script>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
     <script defer src="js/pb-utils.min.js?v=1a976ee2"></script>
     <script defer src="js/icons.min.js?v=451e6e9b"></script>
@@ -15095,6 +15084,6 @@
     <script defer src="js/drive-storage.min.js?v=abdc3a9b"></script>
     <script defer src="js/supabase-backend.min.js?v=b6069896"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=ad6a2712"></script>
+    <script defer src="js/app.min.js?v=bdd7991b"></script>
   </body>
 </html>

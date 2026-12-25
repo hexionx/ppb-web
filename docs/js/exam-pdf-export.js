@@ -385,6 +385,34 @@
 
   // ==================== PRIVATE FONT LOADER (SUPABASE STORAGE) ====================
 
+  function withTimeout(promise, ms, fallbackVal) {
+    return new Promise(function (resolve) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (!settled) {
+          settled = true;
+          resolve(fallbackVal);
+        }
+      }, ms);
+      Promise.resolve(promise).then(
+        function (val) {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            resolve(val);
+          }
+        },
+        function () {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            resolve(fallbackVal);
+          }
+        }
+      );
+    });
+  }
+
   async function loadPrivateFonts(templateKey) {
     var key = (templateKey === 'posn' || templateKey === 'cma') ? templateKey : 'alevel';
     var spec = PRIVATE_FONT_MANIFEST[key];
@@ -418,9 +446,13 @@
             style: bf.style,
             display: 'swap'
           });
-          var loadedFace = await face.load();
-          document.fonts.add(loadedFace);
-          loaded += 1;
+          var loadedFace = await withTimeout(face.load(), 3000, null);
+          if (loadedFace) {
+            document.fonts.add(loadedFace);
+            loaded += 1;
+          } else {
+            result.errors.push(bf.path + ': font load timed out');
+          }
         } catch (eB) {
           result.errors.push(bf.path + ': ' + ((eB && eB.message) || 'failed to load bundled font'));
         }
@@ -446,21 +478,25 @@
     // List available objects in `private-fonts` once so missing optional .woff2 files
     // fall back cleanly to bundled Arabic-numeral TTFs without firing 8x HTTP 400 sign requests.
     if (!availableFontFilesPromise) {
-      availableFontFilesPromise = sb.storage
-        .from(FONT_BUCKET)
-        .list('', { limit: 60 })
-        .then(function (listRes) {
-          var set = Object.create(null);
-          if (listRes && Array.isArray(listRes.data)) {
-            listRes.data.forEach(function (obj) {
-              if (obj && obj.name) set[String(obj.name)] = true;
-            });
-          }
-          return set;
-        })
-        .catch(function () {
-          return Object.create(null);
-        });
+      availableFontFilesPromise = withTimeout(
+        sb.storage
+          .from(FONT_BUCKET)
+          .list('', { limit: 60 })
+          .then(function (listRes) {
+            var set = Object.create(null);
+            if (listRes && Array.isArray(listRes.data)) {
+              listRes.data.forEach(function (obj) {
+                if (obj && obj.name) set[String(obj.name)] = true;
+              });
+            }
+            return set;
+          })
+          .catch(function () {
+            return Object.create(null);
+          }),
+        3000,
+        Object.create(null)
+      );
     }
     var existingFontsMap = await availableFontFilesPromise;
 
@@ -469,9 +505,9 @@
         return false;
       }
       try {
-        var signed = await sb.storage.from(FONT_BUCKET).createSignedUrl(f.path, 3600);
-        if (signed.error || !signed.data || !signed.data.signedUrl) {
-          result.errors.push(f.path + ': ' + ((signed.error && signed.error.message) || 'not found'));
+        var signed = await withTimeout(sb.storage.from(FONT_BUCKET).createSignedUrl(f.path, 3600), 3000, null);
+        if (!signed || signed.error || !signed.data || !signed.data.signedUrl) {
+          result.errors.push(f.path + ': ' + ((signed && signed.error && signed.error.message) || 'not found'));
           return false;
         }
         var face = new FontFace(spec.family, 'url("' + signed.data.signedUrl + '") format("woff2")', {
@@ -479,7 +515,11 @@
           style: f.style,
           display: 'swap'
         });
-        var loadedFace = await face.load();
+        var loadedFace = await withTimeout(face.load(), 3500, null);
+        if (!loadedFace) {
+          result.errors.push(f.path + ': font load timed out');
+          return false;
+        }
         document.fonts.add(loadedFace);
         result.loadedCount += 1;
         return true;
@@ -499,7 +539,7 @@
     }
     try {
       if (document.fonts && document.fonts.ready) {
-        await document.fonts.ready;
+        await withTimeout(document.fonts.ready, 1500, null);
       }
     } catch (_eReady) {}
 
@@ -2905,42 +2945,60 @@
     var countBadge = document.getElementById('pdf-export-page-count-badge');
     var slot4Meta = document.getElementById('pdf-export-slot4-auto-meta');
 
-    if (opt_reloadFonts) {
-      setFontStatusPill(null);
-      var fontRes = await loadPrivateFonts(cfg.template);
-      setFontStatusPill(fontRes);
-    }
+    try {
+      if (opt_reloadFonts) {
+        setFontStatusPill(null);
+        var fontRes = await withTimeout(
+          loadPrivateFonts(cfg.template),
+          5000,
+          { loadedCount: 0, totalCount: 0, family: 'Sarabun', displayLabel: 'Sarabun', usedFallback: true, errors: ['Font check timed out'] }
+        );
+        setFontStatusPill(fontRes);
+      }
 
-    var assets = await preloadAllExamImageUrls(state.exam, cfg);
-    var paged = paginateQuestionBlocks(state.exam, cfg, assets.fileUrlMap);
-    var built = cfg.template === 'cma'
-      ? buildCmaDocumentHtml(state.exam, cfg, assets, paged)
-      : (cfg.template === 'posn'
-          ? buildPosnDocumentHtml(state.exam, cfg, assets, paged)
-          : buildAlevelDocumentHtml(state.exam, cfg, assets, paged));
+      var fallbackAssets = { logoUrl: sanitizeLegacyLogoUrl(cfg && cfg.logoUrl), watermarkUrl: '', fileUrlMap: {} };
+      var assets = await withTimeout(preloadAllExamImageUrls(state.exam, cfg), 5000, fallbackAssets);
+      var paged = paginateQuestionBlocks(state.exam, cfg, (assets && assets.fileUrlMap) || {});
+      var built = cfg.template === 'cma'
+        ? buildCmaDocumentHtml(state.exam, cfg, assets, paged)
+        : (cfg.template === 'posn'
+            ? buildPosnDocumentHtml(state.exam, cfg, assets, paged)
+            : buildAlevelDocumentHtml(state.exam, cfg, assets, paged));
 
-    state.lastPageCount = built.pagesHtml.length;
-    state.lastContentPageCount = built.contentPages;
-    state.lastPagesHtml = built.pagesHtml;
+      state.lastPageCount = built.pagesHtml.length;
+      state.lastContentPageCount = built.contentPages;
+      state.lastPagesHtml = built.pagesHtml;
 
-    if (stage) {
-      stage.innerHTML = built.pagesHtml.join('');
-    }
-    if (countBadge) {
-      countBadge.textContent = built.pagesHtml.length + ' A4 ' + (built.pagesHtml.length === 1 ? 'Page' : 'Pages');
-    }
-    if (slot4Meta) {
-      var fullPts = formatExactBp(computeExactTotalPointsBp(state.exam));
-      var dur = Number(cfg.durationMinutesOverride) > 0 ? Number(cfg.durationMinutesOverride) : (Number(state.exam.durationMinutes) || 90);
-      slot4Meta.textContent =
-        (cfg.template === 'posn'
-          ? ('Auto: ' + built.contentPages + ' pages (excl. cover) • ')
-          : ('Auto: ' + built.totalPages + ' pages total • ')) +
-        paged.totalQuestions + ' questions • ' + fullPts + ' pts • ' + dur + ' min';
-    }
+      if (stage) {
+        if (built.pagesHtml.length > 0) {
+          stage.innerHTML = built.pagesHtml.join('');
+        } else {
+          stage.innerHTML = '<div class="pb-pdf-empty-preview-card" style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:14px;padding:28px;max-width:520px;margin:32px auto;text-align:center;color:#334155;"><strong style="display:block;font-size:1rem;color:#0F172A;margin-bottom:6px;">No Printable Pages Generated</strong><p style="margin:0;font-size:0.86rem;line-height:1.5;">Add at least one typed question or enable the OMR Answer Sheet option to preview printable A4 pages.</p></div>';
+        }
+      }
+      if (countBadge) {
+        countBadge.textContent = built.pagesHtml.length + ' A4 ' + (built.pagesHtml.length === 1 ? 'Page' : 'Pages');
+      }
+      if (slot4Meta) {
+        var fullPts = formatExactBp(computeExactTotalPointsBp(state.exam));
+        var dur = Number(cfg.durationMinutesOverride) > 0 ? Number(cfg.durationMinutesOverride) : (Number(state.exam.durationMinutes) || 90);
+        slot4Meta.textContent =
+          (cfg.template === 'posn'
+            ? ('Auto: ' + built.contentPages + ' pages (excl. cover) • ')
+            : ('Auto: ' + built.totalPages + ' pages total • ')) +
+          paged.totalQuestions + ' questions • ' + fullPts + ' pts • ' + dur + ' min';
+      }
 
-    setTimeout(applyPreviewZoom, 30);
-    return built;
+      setTimeout(applyPreviewZoom, 30);
+      return built;
+    } catch (err) {
+      setFontStatusPill({ loadedCount: 0, totalCount: 0, family: 'Sarabun', displayLabel: 'Fallback font', usedFallback: true, errors: [String((err && err.message) || err || 'Preview error')] });
+      if (stage) {
+        stage.innerHTML = '<div class="pb-pdf-empty-preview-card" style="background:#FFFFFF;border:1px solid #FECDD3;border-radius:14px;padding:24px;max-width:520px;margin:32px auto;text-align:center;color:#9F1239;"><strong style="display:block;font-size:0.98rem;margin-bottom:6px;">Unable to Render Live A4 Preview</strong><p style="margin:0;font-size:0.84rem;line-height:1.5;">' + escHtml((err && err.message) || 'Click Refresh Preview to try again.') + '</p></div>';
+      }
+      if (countBadge) countBadge.textContent = '0 A4 Pages';
+      return { pagesHtml: [], totalPages: 0, contentPages: 0 };
+    }
   }
 
   function schedulePreviewRefresh() {
