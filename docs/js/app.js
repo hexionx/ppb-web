@@ -4141,13 +4141,6 @@
           'max-height:48px;max-width:188px;width:auto;height:48px;object-fit:contain;background:transparent;flex-shrink:0;'
       },
       {
-        imgId: 'admin-header-logo-img',
-        badgeId: 'admin-header-logo-badge',
-        className: 'portal-section-logo-img',
-        inlineStyle:
-          'max-height:48px;max-width:188px;width:auto;height:48px;object-fit:contain;background:transparent;flex-shrink:0;'
-      },
-      {
         imgId: 'footer-logo-img',
         badgeId: 'footer-logo-badge',
         className: 'footer-logo-img',
@@ -5574,25 +5567,87 @@
       return Object.freeze({ run: run, close: close });
     })();
 
-    function scrollToTargetElement(targetId) {
-      if (!targetId) return false;
-      var el = document.getElementById(targetId);
-      if (!el) return false;
-      var reduced =
-        PBDekRotator &&
-        typeof PBDekRotator.getState === 'function' &&
-        PBDekRotator.getState().reducedMotion;
+    function scrollToSectionHeader(targetElOrId, opt_opts) {
+      var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
+      if (opts.fromUserAction === false) return false;
+      if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+      var rootEl =
+        typeof targetElOrId === 'string'
+          ? document.getElementById(targetElOrId)
+          : targetElOrId;
+      if (!rootEl) return false;
+
+      var prefersReduced = false;
       try {
-        el.scrollIntoView({
-          behavior: reduced ? 'auto' : 'smooth',
-          block: 'start'
-        });
-      } catch (_scrollErr) {
+        if (
+          PBDekRotator &&
+          typeof PBDekRotator.getState === 'function' &&
+          PBDekRotator.getState().reducedMotion
+        ) {
+          prefersReduced = true;
+        } else if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          prefersReduced = true;
+        }
+      } catch (_rmErr) {}
+
+      var extraPadding = typeof opts.offsetPadding === 'number' ? opts.offsetPadding : 16;
+
+      var performScroll = function () {
+        var el =
+          typeof targetElOrId === 'string'
+            ? document.getElementById(targetElOrId)
+            : targetElOrId;
+        if (!el || (el.classList && el.classList.contains('hidden'))) return;
+        var anchorEl = el;
+        if (!opts.exactElement && el.querySelector) {
+          var firstCard =
+            el.classList && (el.classList.contains('card') || el.classList.contains('course-section-box'))
+              ? el
+              : el.querySelector(':scope > .card:not(.hidden), :scope > .course-section-box:not(.hidden)');
+          var searchRoot = firstCard || el;
+          var headingEl = searchRoot.querySelector(
+            '.section-header:not(.hidden), .pb-card-header-bar:not(.hidden), .pb-lb-header-row:not(.hidden), h1:not(.pb-sr-only):not(.hidden), h2:not(.pb-sr-only):not(.hidden), h3:not(.pb-sr-only):not(.hidden)'
+          );
+          if (headingEl) {
+            var srRect = searchRoot.getBoundingClientRect();
+            var hRect = headingEl.getBoundingClientRect();
+            anchorEl = (hRect.height > 0 && (hRect.top - srRect.top) > 90) ? headingEl : searchRoot;
+          } else if (firstCard) {
+            anchorEl = firstCard;
+          }
+        }
+
+        var rect = anchorEl.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) return;
+
+        var headerEl = document.querySelector('.site-header');
+        var headerH = headerEl ? headerEl.getBoundingClientRect().height : 0;
+        var offset = headerH > 0 ? (headerH + extraPadding) : 88;
+        var targetTop = Math.max(0, window.pageYOffset + rect.top - offset);
+
         try {
-          el.scrollIntoView(true);
-        } catch (_ignoreScrollErr) {}
+          window.scrollTo({
+            top: targetTop,
+            behavior: prefersReduced ? 'auto' : 'smooth'
+          });
+        } catch (_sErr) {
+          window.scrollTo(0, targetTop);
+        }
+      };
+
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(function () {
+          window.requestAnimationFrame(performScroll);
+        });
+      } else {
+        setTimeout(performScroll, 16);
       }
       return true;
+    }
+
+    function scrollToTargetElement(targetId) {
+      if (!targetId) return false;
+      return scrollToSectionHeader(targetId, { fromUserAction: true });
     }
 
     function showSectionView(viewName) {
@@ -5831,28 +5886,9 @@
         return 'Previous Page';
       }
 
-      function syncBackButtonState() {
-        if (typeof document === 'undefined') return;
-        var btn = document.getElementById('btn-header-history-back');
-        if (!btn) return;
-        var blockedView =
-          currentActiveViewName === 'examWorkspace' ||
-          currentActiveViewName === 'loading' ||
-          currentActiveViewName === 'fatalError';
-        var canShow = !blockedView && routeStack.length > 0;
-        btn.classList.toggle('hidden', !canShow);
-        if (canShow) {
-          var prevHash = routeStack[routeStack.length - 1];
-          var lbl = 'Back to ' + describeHashLabel(prevHash);
-          btn.setAttribute('title', lbl);
-          btn.setAttribute('aria-label', lbl);
-        }
-      }
-
       function clearHistory() {
         routeStack = [];
         currentTrackedHash = '';
-        syncBackButtonState();
       }
 
       function canGoBack() {
@@ -5861,7 +5897,6 @@
 
       function goBack() {
         if (routeStack.length === 0 || currentActiveViewName === 'examWorkspace') {
-          syncBackButtonState();
           return false;
         }
         if (typeof setMobileMenuOpen === 'function') {
@@ -5904,22 +5939,10 @@
                 window.location.hash = resolvedHash;
               }
             } catch (_) {}
-            syncBackButtonState();
             return true;
           }
         }
-        syncBackButtonState();
         return false;
-      }
-
-      function bindHeaderBackButtonOnce() {
-        if (typeof document === 'undefined') return;
-        var btn = document.getElementById('btn-header-history-back');
-        if (!btn || (btn.dataset && btn.dataset.pbHistoryBackBound === '1')) return;
-        if (btn.dataset) btn.dataset.pbHistoryBackBound = '1';
-        btn.addEventListener('click', function () {
-          goBack();
-        });
       }
 
       function parseHash(rawHash) {
@@ -5997,18 +6020,15 @@
 
       function syncHashForCurrentState(useReplace) {
         if (isRestoringRoute || typeof window === 'undefined' || !window.location) {
-          syncBackButtonState();
           return;
         }
         if (currentActiveViewName === 'loading' || currentActiveViewName === 'fatalError') {
-          syncBackButtonState();
           return;
         }
         if (currentSessionMeta && currentSessionMeta.user && currentSessionMeta.user.requiresPrivacyAck) {
           if (!pendingPostAuthHash && window.location.hash && window.location.hash !== '#/landing') {
             pendingPostAuthHash = window.location.hash;
           }
-          syncBackButtonState();
           return;
         }
         var nextHash = computeCurrentHash();
@@ -6036,7 +6056,6 @@
             }
           } catch (_) {}
         }
-        syncBackButtonState();
       }
 
       function setPendingHash(hashOrView) {
@@ -6167,10 +6186,6 @@
       function init() {
         if (initialized || typeof window === 'undefined' || !window.addEventListener) return;
         initialized = true;
-        bindHeaderBackButtonOnce();
-        if (typeof document !== 'undefined' && document.readyState === 'loading') {
-          document.addEventListener('DOMContentLoaded', bindHeaderBackButtonOnce, { once: true });
-        }
         // Capture any deep link passed before bootstrap overwrites location
         if (window.location && window.location.hash) {
           var initDesc = parseHash(window.location.hash);
@@ -6245,7 +6260,6 @@
           if (routeStack.length > 0 && routeStack[routeStack.length - 1] === poppedHash) {
             routeStack.pop();
           }
-          syncBackButtonState();
         });
       }
 
@@ -6276,7 +6290,6 @@
         goBack: goBack,
         canGoBack: canGoBack,
         clearHistory: clearHistory,
-        syncBackButtonState: syncBackButtonState,
         syncHashForCurrentState: syncHashForCurrentState,
         restoreFromLocationOrPending: restoreFromLocationOrPending
       });
@@ -10418,7 +10431,8 @@
       }
     }
 
-    function switchStudentPaymentSubView(subViewKey) {
+    function switchStudentPaymentSubView(subViewKey, opt_opts) {
+      var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
       var mode = subViewKey || 'checkout';
       currentStudentPaymentSubView = mode;
       var checkoutWrap = document.getElementById('student-payment-checkout-workspace-box');
@@ -10440,6 +10454,13 @@
         var active = key === mode;
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', active ? 'true' : 'false');
+      }
+      if (opts.fromUserAction) {
+        var targetWrap =
+          mode === 'invoices' ? invoicesWrap : (mode === 'history' ? historyWrap : checkoutWrap);
+        if (targetWrap) {
+          scrollToSectionHeader(targetWrap, { fromUserAction: true });
+        }
       }
     }
 
@@ -10483,9 +10504,13 @@
           loadAdminExamSetsPhase3();
         }
       }
+      if (opts.fromUserAction) {
+        scrollToSectionHeader(isQbank ? qbankCard : setsCard, { fromUserAction: true });
+      }
     }
 
-    function switchAdminAssessmentsSubCategory(subTabKey) {
+    function switchAdminAssessmentsSubCategory(subTabKey, opt_opts) {
+      var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
       var libCard = document.getElementById('admin-assessment-library-card');
       var attCard = document.getElementById('admin-exam-attempts-grading-card');
       var scCard = document.getElementById('admin-score-publishing-card');
@@ -10514,9 +10539,14 @@
       } else if (key === 'scores' && typeof loadAdminAssessmentScoresPhase6 === 'function') {
         loadAdminAssessmentScoresPhase6();
       }
+      if (opts.fromUserAction) {
+        var activeAssCard = key === 'library' ? libCard : (key === 'scores' ? scCard : attCard);
+        scrollToSectionHeader(activeAssCard, { fromUserAction: true });
+      }
     }
 
-    function switchAdminIntegritySubCategory(subTabKey) {
+    function switchAdminIntegritySubCategory(subTabKey, opt_opts) {
+      var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
       var profSec = document.getElementById('admin-integrity-profiles-section');
       var evtSec = document.getElementById('admin-integrity-events-section');
       var btnProf = document.getElementById('btn-integrity-subtab-profiles');
@@ -10534,6 +10564,9 @@
       }
       if (typeof loadAdminIntegrityDashboardPhaseD === 'function') {
         loadAdminIntegrityDashboardPhaseD();
+      }
+      if (opts.fromUserAction) {
+        scrollToSectionHeader(isEvents ? evtSec : profSec, { fromUserAction: true });
       }
     }
 
@@ -10574,49 +10607,49 @@
       if (btnExamSets && !(btnExamSets.dataset && btnExamSets.dataset.boundSub)) {
         if (btnExamSets.dataset) btnExamSets.dataset.boundSub = '1';
         btnExamSets.addEventListener('click', function () {
-          switchAdminExamCreationSubCategory('sets');
+          switchAdminExamCreationSubCategory('sets', { fromUserAction: true });
         });
       }
       var btnExamQbank = document.getElementById('btn-exam-creation-subtab-qbank');
       if (btnExamQbank && !(btnExamQbank.dataset && btnExamQbank.dataset.boundSub)) {
         if (btnExamQbank.dataset) btnExamQbank.dataset.boundSub = '1';
         btnExamQbank.addEventListener('click', function () {
-          switchAdminExamCreationSubCategory('qbank');
+          switchAdminExamCreationSubCategory('qbank', { fromUserAction: true });
         });
       }
       var btnAssLib = document.getElementById('btn-assessments-subtab-library');
       if (btnAssLib && !(btnAssLib.dataset && btnAssLib.dataset.boundSub)) {
         if (btnAssLib.dataset) btnAssLib.dataset.boundSub = '1';
         btnAssLib.addEventListener('click', function () {
-          switchAdminAssessmentsSubCategory('library');
+          switchAdminAssessmentsSubCategory('library', { fromUserAction: true });
         });
       }
       var btnAssAtt = document.getElementById('btn-assessments-subtab-attempts');
       if (btnAssAtt && !(btnAssAtt.dataset && btnAssAtt.dataset.boundSub)) {
         if (btnAssAtt.dataset) btnAssAtt.dataset.boundSub = '1';
         btnAssAtt.addEventListener('click', function () {
-          switchAdminAssessmentsSubCategory('attempts');
+          switchAdminAssessmentsSubCategory('attempts', { fromUserAction: true });
         });
       }
       var btnAssSc = document.getElementById('btn-assessments-subtab-scores');
       if (btnAssSc && !(btnAssSc.dataset && btnAssSc.dataset.boundSub)) {
         if (btnAssSc.dataset) btnAssSc.dataset.boundSub = '1';
         btnAssSc.addEventListener('click', function () {
-          switchAdminAssessmentsSubCategory('scores');
+          switchAdminAssessmentsSubCategory('scores', { fromUserAction: true });
         });
       }
       var btnIntProf = document.getElementById('btn-integrity-subtab-profiles');
       if (btnIntProf && !(btnIntProf.dataset && btnIntProf.dataset.boundSub)) {
         if (btnIntProf.dataset) btnIntProf.dataset.boundSub = '1';
         btnIntProf.addEventListener('click', function () {
-          switchAdminIntegritySubCategory('profiles');
+          switchAdminIntegritySubCategory('profiles', { fromUserAction: true });
         });
       }
       var btnIntEvt = document.getElementById('btn-integrity-subtab-events');
       if (btnIntEvt && !(btnIntEvt.dataset && btnIntEvt.dataset.boundSub)) {
         if (btnIntEvt.dataset) btnIntEvt.dataset.boundSub = '1';
         btnIntEvt.addEventListener('click', function () {
-          switchAdminIntegritySubCategory('events');
+          switchAdminIntegritySubCategory('events', { fromUserAction: true });
         });
       }
       var btnOpenAssignModal = document.getElementById('btn-admin-open-exam-assign-modal');
@@ -21675,6 +21708,24 @@
 
           btn.addEventListener('click', function () {
             renderStudentCourseSectionsFiltered(detailBundle, filterVal);
+            var scrollTarget = null;
+            if (filterVal === 'SCORES') {
+              scrollTarget = document.getElementById('student-course-published-scores-card');
+            } else if (toneKey === 'ASSESSMENT') {
+              var exCardEl = document.getElementById('student-course-native-exams-card');
+              scrollTarget =
+                exCardEl && !exCardEl.classList.contains('hidden')
+                  ? exCardEl
+                  : document.getElementById('student-course-sections-container');
+            } else {
+              var secHostEl = document.getElementById('student-course-sections-container');
+              scrollTarget =
+                (secHostEl && secHostEl.querySelector('.course-section-box:not(.hidden)')) ||
+                secHostEl;
+            }
+            if (scrollTarget) {
+              scrollToSectionHeader(scrollTarget, { fromUserAction: true });
+            }
           });
           return btn;
         }
@@ -24646,7 +24697,8 @@ var qrcode = (function() {
       }
     }
 
-    function switchStudentPaymentStepper(stepKey) {
+    function switchStudentPaymentStepper(stepKey, opt_opts) {
+      var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
       var allowed = ['select', 'transfer', 'upload', 'review', 'paid'];
       var target = allowed.indexOf(stepKey) !== -1 ? stepKey : 'select';
       currentStudentStepperStep = target;
@@ -24685,6 +24737,9 @@ var qrcode = (function() {
         if (panel) {
           panel.classList.toggle('hidden', !isCurrent);
         }
+      }
+      if (opts.fromUserAction) {
+        scrollToSectionHeader('payment-step-panel-' + target, { fromUserAction: true });
       }
       var progLabel = document.getElementById('payment-stepper-progress-label');
       if (progLabel) {
@@ -24799,7 +24854,7 @@ var qrcode = (function() {
       if (emptyHistoryBtn && !emptyHistoryBtn.dataset.pbBoundHistory) {
         emptyHistoryBtn.dataset.pbBoundHistory = '1';
         emptyHistoryBtn.addEventListener('click', function () {
-          switchStudentPaymentSubView('history');
+          switchStudentPaymentSubView('history', { fromUserAction: true });
         });
       }
 
@@ -30023,8 +30078,7 @@ var qrcode = (function() {
                   : [];
                 if (kind === 'sections') {
                   renderStudentCourseSectionsFiltered(currentStudentCourseDetailBundle, 'ALL');
-                  var navSec = document.getElementById('student-course-section-cards-nav');
-                  if (navSec) navSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  scrollToSectionHeader('student-course-section-cards-card', { fromUserAction: true });
                 } else if (kind === 'lessons') {
                   var readSec = bundleSecs.find(function (s) {
                     return s && (s.sectionType === 'READING' || s.sectionType === 'RECORDING');
@@ -30033,8 +30087,7 @@ var qrcode = (function() {
                     currentStudentCourseDetailBundle,
                     readSec ? readSec.sectionId : 'ALL'
                   );
-                  var host = document.getElementById('student-course-sections-container');
-                  if (host) host.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  scrollToSectionHeader('student-course-sections-container', { fromUserAction: true });
                 } else if (kind === 'exams') {
                   var asmSecForEx = bundleSecs.find(function (s) {
                     return s && s.sectionType === 'ASSESSMENT';
@@ -30043,8 +30096,7 @@ var qrcode = (function() {
                     currentStudentCourseDetailBundle,
                     asmSecForEx ? asmSecForEx.sectionId : 'ALL'
                   );
-                  var exCard = document.getElementById('student-course-native-exams-card');
-                  if (exCard) exCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  scrollToSectionHeader('student-course-native-exams-card', { fromUserAction: true });
                 } else if (kind === 'scores') {
                   var asmSec = bundleSecs.find(function (s) {
                     return s && s.sectionType === 'ASSESSMENT';
@@ -30053,8 +30105,7 @@ var qrcode = (function() {
                     currentStudentCourseDetailBundle,
                     asmSec ? asmSec.sectionId : 'SCORES'
                   );
-                  var scCard = document.getElementById('student-course-published-scores-card');
-                  if (scCard) scCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  scrollToSectionHeader('student-course-published-scores-card', { fromUserAction: true });
                 }
               });
             })(statJumpBtns[sj]);
@@ -39206,6 +39257,20 @@ var qrcode = (function() {
         });
       }
       updateNavbarActiveForExamStudio(isExamStudioModeActive);
+      if (opts.fromUserAction) {
+        var studioScrollMap = {
+          builder: 'admin-exam-builder-catalog-card',
+          qbank: 'admin-question-bank-card',
+          grading: 'admin-exam-attempts-grading-card',
+          integrity: 'admin-panel-exam-integrity',
+          analytics: 'admin-panel-exam-analytics',
+          'student-growth': 'admin-panel-exam-student-growth'
+        };
+        var stScrollId = studioScrollMap[currentExamStudioTab];
+        if (stScrollId) {
+          scrollToSectionHeader(stScrollId, { fromUserAction: true });
+        }
+      }
       if (typeof PBPortalRouter === 'object' && PBPortalRouter && isExamStudioModeActive && currentActiveViewName === 'admin') {
         PBPortalRouter.syncHashForCurrentState(Boolean(opts.replaceHash));
       }
@@ -41277,7 +41342,10 @@ var qrcode = (function() {
         btnQbank.classList.remove('is-active');
         btnQbank.setAttribute('aria-selected', 'false');
       }
-      if (workspace) workspace.classList.remove('hidden');
+      if (workspace) {
+        workspace.classList.remove('hidden');
+        scrollToSectionHeader(workspace, { fromUserAction: true });
+      }
       if (typeof PBDateTimePicker === 'object' && PBDateTimePicker) PBDateTimePicker.syncAll();
       syncFormsStickyToolbarOffset();
     }
@@ -44122,7 +44190,7 @@ var qrcode = (function() {
           if (btn.dataset && btn.dataset.boundStudio) return;
           if (btn.dataset) btn.dataset.boundStudio = '1';
           btn.addEventListener('click', function () {
-            switchAdminExamStudioTab(btn.getAttribute('data-exam-studio-tab'));
+            switchAdminExamStudioTab(btn.getAttribute('data-exam-studio-tab'), { fromUserAction: true });
           });
         })(studioTabBtns[i]);
       }
@@ -52341,7 +52409,7 @@ var qrcode = (function() {
           if (tBtn && !(tBtn.dataset && tBtn.dataset.boundTab)) {
             if (tBtn.dataset) tBtn.dataset.boundTab = '1';
             tBtn.addEventListener('click', function () {
-              switchAdminSubTab(tKey, false, false);
+              switchAdminSubTab(tKey, false, true);
             });
           }
         })(adminTabKeys[tIdx]);
@@ -54954,7 +55022,8 @@ var qrcode = (function() {
           tabBtn.addEventListener('click', function () {
             switchStudentPaymentSubView(
               tabBtn.getAttribute('data-student-pay-tab') ||
-                tabBtn.getAttribute('data-student-pay-subview')
+                tabBtn.getAttribute('data-student-pay-subview'),
+              { fromUserAction: true }
             );
           });
         })(studentPayTabBtns[spIdx]);
@@ -54979,14 +55048,14 @@ var qrcode = (function() {
       var btnInvGoCheckout = document.getElementById('btn-student-invoices-go-checkout');
       if (btnInvGoCheckout) {
         btnInvGoCheckout.addEventListener('click', function () {
-          switchStudentPaymentSubView('checkout');
+          switchStudentPaymentSubView('checkout', { fromUserAction: true });
         });
       }
 
       var btnHistGoCheckout = document.getElementById('btn-student-history-go-checkout');
       if (btnHistGoCheckout) {
         btnHistGoCheckout.addEventListener('click', function () {
-          switchStudentPaymentSubView('checkout');
+          switchStudentPaymentSubView('checkout', { fromUserAction: true });
         });
       }
 
@@ -55005,10 +55074,10 @@ var qrcode = (function() {
                   'No Active 15-Minute Payment Reservation',
                   'Start a 15-minute payment session in Step 1 (Select) first before opening Transfer or Upload.'
                 );
-                switchStudentPaymentStepper('select');
+                switchStudentPaymentStepper('select', { fromUserAction: true });
                 return;
               }
-              switchStudentPaymentStepper(stepKey);
+              switchStudentPaymentStepper(stepKey, { fromUserAction: true });
             });
           }
         })(stepperIds[stIdx]);
@@ -55170,7 +55239,7 @@ var qrcode = (function() {
               }
             }
             renderActiveSessionTransferAndUploadStep11(pay);
-            switchStudentPaymentStepper('transfer');
+            switchStudentPaymentStepper('transfer', { fromUserAction: true });
             return loadStudentPaymentSummaryStep11({ autoSwitchStepper: false });
           })
           .catch(function (err) {
@@ -55194,7 +55263,7 @@ var qrcode = (function() {
             var hasRec =
               activePaymentSessionDto.receiptFileId &&
               activePaymentSessionDto.receiptFileId.indexOf('fil_') === 0;
-            switchStudentPaymentStepper(hasRec ? 'upload' : 'transfer');
+            switchStudentPaymentStepper(hasRec ? 'upload' : 'transfer', { fromUserAction: true });
           }
         });
       }
@@ -55247,14 +55316,14 @@ var qrcode = (function() {
           if (conflictBanner) {
             conflictBanner.classList.add('hidden');
           }
-          switchStudentPaymentStepper('upload');
+          switchStudentPaymentStepper('upload', { fromUserAction: true });
         });
       }
 
       var btnBackSelect = document.getElementById('btn-payment-back-to-select');
       if (btnBackSelect) {
         btnBackSelect.addEventListener('click', function () {
-          switchStudentPaymentStepper('select');
+          switchStudentPaymentStepper('select', { fromUserAction: true });
         });
       }
 
@@ -55263,14 +55332,14 @@ var qrcode = (function() {
       );
       if (btnUploadBackTransfer) {
         btnUploadBackTransfer.addEventListener('click', function () {
-          switchStudentPaymentStepper('transfer');
+          switchStudentPaymentStepper('transfer', { fromUserAction: true });
         });
       }
 
       var btnPaidBackSelect = document.getElementById('btn-payment-paid-back-select');
       if (btnPaidBackSelect) {
         btnPaidBackSelect.addEventListener('click', function () {
-          switchStudentPaymentStepper('select');
+          switchStudentPaymentStepper('select', { fromUserAction: true });
         });
       }
 
@@ -58395,11 +58464,7 @@ var qrcode = (function() {
         setTimeout(function () {
           var targetEl = document.getElementById(targetId);
           if (targetEl) {
-            try {
-              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } catch (_eScroll) {
-              targetEl.scrollIntoView(true);
-            }
+            scrollToSectionHeader(targetEl, { fromUserAction: true });
             targetEl.classList.remove('pb-section-focus-pulse');
             void targetEl.offsetWidth;
             targetEl.classList.add('pb-section-focus-pulse');
@@ -59284,7 +59349,7 @@ var qrcode = (function() {
             setTimeout(function () {
               var card = document.getElementById('profile-announcements-card');
               if (card) {
-                card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                scrollToSectionHeader(card, { fromUserAction: true });
                 card.classList.remove('pb-section-focus-pulse');
                 void card.offsetWidth;
                 card.classList.add('pb-section-focus-pulse');
@@ -60472,6 +60537,7 @@ var qrcode = (function() {
       openModalDialog: openModalDialog,
       closeModalDialog: closeModalDialog,
       navigateToView: handleNavigateToView,
+      scrollToSectionHeader: scrollToSectionHeader,
       switchAdminSubTab: switchAdminSubTab,
       switchAdminExamCreationSubCategory: switchAdminExamCreationSubCategory,
       switchAdminAssessmentsSubCategory: switchAdminAssessmentsSubCategory,

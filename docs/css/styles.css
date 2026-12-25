@@ -16206,23 +16206,31 @@
   }
 
   /* Admin Category Workspace Pills Color Separation */
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="library"].is-active {
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="library"].is-active,
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="library"][aria-selected="true"] {
     background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%) !important;
     border-color: #4338CA !important;
     color: #FFFFFF !important;
+    box-shadow: 0 6px 14px -6px rgba(79, 70, 229, 0.45) !important;
   }
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"].is-active {
-    background: linear-gradient(135deg, #047857 0%, #059669 100%) !important;
-    border-color: #065F46 !important;
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"].is-active,
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"][aria-selected="true"] {
+    background: linear-gradient(135deg, #D97706 0%, #F59E0B 100%) !important;
+    border-color: #B45309 !important;
     color: #FFFFFF !important;
+    box-shadow: 0 6px 14px -6px rgba(217, 119, 6, 0.45) !important;
   }
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"].is-active .pb-cat-dot {
-    background: #FFFFFF !important;
-  }
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="scores"].is-active {
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="scores"].is-active,
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="scores"][aria-selected="true"] {
     background: linear-gradient(135deg, #059669 0%, #10B981 100%) !important;
     border-color: #047857 !important;
     color: #FFFFFF !important;
+    box-shadow: 0 6px 14px -6px rgba(5, 150, 105, 0.45) !important;
+  }
+  #admin-assessments-subnav .admin-subnav-btn.is-active .pb-cat-dot,
+  #admin-assessments-subnav .admin-subnav-btn[aria-selected="true"] .pb-cat-dot {
+    background: #FFFFFF !important;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
   }
 
   /* Attempt Policy Control Pair in Forms Builder & Exam Editor */
@@ -18191,15 +18199,18 @@
     }
 
     .admin-subnav {
-      flex-wrap: wrap !important;
-      overflow-x: visible !important;
+      flex-wrap: nowrap !important;
+      overflow-x: auto !important;
+      overflow-y: hidden !important;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none !important;
       gap: 6px !important;
       padding: 8px 10px !important;
     }
 
     .admin-subnav > .admin-subnav-btn:not(.hidden) {
-      flex: 1 1 auto !important;
-      min-width: fit-content !important;
+      flex: 0 0 auto !important;
+      flex-shrink: 0 !important;
       white-space: nowrap !important;
       font-size: 0.78rem !important;
       padding: 6px 11px !important;
@@ -20211,7 +20222,7 @@
     }
   }
 
-  /* Keep Admin Dashboard top section tabs on one single line */
+  /* Keep Admin Dashboard top section tabs on one single horizontally scrollable row */
   #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] {
     flex-wrap: nowrap !important;
     overflow-x: auto !important;
@@ -20226,25 +20237,11 @@
   }
   #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] > .admin-subnav-btn:not(.hidden) {
     flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
     white-space: nowrap !important;
     font-size: 0.81rem !important;
     padding: 7px 12px !important;
     min-height: 36px !important;
-  }
-  @media (min-width: 640px) and (max-width: 1180px) {
-    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] {
-      flex-wrap: wrap !important;
-      overflow-x: visible !important;
-      overflow-y: visible !important;
-      justify-content: flex-start !important;
-      gap: 6px !important;
-      padding: 8px 10px !important;
-    }
-    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] > .admin-subnav-btn:not(.hidden) {
-      font-size: 0.77rem !important;
-      padding: 6px 10px !important;
-      min-height: 34px !important;
-    }
   }
 
   /* ==========================================================================
@@ -31195,35 +31192,59 @@
     pointer-events: none;
   }
 
+  .admin-subnav,
+  #admin-exams-studio-subnav,
+  #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"],
+  #admin-integrity-subnav,
+  #admin-assessments-subnav,
+  #admin-exam-creation-subnav {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none !important;
+    gap: 6px !important;
+    padding: 8px 12px !important;
+    box-sizing: border-box !important;
+    max-width: 100% !important;
+    scroll-padding-inline: 12px;
+    transition: box-shadow 180ms ease;
+  }
+  .admin-subnav::-webkit-scrollbar,
+  #admin-exams-studio-subnav::-webkit-scrollbar,
+  #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"]::-webkit-scrollbar,
+  #admin-integrity-subnav::-webkit-scrollbar,
+  #admin-assessments-subnav::-webkit-scrollbar,
+  #admin-exam-creation-subnav::-webkit-scrollbar {
+    display: none !important;
+  }
+  .admin-subnav > .admin-subnav-btn:not(.hidden),
+  #admin-exams-studio-subnav > .admin-subnav-btn:not(.hidden),
+  #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] > .admin-subnav-btn:not(.hidden),
+  #admin-integrity-subnav > .admin-subnav-btn:not(.hidden),
+  #admin-assessments-subnav > .admin-subnav-btn:not(.hidden),
+  #admin-exam-creation-subnav > .admin-subnav-btn:not(.hidden) {
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+    width: auto !important;
+    white-space: nowrap !important;
+    min-height: 36px !important;
+    padding: 7px 13px !important;
+    font-size: 0.83rem !important;
+  }
+  .admin-subnav.is-scrollable-left {
+    box-shadow: inset 18px 0 14px -14px rgba(15, 23, 42, 0.22);
+  }
+  .admin-subnav.is-scrollable-right {
+    box-shadow: inset -18px 0 14px -14px rgba(15, 23, 42, 0.22);
+  }
+  .admin-subnav.is-scrollable-left.is-scrollable-right {
+    box-shadow: inset 18px 0 14px -14px rgba(15, 23, 42, 0.22), inset -18px 0 14px -14px rgba(15, 23, 42, 0.22);
+  }
   @media (min-width: 768px) {
-    .admin-subnav,
-    #admin-exams-studio-subnav,
-    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"],
-    #admin-integrity-subnav,
-    #admin-assessments-subnav,
-    #admin-exam-creation-subnav {
-      display: flex !important;
-      flex-wrap: wrap !important;
-      align-items: center !important;
-      justify-content: flex-start !important;
-      overflow-x: visible !important;
-      overflow-y: visible !important;
-      gap: 8px !important;
-      padding: 10px 14px !important;
-      box-sizing: border-box !important;
-      max-width: 100% !important;
-    }
-    .admin-subnav > .admin-subnav-btn:not(.hidden),
-    #admin-exams-studio-subnav > .admin-subnav-btn:not(.hidden),
-    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] > .admin-subnav-btn:not(.hidden) {
-      flex: 0 0 auto !important;
-      width: auto !important;
-      max-width: 100% !important;
-      white-space: nowrap !important;
-      min-height: 38px !important;
-      padding: 7px 14px !important;
-      font-size: 0.84rem !important;
-    }
     .pb-pay-subview-tabs {
       display: flex !important;
       flex-wrap: wrap !important;
@@ -31231,53 +31252,12 @@
     }
   }
   @media (min-width: 768px) and (max-width: 1180px) {
-    .admin-subnav,
-    #admin-exams-studio-subnav,
-    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] {
-      gap: 6px !important;
-      padding: 8px 10px !important;
-    }
     .admin-subnav > .admin-subnav-btn:not(.hidden),
     #admin-exams-studio-subnav > .admin-subnav-btn:not(.hidden),
     #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] > .admin-subnav-btn:not(.hidden) {
       padding: 6px 11px !important;
       font-size: 0.8rem !important;
       min-height: 36px !important;
-    }
-  }
-  @media (max-width: 767px) {
-    .admin-subnav {
-      padding-inline: 12px 28px !important;
-      scroll-padding-inline: 14px !important;
-      transition: box-shadow 180ms ease;
-    }
-    .admin-subnav.is-scrollable-left {
-      box-shadow: inset 18px 0 14px -14px rgba(15, 23, 42, 0.22);
-    }
-    .admin-subnav.is-scrollable-right {
-      box-shadow: inset -18px 0 14px -14px rgba(15, 23, 42, 0.22);
-    }
-    .admin-subnav.is-scrollable-left.is-scrollable-right {
-      box-shadow: inset 18px 0 14px -14px rgba(15, 23, 42, 0.22), inset -18px 0 14px -14px rgba(15, 23, 42, 0.22);
-    }
-  }
-  @media (max-width: 640px) {
-    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] {
-      display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      gap: 6px !important;
-      padding: 8px !important;
-      overflow-x: visible !important;
-      box-shadow: none !important;
-    }
-    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] > .admin-subnav-btn:not(.hidden) {
-      width: 100% !important;
-      min-width: 0 !important;
-      justify-content: center;
-      text-align: center;
-      white-space: normal !important;
-      padding: 7px 8px !important;
-      font-size: 0.78rem !important;
     }
   }
 
@@ -32730,14 +32710,87 @@
   }
   #admin-assessments-subnav .admin-subnav-btn.is-active,
   #admin-assessments-subnav .admin-subnav-btn[aria-selected="true"] {
-    background: linear-gradient(135deg, #047857 0%, #059669 100%) !important;
     color: #FFFFFF !important;
-    border-color: #047857 !important;
-    box-shadow: 0 6px 14px -6px rgba(4, 120, 87, 0.45) !important;
   }
-  #admin-assessments-subnav .admin-subnav-btn.is-active .pb-cat-dot {
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"].is-active,
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"][aria-selected="true"] {
+    background: linear-gradient(135deg, #D97706 0%, #F59E0B 100%) !important;
+    border-color: #B45309 !important;
+    box-shadow: 0 6px 14px -6px rgba(217, 119, 6, 0.45) !important;
+  }
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="scores"].is-active,
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="scores"][aria-selected="true"] {
+    background: linear-gradient(135deg, #059669 0%, #10B981 100%) !important;
+    border-color: #047857 !important;
+    box-shadow: 0 6px 14px -6px rgba(5, 150, 105, 0.45) !important;
+  }
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="library"].is-active,
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="library"][aria-selected="true"] {
+    background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%) !important;
+    border-color: #4338CA !important;
+    box-shadow: 0 6px 14px -6px rgba(79, 70, 229, 0.45) !important;
+  }
+  #admin-assessments-subnav .admin-subnav-btn.is-active .pb-cat-dot,
+  #admin-assessments-subnav .admin-subnav-btn[aria-selected="true"] .pb-cat-dot {
     background: #FFFFFF !important;
     box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+  }
+
+  /* Admin Dashboard Hero Header & Exam Studio Banner */
+  .pb-admin-hero-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .pb-admin-hero-title-col {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .pb-admin-hero-refresh-btn {
+    flex-shrink: 0;
+  }
+  .pb-admin-exam-studio-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 14px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #F0FDFA 0%, #ECFEFF 100%);
+    border: 1.5px solid rgba(6, 182, 212, 0.28);
+  }
+  .pb-admin-exam-studio-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  #btn-admin-open-exam-studio {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  @media (max-width: 639px) {
+    .pb-admin-exam-studio-banner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    #btn-admin-open-exam-studio {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
+  /* Native CSS scroll-margin-top safety for sticky navbar offset */
+  section[id^="view-"],
+  [id^="admin-panel-"],
+  [id^="payment-step-panel-"],
+  .card,
+  .course-section-box {
+    scroll-margin-top: 88px;
   }
 
   /* Group 3.1: Users inline actions, Courses section delete spacing, Absences recipient, Settings B & Privacy textarea, Checkboxes */
@@ -32789,9 +32842,6 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-    }
-    .site-header .header-inner > #btn-header-history-back {
-      flex-shrink: 0;
     }
     .site-header .header-inner > .brand-group {
       margin-right: auto;
@@ -33518,75 +33568,6 @@ textarea.form-input:focus-visible,
   }
 }
 
-/* Smart In-App Header Back Button */
-.pb-header-back-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 36px;
-  min-height: 36px;
-  padding: 0 11px 0 8px;
-  border-radius: 9999px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #0f172a;
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
-}
-.pb-header-back-btn.hidden {
-  display: none !important;
-}
-.pb-header-back-btn:hover {
-  background: #f0fdfa;
-  border-color: #14b8a6;
-  color: #0f766e;
-  transform: translateX(-1px);
-}
-.pb-header-back-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.25);
-}
-@media (min-width: 901px) {
-  #btn-header-history-back,
-  .pb-header-back-btn {
-    display: none !important;
-  }
-}
-@media (max-width: 900px) {
-  .pb-header-back-btn {
-    width: 36px;
-    min-width: 36px;
-    height: 36px;
-    min-height: 36px;
-    padding: 0;
-    flex-shrink: 0;
-  }
-  .pb-header-back-label {
-    display: none;
-  }
-}
-@media (max-width: 480px) {
-  .site-header:has(#btn-header-history-back:not(.hidden)) .brand-group {
-    min-width: 0;
-    flex: 0 1 auto;
-    overflow: hidden;
-  }
-  .site-header:has(#btn-header-history-back:not(.hidden)) .brand-logo-img {
-    width: auto !important;
-    height: 28px !important;
-    max-width: 110px !important;
-    max-height: 28px !important;
-    object-fit: contain;
-  }
-}
-
 #contact-email-value {
   font-size: clamp(0.8rem, 1.32vw, 0.94rem);
 }
@@ -33850,14 +33831,10 @@ textarea.form-input:focus-visible,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pb-header-back-btn,
   #student-payments-alert-box.pb-pay-alert,
   .pb-pay-alert-progress,
   .pb-pay-alert-close {
     transition: none !important;
-    transform: none !important;
-  }
-  .pb-header-back-btn:hover {
     transform: none !important;
   }
 }

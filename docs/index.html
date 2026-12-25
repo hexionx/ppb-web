@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="b2119ec9" />
+    <meta name="pb-build-version" content="8c41bf60" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,7 +56,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=3f2df93a" />
+    <link rel="stylesheet" href="css/styles.min.css?v=87ce4afa" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=d7a470c8" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" data-pb-async-css="1" />
@@ -73,17 +73,6 @@
     <!-- Top Application Header -->
     <header class="site-header" id="site-header-navbar" role="banner">
       <div class="header-inner">
-        <button
-          type="button"
-          class="pb-header-back-btn hidden"
-          id="btn-header-history-back"
-          aria-label="Go back to previous page"
-          title="Go back to previous page"
-        >
-          <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
-          <span class="pb-header-back-label">Back</span>
-        </button>
-
         <!-- Brand Logo (Left): Official School Logo Image + PB Fallback Badge + Pattanabhumi Biology -->
         <button
           type="button"
@@ -5415,49 +5404,27 @@
   aria-labelledby="admin-view-heading"
 >
   <div class="card" id="admin-header-overview-card">
-    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
-      <div class="portal-header-brand-row">
-        <img
-          id="admin-header-logo-img"
-          class="portal-section-logo-img"
-          src="assets/logo.webp"
-          width="188"
-          height="48"
-          loading="lazy"
-          decoding="async"
-          alt="Pattanabhumi Biology logo"
-          data-pb-fallback-show="admin-header-logo-badge"
-        />
-        <div
-          class="brand-logo-placeholder hidden"
-          id="admin-header-logo-badge"
-          aria-hidden="true"
+    <div class="pb-admin-hero-head">
+      <div class="pb-admin-hero-title-col">
+        <span class="badge badge-ok">ADMINISTRATOR DASHBOARD</span>
+        <h1
+          id="admin-view-heading"
+          style="margin: 8px 0 4px 0; font-size: 1.55rem; color: var(--color-brand-deep);"
         >
-          PB
-        </div>
-        <div>
-          <span class="badge badge-ok">ADMINISTRATOR DASHBOARD</span>
-          <h1
-            id="admin-view-heading"
-            style="margin: 8px 0 4px 0; font-size: 1.55rem; color: var(--color-brand-deep);"
-          >
-            Pattanabhumi Biology — Admin Dashboard
-          </h1>
-          <p style="margin: 0; font-size: 0.93rem; color: var(--color-text-secondary);">
-            Manage school settings, homepage content, user accounts, courses, exams, billing, and absence reports.
-          </p>
-        </div>
+          Pattanabhumi Biology — Admin Dashboard
+        </h1>
+        <p style="margin: 0; font-size: 0.93rem; color: var(--color-text-secondary);">
+          Manage school settings, homepage content, user accounts, courses, exams, billing, and absence reports.
+        </p>
       </div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <button type="button" class="pb-icon-only-btn pb-anim-spin" id="btn-admin-refresh" data-pb-icon="rotate-cw" aria-label="Refresh Admin Dashboard" title="Refresh Dashboard" data-tip="Refresh">
-          <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-        </button>
-      </div>
+      <button type="button" class="pb-icon-only-btn pb-anim-spin pb-admin-hero-refresh-btn" id="btn-admin-refresh" data-pb-icon="rotate-cw" aria-label="Refresh Admin Dashboard" title="Refresh Dashboard" data-tip="Refresh">
+        <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
     </div>
 
     <!-- Dedicated Exams & Quizzes Studio Banner (Quick Launch) -->
-    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 16px; margin-bottom: 14px; border-radius: 14px; background: linear-gradient(135deg, #F0FDFA 0%, #ECFEFF 100%); border: 1.5px solid rgba(6, 182, 212, 0.28);">
-      <div>
+    <div class="pb-admin-exam-studio-banner">
+      <div class="pb-admin-exam-studio-copy">
         <span class="badge badge-ok">EXAM STUDIO</span>
         <strong style="margin-left: 8px; color: var(--color-brand-deep); font-size: 0.96rem;">
           Looking for Exam &amp; Quiz Creation, Grading, or Integrity Monitoring?
@@ -15135,6 +15102,6 @@
     <script defer src="js/drive-storage.min.js?v=abdc3a9b"></script>
     <script defer src="js/supabase-backend.min.js?v=964db25a"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=21cfa034"></script>
+    <script defer src="js/app.min.js?v=18d2adba"></script>
   </body>
 </html>
