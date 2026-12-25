@@ -777,7 +777,6 @@
   .banner-warning {
     background-color: var(--color-warning-bg);
     border-color: #FCD34D;
-    box-shadow: inset 3.5px 0 0 0 #D97706;
     color: var(--color-warning-text);
   }
 
@@ -33127,8 +33126,229 @@ textarea.form-input:focus-visible,
     max-width: none !important;
   }
 }
+/* Dismissible Student Payments Inline Alert Banner with Live Countdown & Progress Bar */
+#student-payments-alert-box.pb-pay-alert {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px 15px 16px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 100%;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 190ms ease, transform 190ms ease;
+}
+#student-payments-alert-box.pb-pay-alert.is-entering,
+#student-payments-alert-box.pb-pay-alert.is-leaving {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+#student-payments-alert-box.pb-pay-alert.hidden {
+  display: none !important;
+}
+
+#student-payments-alert-box.pb-pay-alert.is-warning {
+  background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);
+  border: 1px solid #FDE68A;
+  color: #92400E;
+  box-shadow: 0 4px 14px -4px rgba(217, 119, 6, 0.14);
+}
+#student-payments-alert-box.pb-pay-alert.is-success {
+  background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%);
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+  box-shadow: 0 4px 14px -4px rgba(5, 150, 105, 0.14);
+}
+#student-payments-alert-box.pb-pay-alert.is-error {
+  background: linear-gradient(135deg, #FFF1F2 0%, #FFE4E6 100%);
+  border: 1px solid #FECDD3;
+  color: #9F1239;
+  box-shadow: 0 4px 14px -4px rgba(225, 29, 72, 0.14);
+}
+#student-payments-alert-box.pb-pay-alert.is-info {
+  background: linear-gradient(135deg, #F0F9FF 0%, #E0F2FE 100%);
+  border: 1px solid #BAE6FD;
+  color: #075985;
+  box-shadow: 0 4px 14px -4px rgba(2, 132, 199, 0.14);
+}
+
+.pb-pay-alert-icon {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+#student-payments-alert-box.is-warning .pb-pay-alert-icon {
+  background: rgba(217, 119, 6, 0.14);
+  color: #B45309;
+}
+#student-payments-alert-box.is-success .pb-pay-alert-icon {
+  background: rgba(5, 150, 105, 0.14);
+  color: #047857;
+}
+#student-payments-alert-box.is-error .pb-pay-alert-icon {
+  background: rgba(225, 29, 72, 0.13);
+  color: #BE123C;
+}
+#student-payments-alert-box.is-info .pb-pay-alert-icon {
+  background: rgba(2, 132, 199, 0.13);
+  color: #0369A1;
+}
+
+.pb-pay-alert-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pb-pay-alert-title {
+  margin: 0 0 2px 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: inherit;
+}
+.pb-pay-alert-message {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  opacity: 0.88;
+}
+#student-payments-alert-box.is-warning .pb-pay-alert-message { color: #78350F; }
+#student-payments-alert-box.is-success .pb-pay-alert-message { color: #065F46; }
+#student-payments-alert-box.is-error .pb-pay-alert-message { color: #881337; }
+#student-payments-alert-box.is-info .pb-pay-alert-message { color: #0C4A6E; }
+
+.pb-pay-alert-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pb-pay-alert-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: opacity 150ms ease;
+}
+#student-payments-alert-box.is-paused .pb-pay-alert-timer {
+  opacity: 0.78;
+}
+#student-payments-alert-box.is-warning .pb-pay-alert-timer {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid #FCD34D;
+  color: #92400E;
+}
+#student-payments-alert-box.is-success .pb-pay-alert-timer {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid #6EE7B7;
+  color: #065F46;
+}
+#student-payments-alert-box.is-error .pb-pay-alert-timer {
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid #FDA4AF;
+  color: #9F1239;
+}
+#student-payments-alert-box.is-info .pb-pay-alert-timer {
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid #7DD3FC;
+  color: #075985;
+}
+.pb-pay-alert-timer-icon {
+  flex-shrink: 0;
+}
+
+.pb-pay-alert-close {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+#student-payments-alert-box.is-warning .pb-pay-alert-close:hover,
+#student-payments-alert-box.is-warning .pb-pay-alert-close:focus-visible {
+  background: rgba(217, 119, 6, 0.14);
+  border-color: rgba(217, 119, 6, 0.25);
+  color: #78350F;
+  outline: none;
+}
+#student-payments-alert-box.is-success .pb-pay-alert-close:hover,
+#student-payments-alert-box.is-success .pb-pay-alert-close:focus-visible {
+  background: rgba(5, 150, 105, 0.14);
+  border-color: rgba(5, 150, 105, 0.25);
+  color: #064E3B;
+  outline: none;
+}
+#student-payments-alert-box.is-error .pb-pay-alert-close:hover,
+#student-payments-alert-box.is-error .pb-pay-alert-close:focus-visible {
+  background: rgba(225, 29, 72, 0.14);
+  border-color: rgba(225, 29, 72, 0.24);
+  color: #881337;
+  outline: none;
+}
+#student-payments-alert-box.is-info .pb-pay-alert-close:hover,
+#student-payments-alert-box.is-info .pb-pay-alert-close:focus-visible {
+  background: rgba(2, 132, 199, 0.14);
+  border-color: rgba(2, 132, 199, 0.24);
+  color: #0C4A6E;
+  outline: none;
+}
+
+.pb-pay-alert-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  border-radius: 0 2px 0 0;
+  pointer-events: none;
+  transition: width 100ms linear;
+}
+#student-payments-alert-box.is-warning .pb-pay-alert-progress { background: #D97706; }
+#student-payments-alert-box.is-success .pb-pay-alert-progress { background: #059669; }
+#student-payments-alert-box.is-error .pb-pay-alert-progress { background: #E11D48; }
+#student-payments-alert-box.is-info .pb-pay-alert-progress { background: #0284C7; }
+
+@media (max-width: 560px) {
+  #student-payments-alert-box.pb-pay-alert {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px 12px;
+    padding: 12px 14px 15px 14px;
+  }
+  .pb-pay-alert-actions {
+    margin-left: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pb-header-back-btn {
+  .pb-header-back-btn,
+  #student-payments-alert-box.pb-pay-alert,
+  .pb-pay-alert-progress,
+  .pb-pay-alert-close {
     transition: none !important;
     transform: none !important;
   }

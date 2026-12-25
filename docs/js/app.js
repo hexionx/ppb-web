@@ -24321,20 +24321,246 @@ var qrcode = (function() {
       return String(whole) + '.' + remStr;
     }
 
-    function setStudentPaymentsAlert(variant, title, message) {
+    var studentPaymentsAlertState = {
+      intervalId: null,
+      hideTimeoutId: null,
+      totalMs: 0,
+      remainingMs: 0,
+      lastTickMs: 0,
+      isPaused: false,
+      bound: false
+    };
+
+    function clearStudentPaymentsAlertTimers() {
+      if (studentPaymentsAlertState.intervalId) {
+        clearInterval(studentPaymentsAlertState.intervalId);
+        studentPaymentsAlertState.intervalId = null;
+      }
+      if (studentPaymentsAlertState.hideTimeoutId) {
+        clearTimeout(studentPaymentsAlertState.hideTimeoutId);
+        studentPaymentsAlertState.hideTimeoutId = null;
+      }
+    }
+
+    function dismissStudentPaymentsAlert(opt_immediate) {
+      var box = document.getElementById('student-payments-alert-box');
+      clearStudentPaymentsAlertTimers();
+      studentPaymentsAlertState.isPaused = false;
+      studentPaymentsAlertState.remainingMs = 0;
+      if (!box) return;
+      box.classList.remove('is-paused', 'is-entering');
+      var prefersReduced = Boolean(
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      );
+      if (opt_immediate || prefersReduced || box.classList.contains('hidden')) {
+        box.classList.remove('is-leaving');
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.add('is-leaving');
+      studentPaymentsAlertState.hideTimeoutId = setTimeout(function () {
+        studentPaymentsAlertState.hideTimeoutId = null;
+        box.classList.add('hidden');
+        box.classList.remove('is-leaving');
+      }, 190);
+    }
+
+    function buildStudentPaymentsAlertIconSvg(normVariant) {
+      var svgNS = 'http://www.w3.org/2000/svg';
+      var svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('class', 'pb-icon pb-icon-sm');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '1.85');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('focusable', 'false');
+
+      function addEl(tag, attrs) {
+        var el = document.createElementNS(svgNS, tag);
+        for (var k in attrs) {
+          if (Object.prototype.hasOwnProperty.call(attrs, k)) {
+            el.setAttribute(k, attrs[k]);
+          }
+        }
+        svg.appendChild(el);
+      }
+
+      if (normVariant === 'success') {
+        addEl('path', { d: 'M22 11.08V12a10 10 0 1 1-5.93-9.14' });
+        addEl('polyline', { points: '22 4 12 14.01 9 11.01' });
+      } else if (normVariant === 'error') {
+        addEl('circle', { cx: '12', cy: '12', r: '10' });
+        addEl('line', { x1: '12', y1: '8', x2: '12', y2: '12' });
+        addEl('line', { x1: '12', y1: '16', x2: '12.01', y2: '16' });
+      } else if (normVariant === 'info') {
+        addEl('circle', { cx: '12', cy: '12', r: '10' });
+        addEl('line', { x1: '12', y1: '16', x2: '12', y2: '12' });
+        addEl('line', { x1: '12', y1: '8', x2: '12.01', y2: '8' });
+      } else {
+        addEl('path', { d: 'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z' });
+        addEl('path', { d: 'M12 9v4' });
+        addEl('path', { d: 'M12 17h.01' });
+      }
+      return svg;
+    }
+
+    function ensureStudentPaymentsAlertBound(box) {
+      if (!box || studentPaymentsAlertState.bound) return;
+      studentPaymentsAlertState.bound = true;
+
+      var pause = function () {
+        if (!studentPaymentsAlertState.intervalId) return;
+        studentPaymentsAlertState.isPaused = true;
+        box.classList.add('is-paused');
+      };
+      var resumeIfFree = function () {
+        if (!studentPaymentsAlertState.intervalId) return;
+        var hovered = false;
+        try { hovered = box.matches(':hover'); } catch (_eHov) {}
+        var focusedInside = Boolean(document.activeElement && box.contains(document.activeElement));
+        if (!hovered && !focusedInside) {
+          studentPaymentsAlertState.isPaused = false;
+          studentPaymentsAlertState.lastTickMs = Date.now();
+          box.classList.remove('is-paused');
+        }
+      };
+
+      box.addEventListener('mouseenter', pause);
+      box.addEventListener('mouseleave', resumeIfFree);
+      box.addEventListener('focusin', pause);
+      box.addEventListener('focusout', function () {
+        setTimeout(resumeIfFree, 0);
+      });
+
+      var closeBtn = document.getElementById('btn-dismiss-student-payments-alert');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function () {
+          dismissStudentPaymentsAlert(false);
+        });
+      }
+    }
+
+    function setStudentPaymentsAlert(variant, title, message, opt_options) {
       var box = document.getElementById('student-payments-alert-box');
       if (!box) {
         return;
       }
+      clearStudentPaymentsAlertTimers();
+      ensureStudentPaymentsAlertBound(box);
+
       if (variant === 'hidden') {
-        box.classList.add('hidden');
+        dismissStudentPaymentsAlert(true);
         return;
       }
-      box.className = 'banner banner-' + (variant || 'warning');
+
+      var rawVariant = String(variant || 'warning').toLowerCase();
+      var normVariant =
+        rawVariant === 'danger' || rawVariant === 'error'
+          ? 'error'
+          : rawVariant === 'success'
+          ? 'success'
+          : rawVariant === 'info'
+          ? 'info'
+          : 'warning';
+
+      var opts = opt_options && typeof opt_options === 'object' ? opt_options : {};
+      var defaultDurationMs =
+        normVariant === 'success' ? 6000 : normVariant === 'error' ? 10000 : 8000;
+      var durationMs =
+        opts.durationMs !== undefined && opts.durationMs !== null
+          ? Math.max(0, Number(opts.durationMs) || 0)
+          : defaultDurationMs;
+
+      box.className = 'pb-pay-alert is-' + normVariant + ' is-entering';
+      box.setAttribute('data-alert-variant', normVariant);
+
+      var iconHost = document.getElementById('student-payments-alert-icon');
+      if (iconHost) {
+        while (iconHost.firstChild) iconHost.removeChild(iconHost.firstChild);
+        iconHost.appendChild(buildStudentPaymentsAlertIconSvg(normVariant));
+      }
+
       setText('student-payments-alert-title', title || 'Payment Notice');
       setText('student-payments-alert-message', message || '');
-      box.classList.remove('hidden');
-      if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+
+      var timerPill = document.getElementById('student-payments-alert-timer');
+      var timerText = document.getElementById('student-payments-alert-timer-text');
+      var progressBar = document.getElementById('student-payments-alert-progress');
+
+      if (durationMs > 0) {
+        studentPaymentsAlertState.totalMs = durationMs;
+        studentPaymentsAlertState.remainingMs = durationMs;
+        studentPaymentsAlertState.lastTickMs = Date.now();
+        studentPaymentsAlertState.isPaused = false;
+
+        if (timerPill) timerPill.classList.remove('hidden');
+        if (timerText) timerText.textContent = String(Math.ceil(durationMs / 1000)) + 's';
+        if (progressBar) {
+          progressBar.classList.remove('hidden');
+          progressBar.style.transition = 'none';
+          progressBar.style.width = '100%';
+          void progressBar.offsetWidth;
+          progressBar.style.transition = '';
+        }
+
+        studentPaymentsAlertState.intervalId = setInterval(function () {
+          var now = Date.now();
+          if (studentPaymentsAlertState.isPaused) {
+            studentPaymentsAlertState.lastTickMs = now;
+            return;
+          }
+          var delta = Math.max(0, now - studentPaymentsAlertState.lastTickMs);
+          studentPaymentsAlertState.lastTickMs = now;
+          studentPaymentsAlertState.remainingMs = Math.max(
+            0,
+            studentPaymentsAlertState.remainingMs - delta
+          );
+
+          var rem = studentPaymentsAlertState.remainingMs;
+          var tot = studentPaymentsAlertState.totalMs || 1;
+          var secsLeft = Math.max(0, Math.ceil(rem / 1000));
+          if (timerText) timerText.textContent = String(secsLeft) + 's';
+          if (progressBar) {
+            progressBar.style.width = String(Math.max(0, Math.min(100, (rem / tot) * 100))) + '%';
+          }
+          if (rem <= 0) {
+            dismissStudentPaymentsAlert(false);
+          }
+        }, 100);
+      } else {
+        if (timerPill) timerPill.classList.add('hidden');
+        if (progressBar) {
+          progressBar.classList.add('hidden');
+          progressBar.style.width = '0%';
+        }
+      }
+
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(function () {
+          box.classList.remove('is-entering');
+        });
+      } else {
+        box.classList.remove('is-entering');
+      }
+
+      /* Avoid redundant double toast if the inline alert is already visible in the viewport */
+      var isBannerInViewport = false;
+      try {
+        var rect = box.getBoundingClientRect();
+        var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+        isBannerInViewport = rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < vh;
+      } catch (_eRect) {}
+
+      if (
+        !isBannerInViewport &&
+        typeof PBNotify === 'object' &&
+        PBNotify &&
+        typeof PBNotify.toast === 'function'
+      ) {
         PBNotify.toast(variant || 'warning', title || 'Payment Notice', message || '');
       }
     }
