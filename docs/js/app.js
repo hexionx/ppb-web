@@ -4120,13 +4120,6 @@
           'max-height:44px;max-width:185px;width:auto;height:44px;object-fit:contain;background:transparent;padding:0;border-radius:0;flex-shrink:0;'
       },
       {
-        imgId: 'mobile-drawer-logo-img',
-        badgeId: 'mobile-drawer-logo-badge',
-        className: 'brand-logo-img',
-        inlineStyle:
-          'max-height:42px;max-width:165px;width:auto;height:42px;object-fit:contain;background:transparent;padding:0;border-radius:0;flex-shrink:0;'
-      },
-      {
         imgId: 'landing-logo-img',
         badgeId: 'landing-logo-badge',
         className: 'hero-logo-img hidden',
@@ -9324,7 +9317,6 @@
           var schoolName =
             bootstrapData.schoolName || 'Pattanabhumi Biology';
           setText('header-school-name', schoolName);
-          setText('mobile-drawer-school-name', schoolName);
           setText('landing-hero-title', schoolName);
           setText('footer-school-name', schoolName);
 
