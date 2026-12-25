@@ -31547,11 +31547,19 @@
     margin-left: 4px;
   }
   #admin-panel-unavailability .status-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)) !important;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   }
-  @media (min-width: 1024px) {
-    .pb-unavail-recipient-card {
+  @media (min-width: 768px) and (max-width: 1099px) {
+    #admin-panel-unavailability .pb-unavail-recipient-card {
       grid-column: span 2;
+    }
+  }
+  @media (min-width: 1100px) {
+    #admin-panel-unavailability .status-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    #admin-panel-unavailability .pb-unavail-recipient-card {
+      grid-column: auto;
     }
   }
   #admin-settings-section-b .form-grid-2col {
