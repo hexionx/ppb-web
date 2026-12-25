@@ -31982,14 +31982,14 @@ var qrcode = (function() {
       if (passSel) {
         var pOpts = [];
         for (var k = tot; k >= 1; k--) {
-          pOpts.push('<option value="' + k + '"' + (k === norm.minCorrectToPass ? ' selected' : '') + '>At least ' + k + ' / ' + tot + ' correct (100%)</option>');
+          pOpts.push('<option value="' + k + '"' + (k === norm.minCorrectToPass ? ' selected' : '') + '>>= ' + k + ' / ' + tot + ' correct (100%)</option>');
         }
         passSel.innerHTML = pOpts.join('');
       }
       if (partSel) {
         var partOpts = ['<option value=""' + (norm.minCorrectForPartial === null ? ' selected' : '') + '>Off (0% below pass)</option>'];
         for (var m = norm.minCorrectToPass - 1; m >= 1; m--) {
-          partOpts.push('<option value="' + m + '"' + (m === norm.minCorrectForPartial ? ' selected' : '') + '>At least ' + m + ' / ' + tot + ' correct (50%)</option>');
+          partOpts.push('<option value="' + m + '"' + (m === norm.minCorrectForPartial ? ' selected' : '') + '>>= ' + m + ' / ' + tot + ' correct (50%)</option>');
         }
         partSel.innerHTML = partOpts.join('');
       }
@@ -32003,16 +32003,25 @@ var qrcode = (function() {
       var count = Math.min(maxLimit, Math.max(2, Number(targetCount) || 5));
       currentQBankActiveOptionCountPhase2 = count;
 
-      // Toggle visibility of rows 0..3 and keep prefix label aligned with type
+      // Toggle visibility of rows 0..3 and keep prefix label & placeholder aligned with type
       for (var baseIdx = 0; baseIdx < 4; baseIdx++) {
         var chkEl = document.getElementById('chk-qbank-opt-correct-' + baseIdx);
         var rowEl = chkEl && chkEl.parentNode ? chkEl.parentNode : null;
         if (rowEl && rowEl.classList) {
           rowEl.classList.toggle('hidden', baseIdx >= count);
           var lblStrong = rowEl.querySelector('strong');
+          var baseTok = isCmc ? ('S' + (baseIdx + 1)) : String.fromCharCode(65 + baseIdx);
           if (lblStrong) {
             lblStrong.style.minWidth = isCmc ? '28px' : '22px';
-            lblStrong.textContent = isCmc ? ('S' + (baseIdx + 1) + '.') : (String.fromCharCode(65 + baseIdx) + '.');
+            lblStrong.textContent = baseTok + '.';
+          }
+          var basePh = (isCmc ? 'Sub-statement ' : 'Option ') + baseTok + ' text (Ctrl+= Sub, Ctrl+Shift+= Sup)...';
+          var baseInp = document.getElementById('input-qbank-opt-text-' + baseIdx);
+          if (baseInp) baseInp.placeholder = basePh;
+          var baseEd = qbankWordStatePhase2.optionEditors['opt_' + baseIdx];
+          if (baseEd && baseEd.element) {
+            baseEd.element.setAttribute('data-placeholder', basePh);
+            baseEd.element.setAttribute('aria-label', (isCmc ? 'Sub-statement ' : 'Option ') + baseTok + ' text');
           }
         }
       }
@@ -40099,7 +40108,7 @@ var qrcode = (function() {
               for (var pk = card.options.length; pk >= 1; pk--) {
                 var pOpt = document.createElement('option');
                 pOpt.value = String(pk);
-                pOpt.textContent = 'At least ' + pk + ' / ' + card.options.length + ' correct (100%)';
+                pOpt.textContent = '>= ' + pk + ' / ' + card.options.length + ' correct (100%)';
                 if (pk === card.complexMinCorrectToPass) pOpt.selected = true;
                 passSel.appendChild(pOpt);
               }
@@ -40130,7 +40139,7 @@ var qrcode = (function() {
               for (var pm = card.complexMinCorrectToPass - 1; pm >= 1; pm--) {
                 var pmOpt = document.createElement('option');
                 pmOpt.value = String(pm);
-                pmOpt.textContent = 'At least ' + pm + ' / ' + card.options.length + ' correct (50%)';
+                pmOpt.textContent = '>= ' + pm + ' / ' + card.options.length + ' correct (50%)';
                 if (pm === card.complexMinCorrectForPartial) pmOpt.selected = true;
                 partSel.appendChild(pmOpt);
               }

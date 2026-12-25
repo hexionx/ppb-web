@@ -2616,8 +2616,12 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
     gap: 6px;
   }
 }
+@media (max-width: 1340px) and (min-width: 900px) {
+  .pb-eas-proj-anon-note {
+    display: none;
+  }
+}
 @media (max-width: 1239px) and (min-width: 900px) {
-  .pb-eas-proj-anon-note,
   .pb-eas-proj-long {
     display: none;
   }

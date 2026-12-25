@@ -27966,29 +27966,28 @@
     display: none !important;
   }
   .pb-seasonal-header-badge {
-    position: absolute;
-    bottom: -10px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 12;
+    position: static;
+    transform: none;
     pointer-events: none;
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 18px;
-    padding: 0 8px;
+    height: 22px;
+    margin-left: 8px;
+    margin-right: auto;
+    padding: 0 9px;
     border-radius: 9999px;
     background: #FFFFFF;
-    font-size: 0.63rem;
-    font-weight: 800;
+    font-size: 0.67rem;
+    font-weight: 700;
     letter-spacing: 0.02em;
     white-space: nowrap;
-    box-shadow: 0 3px 10px -3px rgba(15, 23, 42, 0.16);
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    flex-shrink: 0;
+    box-shadow: none;
+    transition: opacity 0.2s ease;
   }
   .site-header.is-scrolled .pb-seasonal-header-badge {
-    opacity: 0;
-    transform: translate(-50%, -6px);
+    opacity: 0.72;
   }
   html[data-pb-season="christmas"] .pb-seasonal-header-badge {
     color: #065F46;
@@ -27999,8 +27998,14 @@
     border: 1px solid #FDE68A;
     background: #FFFBEB;
   }
-  @media (max-width: 520px) {
+  @media (max-width: 1180px) {
     .pb-seasonal-header-badge {
+      display: none !important;
+    }
+  }
+  @media (max-width: 1360px) {
+    body.pb-role-admin .pb-seasonal-header-badge,
+    .site-header:has(#nav-desktop-admin:not(.hidden)) .pb-seasonal-header-badge {
       display: none !important;
     }
   }
@@ -31677,12 +31682,17 @@
     padding: 4px 6px !important;
   }
   .pb-seasonal-header-badge {
-    bottom: -10px;
-    left: 50%;
-    transform: translateX(-50%);
-    height: 18px;
-    padding: 0 8px;
-    font-size: 0.63rem;
+    position: static;
+    transform: none;
+    height: 22px;
+    margin-left: 8px;
+    margin-right: auto;
+    padding: 0 9px;
+    font-size: 0.67rem;
+    font-weight: 700;
+    box-shadow: none;
+    flex-shrink: 0;
+    white-space: nowrap;
   }
   .pb-admin-overview-kpi-grid {
     align-items: stretch;
@@ -32429,14 +32439,70 @@ textarea.form-input:focus-visible,
   outline: none;
   box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.25);
 }
+@media (min-width: 901px) {
+  #btn-header-history-back,
+  .pb-header-back-btn {
+    display: none !important;
+  }
+}
 @media (max-width: 900px) {
   .pb-header-back-btn {
     width: 36px;
     min-width: 36px;
+    height: 36px;
+    min-height: 36px;
     padding: 0;
+    flex-shrink: 0;
   }
   .pb-header-back-label {
     display: none;
+  }
+}
+@media (max-width: 480px) {
+  .site-header:has(#btn-header-history-back:not(.hidden)) .brand-logo-img {
+    max-width: 112px;
+    max-height: 30px;
+  }
+}
+
+/* Legacy Question Bank Modal Option Rows: keep rich text input wide and pin select compact */
+.qbank-option-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.qbank-option-edit-row > input[type="checkbox"],
+.qbank-option-edit-row > strong,
+.qbank-option-edit-row > button {
+  flex-shrink: 0;
+}
+.qbank-option-edit-row > .pb-word-inline-editor {
+  flex: 1 1 200px !important;
+  min-width: 160px !important;
+  width: auto !important;
+}
+.qbank-option-edit-row > .pb-select-wrap,
+.qbank-option-edit-row > .pb-eselect-wrap,
+.qbank-option-edit-row > select {
+  flex: 0 0 116px !important;
+  width: 116px !important;
+  max-width: 116px !important;
+}
+@media (max-width: 560px) {
+  .qbank-option-edit-row {
+    flex-wrap: wrap;
+  }
+  .qbank-option-edit-row > .pb-word-inline-editor {
+    flex: 1 1 calc(100% - 68px) !important;
+    min-width: 150px !important;
+  }
+  .qbank-option-edit-row > .pb-select-wrap,
+  .qbank-option-edit-row > .pb-eselect-wrap,
+  .qbank-option-edit-row > select {
+    flex: 1 1 120px !important;
+    width: auto !important;
+    max-width: none !important;
   }
 }
 @media (prefers-reduced-motion: reduce) {
