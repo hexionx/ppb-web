@@ -1447,9 +1447,11 @@
   }
 
   .student-course-cover {
-    aspect-ratio: 16 / 6;
-    min-height: 124px;
-    max-height: 175px;
+    width: 100%;
+    align-self: stretch;
+    flex-shrink: 0;
+    height: clamp(136px, 16vw, 175px);
+    box-sizing: border-box;
     background:
       radial-gradient(circle at 88% 18%, rgba(45, 212, 191, 0.26) 0%, transparent 45%),
       radial-gradient(circle at 12% 88%, rgba(16, 185, 129, 0.22) 0%, transparent 45%),
@@ -1463,9 +1465,11 @@
   }
 
   .student-course-cover.has-cover-img {
-    aspect-ratio: 16 / 6;
-    min-height: 124px;
-    max-height: 175px;
+    width: 100%;
+    align-self: stretch;
+    flex-shrink: 0;
+    height: clamp(136px, 16vw, 175px);
+    box-sizing: border-box;
     padding: 0;
     background: #0F172A;
   }
@@ -2430,10 +2434,11 @@
   }
 
   .pb-skeleton-cover {
-    aspect-ratio: 16 / 6;
-    min-height: 124px;
-    max-height: 175px;
     width: 100%;
+    align-self: stretch;
+    flex-shrink: 0;
+    height: clamp(136px, 16vw, 175px);
+    box-sizing: border-box;
     border-radius: 0;
     position: relative;
   }
@@ -6113,6 +6118,8 @@
   .pb-blur-up-stage.is-banner {
     padding: 0;
     width: 100%;
+    align-self: stretch;
+    flex-shrink: 0;
     aspect-ratio: 4 / 1;
     min-height: 108px;
     background: linear-gradient(135deg, #064E3B 0%, #0F766E 55%, #0F172A 100%);
@@ -14440,6 +14447,8 @@
   .pb-cropper-stage {
     position: relative;
     width: 100%;
+    align-self: stretch;
+    flex-shrink: 0;
     aspect-ratio: 4 / 1;
     min-height: 112px;
     border-radius: 14px;
