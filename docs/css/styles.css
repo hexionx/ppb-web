@@ -29646,6 +29646,68 @@
     }
   }
 
+  /* Exam Result Modal Footer: Single horizontal row on desktop & tablet (>= 640px) */
+  .pb-modal-footer.pb-exam-result-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border, #E2E8F0);
+  }
+  .pb-exam-result-footer-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .pb-modal-footer.pb-exam-result-footer .btn,
+  .pb-modal-footer.pb-exam-result-footer .btn.btn-sm {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 7px 13px !important;
+    font-size: 0.82rem !important;
+    line-height: 1.25;
+  }
+  .pb-modal-footer.pb-exam-result-footer #exam-result-pdf-restricted-badge {
+    white-space: nowrap;
+  }
+  @media (max-width: 639px) {
+    .pb-modal-footer.pb-exam-result-footer {
+      flex-direction: column;
+      align-items: stretch;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pb-exam-result-footer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      width: 100%;
+    }
+    .pb-exam-result-footer-actions > .btn,
+    .pb-exam-result-footer-actions > .btn.btn-sm {
+      flex: 1 1 calc(50% - 4px);
+      min-width: 0;
+      justify-content: center;
+      padding: 8px 10px !important;
+    }
+    .pb-exam-result-footer-actions > #exam-result-pdf-restricted-badge {
+      flex: 1 1 100%;
+      justify-content: center;
+      white-space: normal;
+      text-align: center;
+    }
+    .pb-modal-footer.pb-exam-result-footer > #btn-exam-result-close {
+      width: 100%;
+      justify-content: center;
+      padding: 9px 14px !important;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .pb-login-guard-pulse,
     .pb-login-guard-bar-fill,

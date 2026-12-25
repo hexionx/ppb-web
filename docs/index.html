@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="54bb3c23" />
+    <meta name="pb-build-version" content="e5d52104" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,7 +56,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=dfc070d2" />
+    <link rel="stylesheet" href="css/styles.min.css?v=f4bbe6db" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=d7a470c8" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" data-pb-async-css="1" />
@@ -13063,13 +13063,13 @@
       </div>
     </div>
 
-    <div class="pb-modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-border);">
-      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <button type="button" class="btn btn-outline btn-sm hidden" id="btn-exam-result-export-pdf" data-pb-icon="export-pdf">
-          Download Exam Review PDF
+    <div class="pb-modal-footer pb-exam-result-footer">
+      <div class="pb-exam-result-footer-actions">
+        <button type="button" class="btn btn-outline btn-sm hidden" id="btn-exam-result-export-pdf" data-pb-icon="export-pdf" title="Download Exam Review PDF">
+          Review PDF
         </button>
-        <button type="button" class="btn btn-outline btn-sm hidden" id="btn-exam-result-download-key-pdf" data-pb-icon="export-pdf">
-          Download Answer Key PDF
+        <button type="button" class="btn btn-outline btn-sm hidden" id="btn-exam-result-download-key-pdf" data-pb-icon="export-pdf" title="Download Answer Key PDF">
+          Answer Key PDF
         </button>
         <span id="exam-result-pdf-restricted-badge" class="badge hidden" style="background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; align-self: center;">
           Solution PDF download disabled by instructor
