@@ -4819,8 +4819,11 @@
         code === 'ERR_NETWORK' ||
         code === 'ERR_TRANSPORT_FAILURE' ||
         /Failed to fetch|NetworkError|Load failed|fetch failed/i.test(rawMessage);
+      var isTimeoutIssue = code === 'ERR_TIMEOUT';
       var displayTitle = isNetworkIssue
         ? 'Connection Interrupted'
+        : isTimeoutIssue
+        ? 'Database Request Timed Out'
         : 'Request Failed (' + code + ')';
       var hasStageDetails = /\[Step\b|Details:/i.test(rawMessage);
       var message = isNetworkIssue && !hasStageDetails
@@ -4842,7 +4845,7 @@
 
       banner.classList.remove('hidden');
       if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-        PBNotify.toast(isNetworkIssue ? 'warning' : 'danger', displayTitle, message);
+        PBNotify.toast((isNetworkIssue || isTimeoutIssue) ? 'warning' : 'danger', displayTitle, message);
       }
     }
 
@@ -9437,7 +9440,6 @@
       'homepage-cms': '<rect width="18" height="7" x="3" y="3" rx="1"/><rect width="9" height="7" x="3" y="14" rx="1"/><rect width="5" height="7" x="16" y="14" rx="1"/>',
       'inspect-grade': '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
       'instructor': '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
-      'load-samples': '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="m15 13-3 3-3-3"/>',
       'mark-all-read': '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
       'new-question': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 12v6"/>',
       'open-course': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
@@ -9506,7 +9508,6 @@
       'upload-logo': 'float-up',
       'choose-file': 'float-up',
       'export-pdf': 'dip-down',
-      'load-samples': 'dip-down',
       download: 'dip-down',
       'open-course': 'slide-right',
       delete: 'trash-shake',
@@ -13014,42 +13015,6 @@
           renderDiagnosticResult(
             'PASS: Hard delete blocked by guard (' + err.code + ')',
             err
-          );
-        });
-    }
-
-    /**
-     * Handles seeding the Step 6 non-real sample cohort (`admin.seedStep6SampleUsers`).
-     */
-    function handleAdminSeedStep6SampleCohort() {
-      hideUiErrorBanner();
-      setAdminUsersAlert(
-        'warning',
-        'Seeding Step 6 Non-Real Sample Cohort...',
-        'Hashing PBKDF2 passwords and creating/verifying 2 administrators, 2 active students (with real Enrollments), and 1 disabled student...'
-      );
-
-      return rpcCallEnvelope('admin.seedStep6SampleUsers', {})
-        .then(function (envelope) {
-          var res = envelope.data || {};
-          setAdminUsersAlert(
-            'success',
-            'Step 6 Sample Cohort Ready (Sample Password: ' +
-              res.samplePasswordForTesting +
-              ')',
-            res.note || ''
-          );
-          renderDiagnosticResult(
-            'PASS: Seeded Step 6 sample cohort (2 Admins, 2 Active Students, 1 Disabled Student)',
-            res
-          );
-          return refreshAdminDashboardSummary();
-        })
-        .catch(function (err) {
-          setAdminUsersAlert(
-            'danger',
-            'Sample Cohort Seed Failed (' + (err.code || 'ERR') + ')',
-            err.message || ''
           );
         });
     }
@@ -20758,39 +20723,6 @@
           setAdminCoursesAlert(
             'danger',
             'Could Not Load Courses (' + (err.code || 'ERR') + ')',
-            err.message || ''
-          );
-        });
-    }
-
-    function handleSeedStep7SampleCourseAndAssessment() {
-      hideUiErrorBanner();
-      setAdminCoursesAlert(
-        'warning',
-        'Seeding English Sample Course & Assessment...',
-        'Creating/verifying BIO-101-CELL ("Cellular Energetics, Enzyme Kinetics & Membrane Transport"), its 3 default sections, rich-text cards, sample assessment, and student enrollments...'
-      );
-      return rpcCallEnvelope('admin.seedStep7SampleCourseAndAssessment', {})
-        .then(function (envelope) {
-          var d = envelope.data || {};
-          currentSelectedCourseDetail = d;
-          setAdminCoursesAlert(
-            'success',
-            'Sample English Course & Assessment Ready',
-            d.savedMessage || 'Seeded BIO-101-CELL and sample assessment.'
-          );
-          renderDiagnosticResult(
-            'PASS: Seeded Step 7 English sample course (BIO-101-CELL) and sample assessment',
-            d
-          );
-          return loadAdminCoursesAndAssessmentsStep7(
-            d.course ? d.course.courseId : null
-          );
-        })
-        .catch(function (err) {
-          setAdminCoursesAlert(
-            'danger',
-            'Sample Course Seed Failed (' + (err.code || 'ERR') + ')',
             err.message || ''
           );
         });
@@ -33089,7 +33021,7 @@ var qrcode = (function() {
         emptyTd.style.padding = '20px';
         emptyTd.style.color = 'var(--color-text-secondary)';
         emptyTd.textContent =
-          'No questions match the current filters. Click "Load Sample Questions" or "+ New Question" to add items.';
+          'No questions match the current filters. Click "New Question" to create a question.';
         emptyTr.appendChild(emptyTd);
         tbody.appendChild(emptyTr);
       } else {
@@ -33648,17 +33580,6 @@ var qrcode = (function() {
         });
       }
 
-      bindActionButton('btn-admin-seed-sample-qbank', function () {
-        return rpcCallEnvelope('admin.questions.seedSampleBiologyBank', {}).then(function (env) {
-          renderQuestionBankTablePhase2(env.data);
-          PBNotify.toast(
-            'success',
-            'Sample Biology Question Bank Ready',
-            'Seeded ' + (env.data.seededCount || 0) + ' new biology questions across all 6 question types.'
-          );
-        });
-      });
-
       bindActionButton('btn-admin-reload-qbank', function () {
         return loadAdminQuestionBankPhase2(1);
       });
@@ -34207,7 +34128,7 @@ var qrcode = (function() {
         emptyP.style.fontSize = '0.84rem';
         emptyP.style.color = 'var(--color-text-muted)';
         emptyP.textContent =
-          'No questions loaded in Question Bank yet. Click "Load Sample Questions" in the Question Bank tab first.';
+          'No questions loaded in Question Bank yet. Click "New Question" in the Question Bank tab to create questions first.';
         host.appendChild(emptyP);
         renderExamEditorSelectedImagesGalleryPhase3();
         return;
@@ -44659,23 +44580,6 @@ var qrcode = (function() {
         });
       }
 
-      bindActionButton('btn-admin-seed-sample-exams', function () {
-        setText('admin-exams-status-banner', 'Seeding 3 sample biology examination sets...');
-        return rpcCallEnvelope('admin.exams.seedSampleExamSets', {}).then(function (env) {
-          renderAdminExamsTablePhase3(env.data);
-          loadAdminQuestionBankPhase2(1);
-          setText(
-            'admin-exams-status-banner',
-            'Seeded ' + (env.data.seededExamCount || 0) + ' sample examination set(s).'
-          );
-          PBNotify.toast(
-            'success',
-            'Sample Examinations Seeded',
-            'Practice Quiz, Timed A-Level Mock Exam, and Assigned Chapter Assessment are ready.'
-          );
-        });
-      });
-
       bindActionButton('btn-admin-refresh-exams-list', function () {
         return loadAdminExamSetsPhase3();
       });
@@ -52216,11 +52120,6 @@ var qrcode = (function() {
         });
       }
 
-      bindActionButton(
-        'btn-admin-seed-sample-users',
-        handleAdminSeedStep6SampleCohort
-      );
-
       var openCreateUserBtn = document.getElementById('btn-admin-open-create-user');
       if (openCreateUserBtn) {
         openCreateUserBtn.addEventListener('click', function () {
@@ -52406,43 +52305,6 @@ var qrcode = (function() {
 
       /* Step 7 Course Content Management, Assessment Library & Student Course Detail Bindings */
       ensureStep7RichTextEditorsInitialized();
-
-      bindActionButton('btn-seed-step9-learning-cohort', function () {
-        hideUiErrorBanner();
-        setAdminCoursesAlert(
-          'warning',
-          'Seeding Step 9 Student Learning Cohort...',
-          'Provisioning Student A (Course A), Student B (Course B), Student C (No Course), Draft Course, and Archived Course...'
-        );
-        return rpcCallEnvelope('admin.seedStep9LearningCohort', {})
-          .then(function (envelope) {
-            var d = envelope.data || {};
-            setAdminCoursesAlert(
-              'success',
-              'Step 9 Student Learning Cohort Ready (Sample Password: ' +
-                (d.samplePasswordForTesting || 'Step9Bio!2026') +
-                ')',
-              d.savedMessage || 'Seeded Step 9 student learning test cohort.'
-            );
-            renderDiagnosticResult(
-              'PASS: Seeded Step 9 Student Learning Cohort (Student A, Student B, Student C, Draft, Archived)',
-              d
-            );
-            return refreshAdminDashboardSummary();
-          })
-          .catch(function (err) {
-            setAdminCoursesAlert(
-              'danger',
-              'Step 9 Cohort Seed Failed (' + (err.code || 'ERR') + ')',
-              err.message || ''
-            );
-          });
-      });
-
-      bindActionButton(
-        'btn-seed-step7-sample-course',
-        handleSeedStep7SampleCourseAndAssessment
-      );
 
       var newCourseBtn = document.getElementById('btn-admin-new-course');
       if (newCourseBtn) {
@@ -54836,19 +54698,6 @@ var qrcode = (function() {
         return loadStudentPaymentSummaryStep11({ enforceCooldown: true });
       });
 
-      bindActionButton('btn-student-seed-sample-invoices', function () {
-        setStudentPaymentsAlert('hidden');
-        return rpcCallEnvelope('payment.seedSampleInstallments', {}).then(function (env) {
-          var d = env.data || {};
-          setStudentPaymentsAlert(
-            'success',
-            'Seeded ' + String(d.seededCount || 2) + ' Sample Unpaid Installments',
-            'Added fresh UNPAID installments so you can test selecting single, multiple, or all eligible installments.'
-          );
-          return loadStudentPaymentSummaryStep11({ autoSwitchStepper: false });
-        });
-      });
-
       var selectAllChkEl = document.getElementById('chk-payment-select-all');
       if (selectAllChkEl) {
         selectAllChkEl.addEventListener('change', function () {
@@ -56025,32 +55874,6 @@ var qrcode = (function() {
           loadClassCalendarMonthStep13(currentCalendarMonthKeyStep13);
         });
       }
-
-      bindActionButton('btn-calendar-admin-seed-sample', function () {
-        var targetM =
-          currentCalendarMonthKeyStep13 || getCurrentBangkokYearMonthStep13();
-        setText(
-          'calendar-admin-status-note',
-          'Seeding Step 9/13 cohort & enabling sample calendar events for ' +
-            targetM +
-            '...'
-        );
-        return rpcCallEnvelope('admin.seedStep13SampleCalendarEvents', {
-          month: targetM,
-          enabled: true
-        })
-          .then(function (env) {
-            var d = env.data || {};
-            setText('calendar-admin-status-note', d.savedMessage || 'Sample events enabled.');
-            return loadClassCalendarMonthStep13(targetM);
-          })
-          .catch(function (err) {
-            setText(
-              'calendar-admin-status-note',
-              'Error (' + (err.code || 'ERR') + '): ' + (err.message || '')
-            );
-          });
-      });
 
       /* ====================================================================
        * STEP 14: REPORT UNAVAILABILITY MODAL, RETRY & ADMIN QUEUE BINDINGS
@@ -60469,7 +60292,6 @@ var qrcode = (function() {
         if (/^\+?\s*New User Account$/i.test(txt)) return { icon: 'assign', pos: 'left' };
         if (/^\+?\s*Shared Passage\s*\/\s*Diagram$/i.test(txt)) return { icon: 'shared-passage', pos: 'left' };
         if (/^\+?\s*(Report Absence|Absence Queue)/i.test(txt)) return { icon: 'report-absence', pos: 'left' };
-        if (/^(Load Sample Questions|Samples)$/i.test(txt)) return { icon: 'load-samples', pos: 'left' };
         if (/^Choose File$/i.test(txt)) return { icon: 'choose-file', pos: 'left' };
         if (/^Upload\s*&\s*Apply/i.test(txt)) return { icon: 'upload-logo', pos: 'left' };
         if (/^(Edit|Finish Section [A-Z]|Complete Section [A-Z])$/i.test(txt)) return { icon: 'edit', pos: 'left' };

@@ -52,6 +52,17 @@
     return /Failed to fetch|NetworkError|Load failed|fetch failed|ERR_NETWORK|ERR_INTERNET_DISCONNECTED|network request failed/i.test(msg);
   }
 
+  function isStatementTimeoutError(errOrMsg) {
+    if (!errOrMsg) return false;
+    if (typeof errOrMsg === 'object' && String(errOrMsg.code || '') === '57014') {
+      return true;
+    }
+    var msg = typeof errOrMsg === 'string'
+      ? errOrMsg
+      : String((errOrMsg && (errOrMsg.message || errOrMsg.details)) || errOrMsg || '');
+    return /canceling statement due to statement timeout|statement timeout/i.test(msg);
+  }
+
   function isNonIdempotentFinancialUrl(input, opts) {
     var method = String((opts && opts.method) || (typeof Request !== 'undefined' && input instanceof Request ? input.method : 'GET') || 'GET').toUpperCase();
     if (method === 'GET' || method === 'HEAD') return false;
@@ -142,6 +153,9 @@
 
   function unwrapRpcResult(res) {
     if (res && res.error) {
+      if (isStatementTimeoutError(res.error)) {
+        throw pbError('ERR_TIMEOUT', 'The database took too long to respond. Please wait a moment and try again.');
+      }
       var errMsg = res.error.message || 'Supabase RPC execution failed.';
       if (isTransientNetworkError(errMsg)) {
         throw pbError('ERR_NETWORK', errMsg);
@@ -151,6 +165,9 @@
     var payload = res ? res.data : null;
     if (payload && typeof payload === 'object' && payload.ok === false) {
       var eObj = payload.error || {};
+      if (isStatementTimeoutError(eObj)) {
+        throw pbError('ERR_TIMEOUT', 'The database took too long to respond. Please wait a moment and try again.');
+      }
       throw pbError(eObj.code || 'ERR_INTERNAL', eObj.message || 'RPC rejected request.', eObj.fieldErrors);
     }
     return payload && typeof payload === 'object' && Object.prototype.hasOwnProperty.call(payload, 'data')
@@ -160,6 +177,9 @@
 
   function throwIfPgErr(res, opt_contextLabel) {
     if (res && res.error) {
+      if (isStatementTimeoutError(res.error)) {
+        throw pbError('ERR_TIMEOUT', 'The database took too long to respond. Please wait a moment and try again.');
+      }
       var rawMsg = res.error.message || 'Database error.';
       if (isTransientNetworkError(rawMsg)) {
         throw pbError('ERR_NETWORK', rawMsg);
@@ -4409,8 +4429,6 @@
         data = unwrapRpcResult(avoRes);
       } else if (
         DOMAIN_EXAM_ACTIONS_PREFIX.test(action) ||
-        action === 'payment.seedSampleInstallments' ||
-        /^admin\.seedStep(6|7|9|13)/.test(action) ||
         /^admin\.runStep\d+VerificationSuite$/.test(action)
       ) {
         if (!global.PBSupabaseExams || typeof global.PBSupabaseExams.dispatch !== 'function') {

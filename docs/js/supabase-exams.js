@@ -1,9 +1,9 @@
 /**
  * supabase-exams.js — Native Online Examination, Question Bank, Grading,
- * Results Publication, Analytics, Integrity Telemetry & Seed Handlers for Supabase
+ * Results Publication, Analytics & Integrity Telemetry Handlers for Supabase
  *
- * Implements all `admin.(stimuli|questions|exams|attempts|grading|results|integrity).*`,
- * `exams.*`, and sample-seed actions on top of `window.PBSupabaseBackend` and PostgreSQL.
+ * Implements all `admin.(stimuli|questions|exams|attempts|grading|results|integrity).*`
+ * and `exams.*` actions on top of `window.PBSupabaseBackend` and PostgreSQL.
  */
 (function (global) {
   'use strict';
@@ -1205,139 +1205,6 @@
       studentPreview: projectQuestionVersionDto(qb, qv, opts, stim, false),
       adminDetail: projectQuestionVersionDto(qb, qv, opts, stim, true)
     };
-  }
-
-  async function handleAdminSeedSampleBiologyBank(payload, token) {
-    await B().requireSession(token, ['ADMIN']);
-    var existingStim = okPg(await sb().from('shared_stimuli').select('*').eq('stimulus_code', 'STIM-BIO-PHOTOSYN-01').maybeSingle());
-    var stimId = existingStim ? existingStim.stimulus_id : '';
-    if (!stimId) {
-      var stRes = await handleAdminSaveStimulus({
-        stimulusCode: 'STIM-BIO-PHOTOSYN-01',
-        title: 'Hill Reaction & DCMU Inhibition in Isolated Chloroplasts',
-        topicTags: ['Photosynthesis', 'Bioenergetics', 'Plant Physiology'],
-        status: 'PUBLISHED',
-        contentRichText: {
-          schemaVersion: 'pb-richtext-v1',
-          blocks: [
-            { type: 'paragraph', spans: [{ text: 'Experiment 1: Hill Reaction & Photosynthetic O2 Evolution in Spinacia oleracea Chloroplasts', bold: true }] },
-            {
-              type: 'table',
-              caption: 'Table 1: Rate of O2 evolution across light and DCMU treatments',
-              headers: ['Cuvette', 'Light (umol/m2/s)', 'DCMU', 'O2 Evolution'],
-              rows: [
-                ['1 (Dark Control)', '0', 'Absent', '0.0'],
-                ['2 (Low Light)', '150', 'Absent', '42.5'],
-                ['3 (Saturating Light)', '800', 'Absent', '128.0'],
-                ['4 (Inhibitor + Light)', '800', '10 umol/L DCMU', '1.2']
-              ]
-            }
-          ]
-        }
-      }, token);
-      stimId = stRes.stimulus.stimulusId;
-    }
-
-    var existingQb = okPg(await sb().from('question_bank').select('question_id,question_code')) || [];
-    var byCode = {};
-    existingQb.forEach(function (q) { byCode[String(q.question_code).toUpperCase()] = q; });
-
-    var specs = [
-      {
-        questionCode: 'BIO-PHOTO-SC-01',
-        title: 'Site of DCMU Electron Transport Inhibition in Thylakoid Membrane',
-        questionType: 'SINGLE_CHOICE',
-        difficulty: 'MEDIUM',
-        status: 'PUBLISHED',
-        topicTags: ['Photosynthesis', 'Bioenergetics'],
-        defaultPoints: 2,
-        stimulusId: stimId,
-        stemRichText: 'Based on Table 1, DCMU reduces O2 evolution in Cuvette 4 by competitively binding to which site?',
-        options: [
-          { text: 'The QB plastoquinone binding site on the D1 protein of Photosystem II', isCorrect: true },
-          { text: 'The copper prosthetic group of plastocyanin in the thylakoid lumen', isCorrect: false },
-          { text: 'The Fe-S cluster of ferredoxin on the stromal side of PSI', isCorrect: false },
-          { text: 'The CF0 proton channel of chloroplast ATP synthase', isCorrect: false }
-        ],
-        explanationRichText: 'DCMU blocks electron transfer from QA to QB on the D1 protein of Photosystem II.',
-        referenceText: 'Campbell Biology, 12th Ed., Ch. 10'
-      },
-      {
-        questionCode: 'BIO-CELL-MS-02',
-        title: 'Chemiosmotic Proton Gradient & Thylakoid Lumen Acidification',
-        questionType: 'MULTIPLE_SELECT',
-        difficulty: 'HARD',
-        status: 'PUBLISHED',
-        topicTags: ['Photosynthesis', 'Cell Biology'],
-        defaultPoints: 2,
-        multiSelectScoringRule: 'PARTIAL_WITHOUT_OVERSELECT',
-        stemRichText: 'Which processes directly contribute to the proton-motive force across the thylakoid membrane?',
-        options: [
-          { text: 'Water photolysis at the Mn4CaO5 cluster releasing H+ into the thylakoid lumen', isCorrect: true },
-          { text: 'Plastoquinone Q-cycle translocation of H+ via cytochrome b6f', isCorrect: true },
-          { text: 'Rubisco carboxylation of RuBP in the chloroplast stroma', isCorrect: false },
-          { text: 'NADP+ reduction consuming stromal H+ via FNR', isCorrect: true }
-        ],
-        explanationRichText: 'Photolysis in the lumen, cytochrome b6f proton pumping, and stromal H+ consumption establish the proton gradient.'
-      },
-      {
-        questionCode: 'BIO-ENZYME-TF-03',
-        title: 'Competitive Enzyme Inhibitor Km vs Vmax Effect',
-        questionType: 'TRUE_FALSE',
-        difficulty: 'EASY',
-        status: 'PUBLISHED',
-        topicTags: ['Biochemistry', 'Enzymology'],
-        defaultPoints: 1,
-        stemRichText: 'True or False: Adding a reversible competitive inhibitor increases apparent Km without altering Vmax.',
-        trueFalseCorrect: 'TRUE',
-        explanationRichText: 'High substrate concentration outcompetes competitive inhibitors so Vmax remains unchanged while apparent Km rises.'
-      },
-      {
-        questionCode: 'BIO-GENETICS-NUM-04',
-        title: 'Hardy-Weinberg Heterozygous Carrier Frequency Calculation',
-        questionType: 'NUMERIC_RESPONSE',
-        difficulty: 'MEDIUM',
-        status: 'PUBLISHED',
-        topicTags: ['Genetics', 'Evolution'],
-        defaultPoints: 2,
-        unitLabel: '%',
-        stemRichText: 'In a large randomly mating population in Hardy-Weinberg equilibrium, 4% of individuals show a recessive trait. What percentage are heterozygous carriers?',
-        numericSpec: { matchMode: 'EXACT_WITH_TOLERANCE', targetValue: 32, toleranceType: 'ABSOLUTE', toleranceValue: 0.5, roundingDecimals: 1 },
-        explanationRichText: 'q^2 = 0.04 => q = 0.2, p = 0.8, 2pq = 0.32 = 32%.'
-      },
-      {
-        questionCode: 'BIO-MOLEC-SA-05',
-        title: 'Primary Carboxylating Enzyme in C3 Carbon Fixation',
-        questionType: 'SHORT_ANSWER',
-        difficulty: 'EASY',
-        status: 'PUBLISHED',
-        topicTags: ['Photosynthesis', 'Biochemistry'],
-        defaultPoints: 2,
-        gradingMode: 'AUTO_WITH_MANUAL_REVIEW',
-        acceptedAnswers: ['RuBisCO', 'Rubisco', 'ribulose-1,5-bisphosphate carboxylase-oxygenase'],
-        stemRichText: 'Name the enzyme that catalyzes the carboxylation of ribulose-1,5-bisphosphate (RuBP) in the Calvin cycle.',
-        explanationRichText: 'RuBisCO catalyzes carbon fixation in C3 photosynthesis.'
-      },
-      {
-        questionCode: 'BIO-PHYSIO-WR-06',
-        title: 'Nephrons & Countercurrent Multiplier Mechanism',
-        questionType: 'WRITTEN_RESPONSE',
-        difficulty: 'HARD',
-        status: 'PUBLISHED',
-        topicTags: ['Animal Physiology', 'Homeostasis'],
-        defaultPoints: 4,
-        stemRichText: 'Explain how the descending and ascending limbs of the Loop of Henle establish an osmotic gradient in the renal medulla.',
-        sampleModelAnswer: 'The descending limb is permeable to water via AQP1, while the thick ascending limb actively pumps Na+, K+, and Cl- via NKCC2 and is water-impermeable.',
-        explanationRichText: 'The countercurrent multiplier traps solutes in the medulla enabling ADH-regulated water reabsorption in the collecting duct.'
-      }
-    ];
-
-    for (var i = 0; i < specs.length; i++) {
-      if (!byCode[specs[i].questionCode]) {
-        await handleAdminSaveQuestion(specs[i], token);
-      }
-    }
-    return await handleAdminListQuestions({}, token);
   }
 
   // ==================== EXAMS: STRUCTURE, VALIDATION, LIST, DRAFT, PUBLISH, ASSIGN ====================
@@ -2578,74 +2445,6 @@
     return { assignmentId: saved.assignment_id, exams: updated.exams, summary: updated.summary };
   }
 
-  async function handleAdminSeedSampleExams(payload, token) {
-    await B().requireSession(token, ['ADMIN']);
-    await handleAdminSeedSampleBiologyBank({}, token);
-    var all = await Promise.all([
-      sb().from('question_bank').select('question_id,question_code'),
-      sb().from('courses').select('course_id,status'),
-      sb().from('exam_sets').select('exam_set_id,exam_code')
-    ]);
-    var qByCode = {}; (okPg(all[0]) || []).forEach(function (q) { qByCode[String(q.question_code).toUpperCase()] = q.question_id; });
-    var crsList = okPg(all[1]) || [];
-    var targetCourse = (payload && payload.courseId) || ((crsList.find(function (c) { return c.status === 'PUBLISHED'; }) || crsList[0] || {}).course_id) || '';
-    var exByCode = {}; (okPg(all[2]) || []).forEach(function (e) { exByCode[String(e.exam_code).toUpperCase()] = e; });
-
-    var specs = [
-      {
-        examCode: 'BIO-PRAC-PHOTO-01',
-        title: 'Practice Quiz: Light Reactions & Hill Reaction Experiment',
-        courseId: targetCourse,
-        examMode: 'PRACTICE',
-        assignmentScope: 'COURSE_ENROLLED',
-        durationMinutes: 0,
-        maxAttempts: 0,
-        navigationMode: 'FREE',
-        scoreReleasePolicy: 'IMMEDIATE_AUTO',
-        explanationReleasePolicy: 'WITH_SCORE',
-        passThresholdPct: 60,
-        randomizeOptions: true,
-        allowPerQuestionPracticeFeedback: true,
-        descriptionRichText: 'Untimed self-paced biology practice quiz on chloroplast electron transport and DCMU inhibition.',
-        instructionsRichText: 'Take this untimed quiz as many times as you wish. Explanations release immediately.',
-        sections: [{ title: 'Part 1: Hill Reaction & Bioenergetics', selectionMode: 'FIXED_ITEMS', items: [{ questionId: qByCode['BIO-PHOTO-SC-01'], points: 2 }, { questionId: qByCode['BIO-ENZYME-TF-03'], points: 1 }, { questionId: qByCode['BIO-MOLEC-SA-05'], points: 2 }] }]
-      },
-      {
-        examCode: 'BIO-MOCK-ALEVEL-01',
-        title: 'A-Level Biology Timed Mock Exam: Bioenergetics & Genetics',
-        courseId: targetCourse,
-        examMode: 'MOCK_EXAM',
-        assignmentScope: 'COURSE_ENROLLED',
-        durationMinutes: 45,
-        graceSeconds: 15,
-        maxAttempts: 1,
-        navigationMode: 'FREE',
-        scoreReleasePolicy: 'IMMEDIATE_AUTO',
-        explanationReleasePolicy: 'WITH_SCORE',
-        passThresholdPct: 65,
-        randomizeQuestions: true,
-        randomizeOptions: true,
-        copyPolicyEnabled: true,
-        descriptionRichText: 'Simulated 45-minute A-Level examination combining stimulus questions and quantitative genetics.',
-        instructionsRichText: 'Strict 45-minute timer with auto-submission on expiry.',
-        sections: [
-          { title: 'Section A: Objective & Quantitative Biology', selectionMode: 'FIXED_ITEMS', items: [{ questionId: qByCode['BIO-PHOTO-SC-01'], points: 2 }, { questionId: qByCode['BIO-CELL-MS-02'], points: 2 }, { questionId: qByCode['BIO-GENETICS-NUM-04'], points: 2 }] },
-          { title: 'Section B: Extended Biological Mechanism (Manual Rubric)', selectionMode: 'FIXED_ITEMS', items: [{ questionId: qByCode['BIO-PHYSIO-WR-06'], points: 4 }] }
-        ]
-      }
-    ];
-
-    for (var i = 0; i < specs.length; i++) {
-      if (!exByCode[specs[i].examCode] && specs[i].sections[0].items.every(function (x) { return Boolean(x.questionId); })) {
-        var drafted = await handleAdminSaveExamDraft(specs[i], token);
-        if (drafted.exam && drafted.exam.validationReport.canPublish) {
-          await handleAdminPublishExam({ examSetId: drafted.exam.examSetId }, token);
-        }
-      }
-    }
-    return await handleAdminListExams({}, token);
-  }
-
   // ==================== STUDENT CATALOG, ATTEMPT START & WORKSPACE ====================
 
   var VALID_UNLOCK_RULES = {
@@ -3051,9 +2850,9 @@
       sb().from('exam_assignments').select('*'),
       sb().from('exam_attempts').select('*').eq('student_user_id', ses.userId),
       sb().from('enrollments').select('course_id,status').eq('user_id', ses.userId).eq('status', 'ACTIVE'),
-      sb().from('courses').select('*'),
-      sb().from('cards').select('*').eq('card_type', 'ASSESSMENT_LINK_CARD').eq('status', 'PUBLISHED'),
-      sb().from('assessments').select('*').eq('status', 'ACTIVE'),
+      sb().from('courses').select('course_id,course_code,title,status'),
+      sb().from('cards').select('card_id,course_id,assessment_id,title').eq('card_type', 'ASSESSMENT_LINK_CARD').eq('status', 'PUBLISHED'),
+      sb().from('assessments').select('assessment_id,title,external_url').eq('status', 'ACTIVE'),
       loadQuestionBankBundle(null, token, null, false)
     ]);
 
@@ -4358,8 +4157,12 @@
     await B().requireSession(token, ['ADMIN']);
     var req = payload || {};
     var fEx = clean(req.examSetId, 64), fAttSt = String(req.attemptStatus || 'ALL').toUpperCase(), fGradSt = String(req.gradingStatus || 'ALL').toUpperCase();
+    var attemptsQuery = sb().from('exam_attempts').select('*');
+    if (fEx && fEx !== 'ALL') {
+      attemptsQuery = attemptsQuery.eq('exam_set_id', fEx);
+    }
     var all = await Promise.all([
-      sb().from('exam_attempts').select('*'),
+      attemptsQuery,
       sb().from('exam_sets').select('exam_set_id,exam_code,title,exam_mode,pdf_config'),
       sb().from('courses').select('course_id,course_code'),
       sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 500 }),
@@ -7181,10 +6984,10 @@
     await B().requireSession(token, ['ADMIN']);
     var fStu = clean(payload && payload.studentUserId, 64), fEx = clean(payload && payload.examSetId, 64);
     var all = await Promise.all([
-      sb().from('exam_integrity_events').select('*'),
-      sb().from('exam_attempts').select('*'),
-      sb().from('student_integrity_profiles').select('*'),
-      sb().from('exam_integrity_reviews').select('*'),
+      sb().from('exam_integrity_events').select('integrity_event_id,attempt_id,exam_set_id,student_user_id,target_region,warning_count_after,outcome_action,review_status,review_reason,recorded_at_utc,version'),
+      sb().from('exam_attempts').select('attempt_id,exam_set_id,student_user_id,attempt_number,attempt_status,invalidation_reason_code,copy_warning_count,max_copy_warnings_snapshot,invalidated_at_utc,invalidation_overturned,invalidation_review_reason,version').in('attempt_status', ['INVALIDATED_COPY_POLICY', 'INVALIDATED']),
+      sb().from('student_integrity_profiles').select('profile_id,student_user_id,integrity_status,distinct_copy_invalidations_total,overturned_invalidations_total,effective_strike_baseline,effective_active_strikes,locked_at_utc,unlocked_at_utc,unlock_reason,version'),
+      sb().from('exam_integrity_reviews').select('review_id,action_taken,student_user_id,attempt_id,reason,created_at_utc'),
       sb().from('exam_sets').select('exam_set_id,exam_code,title'),
       sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 200 })
     ]);
@@ -7344,85 +7147,10 @@
     return dash;
   }
 
-  // ==================== SAMPLE SEED & COMPAT DIAGNOSTIC HANDLERS ====================
+  // ==================== COMPAT DIAGNOSTIC HANDLER ====================
 
-  async function handleSeedSampleAction(action, payload, token) {
-    var admin = await B().requireSession(token, ['ADMIN']);
-    var now = nowIso();
-    if (action === 'admin.seedStep6SampleUsers') {
-      var uRes = B().unwrapRpcResult(await sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 50 })) || {};
-      var hasStu = (uRes.users || []).some(function (u) { return u.role === 'STUDENT'; });
-      if (!hasStu) {
-        B().unwrapRpcResult(await sb().rpc('pb_admin_save_user', {
-          p_session_token: token,
-          p_user: { username: 'student_demo', fullName: 'Sample Student (DEK70)', email: 'student.demo@pattanabhumi.example', role: 'STUDENT', status: 'ACTIVE', password: 'StudentDemo#2026!' }
-        }));
-      }
-      return B().unwrapRpcResult(await sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 200 }));
-    }
-    if (action === 'admin.seedStep7SampleCourseAndAssessment' || action === 'admin.seedStep9LearningCohort') {
-      var existingC = okPg(await sb().from('courses').select('*').eq('course_code', 'BIO-ALEVEL-70').maybeSingle());
-      var cid = existingC ? existingC.course_id : genId('crs_');
-      if (!existingC) {
-        okPg(await sb().from('courses').insert({
-          course_id: cid,
-          course_code: 'BIO-ALEVEL-70',
-          title: 'A-Level Biology Comprehensive Intensive (DEK70)',
-          description: 'Complete biology wrap-up covering cellular bioenergetics, genetics, physiology, and timed A-Level mock examinations.',
-          dek_code: 'DEK70',
-          status: 'PUBLISHED',
-          sort_order: 10,
-          created_at_utc: now,
-          updated_at_utc: now,
-          version: 1
-        }));
-        var secId = genId('sec_');
-        okPg(await sb().from('sections').insert({ section_id: secId, course_id: cid, title: 'Module 1: Cell Bioenergetics & Photosynthesis', description: 'Core foundations and chloroplast reactions.', sort_order: 10, is_default: true, status: 'PUBLISHED', created_at_utc: now, updated_at_utc: now, version: 1 }));
-        okPg(await sb().from('cards').insert({ card_id: genId('crd_'), course_id: cid, section_id: secId, card_type: 'ANNOUNCEMENT', title: 'Welcome to Pattanabhumi Biology', body: 'Review your schedule, study notes, and practice quizzes inside this module.', sort_order: 10, status: 'PUBLISHED', created_at_utc: now, updated_at_utc: now, version: 1 }));
-      }
-      var listC = await B().dispatch({ action: 'admin.listCourses', payload: {}, sessionToken: token });
-      return listC.data;
-    }
-    if (action === 'admin.seedStep13SampleCalendarEvents') {
-      var bkkDay = B().todayBangkokYmd();
-      okPg(await sb().from('calendar_events').insert({
-        event_id: genId('evt_'),
-        course_id: '',
-        title: 'Live Review: Photosynthesis & Calvin Cycle',
-        event_type: 'CLASS_SESSION',
-        start_date_bkk: bkkDay,
-        start_time_bkk: '18:00',
-        end_date_bkk: bkkDay,
-        end_time_bkk: '20:00',
-        description: 'Weekly interactive biology live class session.',
-        status: 'ACTIVE',
-        created_by_user_id: admin.userId,
-        created_at_utc: now,
-        updated_at_utc: now,
-        version: 1
-      }));
-      var cal = await B().dispatch({ action: 'calendar.getEvents', payload: {}, sessionToken: token });
-      return cal.data;
-    }
-    if (action === 'payment.seedSampleInstallments') {
-      var users = (B().unwrapRpcResult(await sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 50 })) || {}).users || [];
-      var stu = users.find(function (u) { return u.role === 'STUDENT'; });
-      if (stu) {
-        okPg(await sb().from('invoices').insert({
-          invoice_id: genId('inv_'),
-          user_id: stu.userId,
-          installment_label: 'Sample Tuition Installment #1',
-          amount_satang: 350000,
-          due_date_bkk: B().todayBangkokYmd(),
-          status: 'UNPAID',
-          created_at_utc: now,
-          updated_at_utc: now,
-          version: 1
-        }));
-      }
-      var inv = await B().dispatch({ action: 'admin.listInvoices', payload: {}, sessionToken: token });
-      return inv.data;
-    }
+  async function handleVerificationSuiteCompatAction(action, payload, token) {
+    await B().requireSession(token, ['ADMIN']);
     return { ok: true, passed: true, suite: action, message: 'Not applicable in current mode.' };
   }
 
@@ -7478,7 +7206,6 @@
     if (action === 'admin.questions.duplicate') return await handleAdminDuplicateQuestion(payload, token);
     if (action === 'admin.questions.archive') return await handleAdminArchiveOrDeleteQuestion(payload, token);
     if (action === 'admin.questions.preview') return await handleAdminPreviewQuestion(payload, token);
-    if (action === 'admin.questions.seedSampleBiologyBank') return await handleAdminSeedSampleBiologyBank(payload, token);
     if (action === 'admin.exams.list') return await handleAdminListExams(payload, token);
     if (action === 'admin.exams.saveDraft') return await handleAdminSaveExamDraft(payload, token);
     if (action === 'admin.exams.savePdfConfig') return await handleAdminSaveExamPdfConfig(payload, token);
@@ -7488,7 +7215,6 @@
     if (action === 'admin.exams.delete') return await handleAdminDeleteExam(payload, token);
     if (action === 'admin.exams.preview') return await handleStudentGetInstructions(Object.assign({}, payload || {}, { adminPreview: true }), token);
     if (action === 'admin.exams.assign') return await handleAdminAssignExam(payload, token);
-    if (action === 'admin.exams.seedSampleExamSets') return await handleAdminSeedSampleExams(payload, token);
     if (action === 'admin.exams.analytics') return await handleAdminGetAnalytics(payload, token);
     if (action === 'admin.exams.compareAnalytics') return await handleAdminCompareAnalytics(payload, token);
     if (action === 'admin.exams.studentGrowthProfile') return await handleAdminStudentGrowthProfile(payload, token);
@@ -7518,8 +7244,8 @@
     if (action === 'admin.results.regrade') return await handleAdminRegradeExam(payload, token);
     if (action === 'admin.integrity.list') return await handleAdminListIntegrity(payload, token);
     if (action === 'admin.integrity.review') return await handleAdminReviewIntegrity(payload, token);
-    if (action === 'payment.seedSampleInstallments' || /^admin\.seedStep/.test(action) || /^admin\.runStep\d+VerificationSuite$/.test(action)) {
-      return await handleSeedSampleAction(action, payload, token);
+    if (/^admin\.runStep\d+VerificationSuite$/.test(action)) {
+      return await handleVerificationSuiteCompatAction(action, payload, token);
     }
     throw err('ERR_INVALID_ACTION', 'Unknown examination action "' + action + '".');
   }
