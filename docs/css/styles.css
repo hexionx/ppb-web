@@ -32798,60 +32798,6 @@
   .site-header .desktop-nav .pb-nav-pill-track {
     padding: 4px 6px !important;
   }
-  .site-header .brand-group {
-    position: relative;
-  }
-  @media (min-width: 521px) {
-    .site-header .brand-group {
-      overflow: visible;
-    }
-  }
-  .pb-seasonal-header-badge {
-    position: absolute;
-    left: 50%;
-    top: calc(100% + 4px);
-    transform: translateX(-50%);
-    z-index: 12;
-    pointer-events: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    width: max-content;
-    max-width: calc(100vw - 24px);
-    height: 20px;
-    margin: 0;
-    padding: 0 10px;
-    box-sizing: border-box;
-    flex-shrink: 0;
-    border-radius: 9999px;
-    background: #FFFFFF;
-    font-size: 0.63rem;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-    box-shadow: 0 3px 10px -3px rgba(15, 23, 42, 0.16);
-    transition: opacity 0.2s ease, transform 0.2s ease;
-  }
-  .pb-seasonal-header-badge svg,
-  .pb-seasonal-header-badge .pb-icon {
-    flex-shrink: 0;
-  }
-  .site-header.is-scrolled .pb-seasonal-header-badge {
-    opacity: 0;
-    transform: translate(-50%, -6px);
-  }
-  @media (min-width: 901px) and (max-width: 1140px) {
-    .pb-seasonal-header-badge {
-      left: 0;
-      transform: none;
-    }
-    .site-header.is-scrolled .pb-seasonal-header-badge {
-      opacity: 0;
-      transform: translateY(-6px);
-    }
-  }
   @media (max-width: 900px) {
     .site-header .header-inner {
       display: flex !important;
@@ -32875,11 +32821,6 @@
     .site-header .brand-logo-img {
       max-height: 40px;
       max-width: 164px;
-    }
-  }
-  @media (max-width: 520px) {
-    .pb-seasonal-header-badge {
-      display: none !important;
     }
   }
   .pb-admin-overview-kpi-grid {
