@@ -2453,7 +2453,6 @@
           dimsBadge: document.getElementById('pb-cropper-dims-badge'),
           resetBtn: document.getElementById('btn-pb-cropper-reset'),
           cancelBtn: document.getElementById('btn-pb-cropper-cancel'),
-          closeBtn: document.getElementById('btn-pb-cropper-close'),
           applyBtn: document.getElementById('btn-pb-cropper-apply')
         };
       }
@@ -2701,7 +2700,6 @@
         if (bound) return;
         bound = true;
         var els = getEls();
-        if (els.closeBtn) els.closeBtn.addEventListener('click', close);
         if (els.cancelBtn) els.cancelBtn.addEventListener('click', close);
         if (els.resetBtn) els.resetBtn.addEventListener('click', resetView);
         if (els.applyBtn) els.applyBtn.addEventListener('click', applyCrop);
@@ -37138,7 +37136,7 @@ var qrcode = (function() {
       var modal = document.getElementById('modal-student-exam-instructions');
       if (!modal) return Promise.resolve(null);
       var reqToken = ++activeExamInstructionsReqToken;
-      openModalDialog('modal-student-exam-instructions', 'btn-exam-inst-header-close');
+      openModalDialog('modal-student-exam-instructions', 'btn-exam-inst-close');
       if (!modal.dataset.boundBackdropClick) {
         modal.dataset.boundBackdropClick = '1';
         modal.addEventListener('click', function (evt) {
@@ -43443,9 +43441,7 @@ var qrcode = (function() {
           activePublishConfirmHandler = null;
           closeModalDialog('admin-exam-publish-confirm-modal');
         };
-        var closeBtn = document.getElementById('btn-pub-confirm-close');
         var cancelBtn = document.getElementById('btn-pub-confirm-cancel');
-        if (closeBtn) closeBtn.addEventListener('click', closeFn);
         if (cancelBtn) cancelBtn.addEventListener('click', closeFn);
         modal.addEventListener('click', function (ev) {
           if (ev.target === modal) closeFn();
@@ -43721,7 +43717,6 @@ var qrcode = (function() {
       if (!dupExamModalState.bound) {
         dupExamModalState.bound = true;
         var dupModal = document.getElementById('modal-duplicate-exam');
-        var closeX = document.getElementById('btn-dup-exam-close-x');
         var cancelBtn = document.getElementById('btn-dup-exam-cancel');
         var dupForm = document.getElementById('form-duplicate-exam');
         var confirmBtn = document.getElementById('btn-dup-exam-confirm');
@@ -43729,7 +43724,6 @@ var qrcode = (function() {
         var btnAll = document.getElementById('btn-dup-sections-all');
         var btnNone = document.getElementById('btn-dup-sections-none');
 
-        if (closeX) closeX.addEventListener('click', closeAdminDuplicateExamModal);
         if (cancelBtn) cancelBtn.addEventListener('click', closeAdminDuplicateExamModal);
         if (dupModal) {
           dupModal.addEventListener('click', function (ev) {
@@ -43812,7 +43806,6 @@ var qrcode = (function() {
       if (!mathModalState.bound) {
         mathModalState.bound = true;
         var mathModal = document.getElementById('modal-insert-math-equation');
-        var mathCloseX = document.getElementById('btn-math-modal-close-x');
         var mathCancel = document.getElementById('btn-math-modal-cancel');
         var mathInp = document.getElementById('textarea-math-equation-input');
         var mathPrev = document.getElementById('pb-math-live-preview');
@@ -43831,8 +43824,6 @@ var qrcode = (function() {
           var built = PBMathEquationParser.spansToDomFragment(spans, false);
           mathPrev.appendChild(built.fragment);
         };
-
-        if (mathCloseX) mathCloseX.addEventListener('click', closeMathEquationInsertModal);
         if (mathCancel) mathCancel.addEventListener('click', closeMathEquationInsertModal);
         if (mathModal) {
           mathModal.addEventListener('click', function (ev) {
@@ -45499,9 +45490,7 @@ var qrcode = (function() {
         });
       }
 
-      var closeInstBtn1 = document.getElementById('btn-exam-inst-header-close');
       var closeInstBtn2 = document.getElementById('btn-exam-inst-close');
-      if (closeInstBtn1) closeInstBtn1.addEventListener('click', closeStudentExamInstructionsModalPhase3);
       if (closeInstBtn2) closeInstBtn2.addEventListener('click', closeStudentExamInstructionsModalPhase3);
 
       var startAttemptBtn = document.getElementById('btn-exam-inst-start-attempt');
@@ -48039,10 +48028,8 @@ var qrcode = (function() {
         });
       }
       var exclModal = document.getElementById('modal-admin-exam-exclusions');
-      var exclClose1 = document.getElementById('btn-exam-exclusions-header-close');
       var exclClose2 = document.getElementById('btn-exam-exclusions-cancel');
       function closeExclModal() { closeModalDialog('modal-admin-exam-exclusions'); }
-      if (exclClose1) exclClose1.addEventListener('click', closeExclModal);
       if (exclClose2) exclClose2.addEventListener('click', closeExclModal);
       if (exclModal && !exclModal.dataset.boundBackdrop) {
         exclModal.dataset.boundBackdrop = '1';
@@ -48174,7 +48161,7 @@ var qrcode = (function() {
       var modal = document.getElementById('modal-student-exam-result');
       if (!modal) return;
       if (!opts.isAttemptSwitch) {
-        openModalDialog('modal-student-exam-result', 'btn-exam-result-header-close');
+        openModalDialog('modal-student-exam-result', 'btn-exam-result-close');
       }
       if (!modal.dataset.boundBackdropClick) {
         modal.dataset.boundBackdropClick = '1';
@@ -49046,12 +49033,10 @@ var qrcode = (function() {
         });
       }
 
-      var closeRes1 = document.getElementById('btn-exam-result-header-close');
       var closeRes2 = document.getElementById('btn-exam-result-close');
       function hideResultModal() {
         closeModalDialog('modal-student-exam-result');
       }
-      if (closeRes1) closeRes1.addEventListener('click', hideResultModal);
       if (closeRes2) closeRes2.addEventListener('click', hideResultModal);
 
       function triggerBatchPublicationAction(pubAct, expAct) {
@@ -51471,9 +51456,9 @@ var qrcode = (function() {
             (document.getElementById('modal-exam-pdf-export') && !document.getElementById('modal-exam-pdf-export').classList.contains('hidden'))
           ) {
             evt.preventDefault();
-            var pdfCloseBtn = document.getElementById('btn-pdf-export-close');
-            if (pdfCloseBtn) {
-              pdfCloseBtn.click();
+            var pdfCancelBtn = document.getElementById('btn-pdf-export-cancel');
+            if (pdfCancelBtn) {
+              pdfCancelBtn.click();
             } else {
               closeModalDialog('modal-exam-pdf-export');
             }
@@ -55904,14 +55889,11 @@ var qrcode = (function() {
         });
       }
 
-      var closeAddCalIds = ['btn-close-admin-cal-event-modal', 'btn-cancel-admin-cal-event-modal'];
-      for (var cci = 0; cci < closeAddCalIds.length; cci++) {
-        var cBtn = document.getElementById(closeAddCalIds[cci]);
-        if (cBtn) {
-          cBtn.addEventListener('click', function () {
-            closeModalDialog('modal-admin-calendar-event');
-          });
-        }
+      var cancelAddCalBtn = document.getElementById('btn-cancel-admin-cal-event-modal');
+      if (cancelAddCalBtn) {
+        cancelAddCalBtn.addEventListener('click', function () {
+          closeModalDialog('modal-admin-calendar-event');
+        });
       }
 
       var calEvScopeSel = document.getElementById('select-cal-event-scope');
@@ -56076,15 +56058,6 @@ var qrcode = (function() {
       if (btnOpenUnavailModalSec) {
         btnOpenUnavailModalSec.addEventListener('click', function () {
           openReportUnavailabilityModalStep14();
-        });
-      }
-
-      var btnCloseUnavailModal = document.getElementById(
-        'btn-close-unavailability-modal'
-      );
-      if (btnCloseUnavailModal) {
-        btnCloseUnavailModal.addEventListener('click', function () {
-          closeReportUnavailabilityModalStep14();
         });
       }
 
@@ -58075,12 +58048,10 @@ var qrcode = (function() {
         var ackBtn = document.getElementById('btn-release-notes-ack');
         var backBtn = document.getElementById('btn-release-notes-back');
         var skipBtn = document.getElementById('btn-release-notes-skip');
-        var closeBtn = document.getElementById('btn-release-notes-close');
         var backdrop = document.getElementById('modal-release-notes');
         if (ackBtn) ackBtn.addEventListener('click', function () { stepSlide(1); });
         if (backBtn) backBtn.addEventListener('click', function () { stepSlide(-1); });
         if (skipBtn) skipBtn.addEventListener('click', dismissModal);
-        if (closeBtn) closeBtn.addEventListener('click', dismissModal);
         if (backdrop) {
           backdrop.addEventListener('click', function (evt) {
             if (evt.target === backdrop) dismissModal();

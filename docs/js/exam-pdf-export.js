@@ -3133,7 +3133,6 @@
       if (el) el.addEventListener('click', fn);
     }
 
-    onClick('btn-pdf-export-close', closeModal);
     onClick('btn-pdf-export-cancel', closeModal);
 
     onClick('btn-pdf-tpl-alevel', function () {

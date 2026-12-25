@@ -20495,10 +20495,6 @@
   .pb-modal-footer-actions-row .btn {
     min-height: 44px;
   }
-  #btn-exam-inst-header-close {
-    position: relative;
-    z-index: 30;
-  }
   @media (max-width: 640px) {
     #modal-privacy-gate-dialog,
     #modal-report-unavailability-dialog,
@@ -20576,7 +20572,6 @@
     .pb-pdf-modal-header > div:first-child {
       flex: 1 1 100% !important;
       min-width: 0;
-      padding-right: 42px;
     }
     .pb-pdf-modal-header-actions {
       width: 100%;
@@ -20592,18 +20587,6 @@
       white-space: nowrap;
       padding-left: 10px;
       padding-right: 10px;
-    }
-    #modal-exam-pdf-export .pb-pdf-modal-header-actions #btn-pdf-export-close {
-      position: absolute !important;
-      top: 10px !important;
-      right: 10px !important;
-      width: 36px !important;
-      height: 36px !important;
-      min-width: 36px !important;
-      min-height: 36px !important;
-      padding: 0 !important;
-      margin: 0 !important;
-      z-index: 3 !important;
     }
   }
   .pb-pdf-modal-body {
@@ -32329,24 +32312,6 @@
     align-items: center;
     gap: 8px;
     margin-left: auto;
-  }
-  .pb-wn-close-btn {
-    width: 30px;
-    height: 30px;
-    border-radius: 9999px;
-    border: 1px solid rgba(255, 255, 255, 0.34);
-    background: rgba(15, 23, 42, 0.24);
-    color: #FFFFFF;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: background-color 150ms ease, transform 150ms ease;
-  }
-  .pb-wn-close-btn:hover {
-    background: rgba(15, 23, 42, 0.42);
-    transform: scale(1.05);
   }
   #modal-release-notes button:focus {
     outline: none;
