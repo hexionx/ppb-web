@@ -1413,7 +1413,15 @@
     })();
 
     var PBSkeleton = (function () {
-      var ANTI_FLASH_DELAY_MS = 150;
+      var ANTI_FLASH_DELAY_MS = 130;
+
+      function reveal(elOrId) {
+        var el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+        if (!el) return;
+        el.classList.remove('pb-skel-reveal');
+        void el.offsetWidth;
+        el.classList.add('pb-skel-reveal');
+      }
 
       function renderCards(containerOrId, count, opt_withCover) {
         var host =
@@ -1426,31 +1434,43 @@
         var n = Math.max(1, Math.min(12, Number(count) || 3));
         for (var i = 0; i < n; i++) {
           var card = PBUI.el('div', {
-            className: 'pb-skeleton-card',
+            className: 'student-course-card pb-skeleton-card',
             'aria-hidden': 'true'
           });
           if (opt_withCover !== false) {
-            card.appendChild(
-              PBUI.el('div', { className: 'pb-skeleton pb-skeleton-cover' })
+            var cov = PBUI.el('div', { className: 'pb-skel pb-skeleton-cover' });
+            card.appendChild(cov);
+          }
+          var body = PBUI.el('div', { className: 'pb-skel-course-body' });
+          body.appendChild(
+            PBUI.el('div', { className: 'pb-skel pb-skel-h2', style: 'width: ' + (78 - (i % 3) * 5) + '%; height: 20px;' })
+          );
+          body.appendChild(
+            PBUI.el('div', { className: 'pb-skel pb-skel-text', style: 'width: ' + (90 - (i % 2) * 6) + '%; height: 13px;' })
+          );
+          var statsRow = PBUI.el('div', { className: 'pb-skel-course-stats-row' });
+          for (var s = 0; s < 3; s++) {
+            statsRow.appendChild(
+              PBUI.el('div', { className: 'pb-skel', style: 'height: 36px; border-radius: 10px;' })
             );
           }
-          card.appendChild(
-            PBUI.el('div', { className: 'pb-skeleton pb-skeleton-title' })
+          body.appendChild(statsRow);
+          body.appendChild(
+            PBUI.el('div', { className: 'pb-skel pb-skel-sm', style: 'width: 54%;' })
           );
-          card.appendChild(
-            PBUI.el('div', { className: 'pb-skeleton pb-skeleton-text' })
+          body.appendChild(
+            PBUI.el('div', { className: 'pb-skel pb-skel-course-cta' })
           );
-          card.appendChild(
-            PBUI.el('div', {
-              className: 'pb-skeleton pb-skeleton-text',
-              style: 'width: 78%;'
-            })
-          );
+          card.appendChild(body);
           host.appendChild(card);
         }
       }
 
       function renderTableRows(tbodyOrId, rowCount, colCount) {
+        if (typeof tbodyOrId === 'string' && typeof renderTableSkeletonRows === 'function') {
+          renderTableSkeletonRows(tbodyOrId, colCount || 5, rowCount || 3);
+          return;
+        }
         var tbody =
           typeof tbodyOrId === 'string'
             ? document.getElementById(tbodyOrId)
@@ -1461,12 +1481,13 @@
         var cMax = Math.max(1, Math.min(12, Number(colCount) || 5));
         for (var r = 0; r < rMax; r++) {
           var tr = document.createElement('tr');
+          tr.className = 'pb-skel-table-row';
           tr.setAttribute('aria-hidden', 'true');
           for (var c = 0; c < cMax; c++) {
             var td = document.createElement('td');
             var sk = PBUI.el('div', {
-              className: 'pb-skeleton pb-skeleton-text',
-              style: 'margin: 0;'
+              className: 'pb-skel pb-skel-text',
+              style: 'width: ' + (c === 0 ? '78%' : '64%') + ';'
             });
             td.appendChild(sk);
             tr.appendChild(td);
@@ -1483,11 +1504,11 @@
         if (host) {
           host.setAttribute('aria-busy', 'true');
         }
-        var timerDone = false;
+        var showedSkeleton = false;
         var resolved = false;
         var timerId = setTimeout(function () {
-          timerDone = true;
           if (!resolved && typeof renderSkeletonFn === 'function') {
+            showedSkeleton = true;
             renderSkeletonFn();
           }
         }, ANTI_FLASH_DELAY_MS);
@@ -1502,6 +1523,7 @@
               clearTimeout(timerId);
               if (host) {
                 host.setAttribute('aria-busy', 'false');
+                if (showedSkeleton) reveal(host);
               }
               return res;
             },
@@ -1518,6 +1540,7 @@
 
       return Object.freeze({
         ANTI_FLASH_DELAY_MS: ANTI_FLASH_DELAY_MS,
+        reveal: reveal,
         renderCards: renderCards,
         renderTableRows: renderTableRows,
         withAntiFlash: withAntiFlash
@@ -6947,13 +6970,23 @@
       if (hasExistingCards && listHost) {
         listHost.setAttribute('data-loading-state', 'REFRESHING');
         listHost.setAttribute('aria-busy', 'true');
-      } else if (typeof PBSkeleton === 'object' && PBSkeleton && typeof PBSkeleton.renderCards === 'function') {
-        if (listHost) listHost.setAttribute('data-loading-state', 'INITIAL_LOADING');
-        PBSkeleton.renderCards('profile-enrolled-courses-list', 2);
       }
-      return rpcCallEnvelope('student.getProfile', {}, {
-        suppressErrorBanner: true
-      })
+      var runFetch = function () {
+        return rpcCallEnvelope('student.getProfile', {}, {
+          suppressErrorBanner: true
+        });
+      };
+      var fetchPromise = (!hasExistingCards && typeof PBSkeleton === 'object' && PBSkeleton && typeof PBSkeleton.withAntiFlash === 'function')
+        ? PBSkeleton.withAntiFlash(
+            'profile-enrolled-courses-list',
+            function () {
+              if (listHost) listHost.setAttribute('data-loading-state', 'INITIAL_LOADING');
+              PBSkeleton.renderCards('profile-enrolled-courses-list', 3);
+            },
+            runFetch
+          )
+        : runFetch();
+      return fetchPromise
         .then(function (envelope) {
           var d = envelope.data || {};
           if (d.user) {
@@ -8778,30 +8811,114 @@
     }
 
     /**
-     * Renders animated skeleton shimmer rows into a `<tbody>` while table data is loading.
+     * Renders layout-matched, per-column skeleton shimmer rows into a `<tbody>` while table data is loading.
      */
     function renderTableSkeletonRows(tbodyId, colCount, opt_rowCount) {
       var tbody = document.getElementById(tbodyId);
       if (!tbody) return;
       clearChildren(tbody);
-      var rows = opt_rowCount || 3;
-      var tr = document.createElement('tr');
-      var td = document.createElement('td');
-      td.colSpan = colCount || 6;
-      var wrap = document.createElement('div');
-      wrap.className = 'pb-table-skeleton-stack';
-      wrap.setAttribute('aria-hidden', 'true');
-      for (var i = 0; i < rows; i++) {
-        var line = document.createElement('div');
-        line.className = 'pb-skeleton-line';
-        line.style.width = (100 - i * 5) + '%';
-        line.style.height = '40px';
-        line.style.borderRadius = '10px';
-        wrap.appendChild(line);
+      var rows = Math.max(1, Math.min(12, Number(opt_rowCount) || 3));
+      var cols = Math.max(1, Number(colCount) || 6);
+
+      var TABLE_SCHEMAS = {
+        'admin-attempts-table-tbody': ['rank', 'stack', 'right-score', 'bar-sm', 'status-ts', 'actions'],
+        'admin-courses-table-tbody': ['stack-wide', 'pill', 'bar-md', 'pill-sm', 'ts', 'actions'],
+        'admin-assessments-table-tbody': ['stack-wide', 'pill', 'pill', 'ts', 'actions'],
+        'admin-scores-table-tbody': ['stack', 'stack-wide', 'right-score', 'pill', 'ts', 'actions'],
+        'student-unpaid-installments-tbody': ['checkbox', 'stack', 'pill', 'bar-sm', 'pill', 'right-num'],
+        'exam-inst-sections-tbody': ['bar-wide', 'pill', 'right-num', 'right-num'],
+        'admin-exam-analytics-tbody': ['bar-wide', 'pill', 'bar-sm', 'pill-sm', 'bar-sm', 'bar-sm']
+      };
+
+      var schema = TABLE_SCHEMAS[tbodyId];
+      if (!schema) {
+        schema = [];
+        for (var sc = 0; sc < cols; sc++) {
+          if (sc === 0) schema.push('stack');
+          else if (sc === cols - 1 && cols >= 4) schema.push('actions');
+          else if (sc === cols - 2 && cols >= 5) schema.push('ts');
+          else if (sc === 1) schema.push('pill');
+          else schema.push('bar-md');
+        }
       }
-      td.appendChild(wrap);
-      tr.appendChild(td);
-      tbody.appendChild(tr);
+
+      function makeSkelEl(cls, styleText) {
+        var el = document.createElement('div');
+        el.className = 'pb-skel ' + cls;
+        if (styleText) el.style.cssText = styleText;
+        return el;
+      }
+
+      function buildCellByKind(kind, rowIdx) {
+        var td = document.createElement('td');
+        var jitter = (rowIdx % 3) * 10;
+        if (kind === 'rank') {
+          var wrapR = document.createElement('div');
+          wrapR.className = 'pb-skel-cell-center';
+          wrapR.appendChild(makeSkelEl('pb-skel-circle', 'width: 30px; height: 30px;'));
+          td.appendChild(wrapR);
+        } else if (kind === 'checkbox') {
+          var wrapC = document.createElement('div');
+          wrapC.className = 'pb-skel-cell-center';
+          wrapC.appendChild(makeSkelEl('', 'width: 18px; height: 18px; border-radius: 5px;'));
+          td.appendChild(wrapC);
+        } else if (kind === 'stack' || kind === 'stack-wide') {
+          var st = document.createElement('div');
+          st.className = 'pb-skel-cell-stack';
+          var baseW = kind === 'stack-wide' ? 156 : 124;
+          st.appendChild(makeSkelEl('pb-skel-text', 'width: ' + (baseW - jitter) + 'px;'));
+          st.appendChild(makeSkelEl('pb-skel-sm', 'width: ' + (baseW - 46 - Math.floor(jitter / 2)) + 'px;'));
+          td.appendChild(st);
+        } else if (kind === 'right-score') {
+          var rs = document.createElement('div');
+          rs.className = 'pb-skel-cell-right';
+          rs.appendChild(makeSkelEl('pb-skel-text', 'width: ' + (74 - Math.floor(jitter / 2)) + 'px; height: 15px;'));
+          rs.appendChild(makeSkelEl('pb-skel-sm', 'width: 48px;'));
+          td.appendChild(rs);
+        } else if (kind === 'right-num') {
+          var rn = document.createElement('div');
+          rn.className = 'pb-skel-cell-right';
+          rn.appendChild(makeSkelEl('pb-skel-text', 'width: ' + (72 - Math.floor(jitter / 2)) + 'px;'));
+          td.appendChild(rn);
+        } else if (kind === 'pill' || kind === 'pill-sm') {
+          td.appendChild(makeSkelEl('pb-skel-pill', 'width: ' + (kind === 'pill-sm' ? 64 : 80) + 'px; height: 22px;'));
+        } else if (kind === 'status-ts') {
+          var sts = document.createElement('div');
+          sts.className = 'pb-skel-cell-stack';
+          sts.appendChild(makeSkelEl('pb-skel-pill', 'width: 78px; height: 22px;'));
+          sts.appendChild(makeSkelEl('pb-skel-sm', 'width: 84px;'));
+          td.appendChild(sts);
+        } else if (kind === 'ts') {
+          var ts = document.createElement('div');
+          ts.className = 'pb-skel-cell-stack';
+          ts.appendChild(makeSkelEl('pb-skel-text', 'width: 78px; height: 12px;'));
+          ts.appendChild(makeSkelEl('pb-skel-sm', 'width: 48px;'));
+          td.appendChild(ts);
+        } else if (kind === 'actions') {
+          var act = document.createElement('div');
+          act.className = 'pb-skel-cell-actions';
+          act.appendChild(makeSkelEl('pb-skel-pill', 'width: 68px; height: 30px;'));
+          act.appendChild(makeSkelEl('pb-skel-pill', 'width: 66px; height: 30px;'));
+          td.appendChild(act);
+        } else if (kind === 'bar-wide') {
+          td.appendChild(makeSkelEl('pb-skel-text', 'width: ' + (168 - jitter) + 'px;'));
+        } else if (kind === 'bar-sm') {
+          td.appendChild(makeSkelEl('pb-skel-text', 'width: ' + (68 - Math.floor(jitter / 2)) + 'px;'));
+        } else {
+          td.appendChild(makeSkelEl('pb-skel-text', 'width: ' + (92 - Math.floor(jitter / 2)) + 'px;'));
+        }
+        return td;
+      }
+
+      for (var r = 0; r < rows; r++) {
+        var tr = document.createElement('tr');
+        tr.className = 'pb-skel-table-row';
+        tr.setAttribute('aria-hidden', 'true');
+        for (var c = 0; c < schema.length; c++) {
+          tr.appendChild(buildCellByKind(schema[c], r));
+        }
+        tbody.appendChild(tr);
+      }
     }
 
     /**
@@ -25754,8 +25871,36 @@ var qrcode = (function() {
         }
       }
 
+      var paySkelEl = document.getElementById('student-payments-loading-skeleton');
+      var payWsEl = document.getElementById('student-payment-checkout-workspace-box');
+      var paySkelShown = false;
+      var paySkelTimer = null;
+      var isFirstPaymentLoad = !currentStudentPaymentSummary && paySkelEl && payWsEl && !payWsEl.classList.contains('hidden');
+      if (isFirstPaymentLoad) {
+        paySkelTimer = setTimeout(function () {
+          paySkelShown = true;
+          payWsEl.classList.add('hidden');
+          paySkelEl.classList.remove('hidden');
+        }, (typeof PBSkeleton === 'object' && PBSkeleton.ANTI_FLASH_DELAY_MS) || 130);
+      }
+      function finishPaymentSkeleton() {
+        if (paySkelTimer) {
+          clearTimeout(paySkelTimer);
+          paySkelTimer = null;
+        }
+        if (paySkelShown && paySkelEl) {
+          paySkelEl.classList.add('hidden');
+          if (payWsEl) {
+            payWsEl.classList.remove('hidden');
+            if (typeof PBSkeleton === 'object' && PBSkeleton.reveal) PBSkeleton.reveal(payWsEl);
+          }
+          paySkelShown = false;
+        }
+      }
+
       return rpcCallEnvelope('payment.getStudentSummary', {})
         .then(function (env) {
+          finishPaymentSkeleton();
           var d = env.data || {};
           currentStudentPaymentSummary = d;
           startBoundedRefreshCooldownUiStep11();
@@ -25834,6 +25979,7 @@ var qrcode = (function() {
           return d;
         })
         .catch(function (err) {
+          finishPaymentSkeleton();
           setStudentPaymentsAlert(
             'danger',
             'Failed to Load Payment Summary (' + (err.code || 'ERR') + ')',
@@ -27999,11 +28145,44 @@ var qrcode = (function() {
       setText('calendar-grid-heading-month', formatShortMonthYearLabel(targetMonth));
 
       var loadingEl = document.getElementById('calendar-loading-state');
+      var calSkelEl = document.getElementById('calendar-body-skeleton');
+      var calBodyEl = document.getElementById('calendar-body-grid');
       var errBanner = document.getElementById('calendar-error-banner');
-      if (loadingEl) {
-        loadingEl.textContent = 'Loading class schedule for ' + targetMonth + '...';
+      var calSkelShown = false;
+      var calSkelTimer = null;
+      var useFullCalSkeleton = Boolean(calSkelEl && calBodyEl && (!currentCalendarBundleStep13 || !isSameMonthRefresh));
+      if (useFullCalSkeleton) {
+        if (loadingEl) {
+          loadingEl.classList.add('hidden');
+          loadingEl.setAttribute('aria-hidden', 'true');
+        }
+        calSkelTimer = setTimeout(function () {
+          calSkelShown = true;
+          calBodyEl.classList.add('hidden');
+          calSkelEl.classList.remove('hidden');
+        }, (typeof PBSkeleton === 'object' && PBSkeleton.ANTI_FLASH_DELAY_MS) || 130);
+      } else if (loadingEl) {
+        loadingEl.textContent = 'Refreshing schedule for ' + targetMonth + '...';
         loadingEl.classList.remove('hidden');
         loadingEl.setAttribute('aria-hidden', 'false');
+      }
+      function finishCalendarSkeleton() {
+        if (calSkelTimer) {
+          clearTimeout(calSkelTimer);
+          calSkelTimer = null;
+        }
+        if (loadingEl) {
+          loadingEl.classList.add('hidden');
+          loadingEl.setAttribute('aria-hidden', 'true');
+        }
+        if (calSkelShown && calSkelEl) {
+          calSkelEl.classList.add('hidden');
+          if (calBodyEl) {
+            calBodyEl.classList.remove('hidden');
+            if (typeof PBSkeleton === 'object' && PBSkeleton.reveal) PBSkeleton.reveal(calBodyEl);
+          }
+          calSkelShown = false;
+        }
       }
       if (errBanner) errBanner.classList.add('hidden');
 
@@ -28026,10 +28205,7 @@ var qrcode = (function() {
         suppressErrorBanner: true
       })
         .then(function (env) {
-          if (loadingEl) {
-            loadingEl.classList.add('hidden');
-            loadingEl.setAttribute('aria-hidden', 'true');
-          }
+          finishCalendarSkeleton();
           var d = PBDeletedCalendarStore.filterAndDeduplicateBundle(env.data || {});
           currentCalendarBundleStep13 = d;
 
@@ -28111,10 +28287,7 @@ var qrcode = (function() {
           return d;
         })
         .catch(function (err) {
-          if (loadingEl) {
-            loadingEl.classList.add('hidden');
-            loadingEl.setAttribute('aria-hidden', 'true');
-          }
+          finishCalendarSkeleton();
           if (errBanner) {
             setText(
               'calendar-error-title',
@@ -29053,11 +29226,12 @@ var qrcode = (function() {
         });
     }
 
-    function setStudentCourseLoadingSkeletonState(isLoading) {
-      var skel = document.getElementById('student-course-loading-skeleton');
-      if (skel) {
-        skel.classList.toggle('hidden', !isLoading);
-        skel.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+    var studentCourseSkeletonTimerId = null;
+
+    function setStudentCourseLoadingSkeletonState(isLoading, opt_immediate) {
+      if (studentCourseSkeletonTimerId) {
+        clearTimeout(studentCourseSkeletonTimerId);
+        studentCourseSkeletonTimerId = null;
       }
       var contentIds = [
         'student-course-header-card',
@@ -29067,12 +29241,36 @@ var qrcode = (function() {
         'student-course-published-scores-card',
         'student-course-sections-container'
       ];
-      for (var i = 0; i < contentIds.length; i++) {
-        var el = document.getElementById(contentIds[i]);
-        if (el) {
-          el.classList.toggle('hidden', Boolean(isLoading));
+      function applyState(showSkel) {
+        var skel = document.getElementById('student-course-loading-skeleton');
+        var wasVisible = Boolean(skel && !skel.classList.contains('hidden'));
+        if (skel) {
+          skel.classList.toggle('hidden', !showSkel);
+          skel.setAttribute('aria-busy', showSkel ? 'true' : 'false');
+        }
+        for (var i = 0; i < contentIds.length; i++) {
+          var el = document.getElementById(contentIds[i]);
+          if (el) {
+            el.classList.toggle('hidden', Boolean(showSkel));
+            if (!showSkel && wasVisible && i < 2 && typeof PBSkeleton === 'object' && PBSkeleton.reveal) {
+              PBSkeleton.reveal(el);
+            }
+          }
         }
       }
+      if (isLoading && !opt_immediate) {
+        // Hide stale previous course cards immediately, defer skeleton by 130ms anti-flash guard
+        for (var j = 0; j < contentIds.length; j++) {
+          var prevEl = document.getElementById(contentIds[j]);
+          if (prevEl) prevEl.classList.add('hidden');
+        }
+        studentCourseSkeletonTimerId = setTimeout(function () {
+          studentCourseSkeletonTimerId = null;
+          applyState(true);
+        }, (typeof PBSkeleton === 'object' && PBSkeleton.ANTI_FLASH_DELAY_MS) || 130);
+        return;
+      }
+      applyState(Boolean(isLoading));
     }
 
     var studentCourseDetailCacheById = {};
@@ -47794,6 +47992,11 @@ var qrcode = (function() {
       var exSel = document.getElementById('select-admin-attempts-exam-filter');
       var stSel = document.getElementById('select-admin-attempts-status-filter');
       var grSel = document.getElementById('select-admin-attempts-grading-filter');
+      var lbSkelShown = false;
+      var lbSkelTimer = setTimeout(function () {
+        lbSkelShown = true;
+        renderTableSkeletonRows('admin-attempts-table-tbody', 6, 4);
+      }, (typeof PBSkeleton === 'object' && PBSkeleton.ANTI_FLASH_DELAY_MS) || 130);
 
       return rpcCallEnvelope('admin.attempts.list', {
         examSetId: exSel ? exSel.value : 'ALL',
@@ -47801,10 +48004,15 @@ var qrcode = (function() {
         gradingStatus: grSel ? grSel.value : 'ALL'
       })
         .then(function (env) {
+          clearTimeout(lbSkelTimer);
           renderAdminAttemptsQueueTablePhase6(env.data);
+          if (lbSkelShown && typeof PBSkeleton === 'object' && PBSkeleton.reveal) {
+            PBSkeleton.reveal('admin-attempts-table-tbody');
+          }
           return env.data;
         })
         .catch(function (err) {
+          clearTimeout(lbSkelTimer);
           setText('admin-attempts-status-banner', 'Error: ' + ((err && err.message) || 'Failed'));
         });
     }

@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="0d9d7d0a" />
+    <meta name="pb-build-version" content="bde9cc9c" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,7 +56,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=7480fc5d" />
+    <link rel="stylesheet" href="css/styles.min.css?v=feb148f1" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=d7a470c8" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" data-pb-async-css="1" />
@@ -592,53 +592,96 @@
   </div>
 </div>
 
-<!-- 2. Neutral Session Restoration & Startup Loading View (Shown by default on initial load) -->
-<section id="view-loading" class="card loading-state" aria-live="polite" aria-busy="true">
-  <div class="spinner" role="status" aria-label="Restoring session and loading portal" style="display: none !important;"></div>
-  <h1
-    id="loading-heading-text"
-    style="margin: 0 0 6px 0; font-size: 1.3rem; color: var(--color-brand-deep);"
-  >
-    Loading Pattanabhumi Biology Portal&hellip;
-  </h1>
-  <p id="loading-subtitle-text" style="margin: 0 0 16px 0; color: var(--color-text-secondary); font-size: 0.92rem;">
-    Preparing your learning workspace&hellip;
-  </p>
-  <div id="loading-skeleton-workspace" class="pb-login-skeleton-workspace" style="width: 100%; max-width: 780px; margin: 0 auto; text-align: left;" aria-hidden="true">
-    <div class="pb-login-skeleton-progress-track">
-      <div class="pb-login-skeleton-progress-fill"></div>
+<!-- 2. Neutral Full-Scale Startup Workspace Skeleton (Shown by default on initial load) -->
+<section id="view-loading" class="pb-boot-skeleton-shell" role="status" aria-live="polite" aria-busy="true" aria-label="Loading workspace">
+  <span id="loading-heading-text" class="pb-sr-only">Loading workspace</span>
+  <span id="loading-subtitle-text" class="pb-sr-only">Preparing your learning workspace</span>
+
+  <!-- 1. Hero / Welcome Header Card (Full Width) -->
+  <div class="card pb-skel-hero-card" aria-hidden="true">
+    <div class="pb-skel-hero-copy">
+      <div class="pb-skel pb-skel-pill" style="width: 120px; height: 22px;"></div>
+      <div class="pb-skel pb-skel-h1" style="width: min(420px, 62%); height: 28px;"></div>
+      <div class="pb-skel pb-skel-text" style="width: min(540px, 78%); height: 15px;"></div>
     </div>
-    <div class="pb-login-skeleton-header-row">
-      <div class="pb-skeleton-avatar"></div>
-      <div style="flex: 1; display: flex; flex-direction: column; gap: 8px;">
-        <div class="pb-skeleton-line" style="width: 52%; height: 15px;"></div>
-        <div class="pb-skeleton-line" style="width: 34%; height: 11px;"></div>
-      </div>
+    <div class="pb-skel pb-skel-pill" style="width: 142px; height: 38px; flex-shrink: 0;"></div>
+  </div>
+
+  <!-- 2. KPI / Overview Row (4 Columns Desktop / 2 Tablet / 1 Mobile) -->
+  <div class="pb-skel-kpi-grid" aria-hidden="true">
+    <div class="pb-skel-kpi-card">
+      <div class="pb-skel pb-skel-sm" style="width: 56%;"></div>
+      <div class="pb-skel pb-skel-h1" style="width: 48%; height: 28px;"></div>
+      <div class="pb-skel pb-skel-sm" style="width: 72%;"></div>
     </div>
-    <div class="pb-login-skeleton-metrics-grid">
-      <div class="pb-login-skeleton-metric-card">
-        <div class="pb-skeleton-line" style="width: 48%; height: 10px;"></div>
-        <div class="pb-skeleton-line" style="width: 76%; height: 16px;"></div>
-      </div>
-      <div class="pb-login-skeleton-metric-card">
-        <div class="pb-skeleton-line" style="width: 54%; height: 10px;"></div>
-        <div class="pb-skeleton-line" style="width: 82%; height: 16px;"></div>
-      </div>
-      <div class="pb-login-skeleton-metric-card">
-        <div class="pb-skeleton-line" style="width: 42%; height: 10px;"></div>
-        <div class="pb-skeleton-line" style="width: 70%; height: 16px;"></div>
-      </div>
+    <div class="pb-skel-kpi-card">
+      <div class="pb-skel pb-skel-sm" style="width: 62%;"></div>
+      <div class="pb-skel pb-skel-h1" style="width: 54%; height: 28px;"></div>
+      <div class="pb-skel pb-skel-sm" style="width: 68%;"></div>
     </div>
-    <div class="pb-login-skeleton-cards-grid">
-      <div class="pb-login-skeleton-course-card">
-        <div class="pb-skeleton-block" style="width: 100%; height: 64px;"></div>
-        <div class="pb-skeleton-line" style="width: 80%; height: 13px;"></div>
-        <div class="pb-skeleton-line" style="width: 56%; height: 10px;"></div>
+    <div class="pb-skel-kpi-card">
+      <div class="pb-skel pb-skel-sm" style="width: 52%;"></div>
+      <div class="pb-skel pb-skel-h1" style="width: 44%; height: 28px;"></div>
+      <div class="pb-skel pb-skel-sm" style="width: 76%;"></div>
+    </div>
+    <div class="pb-skel-kpi-card">
+      <div class="pb-skel pb-skel-sm" style="width: 60%;"></div>
+      <div class="pb-skel pb-skel-h1" style="width: 50%; height: 28px;"></div>
+      <div class="pb-skel pb-skel-sm" style="width: 64%;"></div>
+    </div>
+  </div>
+
+  <!-- 3. Main Content Grid (3 Columns Desktop / 2 Tablet / 1 Mobile) -->
+  <div class="card pb-skel-workspace-card" aria-hidden="true">
+    <div class="pb-skel-section-head">
+      <div style="display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 180px;">
+        <div class="pb-skel pb-skel-pill" style="width: 112px; height: 22px;"></div>
+        <div class="pb-skel pb-skel-h2" style="width: min(260px, 60%);"></div>
       </div>
-      <div class="pb-login-skeleton-course-card">
-        <div class="pb-skeleton-block" style="width: 100%; height: 64px;"></div>
-        <div class="pb-skeleton-line" style="width: 74%; height: 13px;"></div>
-        <div class="pb-skeleton-line" style="width: 50%; height: 10px;"></div>
+      <div class="pb-skel pb-skel-pill" style="width: 128px; height: 34px;"></div>
+    </div>
+    <div class="pb-skel-content-grid">
+      <div class="pb-skel-course-card">
+        <div class="pb-skel pb-skel-course-cover"></div>
+        <div class="pb-skel-course-body">
+          <div class="pb-skel pb-skel-h2" style="width: 78%; height: 20px;"></div>
+          <div class="pb-skel pb-skel-text" style="width: 92%; height: 13px;"></div>
+          <div class="pb-skel-course-stats-row">
+            <div class="pb-skel" style="height: 36px; border-radius: 10px;"></div>
+            <div class="pb-skel" style="height: 36px; border-radius: 10px;"></div>
+            <div class="pb-skel" style="height: 36px; border-radius: 10px;"></div>
+          </div>
+          <div class="pb-skel pb-skel-sm" style="width: 54%;"></div>
+          <div class="pb-skel pb-skel-course-cta"></div>
+        </div>
+      </div>
+      <div class="pb-skel-course-card">
+        <div class="pb-skel pb-skel-course-cover"></div>
+        <div class="pb-skel-course-body">
+          <div class="pb-skel pb-skel-h2" style="width: 72%; height: 20px;"></div>
+          <div class="pb-skel pb-skel-text" style="width: 86%; height: 13px;"></div>
+          <div class="pb-skel-course-stats-row">
+            <div class="pb-skel" style="height: 36px; border-radius: 10px;"></div>
+            <div class="pb-skel" style="height: 36px; border-radius: 10px;"></div>
+            <div class="pb-skel" style="height: 36px; border-radius: 10px;"></div>
+          </div>
+          <div class="pb-skel pb-skel-sm" style="width: 48%;"></div>
+          <div class="pb-skel pb-skel-course-cta"></div>
+        </div>
+      </div>
+      <div class="pb-skel-course-card">
+        <div class="pb-skel pb-skel-course-cover"></div>
+        <div class="pb-skel-course-body">
+          <div class="pb-skel pb-skel-h2" style="width: 82%; height: 20px;"></div>
+          <div class="pb-skel pb-skel-text" style="width: 88%; height: 13px;"></div>
+          <div class="pb-skel-course-stats-row">
+            <div class="pb-skel" style="height: 36px; border-radius: 10px;"></div>
+            <div class="pb-skel" style="height: 36px; border-radius: 10px;"></div>
+            <div class="pb-skel" style="height: 36px; border-radius: 10px;"></div>
+          </div>
+          <div class="pb-skel pb-skel-sm" style="width: 58%;"></div>
+          <div class="pb-skel pb-skel-course-cta"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -1871,48 +1914,110 @@
   aria-hidden="true"
   aria-labelledby="student-course-title"
 >
-  <!-- Course Detail Skeleton Loading State (Displayed while fetching course materials) -->
+  <!-- Course Detail 1:1 Layout-Matched Skeleton Loading State (3 Real-Scale Cards) -->
   <div
     id="student-course-loading-skeleton"
-    class="card pb-course-loading-skeleton-card hidden"
+    class="pb-course-detail-skeleton hidden"
     role="status"
     aria-live="polite"
     aria-busy="true"
+    aria-label="Loading course materials"
   >
-    <div class="pb-course-skeleton-top-bar">
-      <div class="pb-skeleton-line" style="width: 140px; height: 34px; border-radius: 999px;"></div>
-      <div class="pb-skeleton-line" style="width: 150px; height: 34px; border-radius: 999px;"></div>
-    </div>
-    <div style="display: flex; gap: 8px; margin: 14px 0 10px 0;">
-      <div class="pb-skeleton-line" style="width: 96px; height: 22px; border-radius: 999px;"></div>
-      <div class="pb-skeleton-line" style="width: 88px; height: 22px; border-radius: 999px;"></div>
-    </div>
-    <div class="pb-skeleton-line" style="width: 68%; height: 28px; margin-bottom: 10px;"></div>
-    <div class="pb-skeleton-line" style="width: 48%; height: 16px; margin-bottom: 18px;"></div>
-    <div class="pb-login-skeleton-metrics-grid" style="margin-bottom: 18px;">
-      <div class="pb-login-skeleton-metric-card">
-        <div class="pb-skeleton-line" style="width: 45%; height: 12px;"></div>
-        <div class="pb-skeleton-line" style="width: 80%; height: 18px;"></div>
+    <!-- Card 1: Hero Card (.card.pb-course-hero-v2 scale) -->
+    <div class="card pb-course-hero-card pb-course-hero-v2" aria-hidden="true">
+      <div class="pb-course-hero-topbar">
+        <div class="pb-skel pb-skel-pill" style="width: 148px; height: 34px;"></div>
+        <div class="pb-skel pb-skel-circle" style="width: 34px; height: 34px;"></div>
       </div>
-      <div class="pb-login-skeleton-metric-card">
-        <div class="pb-skeleton-line" style="width: 50%; height: 12px;"></div>
-        <div class="pb-skeleton-line" style="width: 75%; height: 18px;"></div>
+      <div class="pb-course-hero-meta-row">
+        <div class="pb-skel pb-skel-pill" style="width: 118px; height: 24px;"></div>
+        <div class="pb-skel pb-skel-pill" style="width: 92px; height: 24px;"></div>
+        <div class="pb-skel pb-skel-pill" style="width: 164px; height: 24px;"></div>
       </div>
-      <div class="pb-login-skeleton-metric-card">
-        <div class="pb-skeleton-line" style="width: 42%; height: 12px;"></div>
-        <div class="pb-skeleton-line" style="width: 72%; height: 18px;"></div>
+      <div class="pb-skel pb-skel-h1" style="width: 58%; height: 30px; margin: 10px 0 10px 0;"></div>
+      <div class="pb-skel pb-skel-text" style="width: 74%; height: 15px; margin-bottom: 6px;"></div>
+      <div class="pb-skel pb-skel-text" style="width: 46%; height: 15px; margin-bottom: 16px;"></div>
+      <div class="pb-course-quickstats-strip">
+        <div class="pb-skel" style="height: 54px; border-radius: 14px;"></div>
+        <div class="pb-skel" style="height: 54px; border-radius: 14px;"></div>
+        <div class="pb-skel" style="height: 54px; border-radius: 14px;"></div>
+        <div class="pb-skel" style="height: 54px; border-radius: 14px;"></div>
       </div>
     </div>
-    <div class="pb-login-skeleton-cards-grid">
-      <div class="pb-login-skeleton-course-card">
-        <div class="pb-skeleton-block" style="width: 100%; height: 84px;"></div>
-        <div class="pb-skeleton-line" style="width: 82%; height: 14px;"></div>
-        <div class="pb-skeleton-line" style="width: 58%; height: 11px;"></div>
+
+    <!-- Card 2: Section Selector Nav (Exact 4-Column Grid) -->
+    <div class="card pb-course-nav-card-v2" aria-hidden="true">
+      <div class="pb-skel-section-head">
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <div class="pb-skel pb-skel-pill" style="width: 122px; height: 22px;"></div>
+          <div class="pb-skel pb-skel-h2" style="width: 210px; height: 22px;"></div>
+        </div>
+        <div class="pb-skel pb-skel-pill" style="width: 164px; height: 24px;"></div>
       </div>
-      <div class="pb-login-skeleton-course-card">
-        <div class="pb-skeleton-block" style="width: 100%; height: 84px;"></div>
-        <div class="pb-skeleton-line" style="width: 76%; height: 14px;"></div>
-        <div class="pb-skeleton-line" style="width: 52%; height: 11px;"></div>
+      <div class="pb-skel-section-nav-grid">
+        <div class="pb-skel-section-tile">
+          <div class="pb-skel pb-skel-pill" style="width: 88px; height: 22px;"></div>
+          <div class="pb-skel pb-skel-text" style="width: 72%; height: 16px;"></div>
+          <div class="pb-skel pb-skel-sm" style="width: 56%; height: 12px;"></div>
+        </div>
+        <div class="pb-skel-section-tile">
+          <div class="pb-skel pb-skel-pill" style="width: 88px; height: 22px;"></div>
+          <div class="pb-skel pb-skel-text" style="width: 68%; height: 16px;"></div>
+          <div class="pb-skel pb-skel-sm" style="width: 52%; height: 12px;"></div>
+        </div>
+        <div class="pb-skel-section-tile">
+          <div class="pb-skel pb-skel-pill" style="width: 88px; height: 22px;"></div>
+          <div class="pb-skel pb-skel-text" style="width: 76%; height: 16px;"></div>
+          <div class="pb-skel pb-skel-sm" style="width: 60%; height: 12px;"></div>
+        </div>
+        <div class="pb-skel-section-tile">
+          <div class="pb-skel pb-skel-pill" style="width: 88px; height: 22px;"></div>
+          <div class="pb-skel pb-skel-text" style="width: 64%; height: 16px;"></div>
+          <div class="pb-skel pb-skel-sm" style="width: 54%; height: 12px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3: Active Section Content Grid (1:1 .pb-yt-video-grid / Content Cards) -->
+    <div class="card pb-skel-workspace-card" aria-hidden="true">
+      <div class="pb-skel-section-head">
+        <div class="pb-skel pb-skel-h2" style="width: 220px; height: 20px;"></div>
+        <div class="pb-skel pb-skel-pill" style="width: 140px; height: 24px;"></div>
+      </div>
+      <div class="pb-skel-yt-grid">
+        <div class="pb-skel-yt-card">
+          <div class="pb-skel pb-skel-media-16x9"></div>
+          <div class="pb-skel-yt-meta">
+            <div class="pb-skel pb-skel-circle" style="width: 38px; height: 38px;"></div>
+            <div class="pb-skel-yt-lines">
+              <div class="pb-skel pb-skel-text" style="width: 88%;"></div>
+              <div class="pb-skel pb-skel-text" style="width: 62%;"></div>
+              <div class="pb-skel pb-skel-sm" style="width: 48%;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="pb-skel-yt-card">
+          <div class="pb-skel pb-skel-media-16x9"></div>
+          <div class="pb-skel-yt-meta">
+            <div class="pb-skel pb-skel-circle" style="width: 38px; height: 38px;"></div>
+            <div class="pb-skel-yt-lines">
+              <div class="pb-skel pb-skel-text" style="width: 82%;"></div>
+              <div class="pb-skel pb-skel-text" style="width: 56%;"></div>
+              <div class="pb-skel pb-skel-sm" style="width: 44%;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="pb-skel-yt-card">
+          <div class="pb-skel pb-skel-media-16x9"></div>
+          <div class="pb-skel-yt-meta">
+            <div class="pb-skel pb-skel-circle" style="width: 38px; height: 38px;"></div>
+            <div class="pb-skel-yt-lines">
+              <div class="pb-skel pb-skel-text" style="width: 86%;"></div>
+              <div class="pb-skel pb-skel-text" style="width: 66%;"></div>
+              <div class="pb-skel pb-skel-sm" style="width: 50%;"></div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -3661,6 +3766,82 @@
       </div>
     </div>
 
+    <!-- 2-Column Billing Checkout Skeleton (Matches .pb-payment-checkout-workspace 310px + 1fr split) -->
+    <div id="student-payments-loading-skeleton" class="pb-pay-skeleton-workspace hidden" role="status" aria-live="polite" aria-busy="true" aria-label="Loading tuition checkout">
+      <div class="pb-pay-skel-sidebar" aria-hidden="true">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div class="pb-skel" style="width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;"></div>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
+            <div class="pb-skel pb-skel-sm" style="width: 74px;"></div>
+            <div class="pb-skel pb-skel-text" style="width: 132px; height: 16px;"></div>
+          </div>
+        </div>
+        <div class="pb-skel" style="width: 100%; height: 6px; border-radius: 9999px;"></div>
+        <div class="pb-pay-skel-step-item">
+          <div class="pb-skel pb-skel-circle" style="width: 30px; height: 30px;"></div>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 5px;">
+            <div class="pb-skel pb-skel-sm" style="width: 54px;"></div>
+            <div class="pb-skel pb-skel-text" style="width: 110px;"></div>
+          </div>
+        </div>
+        <div class="pb-pay-skel-step-item">
+          <div class="pb-skel pb-skel-circle" style="width: 30px; height: 30px;"></div>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 5px;">
+            <div class="pb-skel pb-skel-sm" style="width: 54px;"></div>
+            <div class="pb-skel pb-skel-text" style="width: 118px;"></div>
+          </div>
+        </div>
+        <div class="pb-pay-skel-step-item">
+          <div class="pb-skel pb-skel-circle" style="width: 30px; height: 30px;"></div>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 5px;">
+            <div class="pb-skel pb-skel-sm" style="width: 54px;"></div>
+            <div class="pb-skel pb-skel-text" style="width: 96px;"></div>
+          </div>
+        </div>
+        <div class="pb-pay-skel-step-item">
+          <div class="pb-skel pb-skel-circle" style="width: 30px; height: 30px;"></div>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 5px;">
+            <div class="pb-skel pb-skel-sm" style="width: 54px;"></div>
+            <div class="pb-skel pb-skel-text" style="width: 86px;"></div>
+          </div>
+        </div>
+        <div class="pb-pay-skel-step-item">
+          <div class="pb-skel pb-skel-circle" style="width: 30px; height: 30px;"></div>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 5px;">
+            <div class="pb-skel pb-skel-sm" style="width: 54px;"></div>
+            <div class="pb-skel pb-skel-text" style="width: 102px;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="pb-pay-skel-panel" aria-hidden="true">
+        <div class="pb-skel-section-head">
+          <div style="display: flex; flex-direction: column; gap: 8px; flex: 1;">
+            <div class="pb-skel pb-skel-h2" style="width: 58%;"></div>
+            <div class="pb-skel pb-skel-text" style="width: 78%;"></div>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <div class="pb-skel pb-skel-pill" style="width: 64px; height: 30px;"></div>
+            <div class="pb-skel pb-skel-pill" style="width: 56px; height: 30px;"></div>
+          </div>
+        </div>
+        <div class="pb-skel" style="width: 100%; height: 48px; border-radius: 12px;"></div>
+        <div class="pb-skel" style="width: 100%; height: 48px; border-radius: 12px;"></div>
+        <div class="pb-pay-skel-methods">
+          <div class="pb-pay-skel-method-card">
+            <div class="pb-skel pb-skel-text" style="width: 56%; height: 18px;"></div>
+            <div class="pb-skel pb-skel-sm" style="width: 84%;"></div>
+          </div>
+          <div class="pb-pay-skel-method-card">
+            <div class="pb-skel pb-skel-text" style="width: 52%; height: 18px;"></div>
+            <div class="pb-skel pb-skel-sm" style="width: 80%;"></div>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end;">
+          <div class="pb-skel pb-skel-pill" style="width: 176px; height: 40px;"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- 5-Step Checkout Workspace: Vertical Connected Stepper Card (Left) + Active Step Panel (Right) -->
     <div class="pb-payment-checkout-workspace" id="student-payment-checkout-workspace-box">
       <nav class="pb-payment-stepper-sidebar-card" aria-label="Student Payment Progress Stepper">
@@ -3839,7 +4020,22 @@
                 </tr>
               </thead>
               <tbody id="student-unpaid-installments-tbody">
-                <tr><td colspan="6"><div class="pb-table-skeleton-stack" aria-hidden="true"><div class="pb-skeleton-line" style="width: 100%; height: 38px; border-radius: 10px;"></div><div class="pb-skeleton-line" style="width: 94%; height: 38px; border-radius: 10px;"></div><div class="pb-skeleton-line" style="width: 88%; height: 38px; border-radius: 10px;"></div></div></td></tr>
+                <tr class="pb-skel-table-row" aria-hidden="true">
+                  <td><div class="pb-skel-cell-center"><div class="pb-skel" style="width: 18px; height: 18px; border-radius: 5px;"></div></div></td>
+                  <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 132px;"></div><div class="pb-skel pb-skel-sm" style="width: 92px;"></div></div></td>
+                  <td><div class="pb-skel pb-skel-pill" style="width: 86px; height: 22px;"></div></td>
+                  <td><div class="pb-skel pb-skel-text" style="width: 88px;"></div></td>
+                  <td><div class="pb-skel pb-skel-pill" style="width: 76px; height: 22px;"></div></td>
+                  <td><div class="pb-skel-cell-right"><div class="pb-skel pb-skel-text" style="width: 78px;"></div></div></td>
+                </tr>
+                <tr class="pb-skel-table-row" aria-hidden="true">
+                  <td><div class="pb-skel-cell-center"><div class="pb-skel" style="width: 18px; height: 18px; border-radius: 5px;"></div></div></td>
+                  <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 118px;"></div><div class="pb-skel pb-skel-sm" style="width: 84px;"></div></div></td>
+                  <td><div class="pb-skel pb-skel-pill" style="width: 80px; height: 22px;"></div></td>
+                  <td><div class="pb-skel pb-skel-text" style="width: 84px;"></div></td>
+                  <td><div class="pb-skel pb-skel-pill" style="width: 76px; height: 22px;"></div></td>
+                  <td><div class="pb-skel-cell-right"><div class="pb-skel pb-skel-text" style="width: 72px;"></div></div></td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -4920,8 +5116,54 @@
       </div>
     </div>
 
+    <!-- 2-Column Calendar Skeleton (Matches .pb-mcal-body-grid 8/12 + 4/12 Split) -->
+    <div id="calendar-body-skeleton" class="pb-mcal-skeleton-body hidden" role="status" aria-live="polite" aria-busy="true" aria-label="Loading class schedule">
+      <div class="pb-mcal-skel-month-grid" aria-hidden="true">
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 78%;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 84%;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 72%;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 68%;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 80%;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 74%;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 82%;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 76%;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 80%;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 70%;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 74%;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 82%;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div></div>
+        <div class="pb-mcal-skel-day-cell"><div class="pb-skel pb-skel-sm" style="width: 24px;"></div><div class="pb-skel pb-skel-sm" style="width: 68%;"></div></div>
+      </div>
+      <div class="pb-mcal-skel-inspector" aria-hidden="true">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+          <div style="display: flex; flex-direction: column; gap: 6px; flex: 1;">
+            <div class="pb-skel pb-skel-sm" style="width: 74px;"></div>
+            <div class="pb-skel pb-skel-h2" style="width: 148px; height: 20px;"></div>
+          </div>
+          <div class="pb-skel pb-skel-pill" style="width: 72px; height: 24px;"></div>
+        </div>
+        <div class="pb-skel" style="width: 100%; height: 74px; border-radius: 12px;"></div>
+        <div class="pb-skel" style="width: 100%; height: 74px; border-radius: 12px;"></div>
+        <div class="pb-skel pb-skel-text" style="width: 68%; margin-top: 4px;"></div>
+      </div>
+    </div>
+
     <!-- 3. 2-Column Desktop Calendar Body (Left 8/12 Month/Agenda + Right 4/12 Day Inspector) -->
-    <div class="pb-mcal-body-grid">
+    <div class="pb-mcal-body-grid" id="calendar-body-grid">
       <!-- Left Column (8/12): Compact 1-Line Empty Notice + Month Grid OR Agenda List -->
       <div class="pb-mcal-main-col">
         <!-- Slim 1-Line Inline Amber Empty Notice (No giant banner above the grid!) -->
@@ -7210,7 +7452,22 @@
             </tr>
           </thead>
           <tbody id="admin-courses-table-tbody">
-            <tr><td colspan="6"><div class="pb-table-skeleton-stack" aria-hidden="true"><div class="pb-skeleton-line" style="width: 100%; height: 38px; border-radius: 10px;"></div><div class="pb-skeleton-line" style="width: 94%; height: 38px; border-radius: 10px;"></div><div class="pb-skeleton-line" style="width: 88%; height: 38px; border-radius: 10px;"></div></div></td></tr>
+            <tr class="pb-skel-table-row" aria-hidden="true">
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 156px;"></div><div class="pb-skel pb-skel-sm" style="width: 104px;"></div></div></td>
+              <td><div class="pb-skel pb-skel-pill" style="width: 78px; height: 22px;"></div></td>
+              <td><div class="pb-skel pb-skel-text" style="width: 92px;"></div></td>
+              <td><div class="pb-skel pb-skel-pill" style="width: 64px; height: 22px;"></div></td>
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 78px; height: 12px;"></div><div class="pb-skel pb-skel-sm" style="width: 48px;"></div></div></td>
+              <td><div class="pb-skel-cell-actions"><div class="pb-skel pb-skel-pill" style="width: 68px; height: 30px;"></div><div class="pb-skel pb-skel-pill" style="width: 68px; height: 30px;"></div></div></td>
+            </tr>
+            <tr class="pb-skel-table-row" aria-hidden="true">
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 142px;"></div><div class="pb-skel pb-skel-sm" style="width: 96px;"></div></div></td>
+              <td><div class="pb-skel pb-skel-pill" style="width: 78px; height: 22px;"></div></td>
+              <td><div class="pb-skel pb-skel-text" style="width: 84px;"></div></td>
+              <td><div class="pb-skel pb-skel-pill" style="width: 64px; height: 22px;"></div></td>
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 78px; height: 12px;"></div><div class="pb-skel pb-skel-sm" style="width: 48px;"></div></div></td>
+              <td><div class="pb-skel-cell-actions"><div class="pb-skel pb-skel-pill" style="width: 68px; height: 30px;"></div><div class="pb-skel pb-skel-pill" style="width: 68px; height: 30px;"></div></div></td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -8107,7 +8364,20 @@
             </tr>
           </thead>
           <tbody id="admin-assessments-table-tbody">
-            <tr><td colspan="5"><div class="pb-table-skeleton-stack" aria-hidden="true"><div class="pb-skeleton-line" style="width: 100%; height: 38px; border-radius: 10px;"></div><div class="pb-skeleton-line" style="width: 92%; height: 38px; border-radius: 10px;"></div></div></td></tr>
+            <tr class="pb-skel-table-row" aria-hidden="true">
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 164px;"></div><div class="pb-skel pb-skel-sm" style="width: 112px;"></div></div></td>
+              <td><div class="pb-skel pb-skel-pill" style="width: 76px; height: 22px;"></div></td>
+              <td><div class="pb-skel pb-skel-pill" style="width: 88px; height: 22px;"></div></td>
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 78px; height: 12px;"></div><div class="pb-skel pb-skel-sm" style="width: 48px;"></div></div></td>
+              <td><div class="pb-skel-cell-actions"><div class="pb-skel pb-skel-pill" style="width: 66px; height: 30px;"></div><div class="pb-skel pb-skel-pill" style="width: 66px; height: 30px;"></div></div></td>
+            </tr>
+            <tr class="pb-skel-table-row" aria-hidden="true">
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 148px;"></div><div class="pb-skel pb-skel-sm" style="width: 98px;"></div></div></td>
+              <td><div class="pb-skel pb-skel-pill" style="width: 76px; height: 22px;"></div></td>
+              <td><div class="pb-skel pb-skel-pill" style="width: 84px; height: 22px;"></div></td>
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 78px; height: 12px;"></div><div class="pb-skel pb-skel-sm" style="width: 48px;"></div></div></td>
+              <td><div class="pb-skel-cell-actions"><div class="pb-skel pb-skel-pill" style="width: 66px; height: 30px;"></div><div class="pb-skel pb-skel-pill" style="width: 66px; height: 30px;"></div></div></td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -8476,7 +8746,22 @@
             </tr>
           </thead>
           <tbody id="admin-scores-table-tbody">
-            <tr><td colspan="6"><div class="pb-table-skeleton-stack" aria-hidden="true"><div class="pb-skeleton-line" style="width: 100%; height: 38px; border-radius: 10px;"></div><div class="pb-skeleton-line" style="width: 94%; height: 38px; border-radius: 10px;"></div><div class="pb-skeleton-line" style="width: 88%; height: 38px; border-radius: 10px;"></div></div></td></tr>
+            <tr class="pb-skel-table-row" aria-hidden="true">
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 124px;"></div><div class="pb-skel pb-skel-sm" style="width: 82px;"></div></div></td>
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 148px;"></div><div class="pb-skel pb-skel-sm" style="width: 96px;"></div></div></td>
+              <td><div class="pb-skel-cell-right"><div class="pb-skel pb-skel-text" style="width: 70px;"></div><div class="pb-skel pb-skel-sm" style="width: 46px;"></div></div></td>
+              <td><div class="pb-skel pb-skel-pill" style="width: 78px; height: 22px;"></div></td>
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 78px; height: 12px;"></div><div class="pb-skel pb-skel-sm" style="width: 48px;"></div></div></td>
+              <td><div class="pb-skel-cell-actions"><div class="pb-skel pb-skel-pill" style="width: 66px; height: 30px;"></div><div class="pb-skel pb-skel-pill" style="width: 66px; height: 30px;"></div></div></td>
+            </tr>
+            <tr class="pb-skel-table-row" aria-hidden="true">
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 112px;"></div><div class="pb-skel pb-skel-sm" style="width: 76px;"></div></div></td>
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 136px;"></div><div class="pb-skel pb-skel-sm" style="width: 88px;"></div></div></td>
+              <td><div class="pb-skel-cell-right"><div class="pb-skel pb-skel-text" style="width: 66px;"></div><div class="pb-skel pb-skel-sm" style="width: 42px;"></div></div></td>
+              <td><div class="pb-skel pb-skel-pill" style="width: 78px; height: 22px;"></div></td>
+              <td><div class="pb-skel-cell-stack"><div class="pb-skel pb-skel-text" style="width: 78px; height: 12px;"></div><div class="pb-skel pb-skel-sm" style="width: 48px;"></div></div></td>
+              <td><div class="pb-skel-cell-actions"><div class="pb-skel pb-skel-pill" style="width: 66px; height: 30px;"></div><div class="pb-skel pb-skel-pill" style="width: 66px; height: 30px;"></div></div></td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -14865,6 +15150,6 @@
     <script defer src="js/drive-storage.min.js?v=abdc3a9b"></script>
     <script defer src="js/supabase-backend.min.js?v=964db25a"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=683124d7"></script>
+    <script defer src="js/app.min.js?v=af30029d"></script>
   </body>
 </html>

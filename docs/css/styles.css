@@ -2392,8 +2392,8 @@
 
   
 
-  /* Layout-Matched Skeleton Screen Primitives (PBSkeleton) */
-  @keyframes pb-skeleton-shimmer {
+  /* Unified Layout-Matched Skeleton Shimmer Engine (Single Synchronized Wave) */
+  @keyframes pbSkelShimmer {
     0% {
       background-position: 200% 0;
     }
@@ -2402,53 +2402,467 @@
     }
   }
 
-  .pb-skeleton {
-    display: block;
-    border-radius: var(--pb-radius-sm);
-    background: linear-gradient(
-      90deg,
-      #E6EFEA 25%,
-      #F2F7F4 50%,
-      #E6EFEA 75%
-    );
-    background-size: 200% 100%;
-    animation: pb-skeleton-shimmer 1.6s ease-in-out infinite;
+  @keyframes pbSkelReveal {
+    from {
+      opacity: 0.45;
+    }
+    to {
+      opacity: 1;
+    }
   }
 
+  .pb-skel-reveal {
+    animation: pbSkelReveal 180ms ease-out both;
+  }
+
+  .pb-skel,
+  .pb-skeleton,
+  .pb-skeleton-line,
+  .pb-skeleton-avatar,
+  .pb-skeleton-pill,
+  .pb-skeleton-block,
+  .pb-skel-bar {
+    display: block;
+    border-radius: 8px;
+    background: linear-gradient(
+      90deg,
+      #EEF2F6 25%,
+      #F8FAFC 50%,
+      #EEF2F6 75%
+    );
+    background-size: 200% 100%;
+    animation: pbSkelShimmer 1.5s linear infinite;
+  }
+
+  .pb-skel-pill {
+    height: 24px;
+    border-radius: 9999px;
+  }
+
+  .pb-skel-h1 {
+    height: 32px;
+    border-radius: 10px;
+  }
+
+  .pb-skel-h2 {
+    height: 22px;
+    border-radius: 8px;
+  }
+
+  .pb-skel-text,
   .pb-skeleton-text {
     height: 14px;
-    margin-bottom: 8px;
+    border-radius: 6px;
     width: 100%;
+  }
+
+  .pb-skel-sm {
+    height: 11px;
+    border-radius: 6px;
+  }
+
+  .pb-skel-circle {
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .pb-skel-media-16x9 {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
   }
 
   .pb-skeleton-title {
     height: 22px;
     width: 68%;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
   }
 
   .pb-skeleton-avatar {
-    width: 64px;
-    height: 64px;
-    border-radius: var(--pb-radius-md);
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    flex-shrink: 0;
   }
 
   .pb-skeleton-card {
-    background-color: var(--pb-bg-surface);
-    border: 1px solid var(--pb-border-subtle);
-    border-radius: var(--pb-radius-lg);
-    padding: var(--pb-space-5);
+    background-color: var(--pb-bg-surface, #FFFFFF);
+    border: 1px solid var(--pb-border-subtle, #E2E8F0);
+    border-radius: 18px;
+    overflow: hidden;
     box-shadow: var(--pb-shadow-xs);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pb-skeleton-cover {
+    aspect-ratio: 16 / 6;
+    min-height: 124px;
+    max-height: 175px;
+    width: 100%;
+    border-radius: 0;
+    position: relative;
+  }
+
+  /* Full-Scale Boot Workspace Skeleton (#view-loading) */
+  .pb-boot-skeleton-shell {
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .pb-boot-skeleton-shell.hidden {
+    display: none !important;
+  }
+
+  .pb-skel-hero-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-bottom: 0;
+    min-height: 126px;
+  }
+
+  .pb-skel-hero-copy {
+    flex: 1 1 320px;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
 
-  .pb-skeleton-cover {
-    height: 140px;
+  .pb-skel-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .pb-skel-kpi-card {
+    min-height: 114px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.08);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    box-sizing: border-box;
+  }
+
+  .pb-skel-workspace-card {
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .pb-skel-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .pb-skel-content-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  .pb-skel-course-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 4px 16px -8px rgba(15, 23, 42, 0.08);
+  }
+
+  .pb-skel-course-cover {
     width: 100%;
-    border-radius: var(--pb-radius-md);
-    margin-bottom: 6px;
+    height: 140px;
+    border-radius: 0;
+    position: relative;
+  }
+
+  .pb-skel-course-body {
+    padding: 16px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+
+  .pb-skel-course-stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .pb-skel-course-cta {
+    width: 100%;
+    height: 38px;
+    border-radius: 12px;
+    margin-top: auto;
+  }
+
+  /* 1:1 Course Detail Skeleton (#student-course-loading-skeleton) */
+  .pb-course-detail-skeleton {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .pb-course-detail-skeleton.hidden {
+    display: none !important;
+  }
+
+  .pb-course-detail-skeleton > .card {
+    margin-bottom: 0;
+  }
+
+  .pb-skel-section-nav-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .pb-skel-section-tile {
+    min-height: 104px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1.5px solid #E2E8F0;
+    background: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    box-sizing: border-box;
+  }
+
+  .pb-skel-yt-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 14px;
+  }
+
+  .pb-skel-yt-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pb-skel-yt-card .pb-skel-media-16x9 {
+    border-radius: 0;
+  }
+
+  .pb-skel-yt-meta {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px 14px;
+  }
+
+  .pb-skel-yt-lines {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  /* Column-Matched Table Skeleton Cells */
+  .pb-skel-table-row td {
+    padding-top: 12px;
+    padding-bottom: 12px;
+    vertical-align: middle;
+  }
+
+  .pb-skel-cell-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .pb-skel-cell-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pb-skel-cell-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+  }
+
+  .pb-skel-cell-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  /* 2-Column Calendar & Billing Skeleton Shells */
+  .pb-mcal-skeleton-body {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 18px 22px 22px 22px;
+  }
+
+  .pb-mcal-skeleton-body.hidden {
+    display: none !important;
+  }
+
+  @media (min-width: 1024px) {
+    .pb-mcal-skeleton-body {
+      grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+      align-items: start;
+    }
+  }
+
+  .pb-mcal-skel-month-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pb-mcal-skel-day-cell {
+    height: 76px;
+    border-radius: 12px;
+    padding: 8px;
+    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-sizing: border-box;
+  }
+
+  .pb-mcal-skel-inspector {
+    border-radius: 16px;
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .pb-pay-skeleton-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+    margin: 16px 0 22px 0;
+  }
+
+  .pb-pay-skeleton-workspace.hidden {
+    display: none !important;
+  }
+
+  @media (min-width: 960px) {
+    .pb-pay-skeleton-workspace {
+      grid-template-columns: 310px minmax(0, 1fr);
+      gap: 22px;
+    }
+  }
+
+  .pb-pay-skel-sidebar,
+  .pb-pay-skel-panel {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 20px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .pb-pay-skel-step-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid #EEF2F6;
+  }
+
+  .pb-pay-skel-methods {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .pb-pay-skel-method-card {
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid #E2E8F0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  @media (max-width: 1024px) {
+    .pb-skel-content-grid,
+    .pb-skel-yt-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 960px) {
+    .pb-skel-kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .pb-skel-section-nav-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .pb-skel-content-grid,
+    .pb-skel-yt-grid,
+    .pb-pay-skel-methods {
+      grid-template-columns: 1fr;
+    }
+    .pb-mcal-skel-day-cell {
+      height: 52px;
+      padding: 6px;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .pb-skel-kpi-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .pb-skel-section-nav-grid {
+      grid-template-columns: 1fr;
+    }
   }
 
   /* Two-Stage File Upload Progress Indicator (Stage 1 Determinate -> Stage 2 Indeterminate) */
@@ -2530,9 +2944,18 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pb-skeleton {
+    .pb-skel,
+    .pb-skeleton,
+    .pb-skeleton-line,
+    .pb-skeleton-avatar,
+    .pb-skeleton-pill,
+    .pb-skeleton-block,
+    .pb-skel-bar {
       animation: none !important;
-      background: var(--pb-bg-subtle) !important;
+      background: #EEF2F6 !important;
+    }
+    .pb-skel-reveal {
+      animation: none !important;
     }
     .pb-upload-progress-fill.is-indeterminate {
       animation: none !important;
@@ -5765,16 +6188,7 @@
     overscroll-behavior: contain;
   }
 
-  /* 2. Login Modal & Startup Workspace Skeleton Screen */
-  @keyframes pbSkeletonShimmerWave {
-    0% {
-      background-position: 200% 0;
-    }
-    100% {
-      background-position: -200% 0;
-    }
-  }
-
+  /* 2. Login Modal 3-Step Unlocking Stage */
   @keyframes pbLoginProgressIndeterminate {
     0% {
       transform: translateX(-100%) scaleX(0.35);
@@ -5785,24 +6199,6 @@
     100% {
       transform: translateX(100%) scaleX(0.35);
     }
-  }
-
-  .pb-skeleton,
-  .pb-skeleton-line,
-  .pb-skeleton-avatar,
-  .pb-skeleton-pill,
-  .pb-skeleton-block {
-    background: linear-gradient(
-      90deg,
-      #E2E8F0 0%,
-      #F1F5F9 28%,
-      #E0F2FE 50%,
-      #F1F5F9 72%,
-      #E2E8F0 100%
-    );
-    background-size: 220% 100%;
-    animation: pbSkeletonShimmerWave 1.5s ease-in-out infinite;
-    border-radius: 12px;
   }
 
   .pb-login-skeleton-screen {
@@ -5866,61 +6262,6 @@
     animation: pbLoginProgressIndeterminate 1.25s ease-in-out infinite;
   }
 
-  .pb-login-skeleton-workspace {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .pb-login-skeleton-header-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px;
-    border-radius: 16px;
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-  }
-
-  .pb-skeleton-avatar {
-    width: 46px;
-    height: 46px;
-    border-radius: 14px;
-    flex-shrink: 0;
-  }
-
-  .pb-login-skeleton-metrics-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .pb-login-skeleton-metric-card {
-    padding: 12px;
-    border-radius: 14px;
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .pb-login-skeleton-cards-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .pb-login-skeleton-course-card {
-    padding: 14px;
-    border-radius: 16px;
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
   #form-login.is-authenticating {
     opacity: 0.42;
     pointer-events: none;
@@ -5966,7 +6307,7 @@
       rgba(255, 255, 255, 0) 100%
     );
     background-size: 200% 100%;
-    animation: pbSkeletonShimmerWave 1.4s linear infinite;
+    animation: pbSkelShimmer 1.5s linear infinite;
     pointer-events: none;
   }
 
@@ -6153,9 +6494,7 @@
     }
 
     .payment-method-grid,
-    .form-grid-2col,
-    .pb-login-skeleton-metrics-grid,
-    .pb-login-skeleton-cards-grid {
+    .form-grid-2col {
       grid-template-columns: 1fr !important;
     }
   }
@@ -6198,11 +6537,14 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .pb-skel,
     .pb-skeleton,
     .pb-skeleton-line,
     .pb-skeleton-avatar,
     .pb-skeleton-pill,
     .pb-skeleton-block,
+    .pb-skel-bar,
+    .pb-skel-reveal,
     .pb-login-skeleton-progress-fill,
     .pb-upload-progress-fill.is-indeterminate,
     .pb-blur-up-stage.is-uploading::after,
@@ -9819,21 +10161,7 @@
     color: #991B1B;
   }
 
-  /* 2. Course Detail Skeleton Loading State */
-  .pb-course-loading-skeleton-card {
-    padding: 22px 24px;
-    border-radius: 20px;
-    background: rgba(255, 255, 255, 0.96);
-    border: 1px solid rgba(6, 182, 212, 0.22);
-    box-shadow: 0 12px 32px rgba(4, 34, 46, 0.08);
-  }
-  .pb-course-skeleton-top-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
+  /* 2. Course Detail Skeleton Loading State (handled by .pb-course-detail-skeleton) */
 
   /* 3. Admin Dashboard On-Demand Modal Card System */
   .pb-admin-action-modal-backdrop {
@@ -12792,7 +13120,7 @@
       rgba(255, 255, 255, 0) 100%
     );
     background-size: 200% 100%;
-    animation: pbSkeletonShimmerWave 1.25s linear infinite;
+    animation: pbSkelShimmer 1.5s linear infinite;
     pointer-events: none;
   }
   .pb-actual-image-preview,
@@ -26636,10 +26964,6 @@
     color: #FFFFFF;
   }
 
-  @keyframes pbSkeletonShimmer {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
-  }
   @keyframes pbResultFadeIn {
     from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: translateY(0); }
@@ -26684,9 +27008,6 @@
   }
   .pb-skel-bar {
     border-radius: 6px;
-    background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
-    background-size: 200% 100%;
-    animation: pbSkeletonShimmer 1.35s ease-in-out infinite;
   }
 
   /* Part 2: Admin Leaderboard Unranked Divider Row */
