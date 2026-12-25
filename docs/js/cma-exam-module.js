@@ -1415,9 +1415,18 @@
             '</tr>'
           );
         }).join('');
+        var cmcPaperRuleText = '';
+        if (q && q.complexScoringRule === 'MIN_CORRECT_THRESHOLD' && q.complexMinCorrectToPass) {
+          cmcPaperRuleText = q.complexMinCorrectForPartial
+            ? ('Pass: >= ' + q.complexMinCorrectToPass + '/' + opts.length + ' (100%) \u00B7 >= ' + q.complexMinCorrectForPartial + '/' + opts.length + ' (50%)')
+            : ('Pass: >= ' + q.complexMinCorrectToPass + '/' + opts.length + ' correct');
+        }
         choicesHtml =
           '<div class="cma-complex-paper-wrap">' +
-            '<div class="cma-complex-paper-hint">' + esc(tr('complexPaperPrompt')) + '</div>' +
+            '<div class="cma-complex-paper-hint">' +
+              '<span>' + esc(tr('complexPaperPrompt')) + '</span>' +
+              (cmcPaperRuleText ? ' <span class="cma-cmc-pass-pill">' + esc(cmcPaperRuleText) + '</span>' : '') +
+            '</div>' +
             '<table class="cma-complex-paper-table">' +
               '<thead><tr>' +
                 '<th style="width:36px;">#</th>' +
@@ -1563,11 +1572,17 @@
           );
         }).join('');
 
+        var cmcOmrRuleText = '';
+        if (q && q.complexScoringRule === 'MIN_CORRECT_THRESHOLD' && q.complexMinCorrectToPass) {
+          cmcOmrRuleText = q.complexMinCorrectForPartial
+            ? ('Pass: >= ' + q.complexMinCorrectToPass + '/' + opts.length + ' (100%) · >= ' + q.complexMinCorrectForPartial + '/' + opts.length + ' (50%)')
+            : ('Pass: >= ' + q.complexMinCorrectToPass + '/' + opts.length);
+        }
         return (
           '<div class="cma-omr-complex-group">' +
             '<div class="cma-omr-complex-head">' +
               '<button type="button" class="cma-omr-qbtn' + ((allDecided || anyDecided) ? ' is-answered' : '') + '"' + (blocked ? ' disabled' : '') + ' data-omr-jump-q="' + qNum + '" title="' + esc(tr('omrJumpTipFmt', { n: qNum })) + '">' + esc(tr('omrRowFmt', { n: qNum })) + '</button>' +
-              '<span>' + esc(tr('complexHint')) + '</span>' +
+              '<span>' + esc(tr('complexHint')) + (cmcOmrRuleText ? ' · ' + esc(cmcOmrRuleText) : '') + '</span>' +
             '</div>' +
             subRowsHtml +
           '</div>'

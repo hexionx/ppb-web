@@ -2145,6 +2145,10 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-height: min(56vh, 480px);
+  overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
 }
 .pb-eas-proj-stmt-card {
   display: flex;
@@ -2381,6 +2385,10 @@ body > #admin-exam-regrade-analytics-modal-card.is-modal-open.has-eas-projector-
   display: flex;
   flex-direction: column;
   gap: 8px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
 }
 .pb-eas-tab2-stmt-row {
   display: flex;

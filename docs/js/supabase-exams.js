@@ -497,6 +497,43 @@
     var imgIds = parseImageIds(qVerRow.image_file_id);
     var defPtsBp = resolvePointsBp(qVerRow.default_points_bp, 100);
     var gSpecPeek = asJsonObj(qVerRow.grading_spec_private_json, {});
+    var selInstrClean = toArabic(qVerRow.selection_instruction || '');
+    var cmcRulePeek = null;
+    var cmcMinPassPeek = null;
+    var cmcMinPartialPeek = null;
+    if (qVerRow.question_type === 'COMPLEX_MULTIPLE_CHOICE') {
+      var rawSpecRule = String(gSpecPeek.scoringRule || '').trim().toUpperCase();
+      if (rawSpecRule === 'MIN_CORRECT_THRESHOLD') {
+        cmcRulePeek = 'MIN_CORRECT_THRESHOLD';
+        if (gSpecPeek.minCorrectToPass !== undefined && gSpecPeek.minCorrectToPass !== null && gSpecPeek.minCorrectToPass !== '') {
+          cmcMinPassPeek = Math.max(1, parseInt(gSpecPeek.minCorrectToPass, 10) || 1);
+        }
+        if (gSpecPeek.minCorrectForPartial !== undefined && gSpecPeek.minCorrectForPartial !== null && gSpecPeek.minCorrectForPartial !== '') {
+          var pParsed = parseInt(gSpecPeek.minCorrectForPartial, 10);
+          if (isFinite(pParsed) && pParsed >= 1 && (!cmcMinPassPeek || pParsed < cmcMinPassPeek)) {
+            cmcMinPartialPeek = pParsed;
+          }
+        }
+      } else if (rawSpecRule) {
+        cmcRulePeek = 'TCAS_COMPLEX_3_TIER';
+      } else if (selInstrClean) {
+        var mPassOnly = selInstrClean.match(/at least\s+(\d+)\s*\/\s*(\d+)\s+correct to pass/i);
+        var mPassPart = selInstrClean.match(/\((\d+)\s*\/\s*(\d+)\s*=\s*100%\s*,\s*(\d+)\s*\/\s*(\d+)\s*=\s*50%\)/i);
+        if (mPassPart) {
+          cmcRulePeek = 'MIN_CORRECT_THRESHOLD';
+          cmcMinPassPeek = Math.max(1, parseInt(mPassPart[1], 10) || 1);
+          var pFromInstr = parseInt(mPassPart[3], 10);
+          if (isFinite(pFromInstr) && pFromInstr >= 1 && pFromInstr < cmcMinPassPeek) cmcMinPartialPeek = pFromInstr;
+        } else if (mPassOnly) {
+          cmcRulePeek = 'MIN_CORRECT_THRESHOLD';
+          cmcMinPassPeek = Math.max(1, parseInt(mPassOnly[1], 10) || 1);
+        } else {
+          cmcRulePeek = 'TCAS_COMPLEX_3_TIER';
+        }
+      } else {
+        cmcRulePeek = 'TCAS_COMPLEX_3_TIER';
+      }
+    }
     var isFreeFlag = defPtsBp === 0 || Boolean(gSpecPeek.isFreeQuestion);
     if (isFreeFlag) defPtsBp = 0;
     var dto = {
@@ -526,7 +563,10 @@
       negativePointsBp: isFreeFlag ? 0 : (Number(qVerRow.negative_points_bp) || 0),
       negativePointsDisplay: formatPointsBp(isFreeFlag ? 0 : (qVerRow.negative_points_bp || 0)),
       lockOptionOrder: Boolean(qVerRow.lock_option_order),
-      selectionInstruction: toArabic(qVerRow.selection_instruction || ''),
+      selectionInstruction: selInstrClean,
+      complexScoringRule: cmcRulePeek,
+      complexMinCorrectToPass: cmcMinPassPeek,
+      complexMinCorrectForPartial: cmcMinPartialPeek,
       unitLabel: toArabic(qVerRow.unit_label || ''),
       maxLengthChars: Number(qVerRow.max_length_chars) || 0,
       gradingMode: qVerRow.grading_mode || 'AUTO',
@@ -572,8 +612,8 @@
     var spec = { questionType: qType };
 
     if (qType === 'SINGLE_CHOICE' || qType === 'COMPLEX_MULTIPLE_CHOICE' || qType === 'MULTIPLE_SELECT' || qType === 'TRUE_FALSE') {
-      var minOpts = qType === 'COMPLEX_MULTIPLE_CHOICE' ? 3 : 2;
-      var maxOpts = qType === 'TRUE_FALSE' ? 2 : (qType === 'COMPLEX_MULTIPLE_CHOICE' ? 5 : 10);
+      var minOpts = 2;
+      var maxOpts = qType === 'TRUE_FALSE' ? 2 : (qType === 'COMPLEX_MULTIPLE_CHOICE' ? 20 : 10);
       if (qType === 'TRUE_FALSE' && rawOptions.length === 0) {
         var tfCorr = String(req.trueFalseCorrect || 'TRUE').trim().toUpperCase();
         rawOptions = [
@@ -631,8 +671,38 @@
         if (!selectionInstruction) selectionInstruction = 'Select the single best answer.';
         spec.correctOptionIds = correctIds; spec.scoringRule = 'EXACT_MATCH';
       } else if (qType === 'COMPLEX_MULTIPLE_CHOICE') {
-        if (!selectionInstruction) selectionInstruction = 'Complex Multiple Choice: Evaluate each sub-statement and select Yes or No (3/3 = 100%, 2/3 = 50%, 0-1/3 = 0%).';
-        spec.correctOptionIds = correctIds; spec.scoringRule = 'TCAS_COMPLEX_3_TIER';
+        var cmcRule = String(req.complexScoringRule || req.scoringRule || 'TCAS_COMPLEX_3_TIER').trim().toUpperCase();
+        if (cmcRule !== 'MIN_CORRECT_THRESHOLD' && cmcRule !== 'TCAS_COMPLEX_3_TIER') {
+          cmcRule = 'TCAS_COMPLEX_3_TIER';
+        }
+        spec.correctOptionIds = correctIds;
+        spec.scoringRule = cmcRule;
+        var stmtTotal = Math.max(2, normOptions.length || rawOptions.length || 2);
+        if (cmcRule === 'MIN_CORRECT_THRESHOLD') {
+          var rawMinPass = req.complexMinCorrectToPass !== undefined && req.complexMinCorrectToPass !== null && String(req.complexMinCorrectToPass).trim() !== ''
+            ? req.complexMinCorrectToPass
+            : req.minCorrectToPass;
+          var parsedMinPass = parseInt(rawMinPass, 10);
+          var minPass = isFinite(parsedMinPass) ? Math.max(1, Math.min(stmtTotal, parsedMinPass)) : stmtTotal;
+          var rawMinPart = req.complexMinCorrectForPartial !== undefined && req.complexMinCorrectForPartial !== null && String(req.complexMinCorrectForPartial).trim() !== ''
+            ? req.complexMinCorrectForPartial
+            : req.minCorrectForPartial;
+          var parsedMinPart = parseInt(rawMinPart, 10);
+          var minPartial = (isFinite(parsedMinPart) && parsedMinPart >= 1 && parsedMinPart < minPass) ? parsedMinPart : null;
+          spec.minCorrectToPass = minPass;
+          spec.minCorrectForPartial = minPartial;
+          if (!selectionInstruction) {
+            selectionInstruction = minPartial !== null
+              ? ('Complex Multiple Choice: Evaluate all ' + stmtTotal + ' sub-statements and select Yes or No (' + minPass + '/' + stmtTotal + ' = 100%, ' + minPartial + '/' + stmtTotal + ' = 50%).')
+              : ('Complex Multiple Choice: Evaluate all ' + stmtTotal + ' sub-statements and select Yes or No (at least ' + minPass + '/' + stmtTotal + ' correct to pass).');
+          }
+        } else {
+          if (!selectionInstruction) {
+            selectionInstruction = stmtTotal === 3
+              ? 'Complex Multiple Choice: Evaluate each sub-statement and select Yes or No (3/3 = 100%, 2/3 = 50%, 0-1/3 = 0%).'
+              : ('Complex Multiple Choice: Evaluate all ' + stmtTotal + ' sub-statements and select Yes or No (all correct = 100%, miss 1 = 50%).');
+          }
+        }
       } else {
         if (correctIds.length < 1) fieldErrors.correctOptions = 'MULTIPLE_SELECT requires at least 1 correct option.';
         var mRule = String(req.multiSelectScoringRule || 'EXACT_MATCH').trim().toUpperCase();
@@ -1052,6 +1122,9 @@
       maxLengthChars: qv.max_length_chars || 0,
       gradingMode: qv.grading_mode || 'AUTO',
       multiSelectScoringRule: gSpec.scoringRule,
+      complexScoringRule: gSpec.scoringRule,
+      complexMinCorrectToPass: gSpec.minCorrectToPass,
+      complexMinCorrectForPartial: gSpec.minCorrectForPartial,
       numericSpec: gSpec,
       acceptedAnswers: gSpec.acceptedAnswers,
       caseSensitive: gSpec.caseSensitive,
@@ -3197,6 +3270,15 @@
       });
       if (ans === 0) return { isAnswered: false, gradingSource: 'AUTO_ENGINE', correctnessState: 'UNANSWERED', awardedPointsBp: 0, maxPointsBp: maxBp, requiresManualReview: false };
       var totS = sIds.length || 3;
+      var cmcRule = String(spec.scoringRule || 'TCAS_COMPLEX_3_TIER').trim().toUpperCase();
+      if (cmcRule === 'MIN_CORRECT_THRESHOLD') {
+        var minPass = Math.max(1, Math.min(totS, parseInt(spec.minCorrectToPass, 10) || totS));
+        var rawPart = parseInt(spec.minCorrectForPartial, 10);
+        var minPart = (isFinite(rawPart) && rawPart >= 1 && rawPart < minPass) ? rawPart : null;
+        if (matched >= minPass) return { isAnswered: true, gradingSource: 'AUTO_ENGINE', correctnessState: 'CORRECT', awardedPointsBp: maxBp, maxPointsBp: maxBp, requiresManualReview: false };
+        if (minPart !== null && matched >= minPart) return { isAnswered: true, gradingSource: 'AUTO_ENGINE', correctnessState: 'PARTIAL', awardedPointsBp: Math.round(maxBp / 2), maxPointsBp: maxBp, requiresManualReview: false };
+        return { isAnswered: true, gradingSource: 'AUTO_ENGINE', correctnessState: 'INCORRECT', awardedPointsBp: negBp > 0 ? -negBp : 0, maxPointsBp: maxBp, requiresManualReview: false };
+      }
       if (matched === totS) return { isAnswered: true, gradingSource: 'AUTO_ENGINE', correctnessState: 'CORRECT', awardedPointsBp: maxBp, maxPointsBp: maxBp, requiresManualReview: false };
       if (totS >= 3 && matched === totS - 1) return { isAnswered: true, gradingSource: 'AUTO_ENGINE', correctnessState: 'PARTIAL', awardedPointsBp: Math.round(maxBp / 2), maxPointsBp: maxBp, requiresManualReview: false };
       return { isAnswered: true, gradingSource: 'AUTO_ENGINE', correctnessState: 'INCORRECT', awardedPointsBp: negBp > 0 ? -negBp : 0, maxPointsBp: maxBp, requiresManualReview: false };
@@ -3374,7 +3456,7 @@
       };
     });
 
-    var letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+    var letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
     var ansCnt = 0, flagCnt = 0;
     var itemDtos = atiRows.map(function (ati, idx) {
       var qb = qbB.qbById[ati.question_id], qv = qbB.qvById[ati.question_version_id];
@@ -3387,7 +3469,11 @@
       var stim = qv && qv.stimulus_id ? qbB.stById[qv.stimulus_id] : null;
       var safeQ = qb && qv ? projectQuestionVersionDto(qb, qv, orderedOpts, stim, false) : null;
       if (safeQ && Array.isArray(safeQ.options)) {
-        safeQ.options.forEach(function (o, m) { o.displayLabel = safeQ.questionType === 'TRUE_FALSE' ? (o.plainText || letters[m]) : (letters[m] || String(m + 1)); });
+        safeQ.options.forEach(function (o, m) {
+          o.displayLabel = safeQ.questionType === 'TRUE_FALSE'
+            ? (o.plainText || letters[m])
+            : (safeQ.questionType === 'COMPLEX_MULTIPLE_CHOICE' ? String(m + 1) : (letters[m] || String(m + 1)));
+        });
       }
       var savedResp = respByItemId[ati.attempt_item_id] || null;
       var isAns = Boolean(savedResp && savedResp.isAnswered);

@@ -31464,6 +31464,59 @@ var qrcode = (function() {
       return map[k] || k.replace(/_/g, ' ');
     }
 
+    function normalizeComplexMcThreshold(rule, minPass, minPartial, totalStmts) {
+      var total = Math.max(2, Math.min(20, parseInt(totalStmts, 10) || 3));
+      var r = String(rule || 'TCAS_COMPLEX_3_TIER').trim().toUpperCase() === 'MIN_CORRECT_THRESHOLD'
+        ? 'MIN_CORRECT_THRESHOLD'
+        : 'TCAS_COMPLEX_3_TIER';
+      var parsedPass = (minPass !== undefined && minPass !== null && minPass !== '') ? parseInt(minPass, 10) : NaN;
+      var mp = isFinite(parsedPass) ? Math.max(1, Math.min(total, parsedPass)) : total;
+      var parsedPart = (minPartial !== undefined && minPartial !== null && minPartial !== '') ? parseInt(minPartial, 10) : NaN;
+      var part = (isFinite(parsedPart) && parsedPart >= 1 && parsedPart < mp) ? parsedPart : null;
+      return {
+        scoringRule: r,
+        minCorrectToPass: mp,
+        minCorrectForPartial: part
+      };
+    }
+
+    function formatComplexMcPassRuleLabel(q, opt_totalStmts) {
+      var optsLen = (q && Array.isArray(q.options)) ? q.options.length : 0;
+      var total = Math.max(2, parseInt(opt_totalStmts, 10) || optsLen || 3);
+      var gSpec = (q && q.gradingSpec) || (q && q.privateGradingData && q.privateGradingData.gradingSpec) || {};
+      var rule = (q && q.complexScoringRule) || gSpec.scoringRule || '';
+      var minPass = (q && q.complexMinCorrectToPass !== undefined && q.complexMinCorrectToPass !== null)
+        ? q.complexMinCorrectToPass
+        : gSpec.minCorrectToPass;
+      var minPart = (q && q.complexMinCorrectForPartial !== undefined && q.complexMinCorrectForPartial !== null)
+        ? q.complexMinCorrectForPartial
+        : gSpec.minCorrectForPartial;
+      if (!rule && q && q.selectionInstruction) {
+        var instr = String(q.selectionInstruction || '');
+        var mPart = instr.match(/\((\d+)\s*\/\s*(\d+)\s*=\s*100%\s*,\s*(\d+)\s*\/\s*(\d+)\s*=\s*50%\)/i);
+        var mPass = instr.match(/at least\s+(\d+)\s*\/\s*(\d+)\s+correct to pass/i);
+        if (mPart) {
+          rule = 'MIN_CORRECT_THRESHOLD';
+          minPass = parseInt(mPart[1], 10);
+          minPart = parseInt(mPart[3], 10);
+        } else if (mPass) {
+          rule = 'MIN_CORRECT_THRESHOLD';
+          minPass = parseInt(mPass[1], 10);
+        }
+      }
+      var norm = normalizeComplexMcThreshold(rule, minPass, minPart, total);
+      if (norm.scoringRule === 'MIN_CORRECT_THRESHOLD') {
+        if (norm.minCorrectForPartial !== null) {
+          return 'Pass: >= ' + norm.minCorrectToPass + '/' + total + ' (100%) \u00B7 >= ' + norm.minCorrectForPartial + '/' + total + ' (50%)';
+        }
+        return 'Pass: >= ' + norm.minCorrectToPass + '/' + total + ' correct (100%)';
+      }
+      if (total >= 3) {
+        return 'A-Level Rule: ' + total + '/' + total + ' = 100%, ' + (total - 1) + '/' + total + ' = 50%';
+      }
+      return 'Pass: ' + total + '/' + total + ' correct (100%)';
+    }
+
     function renderComplexMultipleChoiceStatementsDom(containerEl, q, currentDecisionsMap, onChangeDecision, opt_courseId) {
       if (!containerEl) return;
       while (containerEl.firstChild) containerEl.removeChild(containerEl.firstChild);
@@ -31471,8 +31524,28 @@ var qrcode = (function() {
       var opts = Array.isArray(q && q.options) ? q.options : [];
       var decMap = currentDecisionsMap && typeof currentDecisionsMap === 'object' ? currentDecisionsMap : {};
 
+      if (opts.length > 0) {
+        var ruleWrap = document.createElement('div');
+        ruleWrap.className = 'pb-cmc-student-rule-row';
+        var rulePill = document.createElement('span');
+        rulePill.className = 'pb-cmc-student-rule-pill';
+        rulePill.textContent = formatComplexMcPassRuleLabel(q, opts.length);
+        ruleWrap.appendChild(rulePill);
+
+        var countPill = document.createElement('span');
+        countPill.className = 'pb-cmc-student-count-pill';
+        var decidedCnt = 0;
+        for (var dc = 0; dc < opts.length; dc++) {
+          var dv = String(decMap[opts[dc].optionId] || '').toUpperCase();
+          if (dv === 'YES' || dv === 'NO') decidedCnt += 1;
+        }
+        countPill.textContent = decidedCnt + ' / ' + opts.length + ' answered';
+        ruleWrap.appendChild(countPill);
+        containerEl.appendChild(ruleWrap);
+      }
+
       var list = document.createElement('div');
-      list.className = 'pb-complex-mc-card-list';
+      list.className = 'pb-complex-mc-card-list' + (opts.length >= 6 ? ' is-many-stmts' : '');
 
       for (var i = 0; i < opts.length; i++) {
         (function (opt, idx) {
@@ -31485,7 +31558,7 @@ var qrcode = (function() {
 
           var numEl = document.createElement('span');
           numEl.className = 'pb-complex-mc-num';
-          numEl.textContent = String(opt.displayLabel || idx + 1) + '.';
+          numEl.textContent = String(idx + 1) + '.';
           stmtWrap.appendChild(numEl);
 
           var bodyEl = document.createElement('div');
@@ -31881,16 +31954,66 @@ var qrcode = (function() {
       }
     }
 
+    function syncQBankComplexThresholdControlsPhase2(opt_rule, opt_minPass, opt_minPartial) {
+      var typeSel = document.getElementById('select-qbank-type');
+      var qType = typeSel ? typeSel.value : 'SINGLE_CHOICE';
+      var wrap = document.getElementById('wrap-qbank-complex-rule');
+      var ruleSel = document.getElementById('select-qbank-complex-rule');
+      var passWrap = document.getElementById('wrap-qbank-complex-min-pass');
+      var passSel = document.getElementById('select-qbank-complex-min-pass');
+      var partWrap = document.getElementById('wrap-qbank-complex-min-partial');
+      var partSel = document.getElementById('select-qbank-complex-min-partial');
+      if (!wrap) return;
+      var isCmc = qType === 'COMPLEX_MULTIPLE_CHOICE';
+      wrap.classList.toggle('hidden', !isCmc);
+      if (!isCmc || !ruleSel) return;
+
+      var tot = Math.max(2, Math.min(20, currentQBankActiveOptionCountPhase2 || 3));
+      var rawRule = opt_rule !== undefined ? opt_rule : ruleSel.value;
+      var rawPass = opt_minPass !== undefined ? opt_minPass : (passSel ? passSel.value : '');
+      var rawPart = opt_minPartial !== undefined ? opt_minPartial : (partSel ? partSel.value : '');
+      var norm = normalizeComplexMcThreshold(rawRule, rawPass, rawPart, tot);
+      ruleSel.value = norm.scoringRule;
+
+      var showThreshold = norm.scoringRule === 'MIN_CORRECT_THRESHOLD';
+      if (passWrap) passWrap.classList.toggle('hidden', !showThreshold);
+      if (partWrap) partWrap.classList.toggle('hidden', !showThreshold);
+
+      if (passSel) {
+        var pOpts = [];
+        for (var k = tot; k >= 1; k--) {
+          pOpts.push('<option value="' + k + '"' + (k === norm.minCorrectToPass ? ' selected' : '') + '>At least ' + k + ' / ' + tot + ' correct (100%)</option>');
+        }
+        passSel.innerHTML = pOpts.join('');
+      }
+      if (partSel) {
+        var partOpts = ['<option value=""' + (norm.minCorrectForPartial === null ? ' selected' : '') + '>Off (0% below pass)</option>'];
+        for (var m = norm.minCorrectToPass - 1; m >= 1; m--) {
+          partOpts.push('<option value="' + m + '"' + (m === norm.minCorrectForPartial ? ' selected' : '') + '>At least ' + m + ' / ' + tot + ' correct (50%)</option>');
+        }
+        partSel.innerHTML = partOpts.join('');
+      }
+    }
+
     function setQBankOptionRowCountPhase2(targetCount) {
-      var count = Math.min(10, Math.max(2, Number(targetCount) || 5));
+      var typeSel = document.getElementById('select-qbank-type');
+      var qType = typeSel ? typeSel.value : 'SINGLE_CHOICE';
+      var isCmc = qType === 'COMPLEX_MULTIPLE_CHOICE';
+      var maxLimit = isCmc ? 20 : 10;
+      var count = Math.min(maxLimit, Math.max(2, Number(targetCount) || 5));
       currentQBankActiveOptionCountPhase2 = count;
 
-      // Toggle visibility of rows 2 and 3 (C and D) if count < 4
+      // Toggle visibility of rows 0..3 and keep prefix label aligned with type
       for (var baseIdx = 0; baseIdx < 4; baseIdx++) {
         var chkEl = document.getElementById('chk-qbank-opt-correct-' + baseIdx);
         var rowEl = chkEl && chkEl.parentNode ? chkEl.parentNode : null;
         if (rowEl && rowEl.classList) {
           rowEl.classList.toggle('hidden', baseIdx >= count);
+          var lblStrong = rowEl.querySelector('strong');
+          if (lblStrong) {
+            lblStrong.style.minWidth = isCmc ? '28px' : '22px';
+            lblStrong.textContent = isCmc ? ('S' + (baseIdx + 1) + '.') : (String.fromCharCode(65 + baseIdx) + '.');
+          }
         }
       }
 
@@ -31898,7 +32021,7 @@ var qrcode = (function() {
       if (extraHost) {
         // Preserve existing values in extra rows before rebuilding
         var savedExtra = {};
-        for (var k = 4; k < 10; k++) {
+        for (var k = 4; k < 20; k++) {
           var exTxt = document.getElementById('input-qbank-opt-text-' + k);
           var exChk = document.getElementById('chk-qbank-opt-correct-' + k);
           var exPin = document.getElementById('select-qbank-opt-pin-' + k);
@@ -31916,7 +32039,7 @@ var qrcode = (function() {
         clearChildren(extraHost);
         for (var idx = 4; idx < count; idx++) {
           (function (optIndex) {
-            var letter = String.fromCharCode(65 + optIndex);
+            var lblToken = isCmc ? ('S' + (optIndex + 1)) : String.fromCharCode(65 + optIndex);
             var row = document.createElement('div');
             row.className = 'qbank-option-edit-row';
             row.style.display = 'flex';
@@ -31926,20 +32049,21 @@ var qrcode = (function() {
             var chk = document.createElement('input');
             chk.type = 'checkbox';
             chk.id = 'chk-qbank-opt-correct-' + optIndex;
-            chk.setAttribute('aria-label', 'Option ' + letter + ' is correct');
+            chk.setAttribute('aria-label', (isCmc ? 'Sub-statement ' : 'Option ') + lblToken + ' is correct');
             if (savedExtra[optIndex]) chk.checked = savedExtra[optIndex].checked;
             row.appendChild(chk);
 
             var strong = document.createElement('strong');
-            strong.style.minWidth = '22px';
-            strong.textContent = letter + '.';
+            strong.style.minWidth = isCmc ? '28px' : '22px';
+            strong.style.fontVariantNumeric = 'tabular-nums';
+            strong.textContent = lblToken + '.';
             row.appendChild(strong);
 
             var inp = document.createElement('input');
             inp.type = 'text';
             inp.className = 'form-input';
             inp.id = 'input-qbank-opt-text-' + optIndex;
-            inp.placeholder = 'Option ' + letter + ' text';
+            inp.placeholder = (isCmc ? 'Sub-statement ' : 'Option ') + lblToken + ' text';
             inp.style.flex = '1';
             if (savedExtra[optIndex]) inp.value = savedExtra[optIndex].text;
             row.appendChild(inp);
@@ -31961,13 +32085,14 @@ var qrcode = (function() {
               sel.appendChild(o);
             }
             if (savedExtra[optIndex]) sel.value = savedExtra[optIndex].pin;
+            else if (isCmc) sel.value = 'FIXED';
             row.appendChild(sel);
 
             var rmBtn = document.createElement('button');
             rmBtn.type = 'button';
             rmBtn.className = 'btn btn-outline btn-sm';
             rmBtn.textContent = 'Remove';
-            rmBtn.setAttribute('aria-label', 'Remove Option ' + letter);
+            rmBtn.setAttribute('aria-label', 'Remove ' + (isCmc ? 'Sub-statement ' : 'Option ') + lblToken);
             rmBtn.addEventListener('click', function () {
               removeSpecificQBankOptionRowPhase2(optIndex);
             });
@@ -31978,7 +32103,7 @@ var qrcode = (function() {
               'input-qbank-opt-text-' + optIndex,
               'opt_' + optIndex,
               false,
-              'Option ' + letter + ' text (Ctrl+= Sub, Ctrl+Shift+= Sup)...',
+              (isCmc ? 'Sub-statement ' : 'Option ') + lblToken + ' text (Ctrl+= Sub, Ctrl+Shift+= Sup)...',
               true
             );
             if (mountedEd && savedExtra[optIndex] && savedExtra[optIndex].doc) {
@@ -31990,6 +32115,7 @@ var qrcode = (function() {
       }
       ensureAllQBankWordEditorsMountedPhase2();
       updateQBankOptionsCountBadgePhase2();
+      syncQBankComplexThresholdControlsPhase2();
     }
 
     function removeSpecificQBankOptionRowPhase2(removeIdx) {
@@ -32156,6 +32282,10 @@ var qrcode = (function() {
       if (msRuleSel) {
         msRuleSel.classList.toggle('hidden', qType !== 'MULTIPLE_SELECT');
       }
+      var addBtnLbl = document.getElementById('btn-qbank-add-option-row');
+      if (addBtnLbl) {
+        addBtnLbl.textContent = qType === 'COMPLEX_MULTIPLE_CHOICE' ? '+ Add Sub-Statement' : '+ Add Answer Choice';
+      }
       if (qType === 'TRUE_FALSE') {
         setQBankOptionRowCountPhase2(2);
         var o0 = document.getElementById('input-qbank-opt-text-0');
@@ -32169,19 +32299,21 @@ var qrcode = (function() {
           if (qbankWordStatePhase2.optionEditors.opt_1) qbankWordStatePhase2.optionEditors.opt_1.setValue('False');
         }
       } else if (qType === 'COMPLEX_MULTIPLE_CHOICE') {
-        if (currentQBankActiveOptionCountPhase2 < 3 || currentQBankActiveOptionCountPhase2 > 5) {
+        if (currentQBankActiveOptionCountPhase2 < 2 || currentQBankActiveOptionCountPhase2 > 20) {
           setQBankOptionRowCountPhase2(3);
         } else {
-          ensureAllQBankWordEditorsMountedPhase2();
-          updateQBankOptionsCountBadgePhase2();
+          setQBankOptionRowCountPhase2(currentQBankActiveOptionCountPhase2);
         }
       } else if (qType === 'SINGLE_CHOICE' || qType === 'MULTIPLE_SELECT') {
         if (currentQBankActiveOptionCountPhase2 < 3) {
           setQBankOptionRowCountPhase2(5);
+        } else if (currentQBankActiveOptionCountPhase2 > 10) {
+          setQBankOptionRowCountPhase2(10);
         } else {
-          ensureAllQBankWordEditorsMountedPhase2();
-          updateQBankOptionsCountBadgePhase2();
+          setQBankOptionRowCountPhase2(currentQBankActiveOptionCountPhase2);
         }
+      } else {
+        syncQBankComplexThresholdControlsPhase2();
       }
     }
 
@@ -32245,6 +32377,7 @@ var qrcode = (function() {
       if (qbankWordStatePhase2.expEditor) qbankWordStatePhase2.expEditor.setValue('');
       setQBankEditorImagesListPhase2([]);
       syncQBankTypePanelsPhase2();
+      syncQBankComplexThresholdControlsPhase2('TCAS_COMPLEX_3_TIER', null, null);
     }
 
     function populateQuestionEditorForEditPhase2(q) {
@@ -32315,7 +32448,7 @@ var qrcode = (function() {
         q.questionType === 'TRUE_FALSE'
           ? 2
           : q.questionType === 'COMPLEX_MULTIPLE_CHOICE'
-          ? Math.min(5, Math.max(3, opts.length || 3))
+          ? Math.min(20, Math.max(2, opts.length || 3))
           : Math.min(10, Math.max(5, opts.length || 5));
       setQBankOptionRowCountPhase2(desiredOptRows);
       qbankWordStatePhase2.optionDocs = {};
@@ -32367,6 +32500,13 @@ var qrcode = (function() {
       if (rubTxt) rubTxt.value = gSpec.sampleModelAnswer || gSpec.rubricNotes || '';
 
       syncQBankTypePanelsPhase2();
+      if (q.questionType === 'COMPLEX_MULTIPLE_CHOICE') {
+        syncQBankComplexThresholdControlsPhase2(
+          gSpec.scoringRule || q.complexScoringRule || 'TCAS_COMPLEX_3_TIER',
+          gSpec.minCorrectToPass !== undefined ? gSpec.minCorrectToPass : q.complexMinCorrectToPass,
+          gSpec.minCorrectForPartial !== undefined ? gSpec.minCorrectForPartial : q.complexMinCorrectForPartial
+        );
+      }
     }
 
     function renderQuestionBankTablePhase2(bundle) {
@@ -33131,11 +33271,34 @@ var qrcode = (function() {
       if (addOptBtn && !(addOptBtn.dataset && addOptBtn.dataset.boundOpt)) {
         if (addOptBtn.dataset) addOptBtn.dataset.boundOpt = '1';
         addOptBtn.addEventListener('click', function () {
-          if (currentQBankActiveOptionCountPhase2 >= 10) {
-            PBNotify.toast('warning', 'Maximum Options Reached', 'A question can have up to 10 answer choices (A–J).');
+          var curTypeAdd = (document.getElementById('select-qbank-type') || {}).value || 'SINGLE_CHOICE';
+          var maxAllowed = curTypeAdd === 'COMPLEX_MULTIPLE_CHOICE' ? 20 : 10;
+          if (currentQBankActiveOptionCountPhase2 >= maxAllowed) {
+            PBNotify.toast(
+              'warning',
+              'Maximum Options Reached',
+              curTypeAdd === 'COMPLEX_MULTIPLE_CHOICE'
+                ? 'A Complex Multiple-Choice question can have up to 20 sub-statements (S1–S20).'
+                : 'A question can have up to 10 answer choices (A–J).'
+            );
             return;
           }
           setQBankOptionRowCountPhase2(currentQBankActiveOptionCountPhase2 + 1);
+        });
+      }
+
+      var qbankCmcRuleSel = document.getElementById('select-qbank-complex-rule');
+      if (qbankCmcRuleSel && !(qbankCmcRuleSel.dataset && qbankCmcRuleSel.dataset.boundCmcRule)) {
+        if (qbankCmcRuleSel.dataset) qbankCmcRuleSel.dataset.boundCmcRule = '1';
+        qbankCmcRuleSel.addEventListener('change', function () {
+          syncQBankComplexThresholdControlsPhase2();
+        });
+      }
+      var qbankCmcPassSel = document.getElementById('select-qbank-complex-min-pass');
+      if (qbankCmcPassSel && !(qbankCmcPassSel.dataset && qbankCmcPassSel.dataset.boundCmcPass)) {
+        if (qbankCmcPassSel.dataset) qbankCmcPassSel.dataset.boundCmcPass = '1';
+        qbankCmcPassSel.addEventListener('change', function () {
+          syncQBankComplexThresholdControlsPhase2();
         });
       }
 
@@ -33269,7 +33432,7 @@ var qrcode = (function() {
               qType === 'TRUE_FALSE'
                 ? 2
                 : qType === 'COMPLEX_MULTIPLE_CHOICE'
-                ? Math.min(5, Math.max(3, currentQBankActiveOptionCountPhase2))
+                ? Math.min(20, Math.max(2, currentQBankActiveOptionCountPhase2))
                 : Math.min(10, Math.max(2, currentQBankActiveOptionCountPhase2));
             for (var i = 0; i < maxO; i++) {
               var edOpt = qbankWordStatePhase2.optionEditors['opt_' + i];
@@ -33343,6 +33506,18 @@ var qrcode = (function() {
             accessibleDesignFlag: (document.getElementById('select-qbank-accessible-flag') || {}).value || 'STANDARD_ALT',
             options: optionsPayload,
             multiSelectScoringRule: (document.getElementById('select-qbank-multiselect-rule') || {}).value || 'EXACT_MATCH',
+            complexScoringRule: qType === 'COMPLEX_MULTIPLE_CHOICE'
+              ? ((document.getElementById('select-qbank-complex-rule') || {}).value || 'TCAS_COMPLEX_3_TIER')
+              : undefined,
+            complexMinCorrectToPass: qType === 'COMPLEX_MULTIPLE_CHOICE' &&
+              ((document.getElementById('select-qbank-complex-rule') || {}).value === 'MIN_CORRECT_THRESHOLD')
+              ? Number((document.getElementById('select-qbank-complex-min-pass') || {}).value || optionsPayload.length || 1)
+              : undefined,
+            complexMinCorrectForPartial: qType === 'COMPLEX_MULTIPLE_CHOICE' &&
+              ((document.getElementById('select-qbank-complex-rule') || {}).value === 'MIN_CORRECT_THRESHOLD') &&
+              ((document.getElementById('select-qbank-complex-min-partial') || {}).value || '') !== ''
+              ? Number((document.getElementById('select-qbank-complex-min-partial') || {}).value)
+              : null,
             unitLabel: (document.getElementById('input-qbank-num-unit') || {}).value || '',
             numericSpec: {
               matchMode: (document.getElementById('select-qbank-num-mode') || {}).value || 'EXACT_WITH_TOLERANCE',
@@ -37829,7 +38004,8 @@ var qrcode = (function() {
                 imageFileIds: fullQ.imageFileIds || [],
                 imageAltText: fullQ.imageAltText || '',
                 selectionInstruction:
-                  fullQ.questionType === 'COMPLEX_MULTIPLE_CHOICE'
+                  fullQ.selectionInstruction ||
+                  (fullQ.questionType === 'COMPLEX_MULTIPLE_CHOICE'
                     ? 'Complex Multiple Choice: Evaluate each sub-statement and select "Yes" or "No".'
                     : fullQ.questionType === 'MULTIPLE_SELECT'
                     ? 'Select all correct answers.'
@@ -37837,7 +38013,10 @@ var qrcode = (function() {
                     ? 'Enter your numeric response below.'
                     : fullQ.questionType === 'SHORT_ANSWER' || fullQ.questionType === 'WRITTEN_RESPONSE'
                     ? 'Type your answer below.'
-                    : 'Select the single best answer.',
+                    : 'Select the single best answer.'),
+                complexScoringRule: fullQ.complexScoringRule || (fullQ.gradingSpec && fullQ.gradingSpec.scoringRule) || null,
+                complexMinCorrectToPass: fullQ.complexMinCorrectToPass !== undefined ? fullQ.complexMinCorrectToPass : (fullQ.gradingSpec && fullQ.gradingSpec.minCorrectToPass !== undefined ? fullQ.gradingSpec.minCorrectToPass : null),
+                complexMinCorrectForPartial: fullQ.complexMinCorrectForPartial !== undefined ? fullQ.complexMinCorrectForPartial : (fullQ.gradingSpec && fullQ.gradingSpec.minCorrectForPartial !== undefined ? fullQ.gradingSpec.minCorrectForPartial : null),
                 options: mappedOpts,
                 explanationRichText: fullQ.explanationRichText || 'Review the biological concept in your course notes.',
                 acceptedAnswers: fullQ.acceptedAnswers || [],
@@ -39016,6 +39195,14 @@ var qrcode = (function() {
         ? cloneRichTextDocSafe(ov.explanationRichText)
         : plainTextToRichTextDocSafe(ov.explanation || '');
 
+      var resolvedOptsArr = Array.isArray(ov.options) && ov.options.length > 0 ? ov.options : defaultOpts;
+      var cmcNorm = normalizeComplexMcThreshold(
+        ov.complexScoringRule,
+        ov.complexMinCorrectToPass,
+        ov.complexMinCorrectForPartial,
+        resolvedOptsArr.length
+      );
+
       return {
         localId: 'fcard_' + (formsBuilderCardSeq++),
         questionId: ov.questionId || '',
@@ -39032,8 +39219,11 @@ var qrcode = (function() {
         negativePoints: ov.negativePoints !== undefined ? String(ov.negativePoints) : '0',
         difficulty: ov.difficulty || 'MEDIUM',
         topicTags: ov.topicTags || getBlueprintSectionById(ov.blueprintSection || activeFormsBlueprintSectionId || 'PART_1').title,
-        options: Array.isArray(ov.options) && ov.options.length > 0 ? ov.options : defaultOpts,
+        options: resolvedOptsArr,
         multiSelectRule: ov.multiSelectRule || 'EXACT_MATCH',
+        complexScoringRule: cmcNorm.scoringRule,
+        complexMinCorrectToPass: cmcNorm.minCorrectToPass,
+        complexMinCorrectForPartial: cmcNorm.minCorrectForPartial,
         numericTarget: ov.numericTarget !== undefined ? String(ov.numericTarget) : '0',
         numericTolerance: ov.numericTolerance !== undefined ? String(ov.numericTolerance) : '0',
         numericUnit: ov.numericUnit || '',
@@ -39116,6 +39306,9 @@ var qrcode = (function() {
         topicTags: tagLabel && tagLabel.trim() ? tagLabel : getBlueprintSectionById(secGuess).title,
         options: opts,
         multiSelectRule: gSpec.multiSelectScoringRule || 'EXACT_MATCH',
+        complexScoringRule: gSpec.scoringRule || qDto.complexScoringRule || 'TCAS_COMPLEX_3_TIER',
+        complexMinCorrectToPass: gSpec.minCorrectToPass !== undefined ? gSpec.minCorrectToPass : qDto.complexMinCorrectToPass,
+        complexMinCorrectForPartial: gSpec.minCorrectForPartial !== undefined ? gSpec.minCorrectForPartial : qDto.complexMinCorrectForPartial,
         numericTarget: gSpec.targetValue !== undefined ? gSpec.targetValue : '0',
         numericTolerance: gSpec.toleranceValue !== undefined ? gSpec.toleranceValue : '0',
         numericUnit: qDto.unitLabel || '',
@@ -39557,10 +39750,15 @@ var qrcode = (function() {
                   pinPosition: 'FIXED'
                 });
               }
-              if (card.options.length > 5) card.options = card.options.slice(0, 5);
+              if (card.options.length > 20) card.options = card.options.slice(0, 20);
               for (var cx = 0; cx < card.options.length; cx++) card.options[cx].pinPosition = 'FIXED';
+              var clampedSw = normalizeComplexMcThreshold(card.complexScoringRule, card.complexMinCorrectToPass, card.complexMinCorrectForPartial, card.options.length);
+              card.complexScoringRule = clampedSw.scoringRule;
+              card.complexMinCorrectToPass = clampedSw.minCorrectToPass;
+              card.complexMinCorrectForPartial = clampedSw.minCorrectForPartial;
               if (card.points === '2' || card.points === '2.4') card.points = '3.2';
             } else if (card.questionType === 'SINGLE_CHOICE' || card.questionType === 'MULTIPLE_SELECT') {
+              if (card.options.length > 10) card.options = card.options.slice(0, 10);
               while (card.options.length < 5) {
                 card.options.push({
                   text: '',
@@ -39691,16 +39889,26 @@ var qrcode = (function() {
           // 4. Type-Specific Answer Area
           var qType = card.questionType;
           if (qType === 'COMPLEX_MULTIPLE_CHOICE') {
+            var cmcNormCard = normalizeComplexMcThreshold(
+              card.complexScoringRule,
+              card.complexMinCorrectToPass,
+              card.complexMinCorrectForPartial,
+              card.options.length
+            );
+            card.complexScoringRule = cmcNormCard.scoringRule;
+            card.complexMinCorrectToPass = cmcNormCard.minCorrectToPass;
+            card.complexMinCorrectForPartial = cmcNormCard.minCorrectForPartial;
+
             var cmcHint = document.createElement('div');
             cmcHint.style.fontSize = '0.78rem';
             cmcHint.style.color = '#0F766E';
             cmcHint.style.fontWeight = '700';
             cmcHint.style.marginBottom = '6px';
-            cmcHint.textContent = 'Complex Multiple Choice (Are these statements true?): Add 3–5 sub-statements and set each key to "Yes" or "No" (3/3 = 100%, 2/3 = 50%, <=1/3 = 0%).';
+            cmcHint.textContent = 'Complex Multiple Choice (Yes/No): Add 2–20 sub-statements, set each key to "Yes" or "No", and configure the pass rule below.';
             cardEl.appendChild(cmcHint);
 
             var cmcList = document.createElement('div');
-            cmcList.className = 'pb-complex-mc-card-list';
+            cmcList.className = 'pb-complex-mc-card-list' + (card.options.length >= 6 ? ' is-many-stmts' : '');
 
             for (var sIdx = 0; sIdx < card.options.length; sIdx++) {
               (function (stmtObj, statementIndex) {
@@ -39759,7 +39967,7 @@ var qrcode = (function() {
 
                 row.appendChild(tg);
 
-                if (card.options.length > 3) {
+                if (card.options.length > 2) {
                   var rmStBtn = document.createElement('button');
                   rmStBtn.type = 'button';
                   rmStBtn.className = 'btn btn-outline btn-sm';
@@ -39768,7 +39976,11 @@ var qrcode = (function() {
                   rmStBtn.title = 'Remove sub-statement';
                   rmStBtn.addEventListener('click', function () {
                     card.options.splice(statementIndex, 1);
-                    card.isDirty = true;
+                    var clampedRm = normalizeComplexMcThreshold(card.complexScoringRule, card.complexMinCorrectToPass, card.complexMinCorrectForPartial, card.options.length);
+                    card.complexScoringRule = clampedRm.scoringRule;
+                    card.complexMinCorrectToPass = clampedRm.minCorrectToPass;
+                    card.complexMinCorrectForPartial = clampedRm.minCorrectForPartial;
+                    markFormsCardDirty(card);
                     renderFormsBuilderQuestionCards({ restoreScroll: true, focusCardId: card.localId, skipScrollIntoView: true });
                   });
                   row.appendChild(rmStBtn);
@@ -39779,11 +39991,13 @@ var qrcode = (function() {
             }
             cardEl.appendChild(cmcList);
 
-            if (card.options.length < 5) {
+            var cmcActionBar = document.createElement('div');
+            cmcActionBar.className = 'pb-cmc-action-bar';
+
+            if (card.options.length < 20) {
               var addStmtBtn = document.createElement('button');
               addStmtBtn.type = 'button';
               addStmtBtn.className = 'btn btn-outline btn-sm';
-              addStmtBtn.style.marginTop = '8px';
               addStmtBtn.textContent = '+ Add Sub-Statement (' + (card.options.length + 1) + ')';
               addStmtBtn.addEventListener('click', function () {
                 card.options.push({
@@ -39792,11 +40006,145 @@ var qrcode = (function() {
                   isCorrect: true,
                   pinPosition: 'FIXED'
                 });
-                card.isDirty = true;
+                var clampedAdd = normalizeComplexMcThreshold(card.complexScoringRule, card.complexMinCorrectToPass, card.complexMinCorrectForPartial, card.options.length);
+                card.complexScoringRule = clampedAdd.scoringRule;
+                card.complexMinCorrectToPass = clampedAdd.minCorrectToPass;
+                card.complexMinCorrectForPartial = clampedAdd.minCorrectForPartial;
+                markFormsCardDirty(card);
                 renderFormsBuilderQuestionCards({ restoreScroll: true, focusCardId: card.localId, skipScrollIntoView: true });
               });
-              cardEl.appendChild(addStmtBtn);
+              cmcActionBar.appendChild(addStmtBtn);
             }
+
+            var cntJumpWrap = document.createElement('div');
+            cntJumpWrap.className = 'pb-cmc-count-jump';
+            var cntJumpLbl = document.createElement('label');
+            cntJumpLbl.textContent = 'Total Statements';
+            cntJumpWrap.appendChild(cntJumpLbl);
+            var cntJumpSel = document.createElement('select');
+            cntJumpSel.className = 'form-input';
+            cntJumpSel.setAttribute('aria-label', 'Question ' + (cardIndex + 1) + ' total sub-statements');
+            for (var nCnt = 2; nCnt <= 20; nCnt++) {
+              var cntOpt = document.createElement('option');
+              cntOpt.value = String(nCnt);
+              cntOpt.textContent = nCnt + ' Statements';
+              if (nCnt === card.options.length) cntOpt.selected = true;
+              cntJumpSel.appendChild(cntOpt);
+            }
+            cntJumpSel.addEventListener('change', function () {
+              var targetN = Math.max(2, Math.min(20, parseInt(cntJumpSel.value, 10) || 3));
+              while (card.options.length < targetN) {
+                card.options.push({
+                  text: '',
+                  doc: createDefaultEmptyRichTextDoc(),
+                  isCorrect: card.options.length % 2 === 0,
+                  pinPosition: 'FIXED'
+                });
+              }
+              if (card.options.length > targetN) {
+                card.options = card.options.slice(0, targetN);
+              }
+              var clampedJump = normalizeComplexMcThreshold(card.complexScoringRule, card.complexMinCorrectToPass, card.complexMinCorrectForPartial, card.options.length);
+              card.complexScoringRule = clampedJump.scoringRule;
+              card.complexMinCorrectToPass = clampedJump.minCorrectToPass;
+              card.complexMinCorrectForPartial = clampedJump.minCorrectForPartial;
+              markFormsCardDirty(card);
+              renderFormsBuilderQuestionCards({ restoreScroll: true, focusCardId: card.localId, skipScrollIntoView: true });
+            });
+            cntJumpWrap.appendChild(cntJumpSel);
+            cmcActionBar.appendChild(cntJumpWrap);
+            cardEl.appendChild(cmcActionBar);
+
+            var cmcRuleBar = document.createElement('div');
+            cmcRuleBar.className = 'pb-cmc-threshold-bar';
+
+            var ruleField = document.createElement('div');
+            ruleField.className = 'pb-cmc-threshold-field is-rule';
+            var ruleLbl = document.createElement('label');
+            ruleLbl.textContent = 'Scoring Rule';
+            ruleField.appendChild(ruleLbl);
+            var ruleSel = document.createElement('select');
+            ruleSel.className = 'form-input';
+            ruleSel.setAttribute('aria-label', 'Question ' + (cardIndex + 1) + ' Complex MCQ scoring rule');
+            var rOpt1 = document.createElement('option');
+            rOpt1.value = 'TCAS_COMPLEX_3_TIER';
+            rOpt1.textContent = 'A-Level / TCAS (All = 100%, Miss 1 = 50%)';
+            rOpt1.selected = card.complexScoringRule !== 'MIN_CORRECT_THRESHOLD';
+            ruleSel.appendChild(rOpt1);
+            var rOpt2 = document.createElement('option');
+            rOpt2.value = 'MIN_CORRECT_THRESHOLD';
+            rOpt2.textContent = 'Custom Pass Threshold (Min K Correct)';
+            rOpt2.selected = card.complexScoringRule === 'MIN_CORRECT_THRESHOLD';
+            ruleSel.appendChild(rOpt2);
+            ruleSel.addEventListener('change', function () {
+              card.complexScoringRule = ruleSel.value === 'MIN_CORRECT_THRESHOLD' ? 'MIN_CORRECT_THRESHOLD' : 'TCAS_COMPLEX_3_TIER';
+              var clampedRule = normalizeComplexMcThreshold(card.complexScoringRule, card.complexMinCorrectToPass, card.complexMinCorrectForPartial, card.options.length);
+              card.complexMinCorrectToPass = clampedRule.minCorrectToPass;
+              card.complexMinCorrectForPartial = clampedRule.minCorrectForPartial;
+              markFormsCardDirty(card);
+              renderFormsBuilderQuestionCards({ restoreScroll: true, focusCardId: card.localId, skipScrollIntoView: true });
+            });
+            ruleField.appendChild(ruleSel);
+            cmcRuleBar.appendChild(ruleField);
+
+            if (card.complexScoringRule === 'MIN_CORRECT_THRESHOLD') {
+              var passField = document.createElement('div');
+              passField.className = 'pb-cmc-threshold-field is-pass';
+              var passLbl = document.createElement('label');
+              passLbl.textContent = 'Pass Threshold (100%)';
+              passField.appendChild(passLbl);
+              var passSel = document.createElement('select');
+              passSel.className = 'form-input';
+              passSel.setAttribute('aria-label', 'Question ' + (cardIndex + 1) + ' minimum correct to pass');
+              for (var pk = card.options.length; pk >= 1; pk--) {
+                var pOpt = document.createElement('option');
+                pOpt.value = String(pk);
+                pOpt.textContent = 'At least ' + pk + ' / ' + card.options.length + ' correct (100%)';
+                if (pk === card.complexMinCorrectToPass) pOpt.selected = true;
+                passSel.appendChild(pOpt);
+              }
+              passSel.addEventListener('change', function () {
+                var nextPass = parseInt(passSel.value, 10) || card.options.length;
+                var clampedP = normalizeComplexMcThreshold('MIN_CORRECT_THRESHOLD', nextPass, card.complexMinCorrectForPartial, card.options.length);
+                card.complexMinCorrectToPass = clampedP.minCorrectToPass;
+                card.complexMinCorrectForPartial = clampedP.minCorrectForPartial;
+                markFormsCardDirty(card);
+                renderFormsBuilderQuestionCards({ restoreScroll: true, focusCardId: card.localId, skipScrollIntoView: true });
+              });
+              passField.appendChild(passSel);
+              cmcRuleBar.appendChild(passField);
+
+              var partField = document.createElement('div');
+              partField.className = 'pb-cmc-threshold-field is-partial';
+              var partLbl = document.createElement('label');
+              partLbl.textContent = 'Half-Credit (50%)';
+              partField.appendChild(partLbl);
+              var partSel = document.createElement('select');
+              partSel.className = 'form-input';
+              partSel.setAttribute('aria-label', 'Question ' + (cardIndex + 1) + ' optional half-credit threshold');
+              var offOpt = document.createElement('option');
+              offOpt.value = '';
+              offOpt.textContent = 'Off (0% below pass)';
+              offOpt.selected = card.complexMinCorrectForPartial === null || card.complexMinCorrectForPartial === undefined;
+              partSel.appendChild(offOpt);
+              for (var pm = card.complexMinCorrectToPass - 1; pm >= 1; pm--) {
+                var pmOpt = document.createElement('option');
+                pmOpt.value = String(pm);
+                pmOpt.textContent = 'At least ' + pm + ' / ' + card.options.length + ' correct (50%)';
+                if (pm === card.complexMinCorrectForPartial) pmOpt.selected = true;
+                partSel.appendChild(pmOpt);
+              }
+              partSel.addEventListener('change', function () {
+                var nextPart = partSel.value === '' ? null : parseInt(partSel.value, 10);
+                var clampedM = normalizeComplexMcThreshold('MIN_CORRECT_THRESHOLD', card.complexMinCorrectToPass, nextPart, card.options.length);
+                card.complexMinCorrectForPartial = clampedM.minCorrectForPartial;
+                markFormsCardDirty(card);
+              });
+              partField.appendChild(partSel);
+              cmcRuleBar.appendChild(partField);
+            }
+
+            cardEl.appendChild(cmcRuleBar);
           } else if (qType === 'SINGLE_CHOICE' || qType === 'MULTIPLE_SELECT' || qType === 'TRUE_FALSE') {
             var optHint = document.createElement('div');
             optHint.style.fontSize = '0.78rem';
@@ -40568,7 +40916,7 @@ var qrcode = (function() {
     var PB_PDFKEY_TYPE_META = {
       SINGLE_CHOICE: { label: 'Single-Choice (MCQ)', shortLabel: 'MCQ', hasOpts: true, minOpts: 2, maxOpts: 5, defOpts: 5, defPts: '1', optUnit: 'Choices' },
       MULTIPLE_SELECT: { label: 'Multiple-Select', shortLabel: 'Multi-Select', hasOpts: true, minOpts: 2, maxOpts: 5, defOpts: 4, defPts: '2', optUnit: 'Choices' },
-      COMPLEX_MULTIPLE_CHOICE: { label: 'Complex MCQ (Yes/No)', shortLabel: 'Complex Y/N', hasOpts: true, minOpts: 3, maxOpts: 5, defOpts: 3, defPts: '3.2', optUnit: 'Statements' },
+      COMPLEX_MULTIPLE_CHOICE: { label: 'Complex MCQ (Yes/No)', shortLabel: 'Complex Y/N', hasOpts: true, minOpts: 2, maxOpts: 20, defOpts: 3, defPts: '3.2', optUnit: 'Statements' },
       TRUE_FALSE: { label: 'True / False', shortLabel: 'True / False', hasOpts: false, minOpts: 2, maxOpts: 2, defOpts: 2, defPts: '1', optUnit: '' },
       NUMERIC_RESPONSE: { label: 'Numeric Response', shortLabel: 'Numeric', hasOpts: false, minOpts: 0, maxOpts: 0, defOpts: 0, defPts: '2', optUnit: '' },
       SHORT_ANSWER: { label: 'Short Answer', shortLabel: 'Short Ans', hasOpts: false, minOpts: 0, maxOpts: 0, defOpts: 0, defPts: '2', optUnit: '' }
@@ -40619,11 +40967,26 @@ var qrcode = (function() {
           ? Math.max(meta.minOpts, Math.min(meta.maxOpts, (Array.isArray(c.options) ? c.options.length : meta.defOpts) || meta.defOpts))
           : meta.defOpts;
         var ptsStr = String(c.isFreeQuestion ? '0' : (c.points !== undefined && c.points !== '' ? c.points : meta.defPts));
+        var cmcNormB = qt === 'COMPLEX_MULTIPLE_CHOICE'
+          ? normalizeComplexMcThreshold(c.complexScoringRule, c.complexMinCorrectToPass, c.complexMinCorrectForPartial, optCnt)
+          : null;
+        var cmcSig = cmcNormB
+          ? (cmcNormB.scoringRule === 'MIN_CORRECT_THRESHOLD' ? ('MIN:' + cmcNormB.minCorrectToPass) : 'TCAS')
+          : '';
         var last = blocks.length > 0 ? blocks[blocks.length - 1] : null;
-        if (last && last.questionType === qt && last.optionCount === optCnt && String(last.points) === ptsStr) {
+        var lastSig = last && last.questionType === 'COMPLEX_MULTIPLE_CHOICE'
+          ? (last.complexScoringRule === 'MIN_CORRECT_THRESHOLD' ? ('MIN:' + last.complexMinCorrectToPass) : 'TCAS')
+          : '';
+        if (last && last.questionType === qt && last.optionCount === optCnt && String(last.points) === ptsStr && lastSig === cmcSig) {
           last.count += 1;
         } else {
-          blocks.push({ questionType: qt, count: 1, optionCount: optCnt, points: ptsStr });
+          var newBlk = { questionType: qt, count: 1, optionCount: optCnt, points: ptsStr };
+          if (cmcNormB) {
+            newBlk.complexScoringRule = cmcNormB.scoringRule;
+            newBlk.complexMinCorrectToPass = cmcNormB.minCorrectToPass;
+            newBlk.complexMinCorrectForPartial = cmcNormB.minCorrectForPartial;
+          }
+          blocks.push(newBlk);
         }
       }
       return blocks.length > 0 ? blocks : getPdfPresetBlocks('cma_mcq');
@@ -40693,8 +41056,26 @@ var qrcode = (function() {
             '</div>';
         }
 
+        var cmcBlockPassHtml = '';
+        if (qt === 'COMPLEX_MULTIPLE_CHOICE') {
+          var bNorm = normalizeComplexMcThreshold(b.complexScoringRule, b.complexMinCorrectToPass, b.complexMinCorrectForPartial, optCnt);
+          var curPassVal = bNorm.scoringRule === 'MIN_CORRECT_THRESHOLD' ? ('MIN:' + bNorm.minCorrectToPass) : 'TCAS';
+          var pOptArr = [
+            '<option value="TCAS"' + (curPassVal === 'TCAS' ? ' selected' : '') + '>A-Level (All / -1)</option>'
+          ];
+          for (var pkB = optCnt; pkB >= 1; pkB--) {
+            var pvB = 'MIN:' + pkB;
+            pOptArr.push('<option value="' + pvB + '"' + (curPassVal === pvB ? ' selected' : '') + '>Min >= ' + pkB + '/' + optCnt + (pkB === optCnt ? ' (All)' : '') + '</option>');
+          }
+          cmcBlockPassHtml =
+            '<div class="pb-pdfkey-block-field is-cmc-pass">' +
+              '<label>Default Pass Rule</label>' +
+              '<select class="form-input" data-pdfblock-field="cmcPass" data-bidx="' + i + '">' + pOptArr.join('') + '</select>' +
+            '</div>';
+        }
+
         html.push(
-          '<div class="pb-pdfkey-block-row" data-bidx="' + i + '">' +
+          '<div class="pb-pdfkey-block-row' + (qt === 'COMPLEX_MULTIPLE_CHOICE' ? ' has-cmc-pass' : '') + '" data-bidx="' + i + '">' +
             '<span class="pb-pdfkey-block-idx" title="Item range ' + escapeHtmlClient(rangeLbl) + '">' + escapeHtmlClient(rangeLbl) + '</span>' +
             '<div class="pb-pdfkey-block-field">' +
               '<label>Question Type</label>' +
@@ -40712,6 +41093,7 @@ var qrcode = (function() {
             '<button type="button" class="pb-pdfkey-block-del" data-pdfblock-remove="' + i + '" title="Remove group" aria-label="Remove question type group"' + (list.length <= 1 ? ' disabled' : '') + '>' +
               trashSvg +
             '</button>' +
+            cmcBlockPassHtml +
           '</div>'
         );
       }
@@ -40757,8 +41139,8 @@ var qrcode = (function() {
       return attachExistingCardIdentity(card, existingCard);
     }
 
-    function buildFormsPdfComplexCard(itemNum, pointsStr, subBools, existingCard, blueprintSec, optSubCount) {
-      var subCount = Math.max(3, Math.min(5, Number(optSubCount) || (Array.isArray(subBools) ? subBools.length : 3) || 3));
+    function buildFormsPdfComplexCard(itemNum, pointsStr, subBools, existingCard, blueprintSec, optSubCount, optPassCfg) {
+      var subCount = Math.max(2, Math.min(20, Number(optSubCount) || (Array.isArray(subBools) ? subBools.length : 3) || 3));
       var opts = [];
       for (var si = 0; si < subCount; si++) {
         var stTxt = 'Item ' + itemNum + '.' + (si + 1) + ' (1 = Yes, 2 = No — See Exam Booklet PDF)';
@@ -40770,6 +41152,15 @@ var qrcode = (function() {
           pinPosition: 'FIXED'
         });
       }
+      var passSrc = (optPassCfg && typeof optPassCfg === 'object')
+        ? optPassCfg
+        : (existingCard && existingCard.questionType === 'COMPLEX_MULTIPLE_CHOICE' ? existingCard : {});
+      var cmcNormPdf = normalizeComplexMcThreshold(
+        passSrc.complexScoringRule,
+        passSrc.complexMinCorrectToPass,
+        passSrc.complexMinCorrectForPartial,
+        subCount
+      );
       var stemTxt = 'Question ' + itemNum + ' (Complex Yes/No) — Refer to Item ' + itemNum + ' in the Exam Booklet PDF.';
       var card = createBlankFormsQuestionCardState({
         questionType: 'COMPLEX_MULTIPLE_CHOICE',
@@ -40779,12 +41170,15 @@ var qrcode = (function() {
         isFreeQuestion: existingCard ? Boolean(existingCard.isFreeQuestion) : false,
         points: existingCard && existingCard.isFreeQuestion ? '0' : String(pointsStr !== undefined ? pointsStr : '3.2'),
         options: opts,
+        complexScoringRule: cmcNormPdf.scoringRule,
+        complexMinCorrectToPass: cmcNormPdf.minCorrectToPass,
+        complexMinCorrectForPartial: cmcNormPdf.minCorrectForPartial,
         isDirty: true
       });
       return attachExistingCardIdentity(card, existingCard);
     }
 
-    function buildFormsPdfCardByType(itemNum, qType, optionCount, pointsStr, existingCard, blueprintSec) {
+    function buildFormsPdfCardByType(itemNum, qType, optionCount, pointsStr, existingCard, blueprintSec, optPassCfg) {
       var qt = PB_PDFKEY_TYPE_META[qType] ? qType : 'SINGLE_CHOICE';
       var meta = PB_PDFKEY_TYPE_META[qt];
       var pts = String(pointsStr !== undefined && pointsStr !== '' ? pointsStr : meta.defPts);
@@ -40829,14 +41223,14 @@ var qrcode = (function() {
       }
 
       if (qt === 'COMPLEX_MULTIPLE_CHOICE') {
-        var subCnt = Math.max(3, Math.min(5, Number(optionCount) || 3));
+        var subCnt = Math.max(2, Math.min(20, Number(optionCount) || 3));
         var prevBools = [];
         if (sameType && Array.isArray(existingCard.options)) {
           for (var ci = 0; ci < subCnt; ci++) {
             prevBools.push(existingCard.options[ci] ? Boolean(existingCard.options[ci].isCorrect) : (ci % 2 === 0));
           }
         }
-        return buildFormsPdfComplexCard(itemNum, pts, prevBools.length >= 3 ? prevBools : null, existingCard, blueprintSec || (existingCard && existingCard.blueprintSection) || 'PART_5', subCnt);
+        return buildFormsPdfComplexCard(itemNum, pts, prevBools.length >= 2 ? prevBools : null, existingCard, blueprintSec || (existingCard && existingCard.blueprintSection) || 'PART_5', subCnt, optPassCfg);
       }
 
       if (qt === 'TRUE_FALSE') {
@@ -40904,9 +41298,16 @@ var qrcode = (function() {
         var cnt = Math.max(1, Math.min(200, Number(b.count) || 1));
         var optCnt = Number(b.optionCount) || PB_PDFKEY_TYPE_META[qt].defOpts;
         var ptsStr = String(b.points !== undefined && b.points !== '' ? b.points : PB_PDFKEY_TYPE_META[qt].defPts);
+        var blkPassCfg = qt === 'COMPLEX_MULTIPLE_CHOICE' && b.complexScoringRule
+          ? {
+              complexScoringRule: b.complexScoringRule,
+              complexMinCorrectToPass: b.complexMinCorrectToPass,
+              complexMinCorrectForPartial: b.complexMinCorrectForPartial
+            }
+          : null;
         for (var k = 0; k < cnt && nextCards.length < 300; k++) {
           var prev = prevCards[qNum - 1] || null;
-          nextCards.push(buildFormsPdfCardByType(qNum, qt, optCnt, ptsStr, prev));
+          nextCards.push(buildFormsPdfCardByType(qNum, qt, optCnt, ptsStr, prev, undefined, blkPassCfg));
           qNum += 1;
         }
       }
@@ -41064,9 +41465,16 @@ var qrcode = (function() {
           '</div>' + partRowHtml;
 
         var bodyHtml = '';
+        var isManyStmtsClass = '';
         if (qt === 'COMPLEX_MULTIPLE_CHOICE') {
           var stmts = Array.isArray(c.options) ? c.options : [];
-          var subTotal = Math.max(3, Math.min(5, stmts.length || 3));
+          var subTotal = Math.max(2, Math.min(20, stmts.length || 3));
+          if (subTotal >= 6) isManyStmtsClass = ' is-many-stmts';
+          var cmcNormGrid = normalizeComplexMcThreshold(c.complexScoringRule, c.complexMinCorrectToPass, c.complexMinCorrectForPartial, subTotal);
+          c.complexScoringRule = cmcNormGrid.scoringRule;
+          c.complexMinCorrectToPass = cmcNormGrid.minCorrectToPass;
+          c.complexMinCorrectForPartial = cmcNormGrid.minCorrectForPartial;
+
           var sRows = [];
           for (var si = 0; si < subTotal; si++) {
             var isYes = stmts[si] ? Boolean(stmts[si].isCorrect) : (si % 2 === 0);
@@ -41078,7 +41486,25 @@ var qrcode = (function() {
               '</div>'
             );
           }
-          bodyHtml = '<div class="pb-pdfkey-complex-subs">' + sRows.join('') + '</div>';
+
+          var curGridPassVal = cmcNormGrid.scoringRule === 'MIN_CORRECT_THRESHOLD' ? ('MIN:' + cmcNormGrid.minCorrectToPass) : 'TCAS';
+          var passSelOpts = [
+            '<option value="TCAS"' + (curGridPassVal === 'TCAS' ? ' selected' : '') + '>Pass: A-Level (All = 100%, -1 = 50%)</option>'
+          ];
+          for (var pkG = subTotal; pkG >= 1; pkG--) {
+            var pvG = 'MIN:' + pkG;
+            passSelOpts.push(
+              '<option value="' + pvG + '"' + (curGridPassVal === pvG ? ' selected' : '') + '>Pass: >= ' + pkG + '/' + subTotal + (pkG === subTotal ? ' (All)' : '') + '</option>'
+            );
+          }
+          var cmcPassFooterHtml =
+            '<div class="pb-pdfkey-cmc-pass-row">' +
+              '<select class="pb-pdfkey-cmc-pass-select" data-pdfkey-change="cmc-pass" data-idx="' + idx + '" aria-label="Question ' + qNum + ' pass threshold">' +
+                passSelOpts.join('') +
+              '</select>' +
+            '</div>';
+
+          bodyHtml = '<div class="pb-pdfkey-complex-subs">' + sRows.join('') + '</div>' + cmcPassFooterHtml;
         } else if (qt === 'TRUE_FALSE') {
           var tfOpts = Array.isArray(c.options) ? c.options : [];
           var isTrueSel = tfOpts[0] ? Boolean(tfOpts[0].isCorrect) : true;
@@ -41114,7 +41540,7 @@ var qrcode = (function() {
           bodyHtml = '<div class="pb-pdfkey-bubbles">' + bBtns.join('') + '</div>';
         }
 
-        html.push('<div class="pb-pdfkey-item' + cardToneClass + '" data-idx="' + idx + '">' + topHtml + controlsRowHtml + bodyHtml + '</div>');
+        html.push('<div class="pb-pdfkey-item' + cardToneClass + isManyStmtsClass + '" data-idx="' + idx + '">' + topHtml + controlsRowHtml + bodyHtml + '</div>');
       }
 
       html.push(
@@ -41224,7 +41650,14 @@ var qrcode = (function() {
           var chosenPts = (ptsEl && String(ptsEl.value || '').trim() !== '') ? String(ptsEl.value).trim() : chosenMeta.defPts;
           var prevLast = formsBuilderQuestionCards.length > 0 ? formsBuilderQuestionCards[formsBuilderQuestionCards.length - 1] : null;
           var inheritedPart = (prevLast && prevLast.blueprintSection) ? prevLast.blueprintSection : 'PART_1';
-          var nextCard = buildFormsPdfCardByType(formsBuilderQuestionCards.length + 1, chosenType, chosenOpts, chosenPts, null, inheritedPart);
+          var inheritedPassCfg = (chosenType === 'COMPLEX_MULTIPLE_CHOICE' && prevLast && prevLast.questionType === 'COMPLEX_MULTIPLE_CHOICE')
+            ? {
+                complexScoringRule: prevLast.complexScoringRule,
+                complexMinCorrectToPass: prevLast.complexMinCorrectToPass,
+                complexMinCorrectForPartial: prevLast.complexMinCorrectForPartial
+              }
+            : null;
+          var nextCard = buildFormsPdfCardByType(formsBuilderQuestionCards.length + 1, chosenType, chosenOpts, chosenPts, null, inheritedPart, inheritedPassCfg);
           if (prevLast && prevLast.topicTags) {
             nextCard.topicTags = prevLast.topicTags;
           }
@@ -41975,8 +42408,8 @@ var qrcode = (function() {
           var nonEmptyStmts = c.options.filter(function (o) {
             return extractPlainTextFromRichTextDoc(o.doc || o.text).trim().length > 0;
           });
-          if (nonEmptyStmts.length < 3 || nonEmptyStmts.length > 5) {
-            return rejectFormsValidation('Question ' + qNum + ' (Complex MC) requires 3 to 5 non-empty sub-statements.');
+          if (nonEmptyStmts.length < 2 || nonEmptyStmts.length > 20) {
+            return rejectFormsValidation('Question ' + qNum + ' (Complex MC) requires 2 to 20 non-empty sub-statements.');
           }
         } else if (c.questionType === 'SINGLE_CHOICE' || c.questionType === 'MULTIPLE_SELECT' || c.questionType === 'TRUE_FALSE') {
           var nonEmptyOpts = c.options.filter(function (o) {
@@ -42090,6 +42523,15 @@ var qrcode = (function() {
           accessibleDesignFlag: useVisualInterpFlag ? 'VISUAL_INTERPRETATION_REQUIRED' : (card.accessibleDesignFlag || 'STANDARD_ALT'),
           options: optionsPayload,
           multiSelectScoringRule: card.multiSelectRule || 'EXACT_MATCH',
+          complexScoringRule: card.questionType === 'COMPLEX_MULTIPLE_CHOICE'
+            ? (card.complexScoringRule || 'TCAS_COMPLEX_3_TIER')
+            : undefined,
+          complexMinCorrectToPass: card.questionType === 'COMPLEX_MULTIPLE_CHOICE' && card.complexScoringRule === 'MIN_CORRECT_THRESHOLD'
+            ? Math.max(1, Math.min(optionsPayload.length || 1, parseInt(card.complexMinCorrectToPass, 10) || optionsPayload.length || 1))
+            : undefined,
+          complexMinCorrectForPartial: card.questionType === 'COMPLEX_MULTIPLE_CHOICE' && card.complexScoringRule === 'MIN_CORRECT_THRESHOLD' && card.complexMinCorrectForPartial !== null && card.complexMinCorrectForPartial !== undefined && card.complexMinCorrectForPartial !== ''
+            ? parseInt(card.complexMinCorrectForPartial, 10)
+            : null,
           unitLabel: card.numericUnit || '',
           numericSpec: {
             matchMode: 'EXACT_WITH_TOLERANCE',
@@ -44245,6 +44687,25 @@ var qrcode = (function() {
             renderPdfStructureBlocksEditor();
           } else if (field === 'optionCount') {
             blk.optionCount = Number(fldEl.value) || 5;
+            if (blk.questionType === 'COMPLEX_MULTIPLE_CHOICE') {
+              var bClamped = normalizeComplexMcThreshold(blk.complexScoringRule, blk.complexMinCorrectToPass, blk.complexMinCorrectForPartial, blk.optionCount);
+              blk.complexScoringRule = bClamped.scoringRule;
+              blk.complexMinCorrectToPass = bClamped.minCorrectToPass;
+              blk.complexMinCorrectForPartial = bClamped.minCorrectForPartial;
+              renderPdfStructureBlocksEditor();
+            }
+            if (pdfPresetSel) pdfPresetSel.value = 'custom';
+          } else if (field === 'cmcPass') {
+            var rawBlockPass = String(fldEl.value || 'TCAS');
+            if (rawBlockPass.indexOf('MIN:') === 0) {
+              blk.complexScoringRule = 'MIN_CORRECT_THRESHOLD';
+              blk.complexMinCorrectToPass = Math.max(1, Math.min(Number(blk.optionCount) || 3, parseInt(rawBlockPass.slice(4), 10) || 1));
+              blk.complexMinCorrectForPartial = null;
+            } else {
+              blk.complexScoringRule = 'TCAS_COMPLEX_3_TIER';
+              blk.complexMinCorrectToPass = Number(blk.optionCount) || 3;
+              blk.complexMinCorrectForPartial = null;
+            }
             if (pdfPresetSel) pdfPresetSel.value = 'custom';
           } else if (field === 'count') {
             blk.count = Math.max(1, Math.min(200, Number(fldEl.value) || 1));
@@ -44315,7 +44776,14 @@ var qrcode = (function() {
             var nextOptCnt = nextMeta.hasOpts && lastCard && Array.isArray(lastCard.options) ? lastCard.options.length : nextMeta.defOpts;
             var nextPts = lastCard && !lastCard.isFreeQuestion && lastCard.points ? String(lastCard.points) : nextMeta.defPts;
             var inheritedPartId = (lastCard && lastCard.blueprintSection) ? lastCard.blueprintSection : 'PART_1';
-            var appendedCard = buildFormsPdfCardByType(formsBuilderQuestionCards.length + 1, nextQt, nextOptCnt, nextPts, null, inheritedPartId);
+            var inheritedAddPass = (nextQt === 'COMPLEX_MULTIPLE_CHOICE' && lastCard && lastCard.questionType === 'COMPLEX_MULTIPLE_CHOICE')
+              ? {
+                  complexScoringRule: lastCard.complexScoringRule,
+                  complexMinCorrectToPass: lastCard.complexMinCorrectToPass,
+                  complexMinCorrectForPartial: lastCard.complexMinCorrectForPartial
+                }
+              : null;
+            var appendedCard = buildFormsPdfCardByType(formsBuilderQuestionCards.length + 1, nextQt, nextOptCnt, nextPts, null, inheritedPartId, inheritedAddPass);
             if (lastCard && lastCard.topicTags) {
               appendedCard.topicTags = lastCard.topicTags;
             }
@@ -44435,6 +44903,25 @@ var qrcode = (function() {
             if (typeof renderFormsOutlineDrawer === 'function') {
               renderFormsOutlineDrawer();
             }
+            return;
+          }
+          if (chKind === 'cmc-pass') {
+            var rawCardPass = String(selEl.value || 'TCAS');
+            var subLen = Array.isArray(card.options) ? card.options.length : 3;
+            if (rawCardPass.indexOf('MIN:') === 0) {
+              var kPass = Math.max(1, Math.min(subLen, parseInt(rawCardPass.slice(4), 10) || subLen));
+              var normCardP = normalizeComplexMcThreshold('MIN_CORRECT_THRESHOLD', kPass, card.complexMinCorrectForPartial, subLen);
+              card.complexScoringRule = normCardP.scoringRule;
+              card.complexMinCorrectToPass = normCardP.minCorrectToPass;
+              card.complexMinCorrectForPartial = normCardP.minCorrectForPartial;
+            } else {
+              card.complexScoringRule = 'TCAS_COMPLEX_3_TIER';
+              card.complexMinCorrectToPass = subLen;
+              card.complexMinCorrectForPartial = null;
+            }
+            formsPdfStructureBlocks = derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
+            markFormsCardDirty(card);
+            renderPdfStructureBlocksEditor();
             return;
           }
           if (chKind === 'type') {

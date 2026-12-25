@@ -16451,14 +16451,147 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 26px;
+    min-width: 28px;
     height: 26px;
+    padding: 0 4px;
     border-radius: 8px;
     background: #ECFDF5;
     color: #0F766E;
     font-weight: 800;
     font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
     flex-shrink: 0;
+  }
+
+  .pb-cmc-student-rule-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .pb-cmc-student-rule-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #065F46;
+    font-size: 0.78rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pb-cmc-student-count-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #F1F5F9;
+    border: 1px solid #CBD5E1;
+    color: #334155;
+    font-size: 0.74rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pb-complex-mc-card-list.is-many-stmts {
+    gap: 8px;
+  }
+
+  .pb-complex-mc-card-list.is-many-stmts .pb-complex-mc-row {
+    padding: 10px 12px;
+  }
+
+  .pb-cmc-action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .pb-cmc-count-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pb-cmc-count-jump label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #475569;
+    white-space: nowrap;
+  }
+
+  .pb-cmc-count-jump select.form-input {
+    width: auto;
+    min-width: 132px;
+    height: 32px;
+    padding: 2px 28px 2px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .pb-cmc-threshold-bar {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.35fr) minmax(180px, 1fr) minmax(180px, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #F8FAFC;
+    border: 1px solid #CBD5E1;
+  }
+
+  .pb-cmc-threshold-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .pb-cmc-threshold-field label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #334155;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .pb-cmc-threshold-field select.form-input {
+    width: 100%;
+    height: 34px;
+    padding: 4px 28px 4px 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  @media (max-width: 768px) {
+    .pb-cmc-threshold-bar {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .pb-complex-mc-card-list.is-many-stmts .pb-complex-mc-row {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .pb-complex-mc-card-list.is-many-stmts .pb-complex-mc-toggle-group {
+      width: 100%;
+      justify-content: stretch;
+    }
+    .pb-complex-mc-card-list.is-many-stmts .pb-complex-mc-toggle-pill {
+      flex: 1 1 0;
+      min-height: 38px;
+      justify-content: center;
+    }
   }
 
   .pb-complex-mc-stmt-body {
