@@ -125,12 +125,91 @@
     };
   }
 
+  /**
+   * Formats integer satang into Thai Baht (THB) cleanly without float drift.
+   * opts: { decimals: 2, suffix: ' THB', numericOnly: false, commas: true, clampZero: false, short: false }
+   */
+  function formatSatangToThb(satang, opts) {
+    var o = opts && typeof opts === 'object' ? opts : {};
+    var raw = Number(satang);
+    if (!isFinite(raw)) raw = 0;
+    var s = o.clampZero ? Math.max(0, Math.floor(raw)) : Math.round(raw);
+    var neg = s < 0;
+    var abs = Math.abs(s);
+    var dec = o.decimals !== undefined ? Math.max(0, Math.min(4, Math.floor(Number(o.decimals) || 0))) : 2;
+    var numStr;
+    if (dec === 2) {
+      var whole = String(Math.floor(abs / 100));
+      var rem = abs % 100;
+      var remStr = (rem < 10 ? '0' : '') + rem;
+      if (!o.numericOnly && o.commas !== false) {
+        whole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+      numStr = (neg ? '-' : '') + (o.short && rem === 0 ? whole : whole + '.' + remStr);
+    } else {
+      var val = (neg ? -abs : abs) / 100;
+      numStr = val.toFixed(dec);
+      if (!o.numericOnly && o.commas !== false) {
+        var parts = numStr.split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        numStr = parts.join('.');
+      }
+    }
+    if (o.numericOnly) return numStr;
+    var suffix = o.suffix !== undefined ? String(o.suffix) : ' THB';
+    return numStr + suffix;
+  }
+
+  /**
+   * Safe human-readable byte formatter (0 B, KB, MB, GB) guarding NaN, negative, and non-finite inputs.
+   */
+  function formatBytes(bytes, opts) {
+    var o = opts && typeof opts === 'object' ? opts : {};
+    var n = Number(bytes);
+    if (!isFinite(n) || n < 0) n = 0;
+    if (n < 1024) return Math.round(n) + ' B';
+    if (n < 1024 * 1024) {
+      var kb = n / 1024;
+      if (o.fixed) return kb.toFixed(1) + ' KB';
+      return (kb >= 100 ? Math.round(kb) : kb.toFixed(1).replace(/\.0$/, '')) + ' KB';
+    }
+    if (n < 1024 * 1024 * 1024) {
+      var mb = n / (1024 * 1024);
+      if (o.fixed) return mb.toFixed(2) + ' MB';
+      return mb.toFixed(1).replace(/\.0$/, '') + ' MB';
+    }
+    return (n / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+  }
+
+  /**
+   * Safe numeric formatter supporting fixed decimals, optional trailing-zero trim, and non-finite fallback.
+   * Signatures:
+   *  - fmtNum(val, decimals) -> fixed decimals or String(n); '-' on non-finite
+   *  - fmtNum(val, { decimals, trimZeros, fallback })
+   */
+  function fmtNum(val, decimalsOrOpts) {
+    var isObj = decimalsOrOpts && typeof decimalsOrOpts === 'object';
+    var fallback = isObj && decimalsOrOpts.fallback !== undefined ? String(decimalsOrOpts.fallback) : '-';
+    var n = Number(val);
+    if (!isFinite(n)) return fallback;
+    var dec = isObj ? decimalsOrOpts.decimals : decimalsOrOpts;
+    if (isObj && decimalsOrOpts.trimZeros) {
+      var d = dec !== undefined ? Math.max(0, Math.floor(Number(dec) || 0)) : 2;
+      if (Math.abs(n - Math.round(n)) < 1e-6) return String(Math.round(n));
+      return n.toFixed(d).replace(/0+$/, '').replace(/\.$/, '');
+    }
+    return dec !== undefined ? n.toFixed(dec) : String(n);
+  }
+
   global.PBUtils = {
     escapeHtml: escapeHtml,
     pad2: pad2,
     toArabicNumerals: toArabicNumerals,
     genId: genId,
     tlv: tlv,
-    calculateDekCohorts: calculateDekCohorts
+    calculateDekCohorts: calculateDekCohorts,
+    formatSatangToThb: formatSatangToThb,
+    formatBytes: formatBytes,
+    fmtNum: fmtNum
   };
 })(typeof window !== 'undefined' ? window : globalThis);

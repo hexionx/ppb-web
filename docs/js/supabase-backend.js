@@ -208,21 +208,7 @@
   }
 
   function genId(prefix) {
-    if (global.PBUtils && typeof global.PBUtils.genId === 'function') {
-      return global.PBUtils.genId(prefix);
-    }
-    var rnd = '';
-    try {
-      if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
-        var bytes = new Uint8Array(12);
-        global.crypto.getRandomValues(bytes);
-        for (var i = 0; i < bytes.length; i++) {
-          rnd += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
-        }
-        return (prefix || 'id_') + rnd;
-      }
-    } catch (e) {}
-    return (prefix || 'id_') + Math.random().toString(16).slice(2, 14) + Date.now().toString(16);
+    return global.PBUtils.genId(prefix);
   }
 
   function cleanSingleLine(val, maxLen) {
@@ -249,13 +235,7 @@
   }
 
   function toArabicNumerals(val) {
-    if (global.PBUtils && typeof global.PBUtils.toArabicNumerals === 'function') {
-      return global.PBUtils.toArabicNumerals(val);
-    }
-    if (val === undefined || val === null) return '';
-    return String(val).replace(/[\u0E50-\u0E59]/g, function (ch) {
-      return String(ch.charCodeAt(0) - 0x0E50);
-    });
+    return global.PBUtils.toArabicNumerals(val);
   }
 
   function normalizeRichTextDoc(rawInput, fieldName, label, requireNonEmpty) {
@@ -453,31 +433,11 @@
   }
 
   function calculateDekCohorts(opt_bangkokYear, opt_mode, opt_manualBase) {
-    if (global.PBUtils && typeof global.PBUtils.calculateDekCohorts === 'function') {
-      var resolvedYr = Number(opt_bangkokYear);
-      if (!isFinite(resolvedYr) || resolvedYr < 2020 || resolvedYr > 2100) {
-        resolvedYr = parseInt(todayBangkokYmd().slice(0, 4), 10) || 2026;
-      }
-      return global.PBUtils.calculateDekCohorts(resolvedYr, opt_mode, opt_manualBase);
+    var resolvedYr = Number(opt_bangkokYear);
+    if (!isFinite(resolvedYr) || resolvedYr < 2020 || resolvedYr > 2100) {
+      resolvedYr = parseInt(todayBangkokYmd().slice(0, 4), 10) || 2026;
     }
-    var yr = Number(opt_bangkokYear);
-    if (!isFinite(yr) || yr < 2020 || yr > 2100) {
-      yr = parseInt(todayBangkokYmd().slice(0, 4), 10) || 2026;
-    }
-    var mode = opt_mode === 'MANUAL_OVERRIDE' ? 'MANUAL_OVERRIDE' : 'AUTO_YEAR';
-    var manual = Number(opt_manualBase);
-    var firstDek = mode === 'MANUAL_OVERRIDE' && isFinite(manual) && manual >= 60 && manual <= 150
-      ? Math.floor(manual)
-      : 70 + (yr - 2026);
-    var cohorts = ['DEK' + firstDek, 'DEK' + (firstDek + 1), 'DEK' + (firstDek + 2)];
-    return {
-      bangkokYear: yr,
-      mode: mode,
-      baseDekNumber: firstDek,
-      cohorts: cohorts,
-      staticGreetingText: 'Welcome, ' + cohorts[0] + ', ' + cohorts[1] + ' & ' + cohorts[2],
-      ariaLabelText: 'Welcome, ' + cohorts[0] + ', ' + cohorts[1] + ', and ' + cohorts[2]
-    };
+    return global.PBUtils.calculateDekCohorts(resolvedYr, opt_mode, opt_manualBase);
   }
 
   function getDefaultPublicContent(dekCfg) {
@@ -2570,12 +2530,11 @@
   // ==================== PROMPTPAY QR & BILLING / INVOICES / PAYMENTS ====================
 
   function formatSatangToThb(satang) {
-    return ((Number(satang) || 0) / 100).toFixed(2);
+    return global.PBUtils.formatSatangToThb(satang, { numericOnly: true });
   }
 
   function formatSatangDisplay(satang) {
-    var n = (Number(satang) || 0) / 100;
-    return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' THB';
+    return global.PBUtils.formatSatangToThb(satang, { suffix: ' THB' });
   }
 
   function buildPromptPayPayload(rawTarget, totalSatang) {
@@ -2589,13 +2548,7 @@
     } else if (digits.length >= 15) {
       subTag = '03';
     }
-    function tlv(tag, val) {
-      if (global.PBUtils && typeof global.PBUtils.tlv === 'function') {
-        return global.PBUtils.tlv(tag, val);
-      }
-      var s = String(val || '');
-      return tag + String(s.length).padStart(2, '0') + s;
-    }
+    var tlv = global.PBUtils.tlv;
     var merchantAcc = tlv('00', 'A000000677010111') + tlv(subTag, formattedTarget);
     var amtStr = formatSatangToThb(totalSatang);
     var parts = [

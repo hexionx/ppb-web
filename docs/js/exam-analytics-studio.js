@@ -7,14 +7,7 @@
 (function (global) {
   'use strict';
 
-  function esc(v) {
-    if (global.PBUtils && typeof global.PBUtils.escapeHtml === 'function') {
-      return global.PBUtils.escapeHtml(v);
-    }
-    return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, function (c) {
-      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
-    });
-  }
+  var esc = global.PBUtils.escapeHtml;
 
   function icon(name, size) {
     if (typeof global.pbIcon === 'function') {
@@ -24,9 +17,7 @@
   }
 
   function fmtNum(v, dec) {
-    var n = Number(v);
-    if (!isFinite(n)) return '-';
-    return dec !== undefined ? n.toFixed(dec) : String(n);
+    return global.PBUtils.fmtNum(v, dec);
   }
 
   function fmtDur(sec) {

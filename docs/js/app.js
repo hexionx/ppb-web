@@ -232,10 +232,7 @@
         return { text: fallback, datePart: fallback, timePart: '', fullText: '' };
       }
       var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      function pad2(n) {
-        var s = String(n);
-        return s.length < 2 ? '0' + s : s;
-      }
+      function pad2(n) { return window.PBUtils.pad2(n); }
       function fmtDatePart(y, mo, d) {
         var mi = Number(mo) - 1;
         var dn = Number(d);
@@ -1701,16 +1698,7 @@
       var seqCounter = 0;
 
       function formatBytes(bytes) {
-        var n = Math.max(0, Number(bytes) || 0);
-        if (n < 1024) return Math.round(n) + ' B';
-        if (n < 1024 * 1024) {
-          var kb = n / 1024;
-          return (kb >= 100 ? Math.round(kb) : kb.toFixed(1).replace(/\.0$/, '')) + ' KB';
-        }
-        if (n < 1024 * 1024 * 1024) {
-          return (n / (1024 * 1024)).toFixed(1).replace(/\.0$/, '') + ' MB';
-        }
-        return (n / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+        return window.PBUtils.formatBytes(bytes);
       }
 
       function createSvgIcon(kind, sizePx) {
@@ -3355,35 +3343,11 @@
        * - 2028 -> ["DEK72", "DEK73", "DEK74"]
        */
       function calculateDekCohorts(bangkokYear, opt_override) {
-        if (window.PBUtils && typeof window.PBUtils.calculateDekCohorts === 'function') {
-          var resolvedYr = Number(bangkokYear);
-          if (!resolvedYr || isNaN(resolvedYr) || resolvedYr < 2020 || resolvedYr > 2100) {
-            resolvedYr = getCurrentBangkokYear();
-          }
-          return window.PBUtils.calculateDekCohorts(resolvedYr, opt_override);
+        var resolvedYr = Number(bangkokYear);
+        if (!resolvedYr || isNaN(resolvedYr) || resolvedYr < 2020 || resolvedYr > 2100) {
+          resolvedYr = getCurrentBangkokYear();
         }
-        var yr = Number(bangkokYear);
-        if (!yr || isNaN(yr) || yr < 2020 || yr > 2100) {
-          yr = getCurrentBangkokYear();
-        } else {
-          yr = Math.floor(yr);
-        }
-        var ov = opt_override && typeof opt_override === 'object' ? opt_override : {};
-        var mode = ov.mode === 'MANUAL_OVERRIDE' ? 'MANUAL_OVERRIDE' : 'AUTO_YEAR';
-        var manualBase = Number(ov.baseDekNumber);
-        var firstDek =
-          mode === 'MANUAL_OVERRIDE' && !isNaN(manualBase) && manualBase >= 60 && manualBase <= 150
-            ? Math.floor(manualBase)
-            : 70 + (yr - 2026);
-        var cohorts = ['DEK' + String(firstDek), 'DEK' + String(firstDek + 1), 'DEK' + String(firstDek + 2)];
-        return {
-          bangkokYear: yr,
-          mode: mode,
-          baseDekNumber: firstDek,
-          cohorts: cohorts,
-          staticGreetingText: 'Welcome, ' + cohorts[0] + ', ' + cohorts[1] + ' & ' + cohorts[2],
-          ariaLabelText: 'Welcome, ' + cohorts[0] + ', ' + cohorts[1] + ', and ' + cohorts[2]
-        };
+        return window.PBUtils.calculateDekCohorts(resolvedYr, opt_override);
       }
 
       function isReducedMotionActive() {
@@ -4735,11 +4699,33 @@
       }
     }
 
+    /**
+     * Shared inline alert banner setter used by Admin panels, Login modal, and Privacy Gate.
+     */
+    function setInlineBannerAlert(domIds, variant, title, message, opts) {
+      var o = opts && typeof opts === 'object' ? opts : {};
+      var box = domIds && domIds.boxId ? document.getElementById(domIds.boxId) : null;
+      if (!box) return null;
+      if (variant === 'hidden') {
+        box.classList.add('hidden');
+        return box;
+      }
+      var resolvedVariant = variant || domIds.defaultVariant || 'warning';
+      var resolvedTitle = title || domIds.defaultTitle || 'Notice';
+      var resolvedMsg = message || '';
+      box.className = 'banner banner-' + resolvedVariant + (o.extraClass ? ' ' + o.extraClass : '');
+      if (domIds.titleId) setText(domIds.titleId, resolvedTitle);
+      if (domIds.messageId) setText(domIds.messageId, resolvedMsg);
+      box.classList.remove('hidden');
+      if (o.toast !== false && typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+        PBNotify.toast(resolvedVariant, resolvedTitle, resolvedMsg);
+      }
+      return box;
+    }
+
     function setLoginInlineAlert(variant, opt_title, opt_message, opt_opts) {
       var box = document.getElementById('login-inline-alert');
-      if (!box) {
-        return;
-      }
+      if (!box) return;
       clearLoginCriticalRetryCountdown();
       var existingRecovery = box.querySelector('.pb-login-critical-recovery');
       if (existingRecovery && existingRecovery.parentNode) {
@@ -4750,16 +4736,21 @@
         existingRetry.parentNode.removeChild(existingRetry);
       }
       box.classList.remove('is-critical-block');
-      if (variant === 'hidden') {
-        box.classList.add('hidden');
-        return;
-      }
       var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
-      box.className = 'banner banner-' + (variant || 'danger') + (opts.criticalBlock ? ' is-critical-block' : '');
-      var tTitle = opt_title || 'Sign In Notice';
-      var tMsg = opt_message || '';
-      setText('login-inline-alert-title', tTitle);
-      setText('login-inline-alert-message', tMsg);
+      setInlineBannerAlert(
+        {
+          boxId: 'login-inline-alert',
+          titleId: 'login-inline-alert-title',
+          messageId: 'login-inline-alert-message',
+          defaultVariant: 'danger',
+          defaultTitle: 'Sign In Notice'
+        },
+        variant,
+        opt_title,
+        opt_message,
+        { extraClass: opts.criticalBlock ? 'is-critical-block' : '', toast: !opts.suppressToast }
+      );
+      if (variant === 'hidden') return;
       if (opts.recoveryNote) {
         var recEl = document.createElement('div');
         recEl.className = 'pb-login-critical-recovery';
@@ -4800,34 +4791,13 @@
           }
         }, 1000);
       }
-      box.classList.remove('hidden');
-      if (!opts.suppressToast && typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-        PBNotify.toast(variant || 'danger', tTitle, tMsg);
-      }
     }
 
     /**
      * Displays an inline status or error banner inside the Privacy Gate Modal (#privacy-gate-inline-alert).
      */
     function setPrivacyGateInlineAlert(variant, opt_title, opt_message) {
-      var box = document.getElementById('privacy-gate-inline-alert');
-      if (!box) {
-        return;
-      }
-      if (variant === 'hidden') {
-        box.classList.add('hidden');
-        return;
-      }
-      box.className = 'banner banner-' + (variant || 'danger');
-      setText(
-        'privacy-gate-inline-alert-title',
-        opt_title || 'Privacy Notice Acknowledgment'
-      );
-      setText('privacy-gate-inline-alert-message', opt_message || '');
-      box.classList.remove('hidden');
-      if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-        PBNotify.toast(variant || 'danger', opt_title || 'Privacy Notice Acknowledgment', opt_message || '');
-      }
+      setInlineBannerAlert({ boxId: 'privacy-gate-inline-alert', titleId: 'privacy-gate-inline-alert-title', messageId: 'privacy-gate-inline-alert-message', defaultVariant: 'danger', defaultTitle: 'Privacy Notice Acknowledgment' }, variant, opt_title, opt_message, { toast: true });
     }
 
     /**
@@ -5855,36 +5825,6 @@
       var routeStack = [];
       var currentTrackedHash = '';
       var MAX_ROUTE_STACK = 30;
-
-      function describeHashLabel(rawHash) {
-        var d = parseHash(rawHash);
-        if (!d) return 'Previous Page';
-        if (d.view === 'landing') return 'Home';
-        if (d.view === 'contact') return 'Contact';
-        if (d.view === 'profile') return 'My Courses';
-        if (d.view === 'payments') return 'Billing & Payments';
-        if (d.view === 'calendar') return 'Class Calendar';
-        if (d.view === 'courseDetail') return 'Course Details';
-        if (d.view === 'examPreview') return 'Exam Preview';
-        if (d.view === 'admin-exams') {
-          var st = String(d.studioTab || 'builder').toLowerCase();
-          if (st === 'analytics') return 'Exam Analytics';
-          if (st === 'student-growth') return 'Student Growth';
-          return 'Exams & Quizzes';
-        }
-        if (d.view === 'admin') {
-          var at = String(d.adminTab || 'overview').toLowerCase();
-          if (at === 'overview') return 'Admin Overview';
-          if (at === 'users') return 'Users';
-          if (at === 'courses') return 'Courses';
-          if (at === 'billing' || at === 'tuition' || at === 'payments') return 'Billing';
-          if (at === 'calendar' || at === 'unavailability') return 'Calendar';
-          if (at === 'announcements') return 'Announcements';
-          if (at === 'settings') return 'Settings';
-          return 'Admin Overview';
-        }
-        return 'Previous Page';
-      }
 
       function clearHistory() {
         routeStack = [];
@@ -9037,18 +8977,6 @@
     /**
      * Displays the Fatal Error view with diagnostic details.
      */
-    function renderFatalError(err) {
-      var code = err && err.code ? err.code : 'ERR_UNKNOWN';
-      var message =
-        err && err.message
-          ? err.message
-          : 'An unexpected error prevented the application shell from initializing.';
-
-      setText('fatal-error-code', code);
-      setText('fatal-error-detail', message);
-      showSectionView('fatal');
-    }
-
     /**
      * Initializes the application shell:
      * - Shows the neutral `#view-loading` state during session restoration so private
@@ -10852,39 +10780,11 @@
     }
 
     function setAdminSettingsAlert(variant, title, message) {
-      var box = document.getElementById('admin-settings-alert-box');
-      if (!box) {
-        return;
-      }
-      if (variant === 'hidden') {
-        box.classList.add('hidden');
-        return;
-      }
-      box.className = 'banner banner-' + (variant || 'danger');
-      setText('admin-settings-alert-title', title || 'Settings Notice');
-      setText('admin-settings-alert-message', message || '');
-      box.classList.remove('hidden');
-      if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-        PBNotify.toast(variant || 'danger', title || 'Settings Notice', message || '');
-      }
+      setInlineBannerAlert({ boxId: 'admin-settings-alert-box', titleId: 'admin-settings-alert-title', messageId: 'admin-settings-alert-message', defaultVariant: 'danger', defaultTitle: 'Settings Notice' }, variant, title, message, { toast: true });
     }
 
     function setAdminUsersAlert(variant, title, message) {
-      var box = document.getElementById('admin-users-alert-box');
-      if (!box) {
-        return;
-      }
-      if (variant === 'hidden') {
-        box.classList.add('hidden');
-        return;
-      }
-      box.className = 'banner banner-' + (variant || 'success');
-      setText('admin-users-alert-title', title || 'User Management Notice');
-      setText('admin-users-alert-message', message || '');
-      box.classList.remove('hidden');
-      if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-        PBNotify.toast(variant || 'success', title || 'User Management Notice', message || '');
-      }
+      setInlineBannerAlert({ boxId: 'admin-users-alert-box', titleId: 'admin-users-alert-title', messageId: 'admin-users-alert-message', defaultVariant: 'success', defaultTitle: 'User Management Notice' }, variant, title, message, { toast: true });
     }
 
     function setInputValue(id, val) {
@@ -13345,11 +13245,6 @@
         }
       }
       return lines.join('\n').trim();
-    }
-
-    function richTextDocHasAnyContent(doc) {
-      if (extractCleanTextFromRichTextDoc(doc).trim().length > 0) return true;
-      return extractPlainTextFromRichTextDoc(doc).trim().length > 0;
     }
 
     function extractMediaSummaryFromQuestion(q, opt_doc) {
@@ -16914,10 +16809,7 @@
     };
 
     function pbConvertThaiToArabicNumerals(val) {
-      if (val === undefined || val === null) return '';
-      return String(val).replace(/[\u0E50-\u0E59]/g, function (ch) {
-        return String(ch.charCodeAt(0) - 0x0E50);
-      });
+      return window.PBUtils.toArabicNumerals(val);
     }
 
     var PBMathEquationParser = (function () {
@@ -19063,21 +18955,7 @@
     }
 
     function setAdminCoursesAlert(variant, title, message) {
-      var box = document.getElementById('admin-courses-alert-box');
-      if (!box) {
-        return;
-      }
-      if (variant === 'hidden') {
-        box.classList.add('hidden');
-        return;
-      }
-      box.className = 'banner banner-' + (variant || 'danger');
-      setText('admin-courses-alert-title', title || 'Course Manager Notice');
-      setText('admin-courses-alert-message', message || '');
-      box.classList.remove('hidden');
-      if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-        PBNotify.toast(variant || 'danger', title || 'Course Manager Notice', message || '');
-      }
+      setInlineBannerAlert({ boxId: 'admin-courses-alert-box', titleId: 'admin-courses-alert-title', messageId: 'admin-courses-alert-message', defaultVariant: 'danger', defaultTitle: 'Course Manager Notice' }, variant, title, message, { toast: true });
     }
 
     var PBRowActionMenu = (function () {
@@ -22499,21 +22377,7 @@
 
     
     function setAdminInvoicesAlert(variant, title, message) {
-      var box = document.getElementById('admin-invoices-alert-box');
-      if (!box) {
-        return;
-      }
-      if (variant === 'hidden') {
-        box.classList.add('hidden');
-        return;
-      }
-      box.className = 'banner banner-' + (variant || 'success');
-      setText('admin-invoices-alert-title', title || 'Invoice Notice');
-      setText('admin-invoices-alert-message', message || '');
-      box.classList.remove('hidden');
-      if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-        PBNotify.toast(variant || 'success', title || 'Invoice Notice', message || '');
-      }
+      setInlineBannerAlert({ boxId: 'admin-invoices-alert-box', titleId: 'admin-invoices-alert-title', messageId: 'admin-invoices-alert-message', defaultVariant: 'success', defaultTitle: 'Invoice Notice' }, variant, title, message, { toast: true });
     }
 
     function populateAdminInvoiceDropdownsStep10(studentsList, coursesList) {
@@ -22774,17 +22638,7 @@
     var currentAdminFinDashboardPeriod = 'ALL';
 
     function formatSatangThbShortStep10(satangVal) {
-      var thbNum = Math.round(Number(satangVal || 0)) / 100;
-      try {
-        return (
-          thbNum.toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-          }) + ' THB'
-        );
-      } catch (e) {
-        return thbNum.toFixed(2) + ' THB';
-      }
+      return window.PBUtils.formatSatangToThb(satangVal, { suffix: ' THB' });
     }
 
     function getInvoiceAmountSatangStep10(inv) {
@@ -23476,11 +23330,7 @@
     }
 
     function escapeHtmlClient(s) {
-      return String(s || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+      return window.PBUtils.escapeHtml(s);
     }
 
     function handleAdminCreateInvoiceSubmit(evt) {
@@ -24250,12 +24100,7 @@ var qrcode = (function() {
       }
 
       function formatTlv(tag2, val) {
-        var s = String(val === undefined || val === null ? '' : val);
-        var lenStr = String(s.length);
-        if (lenStr.length < 2) {
-          lenStr = '0' + lenStr;
-        }
-        return String(tag2) + lenStr + s;
+        return window.PBUtils.tlv(tag2, val);
       }
 
       function normalizeTarget(rawTarget) {
@@ -24300,13 +24145,7 @@ var qrcode = (function() {
       }
 
       function formatSatangToExactTwoDecimalThb(satang) {
-        var n = Math.max(0, Math.floor(Number(satang) || 0));
-        var whole = String(Math.floor(n / 100));
-        var rem = String(n % 100);
-        while (rem.length < 2) {
-          rem = '0' + rem;
-        }
-        return whole + '.' + rem;
+        return window.PBUtils.formatSatangToThb(satang, { numericOnly: true, clampZero: true });
       }
 
       function buildPayload(rawTarget, totalAmountSatang) {
@@ -24437,20 +24276,11 @@ var qrcode = (function() {
     var paymentCooldownIntervalId = null;
 
     function formatIntegerSatangToThbDisplayClient(satangInput) {
-      var s = Math.max(0, Math.floor(Number(satangInput) || 0));
-      var whole = Math.floor(s / 100);
-      var rem = s % 100;
-      var wholeStr = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-      var remStr = rem < 10 ? '0' + String(rem) : String(rem);
-      return wholeStr + '.' + remStr + ' THB';
+      return window.PBUtils.formatSatangToThb(satangInput, { clampZero: true, suffix: ' THB' });
     }
 
     function formatIntegerSatangToNumericThbClient(satangInput) {
-      var s = Math.max(0, Math.floor(Number(satangInput) || 0));
-      var whole = Math.floor(s / 100);
-      var rem = s % 100;
-      var remStr = rem < 10 ? '0' + String(rem) : String(rem);
-      return String(whole) + '.' + remStr;
+      return window.PBUtils.formatSatangToThb(satangInput, { numericOnly: true, clampZero: true });
     }
 
     var studentPaymentsAlertState = {
@@ -27842,12 +27672,8 @@ var qrcode = (function() {
 
     function formatUnambiguousDateBkk(ymdStr) {
       var raw = String(ymdStr || '').trim();
-      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-      if (!m) return raw || '-';
-      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      var mIdx = Math.max(0, Math.min(11, parseInt(m[2], 10) - 1));
-      var dayNum = parseInt(m[3], 10);
-      return String(dayNum) + ' ' + months[mIdx] + ' ' + m[1];
+      if (!raw) return '-';
+      return formatFriendlyBkkTimestamp(raw, { dateOnly: true, fallback: '-' }).text;
     }
 
     function openCalendarEventDetailInspector(evOrDate, opt_dateKey) {
@@ -29381,20 +29207,6 @@ var qrcode = (function() {
         console.error('Non-fatal course section render error:', renderErr);
       }
       showSectionView('courseDetail');
-    }
-
-    function prefetchStudentCourseDetailQuietly(courseId) {
-      if (!courseId || studentCourseDetailCacheById[courseId]) return;
-      rpcCallEnvelope('student.getCourseDetail', {
-        courseId: courseId,
-        adminPreview: false
-      })
-        .then(function (envelope) {
-          if (envelope && envelope.data && envelope.data.course) {
-            studentCourseDetailCacheById[courseId] = envelope.data;
-          }
-        })
-        .catch(function () {});
     }
 
     function syncStudentCourseObjectivesOutcomesLayout() {
@@ -31397,10 +31209,6 @@ var qrcode = (function() {
       }
 
       return docs;
-    }
-
-    function formatShortBangkokDateLabel(rawDateStr) {
-      return formatFriendlyBkkTimestamp(rawDateStr, { dateOnly: true, fallback: '-' }).text;
     }
 
     function hasMeaningfulRichTextContent(rtDoc) {
@@ -36697,15 +36505,6 @@ var qrcode = (function() {
           renderStudentCourseExamCatalogCardsPhase3(lastStudentCourseExamsBundlePhase3);
         }
       });
-    }
-
-    function formatCompactExamDuration(exam) {
-      var mins = Number(exam.effectiveDurationMinutes || exam.durationMinutes || 0);
-      if (!mins || mins <= 0) return exam.examMode === 'PRACTICE' ? 'Self-paced' : 'Untimed';
-      if (mins < 60) return String(mins) + 'm';
-      var hrs = Math.floor(mins / 60);
-      var rem = mins % 60;
-      return rem > 0 ? (String(hrs) + 'h ' + String(rem) + 'm') : (String(hrs) + 'h');
     }
 
     function renderStudentCourseExamCatalogCardsPhase3(catalogBundle) {
@@ -49713,13 +49512,6 @@ var qrcode = (function() {
         return currentActiveViewName === 'examWorkspace' || isCmaRunnerOpen();
       }
 
-      function getActiveProctoringLang() {
-        if (isCmaRunnerOpen() && typeof window.CMAExamModule.getLanguage === 'function') {
-          return window.CMAExamModule.getLanguage() === 'th' ? 'th' : 'en';
-        }
-        return 'en';
-      }
-
       function updateOffScreenHeaderPill() {
         var pill = document.getElementById('exam-ws-offscreen-warning-pill');
         if (pill) {
@@ -50848,21 +50640,6 @@ var qrcode = (function() {
       }
     }
 
-    function syncIntegrityRawFromPickersPhaseD() {
-      var stuSel = document.getElementById('select-admin-integrity-student');
-      var attSel = document.getElementById('select-admin-integrity-attempt');
-      var evtSel = document.getElementById('select-admin-integrity-event');
-      var exSel = document.getElementById('select-admin-integrity-exam');
-      var stuInp = document.getElementById('input-admin-integrity-student-id');
-      var attInp = document.getElementById('input-admin-integrity-attempt-id');
-      var evtInp = document.getElementById('input-admin-integrity-event-id');
-      var exInp = document.getElementById('input-admin-integrity-exam-id');
-      if (stuInp && stuSel && stuSel.value) stuInp.value = stuSel.value;
-      if (attInp && attSel) attInp.value = attSel.value || '';
-      if (evtInp && evtSel) evtInp.value = evtSel.value || '';
-      if (exInp && exSel && exSel.value) exInp.value = exSel.value;
-    }
-
     function syncEnhancedSelectSafe(el) {
       if (el && typeof PBEnhancedSelect === 'object' && PBEnhancedSelect && typeof PBEnhancedSelect.sync === 'function') {
         try { PBEnhancedSelect.sync(el); } catch (_eS) {}
@@ -51600,38 +51377,6 @@ var qrcode = (function() {
       var menuBtn = document.getElementById('btn-mobile-menu');
       var mobileDrawer = document.getElementById('mobile-nav-drawer');
       var mobileBackdrop = document.getElementById('mobile-nav-backdrop');
-
-      function _unusedLocalSetMobileMenuOpen(isOpen, opt_restoreFocusToButton) {
-        if (!menuBtn || !mobileDrawer) {
-          return;
-        }
-        var openFlag = Boolean(isOpen);
-        menuBtn.classList.toggle('is-open', openFlag);
-        menuBtn.setAttribute('aria-expanded', openFlag ? 'true' : 'false');
-        menuBtn.setAttribute(
-          'aria-label',
-          openFlag ? 'Close navigation menu' : 'Open navigation menu'
-        );
-        mobileDrawer.classList.toggle('hidden', !openFlag);
-        if (mobileBackdrop) {
-          mobileBackdrop.classList.toggle('hidden', !openFlag);
-        }
-        if (document.body && document.body.classList) {
-          document.body.classList.toggle('pb-scroll-locked', openFlag);
-        }
-        if (openFlag) {
-          var drawerFocusables = getFocusableElements(mobileDrawer);
-          if (drawerFocusables.length > 0 && typeof drawerFocusables[0].focus === 'function') {
-            setTimeout(function () {
-              drawerFocusables[0].focus();
-            }, 15);
-          }
-        } else if (opt_restoreFocusToButton && typeof menuBtn.focus === 'function') {
-          try {
-            menuBtn.focus();
-          } catch (ignoreErr) {}
-        }
-      }
 
       if (menuBtn) {
         menuBtn.addEventListener('click', function () {
@@ -54250,10 +53995,7 @@ var qrcode = (function() {
       });
 
       function formatBytesHumanSafe(bytesVal) {
-        var b = Math.max(0, Number(bytesVal) || 0);
-        if (b >= 1048576) return (b / 1048576).toFixed(2) + ' MB';
-        if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
-        return b + ' B';
+        return window.PBUtils.formatBytes(bytesVal, { fixed: true });
       }
 
       var lastOrphanDryRunSnapshot = null;
@@ -59771,13 +59513,7 @@ var qrcode = (function() {
         ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
         : null;
 
-      function pad2(n) {
-        if (window.PBUtils && typeof window.PBUtils.pad2 === 'function') {
-          return window.PBUtils.pad2(n);
-        }
-        var v = Math.floor(Number(n) || 0);
-        return v < 10 ? '0' + v : String(v);
-      }
+      function pad2(n) { return window.PBUtils.pad2(n); }
 
       function getModeForInput(inp) {
         var rawMode = inp && inp.getAttribute ? String(inp.getAttribute('data-pb-dtp-mode') || '').trim().toLowerCase() : '';

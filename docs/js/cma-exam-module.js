@@ -199,22 +199,8 @@
     return '';
   }
 
-  function esc(val) {
-    if (global.PBUtils && typeof global.PBUtils.escapeHtml === 'function') {
-      return global.PBUtils.escapeHtml(val);
-    }
-    return String(val == null ? '' : val).replace(/[&<>"']/g, function (c) {
-      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
-    });
-  }
-
-  function pad2(n) {
-    if (global.PBUtils && typeof global.PBUtils.pad2 === 'function') {
-      return global.PBUtils.pad2(n);
-    }
-    var v = Math.max(0, Math.floor(Number(n) || 0));
-    return (v < 10 ? '0' : '') + v;
-  }
+  var esc = global.PBUtils.escapeHtml;
+  var pad2 = global.PBUtils.pad2;
 
   function formatHms(sec) {
     if (sec === null || sec === undefined || !isFinite(Number(sec))) return tr('untimed');

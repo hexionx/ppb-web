@@ -121,19 +121,7 @@
     '\u209B': 's', '\u209C': 't'
   };
 
-  function toArabicNumerals(val) {
-    if (global.PBUtils && typeof global.PBUtils.toArabicNumerals === 'function') {
-      return global.PBUtils.toArabicNumerals(val);
-    }
-    if (val === undefined || val === null) return '';
-    return String(val)
-      .replace(/[\u0E50-\u0E59]/g, function (ch) {
-        return String(ch.charCodeAt(0) - 0x0E50);
-      })
-      .replace(/[\uFF10-\uFF19]/g, function (ch) {
-        return String(ch.charCodeAt(0) - 0xFF10);
-      });
-  }
+  var toArabicNumerals = global.PBUtils.toArabicNumerals;
 
   function flattenUnicodeSubSupToArabic(val) {
     var str = toArabicNumerals(val);
@@ -195,8 +183,7 @@
   }
 
   function fmtNum(n) {
-    var v = Number(n) || 0;
-    return Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : v.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    return global.PBUtils.fmtNum(n, { decimals: 2, trimZeros: true, fallback: '0' });
   }
 
   function computeExactTotalPointsBp(examDto) {

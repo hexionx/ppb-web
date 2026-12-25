@@ -43,12 +43,7 @@
   function sb() { return B().getSupabase(); }
   function clean(v, max) { return B().cleanSingleLine(v, max); }
   function err(code, msg, fields) { return B().pbError(code, msg, fields); }
-  function genId(prefix) {
-    if (global.PBUtils && typeof global.PBUtils.genId === 'function') {
-      return global.PBUtils.genId(prefix);
-    }
-    return B().genId(prefix);
-  }
+  function genId(prefix) { return global.PBUtils.genId(prefix); }
   function nowIso() { return B().nowUtcIso(); }
   function fmtBkk(ts) { return B().formatBangkokTimestamp(ts); }
   function okPg(res, label) { return B().throwIfPgErr(res, label); }

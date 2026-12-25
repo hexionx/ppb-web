@@ -136,11 +136,7 @@
   }
 
   function tlv(tag, val) {
-    if (global.PBUtils && typeof global.PBUtils.tlv === 'function') {
-      return global.PBUtils.tlv(tag, val);
-    }
-    var s = String(val === undefined || val === null ? '' : val);
-    return String(tag) + String(s.length).padStart(2, '0') + s;
+    return global.PBUtils.tlv(tag, val);
   }
 
   /**

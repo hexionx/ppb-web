@@ -185,16 +185,6 @@
   /* Header & Responsive Navigation */
   
 
-  .header-inner {
-    max-width: var(--max-width);
-    margin: 0 auto;
-    padding: 12px 20px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
-
   .brand-group {
     display: inline-flex;
     align-items: center;
@@ -333,11 +323,7 @@
   }
 
   /* Mobile controls: Contact icon/button immediately left of Hamburger */
-  .mobile-controls {
-    display: none;
-    align-items: center;
-    gap: 10px;
-  }
+
 
   .mobile-contact-btn {
     background-color: var(--color-brand-medium);
@@ -360,20 +346,6 @@
     background-color: var(--color-brand-accent);
     outline: none;
     box-shadow: var(--focus-ring);
-  }
-
-  .hamburger-btn {
-    width: 42px;
-    height: 42px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-brand-border);
-    background-color: var(--color-brand-medium);
-    color: #FFFFFF;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    padding: 0;
   }
 
   .hamburger-btn:focus-visible {
@@ -991,16 +963,7 @@
 
 
   /* Step 6 Admin Sub-Navigation Tabs, Data Table, Form Grid & Enrollment Pills */
-  .admin-subnav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 8px;
-    background-color: var(--color-bg-subtle);
-    border: 1px solid var(--color-brand-border);
-    border-radius: var(--radius-md);
-    margin-bottom: 20px;
-  }
+
 
   .admin-subnav-btn {
     background: transparent;
@@ -1338,10 +1301,6 @@
       display: none;
     }
 
-    .mobile-controls {
-      display: flex;
-    }
-
     .brand-logo-img {
       max-height: 38px;
       max-width: 112px;
@@ -1432,16 +1391,6 @@
     border: 1px solid var(--color-brand-border);
     border-radius: var(--radius-sm);
   }
-  .pb-file-preview-thumb {
-    max-width: 220px;
-    max-height: 130px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-brand-border);
-    background: #FFFFFF;
-    display: block;
-    margin-top: 6px;
-  }
-
 
   /* ========================================================================
    * STEP 9: STUDENT COURSE CARDS, SECTION SELECTOR CARDS & RECORDING CARDS
@@ -2219,35 +2168,18 @@
   /* Selective Liquid Glass Surface (Header, Nav Bar, Modal Backdrop, Toasts Only) */
   
 
-  .pb-glass-surface {
-    background-color: var(--pb-glass-bg);
-    backdrop-filter: blur(16px) saturate(160%);
-    -webkit-backdrop-filter: blur(16px) saturate(160%);
-    border: 1px solid var(--pb-glass-border);
-  }
-
   .modal-backdrop {
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
   }
 
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    
-    .pb-glass-surface {
-      background-color: var(--pb-glass-bg-solid);
-    }
-  }
-
   @media (prefers-reduced-transparency: reduce) {
     
-    .pb-glass-surface,
     .modal-backdrop {
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
     }
-    .pb-glass-surface {
-      background-color: var(--pb-glass-bg-solid) !important;
-    }
+
   }
 
   /* Unified Stroke SVG Icon Primitives (PBIcons — Zero Emoji Icons) */
@@ -2282,7 +2214,6 @@
 
   /* Touch Target Minimum (>= 44x44px) & Safe-Area Inset Safeguards */
   .mobile-contact-btn,
-  .hamburger-btn,
   .modal-close-btn {
     min-width: 44px;
     min-height: 44px;
@@ -3721,12 +3652,6 @@
     color: #FFFFFF;
   }
 
-  .pb-tabular-money {
-    font-family: var(--pb-font-mono, monospace);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
-  }
-
   /* High-Contrast Solid Surface Guarantee for PromptPay QR Frame */
   .payment-qr-frame {
     background-color: #FFFFFF;
@@ -4295,13 +4220,6 @@
     border-radius: 9999px;
   }
 
-  .hamburger-btn {
-    background-color: #F8FAFC;
-    color: #0F172A;
-    border: 1px solid #E2E8F0;
-    border-radius: 12px;
-  }
-
   .hamburger-icon .bar {
     background-color: #0F172A;
   }
@@ -4309,10 +4227,6 @@
   .mobile-nav-drawer {
     background: rgba(255, 255, 255, 0.98);
     border-top: 1px solid #E2E8F0;
-    color: #0F172A;
-  }
-
-  .mobile-drawer-school-name {
     color: #0F172A;
   }
 
@@ -4481,25 +4395,6 @@
     box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.8), 0 24px 48px -16px rgba(6, 182, 212, 0.22);
   }
 
-  .pb-hero-stack-card {
-    position: absolute;
-    inset: 28px;
-    border-radius: 26px;
-    background: rgba(255, 255, 255, 0.65);
-    border: 2px solid rgba(255, 255, 255, 0.85);
-    pointer-events: none;
-  }
-
-  .pb-hero-stack-back-left {
-    transform: rotate(-5.5deg) translate(-10px, 6px);
-    background: linear-gradient(135deg, rgba(165, 243, 252, 0.55), rgba(255, 255, 255, 0.75));
-  }
-
-  .pb-hero-stack-back-right {
-    transform: rotate(4.5deg) translate(10px, 8px);
-    background: linear-gradient(135deg, rgba(167, 243, 208, 0.55), rgba(255, 255, 255, 0.75));
-  }
-
   .pb-hero-vesicle-card {
     position: relative;
     z-index: 2;
@@ -4544,19 +4439,6 @@
     background: var(--pb-gradient-vibrant);
     color: #FFFFFF;
     border: none;
-  }
-
-  .pb-hero-vesicle-chip-title {
-    font-family: var(--pb-font-display);
-    font-weight: 800;
-    font-size: 0.92rem;
-    color: #0F172A;
-  }
-
-  .pb-hero-vesicle-chip-sub {
-    font-size: 0.75rem;
-    color: #64748B;
-    font-weight: 600;
   }
 
   .pb-hero-vesicle-tag {
@@ -5249,11 +5131,6 @@
   /* 1. Scroll-Condensing Glass Navbar */
   
 
-  .site-header .header-inner {
-    transition: none;
-  }
-
-  .site-header .brand-logo-img,
   .site-header .brand-logo-placeholder {
     transition: transform 0.3s ease;
   }
@@ -5459,23 +5336,7 @@
   }
 
   /* 4. Synchronized Dual DEK Number Ticker Badges (#dek-curr-1, #dek-curr-2) */
-  .pb-dek-inline-ticker {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 2px 10px;
-    margin-left: 6px;
-    border-radius: 9999px;
-    background: linear-gradient(135deg, #0E7490 0%, #047857 100%);
-    color: #FFFFFF;
-    font-family: var(--pb-font-display);
-    font-size: 0.86rem;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    -webkit-text-fill-color: #FFFFFF;
-    box-shadow: 0 4px 10px rgba(6, 182, 212, 0.25);
-    vertical-align: middle;
-  }
+
 
   /* 5. 3-Pillar "Why Learn with Pattanabhumi?" Showcase */
   .pb-pillars-showcase-section {
@@ -5789,47 +5650,8 @@
     }
   }
 
-  .pb-hero-floating-badge-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: var(--pb-gradient-vibrant);
-    color: #FFFFFF;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-
-  .pb-hero-floating-badge-title {
-    display: block;
-    font-family: var(--pb-font-display);
-    font-size: 0.82rem;
-    font-weight: 800;
-    color: #0F172A;
-    line-height: 1.2;
-  }
-
-  .pb-hero-floating-badge-sub {
-    display: block;
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: #0891B2;
-  }
-
   /* Sticky Glassmorphic Admin Sub-Navigation */
-  .admin-subnav {
-    position: sticky;
-    top: 66px;
-    z-index: 42;
-    padding: 10px 12px;
-    border-radius: 20px;
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid #CCFBF1;
-    box-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.1);
-  }
+
 
   .admin-subnav-btn {
     border-radius: 9999px !important;
@@ -6393,20 +6215,6 @@
 
   /* 4A. Touch-Scrollable Single-Line Navigation Ribbons on Mobile & Foldable Devices (<= 920px) */
   @media (max-width: 920px) {
-    .admin-subnav {
-      display: flex !important;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scroll-snap-type: x proximity;
-      scrollbar-width: none;
-      gap: 8px;
-      padding: 10px 12px;
-    }
-
-    .admin-subnav::-webkit-scrollbar {
-      display: none;
-    }
 
     .admin-subnav-btn {
       flex: 0 0 auto;
@@ -6490,11 +6298,6 @@
       padding: 10px 8px 60px 8px;
     }
 
-    .header-inner {
-      padding: 8px 10px !important;
-      gap: 6px;
-    }
-
     .brand-name {
       font-size: 0.95rem;
     }
@@ -6550,8 +6353,7 @@
    * ========================================================================== */
 
   /* 1. Header: Display ONLY the Official Logo (Hide text titles visually) */
-  .site-header .brand-titles,
-  .mobile-drawer-school-name {
+  .site-header .brand-titles {
     position: absolute !important;
     width: 1px;
     height: 1px;
@@ -6566,15 +6368,6 @@
   .site-header .brand-group {
     gap: 0;
     padding: 2px 4px !important;
-  }
-
-  .site-header .brand-logo-img {
-    max-height: 50px;
-    max-width: 210px;
-    background: transparent;
-    padding: 0 !important;
-    border-radius: 0;
-    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1) !important;
   }
 
   .site-header .brand-group:hover .brand-logo-img {
@@ -6887,20 +6680,6 @@
   #calendar-student-unavailability-card,
   #calendar-beginner-instructions-card {
     scroll-margin-top: 96px;
-  }
-
-  .admin-subnav {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 14px;
-    margin: 0 0 18px 0;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.95);
-    border: 1.5px solid #E2E8F0;
-    box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.08);
   }
 
   .admin-subnav-btn:not(.hidden) {
@@ -7311,23 +7090,6 @@
   @media (max-width: 767px) {
     
 
-    .site-header .header-inner {
-      min-height: 60px !important;
-      padding: 8px 14px !important;
-      gap: 10px;
-    }
-
-    .site-header .brand-logo-img {
-      max-height: 38px;
-      max-width: 158px;
-    }
-
-    .mobile-controls {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-
     .mobile-contact-btn:not(.hidden) {
       min-height: 38px !important;
       padding: 6px 13px !important;
@@ -7338,22 +7100,6 @@
       color: #0891B2 !important;
       border: 1.5px solid #A5F3FC !important;
       box-shadow: 0 4px 10px -4px rgba(6, 182, 212, 0.2) !important;
-    }
-
-    .hamburger-btn {
-      width: 40px;
-      height: 40px;
-      min-width: 40px;
-      min-height: 40px;
-      padding: 0;
-      border-radius: 12px;
-      background: #F8FAFC;
-      border: 1.5px solid #E2E8F0;
-      color: #0F172A;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 4px 10px -4px rgba(15, 23, 42, 0.08) !important;
     }
 
     .mobile-nav-drawer:not(.hidden) {
@@ -8081,10 +7827,6 @@
     display: none !important;
   }
 
-  .pb-logout-modal-card.is-logout-complete .pb-logout-spinner-core {
-    color: #059669;
-  }
-
   .pb-logout-loading-title {
     margin: 4px 0 0 0;
     font-family: var(--pb-font-display);
@@ -8277,29 +8019,6 @@
     background: linear-gradient(135deg, #06B6D4, #10B981);
     color: #FFFFFF;
     font-weight: 800;
-  }
-
-  .pb-auth-ref-brand-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 12px;
-    border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.9);
-    border: 1px solid #A5F3FC;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: #0E7490;
-    box-shadow: 0 4px 12px -4px rgba(6, 182, 212, 0.15);
-  }
-
-  .pb-auth-ref-brand-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #10B981;
-    box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
   }
 
   /* Centered 3D Cyan-Emerald Orb + Hero Title */
@@ -8856,10 +8575,6 @@
     .card,
     .pb-hero-vibrant-shell,
     .pb-pillars-showcase-section,
-    .pb-about-split-shell,
-    .pb-instructor-showcase-shell,
-    .pb-checkout-step-card,
-    .pb-payment-timeline-card,
     .status-item,
     .contact-card,
     .calendar-event-card,
@@ -9232,22 +8947,9 @@
     }
 
     /* Landing & Contact Horizontal-Scroll Carousels on Mobile */
-    .pb-section-header-center,
-    .pb-pillars-header,
-    .pb-about-text-col,
-    .pb-instructor-bio-col {
+    .pb-pillars-header {
       text-align: center;
       align-items: center;
-    }
-
-    .pb-about-stats-row {
-      justify-content: center;
-      gap: 10px;
-    }
-
-    .pb-about-stat-item {
-      align-items: center;
-      text-align: center;
     }
 
     .pb-instructor-Tags-row {
@@ -9299,16 +9001,6 @@
     .pb-benefit-card .pb-benefit-icon-badge {
       margin-left: auto;
       margin-right: auto;
-    }
-
-    .pb-login-steps-grid > .pb-login-step-card {
-      flex: 0 0 82%;
-      max-width: 280px;
-      min-width: 232px;
-      scroll-snap-align: center !important;
-      padding: 16px 14px !important;
-      border-radius: 20px;
-      margin: 0;
     }
 
     .contact-grid > .contact-card {
@@ -9382,28 +9074,6 @@
   /* (1) Standardize .admin-subnav */
   #view-payments {
     padding-top: 16px !important;
-  }
-
-  .admin-subnav {
-    position: sticky !important;
-    top: 66px !important;
-    z-index: 42 !important;
-    display: flex !important;
-    align-items: center;
-    justify-content: flex-start !important;
-    flex-wrap: wrap;
-    gap: 8px;
-    width: 100% !important;
-    max-width: 100%;
-    margin: 0 0 16px 0 !important;
-    padding: 10px 14px !important;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1.5px solid #CCFBF1;
-    box-shadow: 0 10px 24px -12px rgba(6, 182, 212, 0.18);
-    box-sizing: border-box !important;
   }
 
   /* (3) Streamlined My Profile Status Grid (3 Retained Cards: Username, Full Name & Role, Email) */
@@ -9622,43 +9292,6 @@
    * ============================================================================ */
   @media (max-width: 767px) {
     /* (1) Admin Subnav: Standardized positioning + Single-Row Horizontal Scroll on Mobile */
-    .admin-subnav {
-      position: sticky !important;
-      top: 62px !important;
-      z-index: 42 !important;
-      display: flex !important;
-      flex-direction: row;
-      flex-wrap: nowrap;
-      align-items: center;
-      justify-content: flex-start !important;
-      overflow-x: auto !important;
-      overflow-y: hidden !important;
-      -webkit-overflow-scrolling: touch !important;
-      scroll-snap-type: x proximity !important;
-      gap: 8px;
-      padding: 8px 10px !important;
-      margin: 0 0 12px 0 !important;
-      border-radius: 16px;
-      width: 100% !important;
-      max-width: 100%;
-      box-sizing: border-box !important;
-      scrollbar-width: none !important;
-    }
-
-    .admin-subnav::-webkit-scrollbar {
-      display: none !important;
-    }
-
-    .admin-subnav > .admin-subnav-btn:not(.hidden) {
-      flex: 0 0 auto !important;
-      width: auto !important;
-      min-width: max-content !important;
-      min-height: 34px !important;
-      padding: 6px 12px !important;
-      font-size: 0.76rem !important;
-      white-space: nowrap !important;
-      scroll-snap-align: start !important;
-    }
 
     /* (2) Condense "Checkout Progress" into a Horizontal Bar Positioned at the Top of the Screen */
     
@@ -9872,23 +9505,7 @@
   }
 
   /* Sub-navigation elements positioned ONLY at the top as static cards (do NOT follow scroll) */
-  .admin-subnav {
-    position: relative !important;
-    top: auto !important;
-    left: auto !important;
-    right: auto !important;
-    transform: none !important;
-    width: 100% !important;
-    max-width: 100%;
-    z-index: 5 !important;
-    margin: 0 0 16px 0 !important;
-    padding: 10px 14px !important;
-    border-radius: 18px;
-    background: #FFFFFF;
-    border: 1.5px solid #CCFBF1;
-    box-shadow: 0 8px 22px -10px rgba(15, 23, 42, 0.08), 0 2px 8px -2px rgba(6, 182, 212, 0.08);
-    box-sizing: border-box !important;
-  }
+
 
   @media (min-width: 768px) {
     #payments-overview-header-card > .status-grid {
@@ -9900,30 +9517,7 @@
 
   @media (max-width: 767px) {
     /* Sub-navigation cards stay static at the top on mobile (do not follow scroll), while pills scroll horizontally inside the card */
-    .admin-subnav {
-      position: relative !important;
-      top: auto !important;
-      left: auto !important;
-      right: auto !important;
-      transform: none !important;
-      width: 100% !important;
-      max-width: 100%;
-      z-index: 5 !important;
-      display: flex !important;
-      flex-direction: row !important;
-      flex-wrap: nowrap !important;
-      align-items: center;
-      justify-content: flex-start !important;
-      overflow-x: auto !important;
-      overflow-y: hidden !important;
-      -webkit-overflow-scrolling: touch !important;
-      scroll-snap-type: x proximity !important;
-      gap: 8px;
-      padding: 9px 12px !important;
-      margin: 0 0 14px 0 !important;
-      border-radius: 16px;
-      scrollbar-width: none !important;
-    }
+
 
     /* Mobile Checkout Progress bar also stays static at the top of the checkout workspace (does not follow scroll) */
     
@@ -10025,8 +9619,6 @@
     /* Tidy up all Homepage sections into clean, full-width vertical cards on mobile */
     #view-landing .pb-revision-platform-shell,
     #view-landing .pb-pillars-showcase-section,
-    #view-landing .pb-about-split-shell,
-    #view-landing .pb-instructor-showcase-shell,
     #view-landing .card {
       padding: 18px 14px !important;
       border-radius: 22px !important;
@@ -10062,18 +9654,6 @@
       flex-direction: column;
       align-items: center;
       text-align: center;
-      margin: 0 !important;
-      box-sizing: border-box !important;
-    }
-
-    #view-landing .pb-login-steps-grid > .pb-login-step-card {
-      flex: none;
-      width: 100% !important;
-      max-width: 100% !important;
-      min-width: 0;
-      padding: 16px 14px !important;
-      border-radius: 18px !important;
-      text-align: left;
       margin: 0 !important;
       box-sizing: border-box !important;
     }
@@ -10456,27 +10036,6 @@
     margin-bottom: 12px;
   }
 
-  .pb-calendar-skeleton-wrap {
-    padding: 18px;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.94);
-    border: 1px solid rgba(6, 182, 212, 0.2);
-    margin-bottom: 16px;
-  }
-
-  .pb-calendar-skeleton-grid {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  @media (max-width: 767px) {
-    .pb-calendar-skeleton-grid {
-      grid-template-columns: repeat(7, minmax(46px, 1fr));
-      gap: 5px;
-    }
-  }
-
   /* 3. Official PromptPay Logo & Harmonized Payment Method Cards */
   .pb-pay-method-header {
     display: flex;
@@ -10850,62 +10409,6 @@
     border-radius: 16px;
   }
 
-  .pb-calendar-grid-card,
-  .pb-calendar-agenda-card {
-    border-radius: 22px;
-    border: 1px solid rgba(6, 182, 212, 0.22);
-    box-shadow: 0 12px 32px rgba(4, 34, 46, 0.06);
-    margin-bottom: 18px;
-  }
-
-  .pb-calendar-grid-top-bar {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 14px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid rgba(226, 232, 240, 0.9);
-  }
-
-  .pb-calendar-legend-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .pb-cal-legend-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.76rem;
-    font-weight: 700;
-    color: #334155;
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
-    border-radius: 999px;
-    padding: 3px 10px;
-  }
-
-  .pb-cal-legend-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    display: inline-block;
-  }
-  .pb-cal-legend-dot.is-course {
-    background: linear-gradient(135deg, #0891B2, #10B981);
-  }
-  .pb-cal-legend-dot.is-school {
-    background: linear-gradient(135deg, #F59E0B, #D97706);
-  }
-  .pb-cal-legend-dot.is-today {
-    background: #0891B2;
-    box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.3);
-  }
-
   /* Structured 2-Column Agenda Event Cards (.pb-cal-agenda-card-item) */
   .pb-cal-agenda-card-item {
     display: flex;
@@ -11244,8 +10747,7 @@
     overflow-wrap: anywhere;
   }
 
-  .pb-users-inline-row,
-  .pb-users-actions-inline-row {
+  .pb-users-inline-row {
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;
@@ -11265,19 +10767,6 @@
     white-space: nowrap;
   }
 
-  .pb-users-ver-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 7px;
-    border-radius: 6px;
-    font-size: 0.74rem;
-    font-weight: 800;
-    color: #0E7490;
-    background: #ECFEFF;
-    border: 1px solid #A5F3FC;
-    white-space: nowrap;
-  }
-
   #admin-panel-users .pagination-bar {
     display: flex !important;
     align-items: center !important;
@@ -11287,14 +10776,7 @@
   }
 
   /* 4. Authentic Google Calendar UI for #calendar-grid-section */
-  #view-calendar #calendar-grid-section.pb-gcal-surface-card {
-    padding: 0 !important;
-    border-radius: 16px;
-    border: 1px solid #DADCE0;
-    background: #FFFFFF;
-    box-shadow: 0 1px 3px rgba(60, 64, 67, 0.12), 0 4px 12px rgba(60, 64, 67, 0.05);
-    overflow: hidden;
-  }
+
 
   .pb-gcal-appbar {
     display: flex;
@@ -11305,126 +10787,6 @@
     padding: 12px 18px;
     background: #FFFFFF;
     border-bottom: 1px solid #DADCE0;
-  }
-
-  .pb-gcal-appbar-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .pb-gcal-logo-mark {
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
-    background: #E8F0FE;
-    color: #1A73E8;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .pb-gcal-logo-mark svg {
-    width: 20px;
-    height: 20px;
-  }
-
-  .pb-gcal-today-btn {
-    height: 36px;
-    padding: 0 16px;
-    border-radius: 18px;
-    border: 1px solid #DADCE0;
-    background: #FFFFFF;
-    color: #3C4043;
-    font-family: inherit;
-    font-size: 0.86rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.15s ease, box-shadow 0.15s ease;
-  }
-  .pb-gcal-today-btn:hover,
-  .pb-gcal-today-btn:focus-visible {
-    background: #F1F3F4;
-    border-color: #C4C7C5;
-    outline: none;
-  }
-
-  .pb-gcal-nav-arrows {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-  }
-
-  .pb-gcal-icon-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    border: none;
-    background: transparent;
-    color: #5F6368;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: background-color 0.15s ease;
-  }
-  .pb-gcal-icon-btn svg {
-    width: 18px;
-    height: 18px;
-  }
-  .pb-gcal-icon-btn:hover,
-  .pb-gcal-icon-btn:focus-visible {
-    background: #F1F3F4;
-    color: #202124;
-    outline: none;
-  }
-
-  .pb-gcal-month-title {
-    margin: 0 0 0 4px;
-    font-size: 1.35rem;
-    font-weight: 500;
-    color: #3C4043;
-    letter-spacing: -0.01em;
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-  }
-
-  .pb-gcal-tz-sub {
-    font-size: 0.78rem;
-    font-weight: 500;
-    color: #70757A;
-  }
-
-  .pb-gcal-appbar-right {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .pb-gcal-filter-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 12px;
-    border-radius: 999px;
-    font-size: 0.76rem;
-    font-weight: 600;
-    color: #1A73E8;
-    background: #E8F0FE;
-    border: 1px solid #D2E3FC;
-  }
-
-  #view-calendar .pb-cal-legend-dot.is-course {
-    background: #039BE5 !important;
-  }
-  #view-calendar .pb-cal-legend-dot.is-school {
-    background: #F4511E !important;
-  }
-  #view-calendar .pb-cal-legend-dot.is-today {
-    background: #1A73E8 !important;
-    box-shadow: none !important;
   }
 
   /* Continuous Hairline Grid (Google Calendar Month View) */
@@ -11698,10 +11060,6 @@
       padding: 10px 12px;
     }
 
-    .pb-gcal-month-title {
-      font-size: 1.12rem;
-    }
-
     #view-calendar .calendar-month-grid-wrapper {
       padding: 0 !important;
     }
@@ -11713,9 +11071,7 @@
      ========================================================================== */
 
   /* Completely suppress calendar skeleton loading state */
-  #calendar-loading-state,
-  .pb-calendar-skeleton-wrap,
-  .pb-calendar-skeleton-grid {
+  #calendar-loading-state {
     display: none !important;
     height: 0;
     margin: 0;
@@ -11873,82 +11229,11 @@
     }
 
     /* 2. Fit the entire 7-Column Google Calendar Grid on a Single Mobile Screen (Zero Horizontal Scroll) */
-    #view-calendar #calendar-grid-section.pb-gcal-surface-card {
-      margin-bottom: 8px !important;
-      border-radius: 14px !important;
-    }
+
 
     #view-calendar .pb-gcal-appbar {
       padding: 8px 10px !important;
       gap: 6px !important;
-    }
-
-    #view-calendar .pb-gcal-appbar-left {
-      gap: 6px !important;
-      width: 100% !important;
-      justify-content: space-between !important;
-      flex-wrap: nowrap !important;
-    }
-
-    #view-calendar .pb-gcal-logo-mark {
-      width: 26px !important;
-      height: 26px !important;
-      border-radius: 6px !important;
-    }
-    #view-calendar .pb-gcal-logo-mark svg {
-      width: 15px !important;
-      height: 15px !important;
-    }
-
-    #view-calendar .pb-gcal-today-btn {
-      height: 28px !important;
-      padding: 0 10px !important;
-      font-size: 0.74rem !important;
-    }
-
-    #view-calendar .pb-gcal-icon-btn {
-      width: 26px !important;
-      height: 26px !important;
-    }
-    #view-calendar .pb-gcal-icon-btn svg {
-      width: 15px !important;
-      height: 15px !important;
-    }
-
-    #view-calendar .pb-gcal-month-title {
-      font-size: 0.96rem !important;
-      margin-left: auto !important;
-      white-space: nowrap !important;
-    }
-
-    #view-calendar .pb-gcal-tz-sub {
-      display: none !important;
-    }
-
-    #view-calendar .pb-gcal-appbar-right {
-      width: 100% !important;
-      justify-content: space-between !important;
-      gap: 4px !important;
-    }
-
-    #view-calendar .pb-calendar-legend-row {
-      gap: 4px !important;
-    }
-
-    #view-calendar .pb-cal-legend-chip {
-      font-size: 0.62rem !important;
-      padding: 2px 6px !important;
-      gap: 4px !important;
-    }
-
-    #view-calendar .pb-cal-legend-dot {
-      width: 6px !important;
-      height: 6px !important;
-    }
-
-    #view-calendar .pb-gcal-filter-pill {
-      font-size: 0.62rem !important;
-      padding: 2px 7px !important;
     }
 
     /* 7 Equal Columns Fitting 100% Inside Mobile Screen Width */
@@ -12757,16 +12042,6 @@
       pointer-events: auto;
     }
 
-    .pb-cal-view-switcher {
-      display: inline-flex;
-      align-items: center;
-      background: #F1F5F9;
-      border: 1px solid #CBD5E1;
-      border-radius: 999px;
-      padding: 2px;
-      gap: 2px;
-    }
-
     .pb-cal-view-switch-btn {
       appearance: none;
       border: none;
@@ -12821,18 +12096,6 @@
       background: #CCFBF1;
     }
 
-    .pb-cal-today-tag {
-      font-size: 0.68rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: #0F766E;
-      background: #CCFBF1;
-      padding: 1px 6px;
-      border-radius: 999px;
-      margin-left: 4px;
-    }
-
     .pb-cal-more-events-btn {
       appearance: none;
       border: none;
@@ -12852,59 +12115,18 @@
       background: rgba(15, 118, 110, 0.15);
     }
 
-    .pb-cal-inspector-panel {
-      margin-top: 16px;
-      padding: 16px 18px;
-      border-radius: 12px;
-      background: #F8FAFC;
-      border: 1px solid #CBD5E1;
-      border-left: 4px solid #0D9488;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
-    }
-
-    .pb-cal-inspector-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .pb-cal-inspector-title {
-      margin: 6px 0 4px 0;
-      font-size: 1.08rem;
-      color: #0F172A;
-    }
-
-    .pb-cal-inspector-meta {
-      margin: 0;
-      font-size: 0.88rem;
-      color: #475569;
-    }
-
-    .pb-cal-inspector-note {
-      margin: 10px 0 0 0;
-      font-size: 0.8rem;
-      color: #64748B;
-    }
-
     @media (max-width: 680px) {
       .pb-gcal-appbar {
         flex-direction: column;
         align-items: stretch;
         gap: 10px;
       }
-      .pb-gcal-appbar-left,
-      .pb-gcal-appbar-right {
-        justify-content: space-between;
-        flex-wrap: wrap;
-      }
+
     }
 
   
   /* Unified Button & Segmented Pill Animation & Visual Consistency */
   .admin-subnav-btn:active:not(:disabled),
-  .pb-cal-view-btn:active:not(:disabled),
   .pb-admin-modal-close-btn:active:not(:disabled) {
     transform: translateY(0) scale(0.98) !important;
   }
@@ -13251,69 +12473,6 @@
     align-items: end;
   }
 
-  .pb-forms-QuickSettings-grid > .pb-forms-qs-course {
-    grid-column: span 5;
-  }
-
-  .pb-forms-QuickSettings-grid > .pb-forms-qs-mode {
-    grid-column: span 4;
-  }
-
-  .pb-forms-QuickSettings-grid > .pb-forms-qs-dur {
-    grid-column: span 3;
-  }
-
-  .pb-forms-QuickSettings-grid > .pb-forms-qs-pass {
-    grid-column: span 3;
-  }
-
-  .pb-forms-QuickSettings-grid > .pb-forms-qs-attempts {
-    grid-column: span 9;
-  }
-
-  @media (max-width: 900px) {
-    .pb-forms-QuickSettings-grid > .pb-forms-qs-course,
-    .pb-forms-QuickSettings-grid > .pb-forms-qs-mode,
-    .pb-forms-QuickSettings-grid > .pb-forms-qs-attempts {
-      grid-column: span 12;
-    }
-
-    .pb-forms-QuickSettings-grid > .pb-forms-qs-dur,
-    .pb-forms-QuickSettings-grid > .pb-forms-qs-pass {
-      grid-column: span 6;
-    }
-  }
-
-  @media (max-width: 540px) {
-    .pb-forms-QuickSettings-grid > .pb-forms-qs-dur,
-    .pb-forms-QuickSettings-grid > .pb-forms-qs-pass {
-      grid-column: span 12;
-    }
-  }
-
-  .pb-forms-advanced-drawer {
-    margin-top: 14px;
-    padding-top: 12px;
-    border-top: 1px dashed #CBD5E1;
-  }
-
-  .pb-forms-advanced-summary {
-    cursor: pointer;
-    font-size: 0.86rem;
-    font-weight: 700;
-    color: #0E7490;
-    user-select: none;
-    padding: 4px 0;
-  }
-
-  .pb-forms-advanced-body {
-    margin-top: 12px;
-    padding: 14px;
-    background: #F8FAFC;
-    border-radius: 12px;
-    border: 1px solid #E2E8F0;
-  }
-
   .pb-forms-questions-container {
     display: flex;
     flex-direction: column;
@@ -13525,9 +12684,7 @@
 
   /* Responsive Images & Media Polish */
   .pb-course-cover-img,
-  .pb-card-figure-img,
-  .pb-instructor-portrait-img,
-  .pb-forms-q-img-preview-wrap img {
+  .pb-instructor-portrait-img {
     max-width: 100%;
     height: auto;
     display: block;
@@ -13588,10 +12745,7 @@
       justify-content: space-between;
     }
 
-    .pb-forms-q-type-select {
-      flex: 1 1 auto;
-      min-width: 0;
-    }
+
   }
 
   /* Tablet Responsive Refinements (768px - 1024px) */
@@ -13624,9 +12778,7 @@
   .pb-area-loading-busy::after {
     display: none !important;
   }
-  .pb-area-loading-busy.pb-area-spinner-only::after {
-    display: block !important;
-  }
+
 
   /* ==========================================================================
      2. MODERNIZED CLASS CALENDAR UI ALIGNED WITH WEBSITE THEME
@@ -13653,48 +12805,15 @@
     flex-wrap: wrap !important;
     gap: 10px !important;
   }
-  .pb-calendar-toolbar-caption {
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: #475569;
-  }
+
   #view-calendar .calendar-controls-toolbar > div:first-child {
     display: none !important;
-  }
-
-  #view-calendar #calendar-grid-section.pb-gcal-surface-card {
-    background: #FFFFFF !important;
-    border: 1.5px solid rgba(8, 145, 178, 0.22) !important;
-    border-radius: 20px !important;
-    box-shadow: 0 12px 32px -12px rgba(4, 34, 46, 0.1) !important;
-    overflow: hidden !important;
   }
 
   #view-calendar .pb-gcal-appbar {
     background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%) !important;
     border-bottom: 1px solid #E2E8F0 !important;
     padding: 14px 20px !important;
-  }
-
-  #view-calendar .pb-gcal-logo-mark {
-    background: linear-gradient(135deg, #0D9488 0%, #0891B2 100%) !important;
-    color: #FFFFFF !important;
-    border: none !important;
-    box-shadow: 0 4px 10px rgba(13, 148, 136, 0.25) !important;
-  }
-
-  #view-calendar .pb-gcal-today-btn {
-    border: 1.5px solid rgba(13, 148, 136, 0.35) !important;
-    background: #F0FDFA !important;
-    color: #0F766E !important;
-    font-weight: 700 !important;
-    border-radius: 999px !important;
-  }
-  #view-calendar .pb-gcal-today-btn:hover {
-    background: #CCFBF1 !important;
-    border-color: #0D9488 !important;
   }
 
   /* Brand-Aligned Calendar Event Pills (Course = Teal/Cyan, School-Wide = Amber/Orange) */
@@ -13739,12 +12858,10 @@
     background: #FEF3C7 !important;
   }
 
-  .pb-gcal-event-dot.is-course,
-  .pb-cal-legend-dot.is-course {
+  .pb-gcal-event-dot.is-course {
     background: #0D9488 !important;
   }
-  .pb-gcal-event-dot.is-school,
-  .pb-cal-legend-dot.is-school {
+  .pb-gcal-event-dot.is-school {
     background: #D97706 !important;
   }
 
@@ -14038,8 +13155,7 @@
   /* ==========================================================================
    * PAYMENT STUDIO & STUDENT CHECKOUT REDESIGN (ROLE-SEPARATED INTERFACES)
    * ========================================================================== */
-  .pb-pay-studio-hero-card,
-  .pb-student-pay-hero-card {
+  .pb-pay-studio-hero-card {
     position: relative;
     overflow: hidden;
     border-radius: 24px;
@@ -14050,14 +13166,6 @@
       linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
     box-shadow: 0 18px 40px -16px rgba(15, 23, 42, 0.1);
     padding: 24px;
-  }
-
-  .pb-pay-studio-header-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 16px;
   }
 
   .pb-pay-kpi-grid {
@@ -14225,20 +13333,6 @@
     color: #FFFFFF;
   }
 
-  .pb-admin-student-preview-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 14px 18px;
-    margin-bottom: 16px;
-    border-radius: 18px;
-    background: linear-gradient(90deg, #FEF3C7 0%, #FFFBEB 100%);
-    border: 1.5px solid #F59E0B;
-    color: #92400E;
-  }
-
   .pb-pay-selected-summary-bar {
     display: flex;
     align-items: center;
@@ -14252,19 +13346,6 @@
     border: 1.5px solid #99F6E4;
   }
 
-  .pb-pay-method-icon-badge {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: #F0FDFA;
-    color: #0891B2;
-    border: 1px solid #CCFBF1;
-    flex-shrink: 0;
-  }
-
   .pb-pay-upload-dropzone-card {
     padding: 18px;
     border-radius: 18px;
@@ -14276,19 +13357,6 @@
   .pb-pay-upload-dropzone-card:hover {
     border-color: #10B981;
     box-shadow: 0 10px 24px -10px rgba(6, 182, 212, 0.18);
-  }
-
-  .pb-pay-dropzone-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, #06B6D4 0%, #10B981 100%);
-    color: #FFFFFF;
-    margin-bottom: 10px;
-    box-shadow: 0 8px 18px -6px rgba(6, 182, 212, 0.4);
   }
 
   /* ==========================================================================
@@ -14327,40 +13395,6 @@
     pointer-events: none;
     z-index: 0;
     border-radius: inherit;
-  }
-
-  .pb-auth-floating-cell {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(22px);
-    opacity: 0.35;
-    animation: pbFloatBioCell 6.5s ease-in-out infinite;
-  }
-
-  .pb-auth-cell-1 {
-    width: 140px;
-    height: 140px;
-    top: -30px;
-    right: -20px;
-    background: radial-gradient(circle, #06B6D4 0%, transparent 70%);
-  }
-
-  .pb-auth-cell-2 {
-    width: 120px;
-    height: 120px;
-    bottom: -25px;
-    left: -20px;
-    background: radial-gradient(circle, #10B981 0%, transparent 70%);
-    animation-delay: -2.4s;
-  }
-
-  .pb-auth-cell-3 {
-    width: 90px;
-    height: 90px;
-    top: 42%;
-    left: 68%;
-    background: radial-gradient(circle, #38BDF8 0%, transparent 70%);
-    animation-delay: -4.1s;
   }
 
   #login-modal-orb {
@@ -14431,43 +13465,7 @@
     background: #10B981;
   }
 
-  .pb-login-anim-progress-track {
-    width: 100%;
-    height: 6px;
-    border-radius: 999px;
-    background: #E2E8F0;
-    overflow: hidden;
-    margin-bottom: 12px;
-  }
-
-  .pb-login-anim-progress-fill {
-    height: 100%;
-    width: 38%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #06B6D4 0%, #10B981 100%);
-    transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
   /* Multi-Stage Animated Logout Card */
-  .pb-logout-modal-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    max-width: 380px;
-    width: 92vw;
-    padding: 28px 26px;
-    border-radius: 26px;
-    background: rgba(255, 255, 255, 0.96);
-    border: 1.5px solid #CCFBF1;
-    box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.28);
-    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease;
-  }
-
-  .pb-logout-modal-card.is-logout-complete {
-    border-color: #6EE7B7;
-    transform: scale(1.02);
-  }
 
   .pb-logout-orb-stage {
     position: relative;
@@ -14487,26 +13485,12 @@
     animation: pbLogoutRingSpin 3.4s linear infinite;
   }
 
-  .pb-logout-orbit-ring.pb-ring-inner,
   .pb-logout-orbit-ring.pb-logout-orbit-inner {
     inset: 6px;
     border-style: solid;
     border-color: rgba(16, 185, 129, 0.28) transparent rgba(6, 182, 212, 0.58) transparent;
     animation-direction: reverse;
     animation-duration: 2.2s;
-  }
-
-  .pb-logout-center-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, #06B6D4 0%, #10B981 100%);
-    color: #FFFFFF;
-    box-shadow: 0 10px 22px -6px rgba(6, 182, 212, 0.48);
-    z-index: 1;
   }
 
   .pb-logout-step-chip {
@@ -14957,12 +13941,6 @@
     font-size: 0.88rem;
     font-weight: 600;
     color: #475569;
-  }
-
-  .pb-exam-inst-close-btn {
-    flex-shrink: 0;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.9);
   }
 
   .pb-exam-inst-body {
@@ -16206,32 +15184,6 @@
   }
 
   /* Admin Category Workspace Pills Color Separation */
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="library"].is-active,
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="library"][aria-selected="true"] {
-    background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%) !important;
-    border-color: #4338CA !important;
-    color: #FFFFFF !important;
-    box-shadow: 0 6px 14px -6px rgba(79, 70, 229, 0.45) !important;
-  }
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"].is-active,
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"][aria-selected="true"] {
-    background: linear-gradient(135deg, #D97706 0%, #F59E0B 100%) !important;
-    border-color: #B45309 !important;
-    color: #FFFFFF !important;
-    box-shadow: 0 6px 14px -6px rgba(217, 119, 6, 0.45) !important;
-  }
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="scores"].is-active,
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="scores"][aria-selected="true"] {
-    background: linear-gradient(135deg, #059669 0%, #10B981 100%) !important;
-    border-color: #047857 !important;
-    color: #FFFFFF !important;
-    box-shadow: 0 6px 14px -6px rgba(5, 150, 105, 0.45) !important;
-  }
-  #admin-assessments-subnav .admin-subnav-btn.is-active .pb-cat-dot,
-  #admin-assessments-subnav .admin-subnav-btn[aria-selected="true"] .pb-cat-dot {
-    background: #FFFFFF !important;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
-  }
 
   /* Attempt Policy Control Pair in Forms Builder & Exam Editor */
   .pb-attempt-policy-pair {
@@ -16634,14 +15586,6 @@
     gap: 10px;
   }
 
-  .pb-yt-watch-title-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
   .pb-yt-watch-meta-row {
     display: flex;
     flex-wrap: wrap;
@@ -17025,99 +15969,6 @@
   /* ==========================================================================
    * MyTCAS A-LEVEL 66 BIOLOGY BLUEPRINT BAR & COMPLEX MC (YES / NO)
    * ========================================================================== */
-  .pb-alevel-blueprint-bar {
-    margin-top: 14px;
-    padding: 12px 14px;
-    border-radius: 14px;
-    background: linear-gradient(135deg, #F0FDFA 0%, #ECFDF5 100%);
-    border: 1px solid #99F6E4;
-  }
-
-  .pb-alevel-blueprint-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .pb-alevel-blueprint-title-group {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .pb-alevel-spec-text {
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: #0F4C5C;
-  }
-
-  .pb-alevel-blueprint-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .pb-alevel-blueprint-metrics {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 8px;
-  }
-
-  .pb-alevel-metric-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 10px;
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    background: #FFFFFF;
-    color: #0F766E;
-    border: 1px solid #CCFBF1;
-  }
-
-  .pb-alevel-metric-pill.is-target-met {
-    background: #DCFCE7;
-    color: #166534;
-    border-color: #86EFAC;
-  }
-
-  .pb-alevel-sections-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 10px;
-  }
-
-  .pb-alevel-sec-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 10px;
-    border-radius: 10px;
-    font-size: 0.74rem;
-    font-weight: 700;
-    background: rgba(255, 255, 255, 0.88);
-    color: #134E4A;
-    border: 1px solid #B2F5EA;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-
-  .pb-alevel-sec-pill:hover {
-    background: #FFFFFF;
-    border-color: #0D9488;
-  }
-
-  .pb-alevel-sec-pill.is-active {
-    background: #0F766E;
-    color: #FFFFFF;
-    border-color: #0F766E;
-  }
 
   /* ==========================================================================
    * WORD-STYLE RICH TEXT TOOLBAR & INLINE EDITORS (SUB / SUP / GREEK / SHORTCUTS)
@@ -17481,12 +16332,7 @@
    * UX/UI POLISH: SINGLE-ROW DESKTOP NAV, SELECTIVE RESET & TOC ANTI-OVERLAP
    * ========================================================================== */
   @media (min-width: 901px) {
-    .site-header .header-inner {
-      max-width: min(100%, 1440px);
-      padding: 10px 20px;
-      gap: 16px;
-      flex-wrap: nowrap;
-    }
+
 
     .site-header .brand-group {
       flex-shrink: 0;
@@ -17510,17 +16356,13 @@
       font-size: 0.85rem;
     }
 
-    .site-header .desktop-nav #btn-header-open-login,
-    .site-header .desktop-nav #btn-header-logout {
+    .site-header .desktop-nav #btn-header-open-login {
       margin-left: 8px;
     }
   }
 
   @media (max-width: 1320px) and (min-width: 901px) {
-    .site-header .header-inner {
-      padding: 10px 16px;
-      gap: 12px;
-    }
+
 
     .site-header .brand-subtitle {
       display: none;
@@ -17540,8 +16382,7 @@
       font-size: 0.81rem;
     }
 
-    .site-header .desktop-nav #btn-header-open-login,
-    .site-header .desktop-nav #btn-header-logout {
+    .site-header .desktop-nav #btn-header-open-login {
       margin-left: 6px;
     }
   }
@@ -17684,20 +16525,7 @@
   @media (max-width: 900px) {
     
 
-    .site-header .header-inner {
-      min-height: 60px !important;
-      padding: 8px 14px !important;
-      gap: 10px;
-    }
-
     
-
-    .site-header .mobile-controls {
-      display: inline-flex !important;
-      align-items: center !important;
-      gap: 8px;
-      flex-shrink: 0 !important;
-    }
 
     .mobile-contact-btn:not(.hidden) {
       min-height: 38px !important;
@@ -17708,21 +16536,6 @@
       background: linear-gradient(135deg, #ECFEFF 0%, #F0FDF4 100%) !important;
       color: #0891B2 !important;
       border: 1.5px solid #A5F3FC !important;
-    }
-
-    .hamburger-btn {
-      width: 40px;
-      height: 40px;
-      min-width: 40px;
-      min-height: 40px;
-      padding: 0;
-      border-radius: 12px;
-      background: #F8FAFC;
-      border: 1.5px solid #E2E8F0;
-      color: #0F172A;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
     }
 
     .mobile-nav-drawer:not(.hidden) {
@@ -17969,45 +16782,6 @@
     white-space: nowrap;
   }
 
-  .pb-table-ver-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px 7px;
-    border-radius: 6px;
-    font-family: var(--pb-font-mono, monospace);
-    font-size: 0.72rem;
-    font-weight: 800;
-    color: #0E7490;
-    background: #ECFEFF;
-    border: 1px solid #A5F3FC;
-    white-space: nowrap;
-  }
-
-  .pb-table-meta-stack {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 3px;
-    white-space: nowrap;
-  }
-
-  .pb-table-meta-date {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: #1E293B;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .pb-table-meta-sub {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: #64748B;
-    font-variant-numeric: tabular-nums;
-  }
-
   .pb-table-link-clamp {
     display: inline-block;
     max-width: 260px;
@@ -18035,10 +16809,6 @@
     justify-content: center !important;
     white-space: nowrap !important;
     gap: 5px !important;
-  }
-
-  .pb-table-actions-grid .pb-action-full {
-    grid-column: 1 / -1;
   }
 
   @media (max-width: 767px) {
@@ -18130,11 +16900,6 @@
     font-size: 0.78rem !important;
   }
 
-  .pb-forms-question-card,
-  .pb-forms-section-card {
-    scroll-margin-top: 156px;
-  }
-
   /* Single internal scroll region for pop-up modals (eliminates double scrollbars & clipped footers) */
   .pb-modal-dialog {
     display: flex !important;
@@ -18196,25 +16961,6 @@
     .status-value {
       word-break: normal !important;
       overflow-wrap: break-word !important;
-    }
-
-    .admin-subnav {
-      flex-wrap: nowrap !important;
-      overflow-x: auto !important;
-      overflow-y: hidden !important;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none !important;
-      gap: 6px !important;
-      padding: 8px 10px !important;
-    }
-
-    .admin-subnav > .admin-subnav-btn:not(.hidden) {
-      flex: 0 0 auto !important;
-      flex-shrink: 0 !important;
-      white-space: nowrap !important;
-      font-size: 0.78rem !important;
-      padding: 6px 11px !important;
-      min-height: 34px !important;
     }
 
     .pb-pay-subview-tab {
@@ -19269,9 +18015,7 @@
   /* ==========================================================================
    * CONTEXTUAL WORD FORMATTING TOOLBAR ABOVE ACTIVE QUESTION CARD
    * ========================================================================== */
-  .pb-forms-card-toolbar-slot {
-    margin-bottom: 12px;
-  }
+
   .pb-word-toolbar-dock.is-floating-card-bar {
     position: sticky;
     top: 10px;
@@ -19282,17 +18026,7 @@
   }
 
   /* Free Question & Multiple Accepted Answer Key Styling */
-  .pb-badge-free-question {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: #EEF2FF;
-    border: 1px solid #C7D2FE;
-    color: #3730A3;
-    font-size: 0.74rem;
-    font-weight: 700;
-  }
+
   .pb-forms-free-toggle-label {
     display: inline-flex;
     align-items: center;
@@ -19919,47 +18653,6 @@
     background: rgba(255, 255, 255, 0.95);
     box-shadow: 0 12px 26px -10px rgba(6, 95, 70, 0.24);
   }
-  .pb-wn-stat-strip {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    padding: 9px 16px;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.95);
-    box-shadow: 0 12px 26px -10px rgba(6, 95, 70, 0.24);
-  }
-  .pb-wn-stat-cell {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    line-height: 1.2;
-  }
-  .pb-wn-stat-lbl {
-    font-size: 0.64rem;
-    font-weight: 700;
-    color: #64748B;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-  .pb-wn-stat-val {
-    font-size: 0.9rem;
-    font-weight: 800;
-    color: #0F172A;
-  }
-  .pb-wn-stat-val.is-best { color: #059669; }
-  .pb-wn-rank-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 800;
-  }
-  .pb-wn-rank-badge.r1 { background: #FEF3C7; color: #B45309; }
-  .pb-wn-rank-badge.r2 { background: #E2E8F0; color: #334155; }
-  .pb-wn-rank-badge.r3 { background: #FFEDD5; color: #C2410C; }
 
   /* Bottom Half: Apple-Style Airy Content */
   .pb-wn-body {
@@ -20223,26 +18916,6 @@
   }
 
   /* Keep Admin Dashboard top section tabs on one single horizontally scrollable row */
-  #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] {
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none !important;
-    gap: 6px !important;
-    padding: 8px 10px !important;
-  }
-  #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"]::-webkit-scrollbar {
-    display: none !important;
-  }
-  #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] > .admin-subnav-btn:not(.hidden) {
-    flex: 0 0 auto !important;
-    flex-shrink: 0 !important;
-    white-space: nowrap !important;
-    font-size: 0.81rem !important;
-    padding: 7px 12px !important;
-    min-height: 36px !important;
-  }
 
   /* ==========================================================================
      GLOBAL UX/UI SPACING, SURFACE PRECISION & ACTION BAR POLISH PASS
@@ -20317,7 +18990,6 @@
   .btn-danger-soft,
   .btn.btn-danger-soft,
   .btn-outline.btn-danger-soft,
-  .pb-upload-stage-remove,
   .pb-staged-upload-btn.is-remove,
   #btn-admin-remove-instructor-portrait {
     color: #be123c !important;
@@ -20334,8 +19006,6 @@
   .btn.btn-danger-soft:hover:not(:disabled),
   .btn-outline.btn-danger-soft:hover:not(:disabled),
   .btn-danger-soft:focus-visible,
-  .pb-upload-stage-remove:hover:not(:disabled),
-  .pb-upload-stage-remove:focus-visible,
   .pb-staged-upload-btn.is-remove:hover:not(:disabled),
   .pb-staged-upload-btn.is-remove:focus-visible,
   #btn-admin-remove-instructor-portrait:hover:not(:disabled),
@@ -20352,7 +19022,6 @@
   .btn-danger-soft svg,
   .btn-danger-soft .pb-icon,
   .btn-danger-soft .pb-vicon,
-  .pb-upload-stage-remove svg,
   .pb-staged-upload-btn.is-remove svg,
   #btn-admin-remove-instructor-portrait svg,
   #btn-admin-remove-instructor-portrait .pb-icon,
@@ -20425,13 +19094,6 @@
     opacity: 0.78 !important;
   }
 
-  .pb-cal-inspector-panel {
-    border: 1.5px solid #CBD5E1;
-    border-left: 1.5px solid #CBD5E1;
-    box-shadow: inset 3.5px 0 0 0 #0D9488, 0 4px 12px rgba(15, 23, 42, 0.05);
-    overflow: hidden;
-  }
-
   .pb-exam-integrity-policy-box {
     border: 1.5px solid #FCD34D !important;
     border-left: 1.5px solid #FCD34D !important;
@@ -20479,17 +19141,6 @@
     word-break: normal;
   }
 
-  .pb-users-actions-inline-row {
-    gap: 6px;
-  }
-
-  .pb-users-ver-chip {
-    color: #475569;
-    background: #F1F5F9;
-    border-color: #CBD5E1;
-    font-weight: 700;
-  }
-
   table[aria-label="Native examination sets"] .pb-table-actions-grid {
     min-width: 174px;
     max-width: 224px;
@@ -20509,9 +19160,7 @@
       display: none !important;
     }
 
-    .mobile-controls {
-      gap: 8px !important;
-    }
+
   }
 
   @media (max-width: 640px) {
@@ -20545,13 +19194,7 @@
      STUDENT PORTAL UX/UI POLISH PASS (PROFILE, COURSES, PAYMENTS, CALENDAR, MODALS)
      ========================================================================== */
   /* 1. Desktop Header Comfort & No Right-Edge Logout Clipping */
-  @media (min-width: 901px) {
-    .site-header .header-inner {
-      max-width: 100%;
-      box-sizing: border-box;
-    }
-    
-  }
+
   @media (min-width: 901px) and (max-width: 1180px) {
     
     
@@ -20563,9 +19206,7 @@
     .site-header .desktop-nav .btn-sm {
       min-height: 38px !important;
     }
-    .site-header .desktop-nav #btn-header-logout {
-      margin-left: 10px;
-    }
+
   }
 
   /* 2. Contact Page Desktop Email Wrapping & Mobile Device Advisory Alignment */
@@ -20776,9 +19417,7 @@
       min-height: 36px !important;
       min-width: 36px !important;
     }
-    .pb-gcal-appbar-left {
-      gap: 8px !important;
-    }
+
   }
 
   /* 7. Modals — Crisp Footer Alignment, Single-Scroll Mobile Dialog & Unblocked Exam Close */
@@ -22484,12 +21123,7 @@
   }
 
   /* 2. Fix Active Navbar Pill Clipped Double-Border Artifact & Admin Header Logout Clipping */
-  .site-header .header-inner {
-    width: 100%;
-    max-width: 1400px;
-    margin: 0 auto;
-    box-sizing: border-box;
-  }
+
 
   
 
@@ -22517,11 +21151,6 @@
     outline: 2px solid #10B981;
     outline-offset: 2px;
     box-shadow: none !important;
-  }
-
-  .site-header .desktop-nav #btn-header-logout {
-    margin-left: 4px;
-    flex-shrink: 0;
   }
 
   /* Remove dark shadow smudge behind header Login pill on Landing/Contact */
@@ -22576,12 +21205,6 @@
   .site-header .desktop-nav .nav-link::after {
     content: none !important;
     display: none !important;
-  }
-
-  .pb-auth-ref-brand-text {
-    color: #0E7490;
-    font-weight: 700;
-    opacity: 1 !important;
   }
 
   /* ==========================================================================
@@ -22786,11 +21409,7 @@
      ========================================================================== */
 
   /* 1. Fix Navbar Active Pill Double-Border / Clipped Focus Outline Artifact */
-  .site-header,
-  .site-header .header-inner,
-  .site-header .desktop-nav {
-    overflow: visible;
-  }
+
 
   
 
@@ -22833,8 +21452,7 @@
   }
 
   .brand-name,
-  #header-school-name,
-  .mobile-drawer-school-name {
+  #header-school-name {
     color: #0F172A;
   }
 
@@ -22881,12 +21499,10 @@
   .form-grid-2col > .form-group > .form-input,
   .form-grid-2col > .form-group > .form-select,
   .form-grid-2col > .form-group > .pb-dtp-field-host,
-  .form-grid-2col > .form-group > .pb-enhanced-select-wrap,
   .form-grid-2col > .form-group > .pb-password-input-wrap,
   .form-grid-3col > .form-group > .form-input,
   .form-grid-3col > .form-group > .form-select,
   .form-grid-3col > .form-group > .pb-dtp-field-host,
-  .form-grid-3col > .form-group > .pb-enhanced-select-wrap,
   .form-grid-3col > .form-group > .pb-password-input-wrap,
   .pb-date-range-grid > .form-group > .form-input,
   .pb-date-range-grid > .form-group > .pb-dtp-field-host {
@@ -23250,12 +21866,6 @@
   @keyframes pbCheckStrokeDraw {
     from { stroke-dashoffset: 28; }
     to { stroke-dashoffset: 0; }
-  }
-
-  @keyframes pbNavIconPop {
-    0% { transform: scale(0.84); }
-    60% { transform: scale(1.18); }
-    100% { transform: scale(1); }
   }
 
   .btn[data-pb-anim="wiggle-write"]:hover:not(:disabled) svg.pb-icon {
@@ -25129,14 +23739,8 @@
 
   /* Tier 2 — Standard Laptop (1141px–1260px) */
   @media (min-width: 901px) and (max-width: 1260px) {
-    .site-header .header-inner {
-      padding: 8px 14px !important;
-      gap: 10px !important;
-    }
-    .site-header .brand-logo-img {
-      max-height: 40px;
-      max-width: 158px;
-    }
+
+
     .site-header .desktop-nav .pb-nav-pill-track {
       padding: 4px 6px !important;
       gap: 4px !important;
@@ -25164,26 +23768,13 @@
       min-height: 14px !important;
       flex-shrink: 0 !important;
     }
-    .site-header .desktop-nav #btn-header-logout {
-      margin-left: 4px;
-      padding: 5px 10px !important;
-      min-height: 34px !important;
-      font-size: 0.78rem !important;
-      white-space: nowrap !important;
-      flex-shrink: 0 !important;
-    }
+
   }
 
   /* Tier 3 — Compact Laptop / Large Tablet (1031px–1140px) */
   @media (min-width: 901px) and (max-width: 1140px) {
-    .site-header .header-inner {
-      padding: 8px 10px !important;
-      gap: 6px !important;
-    }
-    .site-header .brand-logo-img {
-      max-height: 32px;
-      max-width: 112px;
-    }
+
+
     .site-header .desktop-nav .pb-nav-pill-track {
       padding: 3px 6px !important;
       gap: 3px !important;
@@ -25220,31 +23811,12 @@
       height: 34px !important;
       flex-shrink: 0 !important;
     }
-    .site-header .desktop-nav #btn-header-logout {
-      margin-left: 2px;
-      padding: 5px 9px !important;
-      min-height: 34px !important;
-      font-size: 0.74rem !important;
-      line-height: 1.35 !important;
-      flex-shrink: 0 !important;
-      white-space: nowrap !important;
-    }
+
   }
 
   /* Tier 4 — iPad 1024px Landscape & Narrow Split-View (901px–1030px): Icons Always Visible */
   @media (min-width: 901px) and (max-width: 1030px) {
-    .site-header .header-inner {
-      padding: 7px 10px !important;
-      gap: 6px !important;
-    }
-    .site-header .brand-logo-img {
-      max-height: 30px;
-      max-width: 100px;
-    }
-    .site-header .desktop-nav {
-      gap: 4px !important;
-      padding: 4px 4px !important;
-    }
+
     .site-header .desktop-nav .pb-nav-pill-track {
       padding: 3px 5px !important;
       gap: 2px !important;
@@ -25287,16 +23859,7 @@
       min-height: 33px !important;
       flex-shrink: 0 !important;
     }
-    .site-header .desktop-nav #btn-header-logout {
-      margin-left: 2px;
-      padding: 5px 8px !important;
-      min-height: 33px !important;
-      font-size: 0.725rem !important;
-      line-height: 1.3 !important;
-      gap: 4px !important;
-      white-space: nowrap !important;
-      flex-shrink: 0 !important;
-    }
+
   }
 
   /* Card Editor Grid Alignment & Table Containment (Zero Stretching Gap / Zero Horizontal Clipping) */
@@ -25356,24 +23919,8 @@
       padding: 6px 10px;
       font-size: 0.78rem;
     }
-    #view-admin .admin-subnav {
-      display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      gap: 6px !important;
-      overflow: visible !important;
-      white-space: normal !important;
-      padding: 6px !important;
-    }
-    #view-admin .admin-subnav .admin-subnav-btn {
-      width: 100% !important;
-      min-width: 0 !important;
-      justify-content: center !important;
-      text-align: center !important;
-      white-space: normal !important;
-      line-height: 1.25 !important;
-      padding: 8px 8px !important;
-      font-size: 0.79rem !important;
-    }
+
+
   }
 
   /* ==========================================================================
@@ -26206,7 +24753,6 @@
   }
 
   /* Compact 2-Line Timestamps across all tables */
-  .pb-table-meta-stack,
   .pb-table-ts {
     display: inline-flex;
     flex-direction: column;
@@ -26217,7 +24763,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .pb-table-meta-date,
   .pb-table-ts-date {
     font-size: 0.82rem;
     font-weight: 700;
@@ -26226,7 +24771,6 @@
     white-space: nowrap;
   }
 
-  .pb-table-meta-sub,
   .pb-table-ts-time {
     display: inline-flex;
     align-items: center;
@@ -26258,10 +24802,6 @@
     grid-template-columns: minmax(0, 1fr) !important;
     min-width: 120px !important;
     max-width: 168px !important;
-  }
-
-  .pb-table-actions-grid .pb-action-full {
-    grid-column: 1 / -1 !important;
   }
 
   .pb-table-actions-grid .btn,
@@ -27170,29 +25710,6 @@
   }
 
   /* 5-Tab Exam Studio Subnav Fit & Full-Screen Analytics Page Bar */
-  #admin-exams-studio-subnav {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 6px;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-  }
-  #admin-exams-studio-subnav .admin-subnav-btn {
-    white-space: nowrap;
-    flex: 0 0 auto;
-    font-size: 0.84rem;
-    padding: 8px 13px;
-  }
-  @media (max-width: 1180px) {
-    #admin-exams-studio-subnav {
-      gap: 4px;
-    }
-    #admin-exams-studio-subnav .admin-subnav-btn {
-      font-size: 0.74rem;
-      padding: 6px 8px;
-    }
-  }
 
   .pb-analytics-page-bar {
     display: flex;
@@ -30019,18 +28536,17 @@
       transition: none !important;
     }
   }
-}
+  /* ==========================================================================
+   * CONSOLIDATED AUTHORITATIVE NAVBAR (.site-header) & ADMIN SUBNAV (.admin-subnav)
+   * Single source of truth across desktop, tablet, and mobile breakpoints
+   * ========================================================================== */
 
-/* ==========================================================================
- * LAYER 4: COMPONENTS — Consolidated Header & Navigation Rules
- * ========================================================================== */
-@layer components {
+  /* --- 1. Site Header & Responsive Navbar --- */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .site-header {
       background-color: var(--color-brand-deep);
     }
   }
-
   @media (prefers-reduced-transparency: reduce) {
     .site-header {
       background-color: var(--color-brand-deep);
@@ -30038,29 +28554,310 @@
       -webkit-backdrop-filter: none;
     }
   }
-
   .site-header {
     position: sticky;
     top: 0;
     z-index: 200;
-    background-color: var(--pb-glass-bg-header);
+    overflow: visible;
     color: #0F172A;
+    background: rgba(255, 255, 255, 0.92);
     border-bottom: 1px solid rgba(226, 232, 240, 0.9);
     box-shadow: 0 4px 20px -6px rgba(15, 23, 42, 0.05);
     backdrop-filter: blur(18px) saturate(180%);
     -webkit-backdrop-filter: blur(18px) saturate(180%);
-    background: rgba(255, 255, 255, 0.92);
     transition: background-color 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
   }
-
-  @media (max-width: 767px) {
+  .site-header .header-inner {
+    width: 100%;
+    max-width: min(100%, 1440px);
+    margin: 0 auto;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: nowrap;
+    overflow: visible;
+    box-sizing: border-box;
+    transition: none;
+  }
+  .site-header .brand-logo-img {
+    max-height: 50px;
+    max-width: 210px;
+    background: transparent;
+    padding: 0 !important;
+    border-radius: 0;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+  .site-header .desktop-nav {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: safe flex-end;
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow: visible;
+    padding: 5px 4px;
+  }
+  .site-header .desktop-nav #btn-header-logout {
+    margin-left: 8px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .mobile-controls {
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .hamburger-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 12px;
+    background: #F8FAFC;
+    border: 1.5px solid #E2E8F0;
+    color: #0F172A;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 10px -4px rgba(15, 23, 42, 0.08);
+  }
+  @media (min-width: 901px) and (max-width: 1320px) {
+    .site-header .header-inner {
+      padding: 10px 16px;
+      gap: 12px;
+    }
+    .site-header .desktop-nav {
+      gap: 6px;
+    }
+  }
+  @media (min-width: 901px) and (max-width: 1260px) {
+    .site-header .header-inner {
+      padding: 8px 14px;
+      gap: 10px;
+    }
+    .site-header .brand-logo-img {
+      max-height: 40px;
+      max-width: 158px;
+    }
+    .site-header .desktop-nav #btn-header-logout {
+      margin-left: 4px;
+      padding: 5px 10px !important;
+      min-height: 34px !important;
+      font-size: 0.78rem !important;
+    }
+  }
+  @media (min-width: 901px) and (max-width: 1140px) {
+    .site-header .header-inner {
+      padding: 8px 10px;
+      gap: 6px;
+    }
+    .site-header .brand-logo-img {
+      max-height: 32px;
+      max-width: 112px;
+    }
+    .site-header .desktop-nav {
+      gap: 4px;
+    }
+    .site-header .desktop-nav #btn-header-logout {
+      margin-left: 2px;
+      padding: 5px 9px !important;
+      min-height: 34px !important;
+      font-size: 0.74rem !important;
+      line-height: 1.35 !important;
+    }
+  }
+  @media (min-width: 901px) and (max-width: 1030px) {
+    .site-header .header-inner {
+      padding: 7px 10px;
+      gap: 6px;
+    }
+    .site-header .brand-logo-img {
+      max-height: 30px;
+      max-width: 100px;
+    }
+    .site-header .desktop-nav {
+      gap: 4px;
+      padding: 4px;
+    }
+    .site-header .desktop-nav #btn-header-logout {
+      margin-left: 2px;
+      padding: 5px 8px !important;
+      min-height: 33px !important;
+      font-size: 0.725rem !important;
+      line-height: 1.3 !important;
+      gap: 4px !important;
+    }
+  }
+  @media (max-width: 900px) {
     .site-header {
       background: rgba(255, 255, 255, 0.94);
       backdrop-filter: blur(20px) saturate(180%);
       -webkit-backdrop-filter: blur(20px) saturate(180%);
       border-bottom: 1px solid rgba(226, 232, 240, 0.95);
     }
+    .site-header .header-inner {
+      min-height: 60px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .site-header .header-inner > .brand-group {
+      margin-right: auto;
+      min-width: 0;
+    }
+    .site-header .header-inner > .mobile-controls {
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .site-header .desktop-nav {
+      display: none;
+    }
+    .site-header .mobile-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
   }
+  @media (min-width: 641px) and (max-width: 900px) {
+    .site-header .brand-logo-img {
+      max-height: 40px;
+      max-width: 164px;
+    }
+  }
+  @media (max-width: 640px) {
+    .site-header .brand-logo-img {
+      max-height: 38px;
+      max-width: 158px;
+    }
+  }
+  @media (max-width: 370px) {
+    .site-header .header-inner {
+      padding: 8px 10px;
+      gap: 6px;
+    }
+  }
+
+  /* --- 2. Consolidated Admin Sub-Navigation Bar (.admin-subnav) --- */
+  .admin-subnav {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    transform: none;
+    z-index: 5;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    scroll-padding-inline: 12px;
+    gap: 6px;
+    padding: 8px 12px;
+    margin: 0 0 16px 0;
+    border-radius: 18px;
+    background: #FFFFFF;
+    border: 1.5px solid #CCFBF1;
+    box-shadow: 0 8px 22px -10px rgba(15, 23, 42, 0.08), 0 2px 8px -2px rgba(6, 182, 212, 0.08);
+    transition: box-shadow 180ms ease;
+  }
+  .admin-subnav::-webkit-scrollbar {
+    display: none;
+  }
+  .admin-subnav.is-scrollable-left {
+    box-shadow: inset 18px 0 14px -14px rgba(15, 23, 42, 0.22);
+  }
+  .admin-subnav.is-scrollable-right {
+    box-shadow: inset -18px 0 14px -14px rgba(15, 23, 42, 0.22);
+  }
+  .admin-subnav.is-scrollable-left.is-scrollable-right {
+    box-shadow: inset 18px 0 14px -14px rgba(15, 23, 42, 0.22), inset -18px 0 14px -14px rgba(15, 23, 42, 0.22);
+  }
+  .admin-subnav > .admin-subnav-btn:not(.hidden) {
+    flex: 0 0 auto;
+    flex-shrink: 0;
+    width: auto;
+    white-space: nowrap;
+    min-height: 36px;
+    padding: 7px 13px;
+    font-size: 0.83rem;
+  }
+  #admin-assessments-subnav .admin-subnav-btn.is-active,
+  #admin-assessments-subnav .admin-subnav-btn[aria-selected="true"] {
+    color: #FFFFFF !important;
+  }
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"].is-active,
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"][aria-selected="true"] {
+    background: linear-gradient(135deg, #D97706 0%, #F59E0B 100%) !important;
+    border-color: #B45309 !important;
+    box-shadow: 0 6px 14px -6px rgba(217, 119, 6, 0.45) !important;
+  }
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="scores"].is-active,
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="scores"][aria-selected="true"] {
+    background: linear-gradient(135deg, #059669 0%, #10B981 100%) !important;
+    border-color: #047857 !important;
+    box-shadow: 0 6px 14px -6px rgba(5, 150, 105, 0.45) !important;
+  }
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="library"].is-active,
+  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="library"][aria-selected="true"] {
+    background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%) !important;
+    border-color: #4338CA !important;
+    box-shadow: 0 6px 14px -6px rgba(79, 70, 229, 0.45) !important;
+  }
+  #admin-assessments-subnav .admin-subnav-btn.is-active .pb-cat-dot,
+  #admin-assessments-subnav .admin-subnav-btn[aria-selected="true"] .pb-cat-dot {
+    background: #FFFFFF !important;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+  }
+  @media (max-width: 1180px) {
+    .admin-subnav > .admin-subnav-btn:not(.hidden) {
+      padding: 6px 11px;
+      font-size: 0.8rem;
+      min-height: 36px;
+    }
+    #admin-exams-studio-subnav {
+      gap: 4px;
+    }
+    #admin-exams-studio-subnav > .admin-subnav-btn:not(.hidden) {
+      padding: 6px 9px;
+      font-size: 0.76rem;
+    }
+  }
+  @media (max-width: 767px) {
+    .admin-subnav {
+      margin: 0 0 14px 0;
+      padding: 8px 10px;
+      border-radius: 16px;
+      scroll-snap-type: x proximity;
+    }
+    .admin-subnav > .admin-subnav-btn:not(.hidden) {
+      min-height: 34px;
+      padding: 6px 11px;
+      font-size: 0.78rem;
+      scroll-snap-align: start;
+    }
+  }
+
+}
+
+/* ==========================================================================
+ * LAYER 4: COMPONENTS — Consolidated Header & Navigation Rules
+ * ========================================================================== */
+@layer components {
 
   @media (min-width: 901px) {
     .site-header .desktop-nav .nav-link {
@@ -30075,41 +28872,6 @@
     }
   }
 
-  @media (max-width: 1320px) and (min-width: 901px) {
-    .site-header .desktop-nav {
-      gap: 6px;
-    }
-  }
-
-  @media (max-width: 900px) {
-    .site-header {
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(20px) saturate(180%);
-      -webkit-backdrop-filter: blur(20px) saturate(180%);
-      border-bottom: 1px solid rgba(226, 232, 240, 0.95);
-    }
-  }
-
-  @media (max-width: 900px) {
-    .site-header .desktop-nav {
-      display: none;
-    }
-  }
-
-  @media (min-width: 901px) {
-    .site-header .desktop-nav {
-      flex: 1 1 auto;
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      justify-content: safe flex-end;
-      flex-wrap: nowrap;
-      gap: 8px;
-      overflow: visible;
-      padding: 5px 4px;
-    }
-  }
-
   .site-header .desktop-nav .nav-link {
     border-radius: 9999px;
     border: 1.5px solid transparent;
@@ -30119,32 +28881,6 @@
     padding: 6px 12px;
     min-height: 36px;
     white-space: nowrap;
-  }
-
-  .site-header .desktop-nav {
-    overflow: visible;
-    flex-wrap: nowrap;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 4px;
-    min-width: 0;
-  }
-
-  @media (min-width: 901px) and (max-width: 1260px) {
-    .site-header .desktop-nav {
-      gap: 6px;
-      overflow: visible;
-    }
-  }
-
-  @media (min-width: 901px) and (max-width: 1140px) {
-    .site-header .desktop-nav {
-      flex-wrap: nowrap;
-      gap: 4px;
-      min-width: 0;
-      flex: 1 1 auto;
-    }
   }
 
   /* ========================================================================
@@ -31192,58 +29928,6 @@
     pointer-events: none;
   }
 
-  .admin-subnav,
-  #admin-exams-studio-subnav,
-  #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"],
-  #admin-integrity-subnav,
-  #admin-assessments-subnav,
-  #admin-exam-creation-subnav {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    justify-content: flex-start !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none !important;
-    gap: 6px !important;
-    padding: 8px 12px !important;
-    box-sizing: border-box !important;
-    max-width: 100% !important;
-    scroll-padding-inline: 12px;
-    transition: box-shadow 180ms ease;
-  }
-  .admin-subnav::-webkit-scrollbar,
-  #admin-exams-studio-subnav::-webkit-scrollbar,
-  #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"]::-webkit-scrollbar,
-  #admin-integrity-subnav::-webkit-scrollbar,
-  #admin-assessments-subnav::-webkit-scrollbar,
-  #admin-exam-creation-subnav::-webkit-scrollbar {
-    display: none !important;
-  }
-  .admin-subnav > .admin-subnav-btn:not(.hidden),
-  #admin-exams-studio-subnav > .admin-subnav-btn:not(.hidden),
-  #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] > .admin-subnav-btn:not(.hidden),
-  #admin-integrity-subnav > .admin-subnav-btn:not(.hidden),
-  #admin-assessments-subnav > .admin-subnav-btn:not(.hidden),
-  #admin-exam-creation-subnav > .admin-subnav-btn:not(.hidden) {
-    flex: 0 0 auto !important;
-    flex-shrink: 0 !important;
-    width: auto !important;
-    white-space: nowrap !important;
-    min-height: 36px !important;
-    padding: 7px 13px !important;
-    font-size: 0.83rem !important;
-  }
-  .admin-subnav.is-scrollable-left {
-    box-shadow: inset 18px 0 14px -14px rgba(15, 23, 42, 0.22);
-  }
-  .admin-subnav.is-scrollable-right {
-    box-shadow: inset -18px 0 14px -14px rgba(15, 23, 42, 0.22);
-  }
-  .admin-subnav.is-scrollable-left.is-scrollable-right {
-    box-shadow: inset 18px 0 14px -14px rgba(15, 23, 42, 0.22), inset -18px 0 14px -14px rgba(15, 23, 42, 0.22);
-  }
   @media (min-width: 768px) {
     .pb-pay-subview-tabs {
       display: flex !important;
@@ -31251,15 +29935,7 @@
       gap: 8px !important;
     }
   }
-  @media (min-width: 768px) and (max-width: 1180px) {
-    .admin-subnav > .admin-subnav-btn:not(.hidden),
-    #admin-exams-studio-subnav > .admin-subnav-btn:not(.hidden),
-    #view-admin .admin-subnav[aria-label="Admin Dashboard Sections"] > .admin-subnav-btn:not(.hidden) {
-      padding: 6px 11px !important;
-      font-size: 0.8rem !important;
-      min-height: 36px !important;
-    }
-  }
+
 
   /* Tightened Exam Management ACTIONS column */
   table[aria-label="Native examination sets"] th:last-child,
@@ -32708,33 +31384,6 @@
     color: #475569 !important;
     stroke: #475569 !important;
   }
-  #admin-assessments-subnav .admin-subnav-btn.is-active,
-  #admin-assessments-subnav .admin-subnav-btn[aria-selected="true"] {
-    color: #FFFFFF !important;
-  }
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"].is-active,
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="attempts"][aria-selected="true"] {
-    background: linear-gradient(135deg, #D97706 0%, #F59E0B 100%) !important;
-    border-color: #B45309 !important;
-    box-shadow: 0 6px 14px -6px rgba(217, 119, 6, 0.45) !important;
-  }
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="scores"].is-active,
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="scores"][aria-selected="true"] {
-    background: linear-gradient(135deg, #059669 0%, #10B981 100%) !important;
-    border-color: #047857 !important;
-    box-shadow: 0 6px 14px -6px rgba(5, 150, 105, 0.45) !important;
-  }
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="library"].is-active,
-  #admin-assessments-subnav .admin-subnav-btn[data-assessments-subtab="library"][aria-selected="true"] {
-    background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%) !important;
-    border-color: #4338CA !important;
-    box-shadow: 0 6px 14px -6px rgba(79, 70, 229, 0.45) !important;
-  }
-  #admin-assessments-subnav .admin-subnav-btn.is-active .pb-cat-dot,
-  #admin-assessments-subnav .admin-subnav-btn[aria-selected="true"] .pb-cat-dot {
-    background: #FFFFFF !important;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
-  }
 
   /* Admin Dashboard Hero Header & Exam Studio Banner */
   .pb-admin-hero-head {
@@ -32836,28 +31485,8 @@
   .site-header .desktop-nav .pb-nav-pill-track {
     padding: 4px 6px !important;
   }
-  @media (max-width: 900px) {
-    .site-header .header-inner {
-      display: flex !important;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .site-header .header-inner > .brand-group {
-      margin-right: auto;
-      min-width: 0;
-    }
-    .site-header .header-inner > .mobile-controls {
-      margin-left: auto;
-      flex-shrink: 0;
-    }
-  }
-  @media (min-width: 641px) and (max-width: 900px) {
-    .site-header .brand-logo-img {
-      max-height: 40px;
-      max-width: 164px;
-    }
-  }
+
+
   .pb-admin-overview-kpi-grid {
     align-items: stretch;
   }
@@ -32918,7 +31547,6 @@
     opacity: 0.9 !important;
   }
   #modal-login .pb-auth-ref-divider,
-  #modal-login .pb-auth-ref-footer-note,
   #modal-login .pb-auth-ref-subtitle {
     color: #334155 !important;
   }
