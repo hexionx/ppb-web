@@ -50943,10 +50943,11 @@ var qrcode = (function() {
       var sum = d.summary || {};
 
       var totalEvCnt = Number(sum.totalEventsCount || 0);
-      setText(
-        'admin-integrity-total-events-badge',
-        String(totalEvCnt) + (totalEvCnt === 1 ? ' Detected Event' : ' Detected Events')
-      );
+      var totalEvBadgeEl = document.getElementById('admin-integrity-total-events-badge');
+      if (totalEvBadgeEl) {
+        totalEvBadgeEl.className = totalEvCnt > 0 ? 'badge badge-rose' : 'badge';
+        totalEvBadgeEl.textContent = String(totalEvCnt) + (totalEvCnt === 1 ? ' Detected Event' : ' Detected Events');
+      }
       setText(
         'admin-integrity-unreviewed-badge',
         String(sum.unreviewedEventsCount || 0) + ' Unreviewed'
@@ -58708,7 +58709,7 @@ var qrcode = (function() {
         var profBadge = document.getElementById('profile-announcements-unread-badge');
         if (profBadge) {
           var uCnt = Number(unreadCount || 0);
-          profBadge.className = 'badge ' + (uCnt > 0 ? 'badge-incomplete' : 'badge-ok');
+          profBadge.className = 'badge ' + (uCnt > 0 ? 'badge-warning' : 'badge-info');
           profBadge.textContent = String(uCnt) + (uCnt === 1 ? ' Unread Notice' : ' Unread Notices');
         }
         var markAllReadBtnSync = document.getElementById('btn-student-mark-all-ann-read');
