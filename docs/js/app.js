@@ -36123,17 +36123,9 @@ var qrcode = (function() {
 
     function syncStudentExamHubMorphSlider() {
       var bar = document.getElementById('student-exam-mode-quick-tabs');
-      var slider = document.getElementById('student-exam-hub-slider');
-      if (!bar || !slider || slider.offsetParent === null) return;
-      var activeTab = bar.querySelector('.pb-exam-mode-tab.is-active') || bar.querySelector('.pb-exam-mode-tab');
-      if (!activeTab) return;
-      var color = activeTab.getAttribute('data-hub-color') || '#0f172a';
-      var leftPx = activeTab.offsetLeft;
-      var widthPx = activeTab.offsetWidth;
-      if (widthPx > 0) {
-        slider.style.width = widthPx + 'px';
-        slider.style.transform = 'translateX(' + leftPx + 'px)';
-        slider.style.backgroundColor = color;
+      if (!bar) return;
+      if (bar._pbPillController && typeof bar._pbPillController.scheduleSync === 'function') {
+        bar._pbPillController.scheduleSync({ force: true });
       }
     }
 
@@ -36517,7 +36509,11 @@ var qrcode = (function() {
           (cSelEl && cSelEl.value !== 'ALL')
       );
       if (quickTabsEl) {
-        quickTabsEl.classList.toggle('hidden', rawExams.length === 0 && !hasActiveCatalogFilter);
+        var hideQuickTabs = rawExams.length === 0 && !hasActiveCatalogFilter;
+        quickTabsEl.classList.toggle('hidden', hideQuickTabs);
+        if (!hideQuickTabs) {
+          syncStudentExamHubMorphSlider();
+        }
       }
       if (filterFormEl) {
         filterFormEl.classList.toggle('hidden', rawExams.length === 0 && !hasActiveCatalogFilter);
@@ -60562,6 +60558,7 @@ var qrcode = (function() {
         var isActiveFn = typeof cfg.isActiveFn === 'function' ? cfg.isActiveFn : defaultIsPillItemActive;
         var mode = cfg.mode === 'underline' ? 'underline' : 'pill';
         var scrollIntoView = Boolean(cfg.scrollIntoView);
+        var onTargetChange = typeof cfg.onTargetChange === 'function' ? cfg.onTargetChange : null;
 
         var pill = cfg.pillEl || (cfg.pillSelector ? trackEl.querySelector(cfg.pillSelector) : null);
         if (!pill && cfg.autoInjectPill) {
@@ -60616,6 +60613,9 @@ var qrcode = (function() {
           activeDragTargetEl = el || null;
           if (activeDragTargetEl && activeDragTargetEl.classList) {
             activeDragTargetEl.classList.add('is-drag-target');
+            if (onTargetChange) {
+              try { onTargetChange(activeDragTargetEl, pill, true); } catch (_eOt) {}
+            }
           }
         }
 
@@ -60748,6 +60748,9 @@ var qrcode = (function() {
           if (trackEl.getAttribute('data-has-measured-pill') !== '1') {
             trackEl.setAttribute('data-has-measured-pill', '1');
           }
+          if (onTargetChange) {
+            try { onTargetChange(activeEl, pill, false); } catch (_eOtSync) {}
+          }
 
           var nextKey = String(x) + ':' + String(y) + ':' + String(w) + ':' + String(h);
           if (nextKey !== lastGeomKey || sOpts.force) {
@@ -60861,6 +60864,7 @@ var qrcode = (function() {
             if (Math.abs(deltaX) <= 6) return;
             isDragging = true;
             clearStretchTimer();
+            trackEl.classList.add('is-dragging');
             pill.classList.add('is-dragging');
             try {
               if (typeof trackEl.setPointerCapture === 'function') {
@@ -60918,6 +60922,7 @@ var qrcode = (function() {
           }
 
           isDragging = false;
+          trackEl.classList.remove('is-dragging');
           pill.classList.remove('is-dragging');
           setDragTarget(null);
           suppressNextClickUntil = Date.now() + 180;
@@ -61020,6 +61025,43 @@ var qrcode = (function() {
             pillEl: document.getElementById('pb-mcal-seg-slider'),
             itemSelector: '.pb-mcal-seg-btn:not(.hidden)',
             minItems: 2
+          });
+        }
+
+        var examModeTrack = document.getElementById('student-exam-mode-quick-tabs');
+        if (examModeTrack) {
+          var EXAM_MODE_PILL_THEMES = {
+            ALL: {
+              bg: 'linear-gradient(135deg, #047857 0%, #059669 100%)',
+              shadow: '0 6px 14px -6px rgba(4, 120, 87, 0.42)'
+            },
+            PRACTICE: {
+              bg: '#059669',
+              shadow: '0 6px 14px -6px rgba(5, 150, 105, 0.4)'
+            },
+            MOCK_EXAM: {
+              bg: '#4F46E5',
+              shadow: '0 6px 14px -6px rgba(79, 70, 229, 0.4)'
+            },
+            ASSIGNED_ASSESSMENT: {
+              bg: '#D97706',
+              shadow: '0 6px 14px -6px rgba(217, 119, 6, 0.4)'
+            }
+          };
+          attachElasticDraggablePillTrack(examModeTrack, {
+            pillEl: document.getElementById('student-exam-hub-slider'),
+            itemSelector: '.pb-exam-mode-tab:not(.hidden)',
+            minItems: 2,
+            scrollIntoView: true,
+            onTargetChange: function (targetTab, sliderEl) {
+              if (!targetTab || !sliderEl) return;
+              var modeKey = String(targetTab.getAttribute('data-exam-quick-mode') || 'ALL').toUpperCase();
+              var theme = EXAM_MODE_PILL_THEMES[modeKey] || EXAM_MODE_PILL_THEMES.ALL;
+              examModeTrack.setAttribute('data-active-mode', modeKey);
+              sliderEl.setAttribute('data-active-mode', modeKey);
+              sliderEl.style.background = theme.bg;
+              sliderEl.style.boxShadow = theme.shadow;
+            }
           });
         }
 
