@@ -32531,35 +32531,29 @@
       transform: translateY(-6px);
     }
   }
-  @media (min-width: 641px) and (max-width: 900px) {
-    .site-header .header-inner {
-      display: grid !important;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      gap: 12px;
-    }
-    .site-header .header-inner > #btn-header-history-back {
-      grid-column: 1;
-      justify-self: start;
-    }
-    .site-header .header-inner > .brand-group {
-      grid-column: 2;
-      justify-self: center;
-    }
-    .site-header .header-inner > .mobile-controls {
-      grid-column: 3;
-      justify-self: end;
-    }
-    .site-header .brand-logo-img {
-      max-height: 40px;
-      max-width: 164px;
-    }
-  }
-  @media (max-width: 640px) {
+  @media (max-width: 900px) {
     .site-header .header-inner {
       display: flex !important;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
+    }
+    .site-header .header-inner > #btn-header-history-back {
+      flex-shrink: 0;
+    }
+    .site-header .header-inner > .brand-group {
+      margin-right: auto;
+      min-width: 0;
+    }
+    .site-header .header-inner > .mobile-controls {
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+  }
+  @media (min-width: 641px) and (max-width: 900px) {
+    .site-header .brand-logo-img {
+      max-height: 40px;
+      max-width: 164px;
     }
   }
   @media (max-width: 520px) {
