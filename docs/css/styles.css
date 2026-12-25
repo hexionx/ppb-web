@@ -1675,6 +1675,7 @@
   .section-selector-meta {
     font-size: 0.78rem;
     color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
   }
 
   /* Interactive Class Recording Card */
@@ -14906,6 +14907,8 @@
     font-size: 0.77rem;
     font-weight: 600;
     color: #64748B;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .pb-course-hero-card {
@@ -18607,14 +18610,20 @@
     flex-wrap: wrap;
     margin-bottom: 10px;
   }
-  .pb-course-updated-pill {
+  .pb-course-updated-pill,
+  #student-course-updated-at {
+    display: inline-flex;
+    align-items: center;
     font-size: 0.78rem;
     font-weight: 600;
     color: #475569;
     padding: 3px 10px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.88);
     border: 1px solid #E2E8F0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    line-height: 1.35;
   }
   .pb-course-hero-title-v2 {
     margin: 2px 0 6px 0;
@@ -23103,6 +23112,7 @@
     font-size: 0.74rem !important;
     line-height: 1.32;
     color: #64748B;
+    font-variant-numeric: tabular-nums;
     display: -webkit-box !important;
     -webkit-line-clamp: 2 !important;
     -webkit-box-orient: vertical !important;
@@ -25628,6 +25638,7 @@
     gap: 2px;
     white-space: nowrap;
     line-height: 1.25;
+    font-variant-numeric: tabular-nums;
   }
 
   .pb-table-meta-date,

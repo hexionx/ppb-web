@@ -217,61 +217,134 @@
     }
 
     /**
-     * Parses a Bangkok/UTC timestamp string (e.g. "2026-11-14 19:56:05 ICT (UTC+07:00)")
-     * into a compact two-line display model while keeping the full string for tooltips.
+     * Parses a Bangkok/UTC timestamp or YYYY-MM-DD date string into a clean,
+     * human-readable Asia/Bangkok display model (DD Mon YYYY · HH:mm, 24h, no seconds)
+     * while preserving the full timestamp with seconds & TZ in `fullText` for tooltips.
      */
-    function formatCompactBkkTimestamp(rawTimestamp) {
-      var full = String(rawTimestamp || '').trim();
+    function formatFriendlyBkkTimestamp(raw, opt_options) {
+      var opts = opt_options && typeof opt_options === 'object' ? opt_options : {};
+      var fallback = opts.fallback !== undefined ? String(opts.fallback) : '\u2014';
+      var sep = opts.separator !== undefined ? String(opts.separator) : ' \u00B7 ';
+      var dateOnly = Boolean(opts.dateOnly);
+      var includeTz = Boolean(opts.includeTz);
+      var full = String(raw || '').trim();
       if (!full || full === '-' || full === '\u2014') {
-        return { datePart: '\u2014', timePart: '', fullText: '' };
+        return { text: fallback, datePart: fallback, timePart: '', fullText: '' };
       }
       var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      function fmtShortDate(y, mo, d) {
-        var mi = Number(mo) - 1;
-        if (mi < 0 || mi > 11) return String(y) + '-' + String(mo) + '-' + String(d);
-        return months[mi] + ' ' + String(Number(d)) + ', ' + String(y);
+      function pad2(n) {
+        var s = String(n);
+        return s.length < 2 ? '0' + s : s;
       }
-      var m = full.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})(?::\d{2})?\s*(.*)$/);
-      if (m) {
-        var tz = m[5] ? m[5].replace(/\s*\(UTC[+-]\d{2}:\d{2}\)\s*/i, '').trim() : 'ICT';
+      function fmtDatePart(y, mo, d) {
+        var mi = Number(mo) - 1;
+        var dn = Number(d);
+        if (mi < 0 || mi > 11 || !isFinite(dn) || dn < 1 || dn > 31) {
+          return String(y) + '-' + pad2(mo) + '-' + pad2(d);
+        }
+        return String(dn) + ' ' + months[mi] + ' ' + String(y);
+      }
+      function buildResult(datePart, timePart, fullText) {
+        var text = datePart;
+        if (!dateOnly && timePart) {
+          text = datePart + sep + timePart + (includeTz ? ' ICT' : '');
+        } else if (includeTz && datePart !== fallback) {
+          text = datePart + ' ICT';
+        }
         return {
-          datePart: fmtShortDate(m[1], m[2], m[3]),
-          timePart: m[4] + ' ' + (tz || 'ICT'),
-          fullText: full
+          text: text,
+          datePart: datePart,
+          timePart: dateOnly ? '' : timePart,
+          fullText: fullText || full
         };
       }
+
+      /* 1. "YYYY-MM-DD HH:mm[:ss][ ICT (UTC+07:00)]" */
+      var m = full.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})(?::(\d{2}))?(?:\s+(.*))?$/);
+      if (m) {
+        var dp1 = fmtDatePart(m[1], m[2], m[3]);
+        var tp1 = m[4] + ':' + m[5];
+        var hasFullTz = Boolean(m[6] && m[7]);
+        var ft1 = hasFullTz
+          ? full
+          : (m[1] + '-' + m[2] + '-' + m[3] + ' ' + tp1 + ':' + (m[6] || '00') + ' ICT (UTC+07:00)');
+        return buildResult(dp1, tp1, ft1);
+      }
+
+      /* 2. ISO 8601 ("YYYY-MM-DDTHH:mm:ss.sssZ" or "+07:00") */
       var mIso = full.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
       if (mIso) {
         var dt = new Date(full);
         if (!isNaN(dt.getTime())) {
-          var bkkMs = dt.getTime() + 7 * 60 * 60 * 1000;
-          var bkk = new Date(bkkMs);
-          var hh = String(bkk.getUTCHours());
-          var mm = String(bkk.getUTCMinutes());
-          if (hh.length < 2) hh = '0' + hh;
-          if (mm.length < 2) mm = '0' + mm;
-          return {
-            datePart: fmtShortDate(bkk.getUTCFullYear(), bkk.getUTCMonth() + 1, bkk.getUTCDate()),
-            timePart: hh + ':' + mm + ' ICT',
-            fullText: full
-          };
+          var bkk = new Date(dt.getTime() + 7 * 60 * 60 * 1000);
+          var by = bkk.getUTCFullYear();
+          var bmo = bkk.getUTCMonth() + 1;
+          var bd = bkk.getUTCDate();
+          var bh = pad2(bkk.getUTCHours());
+          var bmin = pad2(bkk.getUTCMinutes());
+          var bsec = pad2(bkk.getUTCSeconds());
+          var dp2 = fmtDatePart(by, bmo, bd);
+          var tp2 = bh + ':' + bmin;
+          var ft2 = String(by) + '-' + pad2(bmo) + '-' + pad2(bd) + ' ' + tp2 + ':' + bsec + ' ICT (UTC+07:00)';
+          return buildResult(dp2, tp2, ft2);
         }
       }
+
+      /* 3. Date-only "YYYY-MM-DD" */
       var mDateOnly = full.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       if (mDateOnly) {
-        return {
-          datePart: fmtShortDate(mDateOnly[1], mDateOnly[2], mDateOnly[3]),
-          timePart: '',
-          fullText: full
-        };
+        return buildResult(fmtDatePart(mDateOnly[1], mDateOnly[2], mDateOnly[3]), '', full);
       }
-      return { datePart: full, timePart: '', fullText: full };
+
+      /* 4. Fallback locale "DD/MM/YYYY, HH:mm" */
+      var mGb = full.match(/^(\d{2})\/(\d{2})\/(\d{4}),?\s+(\d{2}):(\d{2})(?::(\d{2}))?/);
+      if (mGb) {
+        var dp4 = fmtDatePart(mGb[3], mGb[2], mGb[1]);
+        var tp4 = mGb[4] + ':' + mGb[5];
+        var ft4 = mGb[3] + '-' + mGb[2] + '-' + mGb[1] + ' ' + tp4 + ':' + (mGb[6] || '00') + ' ICT (UTC+07:00)';
+        return buildResult(dp4, tp4, ft4);
+      }
+
+      return { text: full, datePart: full, timePart: '', fullText: full };
+    }
+
+    /**
+     * Sets clean formatted Bangkok timestamp text on an element (or ID) and preserves
+     * the exact full Bangkok timestamp with seconds/timezone on the element's `title`.
+     */
+    function setFriendlyTimestampText(elOrId, raw, opt_options) {
+      var el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+      var opts = opt_options && typeof opt_options === 'object' ? opt_options : {};
+      var parsed = formatFriendlyBkkTimestamp(raw, opts);
+      if (!el) return parsed;
+      var prefix = opts.prefix ? String(opts.prefix) : '';
+      var suffix = opts.suffix ? String(opts.suffix) : '';
+      el.textContent = prefix + parsed.text + suffix;
+      if (parsed.fullText) {
+        el.title = parsed.fullText;
+      } else if (el.hasAttribute && el.hasAttribute('title')) {
+        el.removeAttribute('title');
+      }
+      return parsed;
+    }
+
+    /**
+     * Parses a Bangkok/UTC timestamp string (e.g. "2026-11-14 19:56:05 ICT (UTC+07:00)")
+     * into a compact two-line display model while keeping the full string for tooltips.
+     */
+    function formatCompactBkkTimestamp(rawTimestamp) {
+      var parsed = formatFriendlyBkkTimestamp(rawTimestamp, { fallback: '\u2014' });
+      return {
+        datePart: parsed.datePart,
+        timePart: parsed.timePart,
+        fullText: parsed.fullText
+      };
     }
 
     /**
      * Builds a compact 2-line table timestamp cell:
-     *   Line 1: "Dec 6, 2026"
-     *   Line 2: "20:04 ICT" (muted)
+     *   Line 1: "14 Nov 2026"
+     *   Line 2: "19:56" (muted, tabular-nums)
      */
     function createCompactTableTimestampDom(rawTs, opt_emptyLabel, opt_prefix) {
       var rawStr = rawTs ? String(rawTs).trim() : '';
@@ -6345,35 +6418,9 @@
     function formatExplicitBangkokLabel(rawBkk, fallbackUtc) {
       var base = String(rawBkk || fallbackUtc || '').trim();
       if (!base) {
-        return 'First session (Asia/Bangkok, UTC+07:00)';
+        return 'First session';
       }
-      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(base)) {
-        try {
-          var parsedIso = new Date(base);
-          if (!isNaN(parsedIso.getTime()) && typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
-            var formatted = new Intl.DateTimeFormat('en-US', {
-              timeZone: 'Asia/Bangkok',
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-              hour12: false
-            }).format(parsedIso);
-            return formatted + ' ICT (Asia/Bangkok, UTC+07:00)';
-          }
-        } catch (_eIso) {}
-      }
-      if (base.indexOf('Asia/Bangkok') !== -1) {
-        return base;
-      }
-      if (base.indexOf('ICT (UTC+07:00)') !== -1) {
-        return base.replace('ICT (UTC+07:00)', 'ICT (Asia/Bangkok, UTC+07:00)');
-      }
-      if (base.indexOf('UTC+07:00') !== -1) {
-        return base;
-      }
-      return base + ' (Asia/Bangkok, UTC+07:00)';
+      return formatFriendlyBkkTimestamp(base, { fallback: 'First session' }).text;
     }
 
     function getBangkokGreetingPeriod() {
@@ -6440,9 +6487,10 @@
       }
       setText('profile-user-fullname', (usr.fullName || usr.username) + ' (' + usr.role + ')');
       setEmailTextWithWbr('profile-user-email', usr.email || '-');
-      setText(
+      setFriendlyTimestampText(
         'profile-user-last-login',
-        formatExplicitBangkokLabel(usr.lastLoginAtBangkok, usr.lastLoginAtUtc)
+        usr.lastLoginAtBangkok || usr.lastLoginAtUtc,
+        { fallback: 'First session' }
       );
 
       var ackText = usr.requiresPrivacyAck
@@ -6868,17 +6916,16 @@
 
           var rawUpdated = String(c.updatedAtBangkok || c.assignedAtBangkok || '').trim();
           if (rawUpdated) {
-            var shortDateMatch = rawUpdated.match(/^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})/);
-            var compactUpdated = shortDateMatch ? shortDateMatch[1] + ' ICT' : rawUpdated;
+            var parsedCourseUpd = formatFriendlyBkkTimestamp(rawUpdated);
             var timeSpan = document.createElement('div');
             timeSpan.className = 'pb-course-card-updated';
-            timeSpan.title = 'Updated (Asia/Bangkok): ' + rawUpdated;
+            if (parsedCourseUpd.fullText) timeSpan.title = parsedCourseUpd.fullText;
             timeSpan.innerHTML =
               '<svg class="pb-icon pb-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
               '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>' +
               '</svg>';
             var timeTxt = document.createElement('span');
-            timeTxt.textContent = 'Updated ' + compactUpdated;
+            timeTxt.textContent = 'Updated ' + parsedCourseUpd.text;
             timeSpan.appendChild(timeTxt);
             metaDiv.appendChild(timeSpan);
           }
@@ -6938,9 +6985,10 @@
             }
             setText('profile-user-username', d.user.username || '-');
             setEmailTextWithWbr('profile-user-email', d.user.email || '-');
-            setText(
+            setFriendlyTimestampText(
               'profile-user-last-login',
-              formatExplicitBangkokLabel(d.user.lastLoginAtBangkok, d.user.lastLoginAtUtc)
+              d.user.lastLoginAtBangkok || d.user.lastLoginAtUtc,
+              { fallback: 'First session' }
             );
             var mktCheckbox = document.getElementById('input-profile-marketing-optin');
             if (mktCheckbox) {
@@ -12642,16 +12690,18 @@
           saveSucceeded = true;
           var resData = envelope.data || {};
           currentAdminSettingsVersions = resData.versions || currentAdminSettingsVersions;
+          var savedFmt = formatFriendlyBkkTimestamp(resData.updatedAtBangkok || resData.updatedAtUtc || '');
           setAdminSettingsAlert(
             'success',
             'School Settings Saved (' + String(resData.updatedCount || 0) + ' setting keys updated)',
-            'Saved at ' +
-              (resData.updatedAtBangkok || '') +
+            'Saved ' +
+              (savedFmt.fullText ? savedFmt.text : 'just now') +
               '. Public settings updated in bootstrap; private settings stored securely on the backend.'
           );
-          setText(
+          setFriendlyTimestampText(
             'admin-settings-status',
-            'Saved at ' + (resData.updatedAtBangkok || '')
+            resData.updatedAtBangkok || resData.updatedAtUtc || '',
+            { prefix: 'Saved ', fallback: 'Saved' }
           );
           renderDiagnosticResult(
             'PASS: Step 6 Public & Private School Settings saved by ADMIN',
@@ -19659,12 +19709,19 @@
         'course-editor-mode-badge',
         'Editing Course: [' + courseObj.courseCode + '] ' + courseObj.title
       );
+      var courseVerUpdParsed = courseObj.updatedAtBangkok
+        ? formatFriendlyBkkTimestamp(courseObj.updatedAtBangkok, { dateOnly: true })
+        : null;
+      var courseVerEl = document.getElementById('course-editor-version-badge');
       setText(
         'course-editor-version-badge',
         'Version: v' +
           String(courseObj.version || 1) +
-          (courseObj.updatedAtBangkok ? ' | Updated: ' + courseObj.updatedAtBangkok : '')
+          (courseVerUpdParsed && courseVerUpdParsed.fullText ? ' \u00B7 Updated ' + courseVerUpdParsed.text : '')
       );
+      if (courseVerEl && courseVerUpdParsed && courseVerUpdParsed.fullText) {
+        courseVerEl.title = courseVerUpdParsed.fullText;
+      }
       if (previewBtn) {
         previewBtn.classList.remove('hidden');
       }
@@ -19899,40 +19956,7 @@
           h4.textContent = (secIndex + 1) + '. ' + (sec.title || 'Course Section');
 
           var formatAdminBangkokHumanTs = function (rawTs) {
-            var s = String(rawTs || '').trim();
-            if (!s) return '-';
-            var mBkk = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
-            var dt = new Date(s);
-            if (!isNaN(dt.getTime())) {
-              try {
-                var parts = new Intl.DateTimeFormat('en-GB', {
-                  timeZone: 'Asia/Bangkok',
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  hour12: false
-                }).formatToParts(dt);
-                var pMap = {};
-                for (var pi = 0; pi < parts.length; pi++) pMap[parts[pi].type] = parts[pi].value;
-                if (pMap.day && pMap.month && pMap.year && pMap.hour && pMap.minute) {
-                  return pMap.day + ' ' + pMap.month + ' ' + pMap.year + ', ' + pMap.hour + ':' + pMap.minute;
-                }
-              } catch (_eFmt) {}
-              var bkkMs = dt.getTime() + 7 * 3600000;
-              var b = new Date(bkkMs);
-              var mNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-              var hh = String(b.getUTCHours()).padStart(2, '0');
-              var mm = String(b.getUTCMinutes()).padStart(2, '0');
-              return b.getUTCDate() + ' ' + mNames[b.getUTCMonth()] + ' ' + b.getUTCFullYear() + ', ' + hh + ':' + mm;
-            }
-            if (mBkk) {
-              var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-              var moIdx = Math.max(0, Math.min(11, parseInt(mBkk[2], 10) - 1));
-              return parseInt(mBkk[3], 10) + ' ' + months[moIdx] + ' ' + mBkk[1] + ', ' + mBkk[4] + ':' + mBkk[5];
-            }
-            return s;
+            return formatFriendlyBkkTimestamp(rawTs, { fallback: '\u2014' }).text;
           };
 
           var createJoinedOrderStepper = function (opts) {
@@ -19993,9 +20017,10 @@
           var metaLine = document.createElement('div');
           metaLine.className = 'pb-admin-sec-meta-line';
           var secOrderNum = sec.sortOrder !== undefined && sec.sortOrder !== null ? sec.sortOrder : (secIndex + 1) * 10;
-          var secUpdatedHuman = formatAdminBangkokHumanTs(sec.updatedAtUtc || sec.updatedAtBangkok);
+          var secUpdParsed = formatFriendlyBkkTimestamp(sec.updatedAtBangkok || sec.updatedAtUtc, { fallback: '\u2014' });
           var secVerNum = sec.version !== undefined && sec.version !== null ? sec.version : 1;
-          metaLine.textContent = 'Order ' + secOrderNum + ' \u00B7 Updated ' + secUpdatedHuman + ' \u00B7 v' + secVerNum;
+          metaLine.textContent = 'Order ' + secOrderNum + ' \u00B7 Updated ' + secUpdParsed.text + ' \u00B7 v' + secVerNum;
+          if (secUpdParsed.fullText) metaLine.title = secUpdParsed.fullText;
 
           titleGroup.appendChild(typeBadge);
           titleGroup.appendChild(stBadge);
@@ -20440,7 +20465,7 @@
             if (st.assignedAtBangkok) {
               var stEnrDate = document.createElement('div');
               stEnrDate.className = 'pb-enrolled-stu-date';
-              stEnrDate.textContent = 'Enrolled: ' + st.assignedAtBangkok;
+              setFriendlyTimestampText(stEnrDate, st.assignedAtBangkok, { prefix: 'Enrolled ', dateOnly: true });
               stCard.appendChild(stEnrDate);
             }
             enrBox.appendChild(stCard);
@@ -20484,12 +20509,19 @@
       var edIdEl = document.getElementById('input-course-editor-id');
       if (edIdEl && edIdEl.value.trim() === crs.courseId) {
         setInputValue('input-course-editor-version', String(crs.version || 1));
+        var crsUpdParsed = crs.updatedAtBangkok
+          ? formatFriendlyBkkTimestamp(crs.updatedAtBangkok, { dateOnly: true })
+          : null;
+        var crsVerBadgeEl = document.getElementById('course-editor-version-badge');
         setText(
           'course-editor-version-badge',
           'Version: v' +
             String(crs.version || 1) +
-            (crs.updatedAtBangkok ? ' | Updated: ' + crs.updatedAtBangkok : '')
+            (crsUpdParsed && crsUpdParsed.fullText ? ' \u00B7 Updated ' + crsUpdParsed.text : '')
         );
+        if (crsVerBadgeEl && crsUpdParsed && crsUpdParsed.fullText) {
+          crsVerBadgeEl.title = crsUpdParsed.fullText;
+        }
       }
     }
 
@@ -21531,7 +21563,7 @@
           return 'all-sections';
         }
 
-        function createSectionSelectorCard(filterVal, badgeText, titleText, metaText, opt_toneKey) {
+        function createSectionSelectorCard(filterVal, badgeText, titleText, metaText, opt_toneKey, opt_metaTooltip) {
           var toneKey = String(opt_toneKey || filterVal || 'CUSTOM').toUpperCase();
           var btn = document.createElement('button');
           btn.type = 'button';
@@ -21557,6 +21589,7 @@
           var meta = document.createElement('div');
           meta.className = 'section-selector-meta';
           meta.textContent = metaText;
+          if (opt_metaTooltip) meta.title = opt_metaTooltip;
           btn.appendChild(meta);
 
           btn.addEventListener('click', function () {
@@ -21615,7 +21648,7 @@
             : Number(course.publishedExamCount || d.publishedExamCount || 0);
           var isAsmSec = sItem.sectionType === 'ASSESSMENT';
           var displayItemCnt = isAsmSec ? cardCnt + nativeExamCntForCourse : cardCnt;
-          var sectionUpdLabel =
+          var sectionUpdRaw =
             sItem.updatedAtBangkok ||
             (isAsmSec
               ? course.assessmentUpdatedAtBangkok
@@ -21623,7 +21656,8 @@
               ? course.readingUpdatedAtBangkok
               : '') ||
             course.updatedAtBangkok ||
-            '-';
+            '';
+          var sectionUpdParsed = formatFriendlyBkkTimestamp(sectionUpdRaw, { dateOnly: true });
           var secCardTitle = (nIdx + 1) + '. ' + sItem.title;
           if (isAsmSec && String(sItem.title || '').toLowerCase().indexOf('score') === -1) {
             secCardTitle = (nIdx + 1) + '. ' + sItem.title + ' & Scores';
@@ -21631,13 +21665,14 @@
           var scLen = courseScoresList.length;
           var secCardMeta = isAsmSec
             ? String(displayItemCnt) + (displayItemCnt === 1 ? ' exam' : ' exams') + ' \u2022 ' + String(scLen) + (scLen === 1 ? ' score' : ' scores')
-            : String(displayItemCnt) + (displayItemCnt === 1 ? ' item' : ' items') + ' | Updated: ' + sectionUpdLabel;
+            : String(displayItemCnt) + (displayItemCnt === 1 ? ' item' : ' items') + (sectionUpdParsed.fullText ? ' \u00B7 Updated ' + sectionUpdParsed.text : '');
           var secCardEl = createSectionSelectorCard(
             sItem.sectionId,
             isAsmSec ? 'ASSESSMENT & SCORES' : sItem.sectionType,
             secCardTitle,
             secCardMeta,
-            sItem.sectionType || 'CUSTOM'
+            sItem.sectionType || 'CUSTOM',
+            !isAsmSec && sectionUpdParsed.fullText ? sectionUpdParsed.fullText : ''
           );
           if (isAsmSec && secCardEl) {
             secCardEl.setAttribute('data-course-asm-sec-card', '1');
@@ -21787,13 +21822,14 @@
         secUpd.style.fontSize = '0.82rem';
         secUpd.style.fontWeight = '600';
         secUpd.style.color = 'var(--color-text-secondary)';
+        secUpd.style.fontVariantNumeric = 'tabular-nums';
         var effectiveLastUpdated =
           sec.sectionType === 'ASSESSMENT'
-            ? course.assessmentUpdatedAtBangkok || sec.updatedAtBangkok || sec.updatedAtUtc || '-'
+            ? course.assessmentUpdatedAtBangkok || sec.updatedAtBangkok || sec.updatedAtUtc || ''
             : sec.sectionType === 'READING'
-            ? course.readingUpdatedAtBangkok || sec.updatedAtBangkok || sec.updatedAtUtc || '-'
-            : sec.updatedAtBangkok || sec.updatedAtUtc || '-';
-        secUpd.textContent = 'Updated (BKK): ' + effectiveLastUpdated;
+            ? course.readingUpdatedAtBangkok || sec.updatedAtBangkok || sec.updatedAtUtc || ''
+            : sec.updatedAtBangkok || sec.updatedAtUtc || '';
+        setFriendlyTimestampText(secUpd, effectiveLastUpdated, { prefix: 'Updated ' });
 
         secTop.appendChild(secTitleWrap);
         secTop.appendChild(secUpd);
@@ -21969,12 +22005,14 @@
                   crd.recordingUploadedAtBangkok ||
                   crd.recordingUploadedAtUtc ||
                   crd.updatedAtBangkok ||
-                  '-';
+                  '';
+                var parsedUploadDt = formatFriendlyBkkTimestamp(rawUploadDt, { dateOnly: true });
                 cardMetaEl.textContent =
-                  rawUploadDt +
+                  parsedUploadDt.text +
                   (docListCount > 0
-                    ? ' • ' + String(docListCount) + ' PDF(s)'
-                    : ' • Click to Watch');
+                    ? ' \u00B7 ' + String(docListCount) + (docListCount === 1 ? ' PDF' : ' PDFs')
+                    : ' \u00B7 Click to Watch');
+                if (parsedUploadDt.fullText) cardMetaEl.title = parsedUploadDt.fullText;
                 cardTextWrap.appendChild(cardMetaEl);
 
                 cardFooter.appendChild(cardTextWrap);
@@ -22028,8 +22066,10 @@
               var cardUpdSpan = document.createElement('span');
               cardUpdSpan.style.fontSize = '0.8rem';
               cardUpdSpan.style.color = 'var(--color-text-muted)';
-              cardUpdSpan.textContent =
-                'Updated: ' + (crd.updatedAtBangkok || crd.updatedAtUtc || '-');
+              cardUpdSpan.style.fontVariantNumeric = 'tabular-nums';
+              setFriendlyTimestampText(cardUpdSpan, crd.updatedAtBangkok || crd.updatedAtUtc || '', {
+                prefix: 'Updated '
+              });
               topHeaderRow.appendChild(cardUpdSpan);
 
               itemBox.appendChild(topHeaderRow);
@@ -24645,9 +24685,9 @@ var qrcode = (function() {
             formatIntegerSatangToThbDisplayClient(paymentDto.totalAmountSatang)
         );
         setText('resume-banner-status', paymentDto.status || 'PENDING_TRANSFER');
-        setText(
+        setFriendlyTimestampText(
           'resume-banner-expires-bkk',
-          paymentDto.expiresAtBangkok || paymentDto.expiresAt || '-'
+          paymentDto.expiresAtBangkok || paymentDto.expiresAt || ''
         );
         resumeBanner.classList.remove('hidden');
       }
@@ -24669,13 +24709,13 @@ var qrcode = (function() {
       setText('payment-transfer-method-badge', method);
       setText('payment-transfer-status-badge', typeof formatFriendlyEnumStatus === 'function' ? formatFriendlyEnumStatus(paymentDto.status || 'PENDING_TRANSFER') : (paymentDto.status || 'PENDING_TRANSFER'));
       setText('payment-transfer-session-id', paymentDto.paymentId || '');
-      setText(
+      setFriendlyTimestampText(
         'payment-transfer-server-now-bkk',
-        paymentDto.serverNowBangkok || paymentDto.serverNow || '-'
+        paymentDto.serverNowBangkok || paymentDto.serverNow || ''
       );
-      setText(
+      setFriendlyTimestampText(
         'payment-transfer-expires-bkk',
-        paymentDto.expiresAtBangkok || paymentDto.expiresAt || '-'
+        paymentDto.expiresAtBangkok || paymentDto.expiresAt || ''
       );
       setText(
         'payment-transfer-amount-heading',
@@ -24842,9 +24882,10 @@ var qrcode = (function() {
         if (ppView) ppView.classList.add('hidden');
         if (bankView) bankView.classList.remove('hidden');
 
-        setText(
+        setFriendlyTimestampText(
           'payment-bank-snapshot-time',
-          'Snapshotted at ' + (snap.snapshottedAtBangkok || snap.snapshottedAtUtc || '-')
+          snap.snapshottedAtBangkok || snap.snapshottedAtUtc || '',
+          { prefix: 'Snapshotted ' }
         );
         setText('payment-bank-name-display', snap.bankName || 'Kasikornbank (KBank)');
         setText(
@@ -24986,13 +25027,15 @@ var qrcode = (function() {
             rjMeta.style.marginTop = '4px';
             rjMeta.style.fontSize = '0.84rem';
             rjMeta.style.color = 'var(--color-text-secondary)';
+            var rjTs = formatFriendlyBkkTimestamp(rj.reviewedAtBangkok || rj.reviewedAtUtc || '');
             rjMeta.textContent =
               'Method: ' +
               rj.method +
-              ' | Reviewed At (BKK): ' +
-              (rj.reviewedAtBangkok || rj.reviewedAtUtc || '-') +
-              ' | Invoices: ' +
+              ' \u00B7 Reviewed ' +
+              rjTs.text +
+              ' \u00B7 Invoices: ' +
               (rj.invoiceIds || []).join(', ');
+            if (rjTs.fullText) rjMeta.title = 'Reviewed: ' + rjTs.fullText;
 
             var rjGuide = document.createElement('div');
             rjGuide.style.marginTop = '6px';
@@ -25044,13 +25087,15 @@ var qrcode = (function() {
             var sub = document.createElement('div');
             sub.style.fontSize = '0.84rem';
             sub.style.color = 'var(--color-text-secondary)';
+            var subTs = formatFriendlyBkkTimestamp(rs.submittedAtBangkok || rs.submittedAtUtc || '');
             sub.textContent =
               'Method: ' +
               rs.method +
-              ' | Submitted (BKK): ' +
-              (rs.submittedAtBangkok || rs.submittedAtUtc || '-') +
-              ' | Receipt: ' +
+              ' \u00B7 Submitted ' +
+              subTs.text +
+              ' \u00B7 Receipt: ' +
               (rs.receiptFileId || '-');
+            if (subTs.fullText) sub.title = 'Submitted: ' + subTs.fullText;
             left.appendChild(title);
             left.appendChild(sub);
 
@@ -25129,14 +25174,16 @@ var qrcode = (function() {
             var pSub = document.createElement('div');
             pSub.style.fontSize = '0.84rem';
             pSub.style.color = 'var(--color-text-secondary)';
+            var pSubTs = formatFriendlyBkkTimestamp(ps.reviewedAtBangkok || ps.reviewedAtUtc || '');
             pSub.textContent =
               'Method: ' +
               ps.method +
-              ' | Verified At (BKK): ' +
-              (ps.reviewedAtBangkok || ps.reviewedAtUtc || '-') +
-              ' | Invoices: ' +
+              ' \u00B7 Verified ' +
+              pSubTs.text +
+              ' \u00B7 Invoices: ' +
               (ps.invoiceIds || []).join(', ') +
-              (ps.reviewNote ? ' | Admin Note: ' + ps.reviewNote : '');
+              (ps.reviewNote ? ' \u00B7 Admin Note: ' + ps.reviewNote : '');
+            if (pSubTs.fullText) pSub.title = 'Verified: ' + pSubTs.fullText;
             pCard.appendChild(pTitle);
             pCard.appendChild(pSub);
             if (Array.isArray(ps.verifiedSlips) && ps.verifiedSlips.length > 0) {
@@ -25516,26 +25563,11 @@ var qrcode = (function() {
             String(totals.eligibleUnpaidCount || 0) +
               (totals.eligibleUnpaidCount === 1 ? ' installment' : ' installments')
           );
-          var resolvedClockBkk = d.serverNowBangkok || d.serverNow;
-          if (!resolvedClockBkk) {
-            try {
-              resolvedClockBkk = new Intl.DateTimeFormat('en-GB', {
-                timeZone: 'Asia/Bangkok',
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: false
-              }).format(new Date());
-            } catch (_) {
-              resolvedClockBkk = 'Bangkok (ICT)';
-            }
-          }
-          setText(
-            'student-payment-server-clock-bkk',
-            'Server Clock (BKK): ' + resolvedClockBkk
-          );
+          var resolvedClockBkk = d.serverNowBangkok || d.serverNow || new Date().toISOString();
+          setFriendlyTimestampText('student-payment-server-clock-bkk', resolvedClockBkk, {
+            prefix: 'Bangkok Time \u00B7 ',
+            includeTz: true
+          });
           setText(
             'student-payment-awaiting-total',
             totals.awaitingVerificationTotalThbFormatted || '0.00 THB'
@@ -25760,20 +25792,20 @@ var qrcode = (function() {
       );
       setText('admin-receipt-modal-badge', 'Receipt File: ' + paymentDto.receiptFileId);
       if (metaBox) {
+        var recSubTs = formatFriendlyBkkTimestamp(paymentDto.submittedAtBangkok || paymentDto.submittedAtUtc || '');
         metaBox.textContent =
           'Student: ' +
           (paymentDto.studentUsername || paymentDto.userId || '-') +
           (paymentDto.studentFullName ? ' (' + paymentDto.studentFullName + ')' : '') +
-          ' | Amount: ' +
+          ' \u00B7 Amount: ' +
           (paymentDto.totalAmountThbFormatted || '') +
-          ' (' +
-          String(paymentDto.totalAmountSatang || 0) +
-          ' satang) | Method: ' +
+          ' \u00B7 Method: ' +
           (paymentDto.method || '-') +
-          ' | Submitted (BKK): ' +
-          (paymentDto.submittedAtBangkok || paymentDto.submittedAtUtc || '-') +
-          ' | Invoices: ' +
+          ' \u00B7 Submitted ' +
+          recSubTs.text +
+          ' \u00B7 Invoices: ' +
           (paymentDto.invoiceIds || []).join(', ');
+        if (recSubTs.fullText) metaBox.title = 'Submitted: ' + recSubTs.fullText;
       }
       if (imgBox) {
         clearChildren(imgBox);
@@ -27251,11 +27283,11 @@ var qrcode = (function() {
         noneCard.style.color = 'var(--color-text-secondary)';
         noneCard.textContent = dayFilter
           ? 'No authorized class or school-wide events scheduled on ' +
-            dayFilter +
-            ' (Asia/Bangkok). Click "Show All Days in Month" above to view all month events.'
+            formatUnambiguousDateBkk(dayFilter) +
+            '. Click "Show All Days in Month" above to view all month events.'
           : 'No authorized class or school-wide events scheduled in ' +
             ((bundle.range && bundle.range.monthDisplayName) || 'this month') +
-            ' (Asia/Bangkok).';
+            '.';
         listEl.appendChild(noneCard);
         return;
       }
@@ -27562,8 +27594,8 @@ var qrcode = (function() {
           cell.setAttribute('data-calendar-date-bkk', dateKey);
           cell.setAttribute(
             'aria-label',
-              dateKey +
-              ' (Asia/Bangkok): ' +
+            formatUnambiguousDateBkk(dateKey) +
+              ': ' +
               String(dayEvents.length) +
               (dayEvents.length === 1 ? ' event' : ' events')
           );
@@ -27806,8 +27838,8 @@ var qrcode = (function() {
           setText(
             'calendar-summary-range-dates',
             calStartFallback && calEndFallback
-              ? calStartFallback + ' to ' + calEndFallback + ' (Asia/Bangkok)'
-              : 'Asia/Bangkok (GMT+7)'
+              ? formatUnambiguousDateBkk(calStartFallback) + ' \u2013 ' + formatUnambiguousDateBkk(calEndFallback)
+              : 'Bangkok Time'
           );
           setText(
             'calendar-summary-total-events',
@@ -28194,11 +28226,11 @@ var qrcode = (function() {
           var metaSummary =
             'Request ID: ' +
             (reqDto.requestId || '-') +
-            ' | Date(s): ' +
-            (reqDto.dateRangeBkkLabel || startDateBkk) +
-            ' (Asia/Bangkok) | DB Saved Before Email: YES | Email Status: ' +
+            ' \u00B7 Date(s): ' +
+            (reqDto.dateRangeBkkLabel || formatUnambiguousDateBkk(startDateBkk)) +
+            ' \u00B7 DB Saved Before Email: YES \u00B7 Email Status: ' +
             emailSt +
-            (d.idempotentReplay ? ' | Idempotent Replay (Email NOT resent)' : '');
+            (d.idempotentReplay ? ' \u00B7 Idempotent Replay (Email NOT resent)' : '');
 
           var retryId = reqDto.canRetryEmail ? reqDto.requestId : '';
           setUnavailModalResultBannerStep14(
@@ -28362,7 +28394,7 @@ var qrcode = (function() {
           var dateStrong = document.createElement('div');
           dateStrong.style.fontWeight = '800';
           dateStrong.style.color = 'var(--color-brand-deep)';
-          dateStrong.textContent = (r.dateRangeBkkLabel || r.unavailableStartDateBkk) + ' (BKK)';
+          dateStrong.textContent = r.dateRangeBkkLabel || formatUnambiguousDateBkk(r.unavailableStartDateBkk);
           tdDates.appendChild(dateStrong);
 
           var crsDiv = document.createElement('div');
@@ -28583,7 +28615,7 @@ var qrcode = (function() {
           var dtStrong = document.createElement('div');
           dtStrong.style.fontWeight = '800';
           dtStrong.style.color = 'var(--color-brand-deep)';
-          dtStrong.textContent = (r.dateRangeBkkLabel || r.unavailableStartDateBkk) + ' (BKK)';
+          dtStrong.textContent = r.dateRangeBkkLabel || formatUnambiguousDateBkk(r.unavailableStartDateBkk);
           tdDates.appendChild(dtStrong);
 
           var crsDiv = document.createElement('div');
@@ -28833,10 +28865,10 @@ var qrcode = (function() {
       var course = (d && d.course) || {};
       setText('student-course-code-badge', course.courseCode || course.courseId);
       setText('student-course-status-badge', course.status || 'PUBLISHED');
-      setText(
+      setFriendlyTimestampText(
         'student-course-updated-at',
-        'Last Updated (Asia/Bangkok): ' +
-          (course.updatedAtBangkok || course.updatedAtUtc || '-')
+        course.updatedAtBangkok || course.updatedAtUtc || '',
+        { prefix: 'Updated ' }
       );
       setText('student-course-title', course.title || 'Course Materials');
       renderStudentCourseHeroSubtitle(course.subtitle || '');
@@ -28845,13 +28877,13 @@ var qrcode = (function() {
         (d && d.accessControlNotice) ||
           'Access verified on server against active Enrollments records.'
       );
-      setText(
+      setFriendlyTimestampText(
         'student-course-assessment-updated-at',
-        course.assessmentUpdatedAtBangkok || course.assessmentUpdatedAtUtc || '-'
+        course.assessmentUpdatedAtBangkok || course.assessmentUpdatedAtUtc || ''
       );
-      setText(
+      setFriendlyTimestampText(
         'student-course-reading-updated-at',
-        course.readingUpdatedAtBangkok || course.readingUpdatedAtUtc || '-'
+        course.readingUpdatedAtBangkok || course.readingUpdatedAtUtc || ''
       );
 
       renderPrivateImagePreviewStep8(
@@ -29031,7 +29063,7 @@ var qrcode = (function() {
         setText('admin-preview-popup-kpi-label-1', 'Assessment Format');
         setText('admin-preview-popup-kpi-label-2', 'Linked Course Cards');
         setText('admin-preview-popup-kpi-label-3', 'Assigned Courses');
-        setText('admin-preview-popup-kpi-label-4', 'Last Updated (BKK)');
+        setText('admin-preview-popup-kpi-label-4', 'Last Updated');
         setText(
           'admin-preview-popup-kpi-sections',
           a.externalUrl ? 'External Quiz / Form' : a.pdfFileId ? 'PDF Worksheet' : 'Course Checkpoint'
@@ -29047,9 +29079,9 @@ var qrcode = (function() {
             ? a.referencedCourseTitles.join(', ')
             : 'Ready to Link'
         );
-        setText(
+        setFriendlyTimestampText(
           'admin-preview-popup-kpi-updated',
-          formatExplicitBangkokLabel(a.updatedAtBangkok || '', a.updatedAtUtc || '') || a.updatedAtBangkok || '-'
+          a.updatedAtBangkok || a.updatedAtUtc || ''
         );
         setText('admin-preview-popup-assessments-badge', '1 Assigned Assessment');
         if (openFullLbl) {
@@ -29170,7 +29202,7 @@ var qrcode = (function() {
       setText('admin-preview-popup-kpi-label-1', 'Sections & Modules');
       setText('admin-preview-popup-kpi-label-2', 'Assigned Assessments');
       setText('admin-preview-popup-kpi-label-3', 'Enrolled Students');
-      setText('admin-preview-popup-kpi-label-4', 'Last Updated (BKK)');
+      setText('admin-preview-popup-kpi-label-4', 'Last Updated');
       setText(
         'admin-preview-popup-kpi-sections',
         cSum.sectionCount !== undefined
@@ -29184,7 +29216,7 @@ var qrcode = (function() {
           ? String(cSum.activeEnrollmentCount) + (Number(cSum.activeEnrollmentCount) === 1 ? ' Student' : ' Students')
           : '-'
       );
-      setText('admin-preview-popup-kpi-updated', cSum.updatedAtBangkok || cSum.updatedAtUtc || '-');
+      setFriendlyTimestampText('admin-preview-popup-kpi-updated', cSum.updatedAtBangkok || cSum.updatedAtUtc || '');
       if (openFullLbl) {
         openFullLbl.textContent = 'Open Full Preview Page';
       }
@@ -29267,9 +29299,9 @@ var qrcode = (function() {
             'admin-preview-popup-kpi-assessments',
             String(totalAsmItems) + (totalAsmItems === 1 ? ' Assessment' : ' Assessments')
           );
-          setText(
+          setFriendlyTimestampText(
             'admin-preview-popup-kpi-updated',
-            course.updatedAtBangkok || course.updatedAtUtc || '-'
+            course.updatedAtBangkok || course.updatedAtUtc || ''
           );
           setText('admin-preview-popup-assessments-badge', String(totalAsmItems) + ' Assigned');
           setText('admin-preview-popup-cards-badge', String(totalCardsCount) + ' Cards');
@@ -29510,10 +29542,10 @@ var qrcode = (function() {
 
           setText('student-course-code-badge', course.courseCode || course.courseId);
           setText('student-course-status-badge', course.status || 'PUBLISHED');
-          setText(
+          setFriendlyTimestampText(
             'student-course-updated-at',
-            'Last Updated (Asia/Bangkok): ' +
-              (course.updatedAtBangkok || course.updatedAtUtc || '-')
+            course.updatedAtBangkok || course.updatedAtUtc || '',
+            { prefix: 'Updated ' }
           );
           setText('student-course-title', course.title || 'Course Materials');
           renderStudentCourseHeroSubtitle(course.subtitle || '');
@@ -29522,13 +29554,13 @@ var qrcode = (function() {
             d.accessControlNotice ||
               'Access verified on server against active Enrollments records.'
           );
-          setText(
+          setFriendlyTimestampText(
             'student-course-assessment-updated-at',
-            course.assessmentUpdatedAtBangkok || course.assessmentUpdatedAtUtc || '-'
+            course.assessmentUpdatedAtBangkok || course.assessmentUpdatedAtUtc || ''
           );
-          setText(
+          setFriendlyTimestampText(
             'student-course-reading-updated-at',
-            course.readingUpdatedAtBangkok || course.readingUpdatedAtUtc || '-'
+            course.readingUpdatedAtBangkok || course.readingUpdatedAtUtc || ''
           );
 
           renderPrivateImagePreviewStep8(
@@ -30915,24 +30947,7 @@ var qrcode = (function() {
     }
 
     function formatShortBangkokDateLabel(rawDateStr) {
-      var s = String(rawDateStr || '').trim();
-      if (!s || s === '-') return '-';
-      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      var mIso = s.match(/(\d{4})-(\d{2})-(\d{2})/);
-      if (mIso) {
-        var y = parseInt(mIso[1], 10);
-        var mo = parseInt(mIso[2], 10);
-        var d = parseInt(mIso[3], 10);
-        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
-          return String(d) + ' ' + months[mo - 1] + ' ' + String(y);
-        }
-      }
-      var parsedMs = Date.parse(s);
-      if (isFinite(parsedMs)) {
-        var dt = new Date(parsedMs + 7 * 3600 * 1000);
-        return String(dt.getUTCDate()) + ' ' + months[dt.getUTCMonth()] + ' ' + String(dt.getUTCFullYear());
-      }
-      return s;
+      return formatFriendlyBkkTimestamp(rawDateStr, { dateOnly: true, fallback: '-' }).text;
     }
 
     function hasMeaningfulRichTextContent(rtDoc) {
@@ -31075,10 +31090,11 @@ var qrcode = (function() {
           var metaEl = document.createElement('span');
           metaEl.className = 'pb-yt-playlist-item-meta';
           var rawItemDate = itemCrd.recordingUploadedAtBangkok || itemCrd.recordingUploadedAtUtc || itemCrd.updatedAtBangkok || '';
-          var shortItemDate = rawItemDate ? formatShortBangkokDateLabel(rawItemDate) : '';
+          var parsedItemTs = rawItemDate ? formatFriendlyBkkTimestamp(rawItemDate, { fallback: '' }) : { text: '', fullText: '' };
           metaEl.textContent = isPlaying
-            ? (shortItemDate || (ytItemMeta.isYouTubeVideo ? 'Now Streaming' : 'Class Session'))
-            : (shortItemDate || (ytItemMeta.isYouTubeVideo ? 'Class Recording' : 'Class Session'));
+            ? (parsedItemTs.text || (ytItemMeta.isYouTubeVideo ? 'Now Streaming' : 'Class Session'))
+            : (parsedItemTs.text || (ytItemMeta.isYouTubeVideo ? 'Class Recording' : 'Class Session'));
+          if (parsedItemTs.fullText) metaEl.title = parsedItemTs.fullText;
           metaRow.appendChild(metaEl);
 
           if (cachedPct !== null && (cachedPct > 0 || isItemCompleted)) {
@@ -31109,11 +31125,14 @@ var qrcode = (function() {
         cardObj.recordingUploadedAtUtc ||
         cardObj.updatedAtBangkok ||
         '';
-      var shortDateStr = formatShortBangkokDateLabel(uploadStr);
-      setText('recording-modal-upload-date', shortDateStr);
+      var parsedModalUpload = setFriendlyTimestampText('recording-modal-upload-date', uploadStr, {
+        dateOnly: true,
+        fallback: '-'
+      });
       var dateWrapEl = document.getElementById('recording-modal-upload-date-wrap');
       if (dateWrapEl) {
-        dateWrapEl.classList.toggle('hidden', !shortDateStr || shortDateStr === '-');
+        dateWrapEl.classList.toggle('hidden', !parsedModalUpload.fullText);
+        if (parsedModalUpload.fullText) dateWrapEl.title = parsedModalUpload.fullText;
       }
       setText('recording-modal-title', cardObj.title || 'Class Recording');
       var subText = String(cardObj.subtitle || '').trim();
@@ -36518,13 +36537,13 @@ var qrcode = (function() {
             exam.openAtBangkok === 'Immediate' ||
             exam.openAtBangkok === 'Immediately Available'
               ? 'Available Anytime'
-              : 'Opens ' + exam.openAtBangkok;
+              : 'Opens ' + formatFriendlyBkkTimestamp(exam.openAtBangkok).text;
           var closeLabel =
             !exam.closeAtBangkok ||
             exam.closeAtBangkok === 'No Deadline' ||
             exam.closeAtBangkok === 'No Closing Deadline'
               ? 'No Closing Deadline'
-              : 'Closes ' + exam.closeAtBangkok;
+              : 'Closes ' + formatFriendlyBkkTimestamp(exam.closeAtBangkok).text;
           var winLine = document.createElement('div');
           winLine.style.display = 'flex';
           winLine.style.alignItems = 'center';
@@ -37083,11 +37102,11 @@ var qrcode = (function() {
         var openTxt =
           !ex.openAtBangkok || ex.openAtBangkok === 'Immediate' || ex.openAtBangkok === 'Immediately Available'
             ? 'Open Anytime'
-            : ex.openAtBangkok;
+            : formatFriendlyBkkTimestamp(ex.openAtBangkok).text;
         var closeTxt =
           !ex.closeAtBangkok || ex.closeAtBangkok === 'No Deadline' || ex.closeAtBangkok === 'No Closing Deadline'
             ? 'No Deadline'
-            : ex.closeAtBangkok;
+            : formatFriendlyBkkTimestamp(ex.closeAtBangkok).text;
         renderInstKeyValueStackDom('exam-inst-window', [
           { label: 'Opens:', value: openTxt },
           { label: 'Closes:', value: closeTxt }
@@ -46756,7 +46775,7 @@ var qrcode = (function() {
       setText('exam-receipt-status-badge', formatFriendlyEnumStatus(receiptDto.attemptStatus || 'SUBMITTED'));
       setText('exam-receipt-code-badge', receiptDto.receiptCode || '');
       setText('exam-receipt-title', (receiptDto.examTitle || 'Examination') + ' — Submission Receipt');
-      setText('exam-receipt-submitted-at', receiptDto.submittedAtBangkok || receiptDto.submittedAtUtc || '-');
+      setFriendlyTimestampText('exam-receipt-submitted-at', receiptDto.submittedAtBangkok || receiptDto.submittedAtUtc || '');
       setText(
         'exam-receipt-time-used',
         'Attempt #' + (receiptDto.attemptNumber || 1) + ' (' + (receiptDto.timeUsedFormatted || '0s') + ')'
@@ -49084,7 +49103,9 @@ var qrcode = (function() {
           'Your account has been locked after repeated examination invalidations. Please contact Pattanabhumi Biology for review.'
       );
       setText('integrity-locked-trigger-attempt', d.triggerAttemptId || fe.triggerAttemptId || 'Recorded in Audit Log');
-      setText('integrity-locked-timestamp', d.lockedAtBangkok || fe.lockedAtBangkok || 'Active Lock');
+      setFriendlyTimestampText('integrity-locked-timestamp', d.lockedAtBangkok || fe.lockedAtBangkok || '', {
+        fallback: 'Active Lock'
+      });
 
       if (d.username && d.password) {
         rpcCallEnvelope(
@@ -49098,7 +49119,9 @@ var qrcode = (function() {
               setText('integrity-locked-trigger-attempt', st.triggerAttemptId);
             }
             if (st.lockedAtBangkok) {
-              setText('integrity-locked-timestamp', st.lockedAtBangkok);
+              setFriendlyTimestampText('integrity-locked-timestamp', st.lockedAtBangkok, {
+                fallback: 'Active Lock'
+              });
             }
           })
           .catch(function () {});
@@ -50423,7 +50446,7 @@ var qrcode = (function() {
             label: (a.examTitle || a.examCode || a.examSetId || 'Exam') +
               ' \u00B7 Attempt #' + (a.attemptNumber || 1) +
               ' \u00B7 ' + String(a.attemptStatus || 'SUBMITTED').replace(/_/g, ' ') +
-              (a.submittedAtBangkok ? (' \u00B7 ' + a.submittedAtBangkok) : '')
+              (a.submittedAtBangkok ? (' \u00B7 ' + formatFriendlyBkkTimestamp(a.submittedAtBangkok).text) : '')
           });
         }
         for (var ei = 0; ei < events.length; ei++) {
@@ -50438,7 +50461,7 @@ var qrcode = (function() {
             label: (evA.examCode || evA.examSetId || 'Exam') +
               ' \u00B7 Attempt #' + (evA.attemptNumber || 1) +
               ' \u00B7 ' + String(evA.attemptStatus || (evA.triggeredInvalidation ? 'Invalidated' : 'Recorded')).replace(/_/g, ' ') +
-              (evA.recordedAtBangkok ? (' \u00B7 ' + evA.recordedAtBangkok) : '')
+              (evA.recordedAtBangkok ? (' \u00B7 ' + formatFriendlyBkkTimestamp(evA.recordedAtBangkok).text) : '')
           });
         }
         while (attSel.firstChild) attSel.removeChild(attSel.firstChild);
@@ -50496,7 +50519,7 @@ var qrcode = (function() {
           evtMap[eObj.integrityEventId] = eObj;
           var eo = document.createElement('option');
           eo.value = eObj.integrityEventId;
-          eo.textContent = (eObj.recordedAtBangkok || eObj.recordedAtUtc || 'Event') +
+          eo.textContent = formatFriendlyBkkTimestamp(eObj.recordedAtBangkok || eObj.recordedAtUtc || '', { fallback: 'Event' }).text +
             ' \u00B7 ' + String(eObj.outcomeAction || eObj.targetRegion || 'Warning #' + (eObj.warningCountAfter || 1)).replace(/_/g, ' ') +
             ' \u00B7 ' + (eObj.examCode || eObj.examSetId || 'Exam');
           if (eObj.examSetId) eo.setAttribute('data-exam-set-id', eObj.examSetId);
@@ -50755,9 +50778,11 @@ var qrcode = (function() {
               tr.appendChild(tdAct);
 
               var tdTrig = document.createElement('td');
+              var profLockTs = formatFriendlyBkkTimestamp(prof.lockedAtBangkok || '');
               tdTrig.textContent = prof.lockTriggerAttemptId
-                ? prof.lockTriggerAttemptId + ' (' + (prof.lockedAtBangkok || '-') + ')'
-                : '-';
+                ? prof.lockTriggerAttemptId + ' (' + profLockTs.text + ')'
+                : '\u2014';
+              if (profLockTs.fullText) tdTrig.title = profLockTs.fullText;
               tr.appendChild(tdTrig);
 
               var tdBtn = document.createElement('td');
@@ -53921,7 +53946,8 @@ var qrcode = (function() {
           var td4 = document.createElement('td');
           td4.style.whiteSpace = 'nowrap';
           td4.style.fontSize = '0.78rem';
-          td4.textContent = item.createdAtBangkok || item.createdAtUtc || '-';
+          td4.style.fontVariantNumeric = 'tabular-nums';
+          setFriendlyTimestampText(td4, item.createdAtBangkok || item.createdAtUtc || '');
           tr.appendChild(td1);
           tr.appendChild(td2);
           tr.appendChild(td3);
@@ -56655,7 +56681,7 @@ var qrcode = (function() {
               'OTP sent to ' +
               (d.recipientEmail || 'designated email') +
               ' (Expires: ' +
-              (d.expiresAtBangkok || '10 mins') +
+              formatFriendlyBkkTimestamp(d.expiresAtBangkok || '', { fallback: '10 mins' }).text +
               ')';
             setText('admin-factory-reset-otp-status', statusMsg);
             var badge = document.getElementById('admin-factory-reset-status-badge');
@@ -58535,8 +58561,8 @@ var qrcode = (function() {
           badgesLeft.appendChild(emBadge);
 
           var ts = document.createElement('span');
-          ts.style.cssText = 'font-size:0.78rem;color:var(--color-text-muted);';
-          ts.textContent = ann.createdAtBangkok || ann.createdAtUtc || '';
+          ts.style.cssText = 'font-size:0.78rem;color:var(--color-text-muted);font-variant-numeric:tabular-nums;';
+          setFriendlyTimestampText(ts, ann.createdAtBangkok || ann.createdAtUtc || '', { fallback: '' });
 
           top.appendChild(badgesLeft);
           top.appendChild(ts);
@@ -58706,8 +58732,8 @@ var qrcode = (function() {
           badges.appendChild(cB);
 
           var dt = document.createElement('span');
-          dt.style.cssText = 'font-size:0.78rem;color:var(--color-text-muted);';
-          dt.textContent = ann.createdAtBangkok || ann.createdAtUtc || '';
+          dt.style.cssText = 'font-size:0.78rem;color:var(--color-text-muted);font-variant-numeric:tabular-nums;';
+          setFriendlyTimestampText(dt, ann.createdAtBangkok || ann.createdAtUtc || '', { fallback: '' });
 
           top.appendChild(badges);
           top.appendChild(dt);
@@ -60192,6 +60218,8 @@ var qrcode = (function() {
       removeQBankEditorImageByIdPhase2: removeQBankEditorImageByIdPhase2,
       openStudentCourseDetailView: openStudentCourseDetailView,
       openRecordingDetailModal: openRecordingDetailModal,
+      formatFriendlyBkkTimestamp: formatFriendlyBkkTimestamp,
+      setFriendlyTimestampText: setFriendlyTimestampText,
       filterCourseSection: function (secId) {
         if (currentStudentCourseDetailBundle) {
           renderStudentCourseSectionsFiltered(currentStudentCourseDetailBundle, secId);

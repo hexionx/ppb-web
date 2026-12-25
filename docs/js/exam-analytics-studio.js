@@ -2238,10 +2238,17 @@
       ? '<div style="font-size:0.78rem;color:#64748b;padding:8px 0;">No coaching notes saved for this student yet.</div>'
       : '<div class="pb-eas-growth-notes-list">' +
           notes.map(function (n) {
+            var rawNoteTs = n.createdAtBangkok || n.createdAtUtc || '';
+            var fmtNoteTs =
+              typeof window !== 'undefined' &&
+              window.PBClientCore &&
+              typeof window.PBClientCore.formatFriendlyBkkTimestamp === 'function'
+                ? window.PBClientCore.formatFriendlyBkkTimestamp(rawNoteTs)
+                : { text: rawNoteTs, fullText: rawNoteTs };
             return (
               '<div class="pb-eas-growth-note-card">' +
                 '<div class="pb-eas-growth-note-head">' +
-                  '<div class="pb-eas-growth-note-meta">' + esc(n.createdAtBangkok || n.createdAtUtc || '') + '</div>' +
+                  '<div class="pb-eas-growth-note-meta"' + (fmtNoteTs.fullText ? ' title="' + esc(fmtNoteTs.fullText) + '"' : '') + '>' + esc(fmtNoteTs.text) + '</div>' +
                   '<button type="button" class="pb-eas-growth-note-del" data-eas-delete-note="' + esc(n.noteId) + '" title="Delete coaching note" aria-label="Delete coaching note">' + icon('delete', 14) + '</button>' +
                 '</div>' +
                 (n.nextGoal ? '<div class="pb-eas-growth-note-goal"><strong>Next Study Goal:</strong> ' + esc(n.nextGoal) + '</div>' : '') +
@@ -3766,14 +3773,22 @@
   // ==================== PHASE 6C: SCOPED NATIVE A4 PRINTABLE PDF REPORTS ====================
 
   function formatNowBkkLabel() {
+    var nowIso = new Date().toISOString();
+    if (
+      typeof window !== 'undefined' &&
+      window.PBClientCore &&
+      typeof window.PBClientCore.formatFriendlyBkkTimestamp === 'function'
+    ) {
+      return window.PBClientCore.formatFriendlyBkkTimestamp(nowIso, { includeTz: true }).text;
+    }
     try {
       return new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Asia/Bangkok',
-        year: 'numeric', month: 'short', day: '2-digit',
+        year: 'numeric', month: 'short', day: 'numeric',
         hour: '2-digit', minute: '2-digit', hour12: false
-      }).format(new Date()) + ' ICT';
+      }).format(new Date()).replace(', ', ' \u00B7 ') + ' ICT';
     } catch (_e) {
-      return new Date().toISOString();
+      return nowIso;
     }
   }
 
@@ -4042,7 +4057,13 @@
               '<div class="pb-eas-print-sub">[' + esc(d.examCode || 'EXAM') + '] ' + esc(d.examTitle || '') + '</div>' +
             '</div>' +
           '</div>' +
-          '<div class="pb-eas-print-meta">Attempt Date: ' + esc(stu.submittedAtBangkok || '-') + '<br/>Generated: ' + esc(formatNowBkkLabel()) + '</div>' +
+          '<div class="pb-eas-print-meta">Attempt Date: ' + esc(
+            (typeof window !== 'undefined' &&
+              window.PBClientCore &&
+              typeof window.PBClientCore.formatFriendlyBkkTimestamp === 'function')
+              ? window.PBClientCore.formatFriendlyBkkTimestamp(stu.submittedAtBangkok || stu.submittedAtUtc || '', { fallback: '\u2014' }).text
+              : (stu.submittedAtBangkok || '\u2014')
+          ) + '<br/>Generated: ' + esc(formatNowBkkLabel()) + '</div>' +
         '</div>' +
 
         '<div class="pb-eas-print-kpi-grid">' +
