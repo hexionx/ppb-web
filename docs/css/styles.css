@@ -1415,7 +1415,7 @@
    * ======================================================================== */
   .student-course-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
     gap: 20px;
     margin-top: 16px;
   }
@@ -1450,7 +1450,7 @@
     width: 100%;
     align-self: stretch;
     flex-shrink: 0;
-    height: clamp(136px, 16vw, 175px);
+    height: clamp(140px, 16vw, 175px);
     box-sizing: border-box;
     background:
       radial-gradient(circle at 88% 18%, rgba(45, 212, 191, 0.26) 0%, transparent 45%),
@@ -1468,7 +1468,7 @@
     width: 100%;
     align-self: stretch;
     flex-shrink: 0;
-    height: clamp(136px, 16vw, 175px);
+    height: clamp(140px, 16vw, 175px);
     box-sizing: border-box;
     padding: 0;
     background: #0F172A;
@@ -2437,7 +2437,7 @@
     width: 100%;
     align-self: stretch;
     flex-shrink: 0;
-    height: clamp(136px, 16vw, 175px);
+    height: clamp(140px, 16vw, 175px);
     box-sizing: border-box;
     border-radius: 0;
     position: relative;
@@ -31673,11 +31673,17 @@
     line-height: 1.4;
   }
 
-  /* A5: Assigned Courses responsive auto-fit (fills row cleanly with 2 courses) & Exam Cards equal baseline */
+  /* A5: Assigned Courses responsive auto-fill (keeps single card proportioned) & Exam Cards equal baseline */
   #profile-enrolled-courses-list.student-course-grid {
     display: grid !important;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)) !important;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)) !important;
     gap: 18px !important;
+  }
+  @media (min-width: 640px) {
+    #profile-enrolled-courses-list.student-course-grid > .student-course-card:only-child {
+      max-width: 440px;
+      width: 100%;
+    }
   }
   #student-course-exams-grid .pb-student-exam-card {
     display: flex !important;
