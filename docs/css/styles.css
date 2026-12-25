@@ -1802,25 +1802,27 @@
 
   .payment-method-card {
     display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 16px;
-    border: 2px solid var(--color-brand-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg-surface);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 14px;
+    background: #FFFFFF;
     cursor: pointer;
-    transition: border-color 0.15s ease, background-color 0.15s ease;
+    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
   }
 
   .payment-method-card:hover,
   .payment-method-card:focus-within {
-    border-color: var(--color-brand-deep);
-    background: var(--color-bg-subtle);
+    border-color: #A7F3D0;
+    background: #FAFFFD;
   }
 
   .payment-method-card.is-selected {
-    border-color: var(--color-brand-deep);
-    background: var(--color-brand-tint);
+    border: 2px solid #059669;
+    background: #F0FDF9;
+    box-shadow: 0 6px 18px -6px rgba(5, 150, 105, 0.18);
   }
 
   .payment-qr-frame {
@@ -7136,13 +7138,17 @@
     gap: 12px;
   }
 
+  .pb-stepper-brand-icon,
   .pb-stepper-brand-ring {
     width: 34px;
     height: 34px;
-    border-radius: 50%;
-    border: 7px solid #0284C7;
-    background: #FFFFFF;
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+    border-radius: 10px;
+    background: #ECFDF5;
+    color: #047857;
+    border: 1px solid #A7F3D0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
   }
 
@@ -7152,15 +7158,15 @@
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #64748B;
+    color: #047857;
   }
 
   .pb-stepper-sidebar-heading {
     font-family: var(--pb-font-display);
-    font-size: 1.06rem;
+    font-size: 1.04rem;
     font-weight: 800;
     color: #0F172A;
-    line-height: 1.2;
+    line-height: 1.22;
   }
 
   .pb-stepper-progress-bar-track {
@@ -7174,15 +7180,15 @@
   .pb-stepper-progress-bar-fill {
     height: 100%;
     border-radius: 9999px;
-    background: linear-gradient(90deg, #0284C7 0%, #10B981 100%);
+    background: linear-gradient(90deg, #059669 0%, #10B981 100%);
     transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   #student-payment-stepper.payment-stepper {
     display: flex;
     flex-direction: column;
-    gap: 0;
-    margin: 4px 0;
+    gap: 2px;
+    margin: 2px 0;
     padding: 0;
     list-style: none !important;
   }
@@ -7197,8 +7203,8 @@
   #student-payment-stepper.payment-stepper > li:not(:last-child)::after {
     content: "";
     position: absolute;
-    left: 29px;
-    top: 46px;
+    left: 28px;
+    top: 44px;
     bottom: -6px;
     width: 2.5px;
     border-radius: 999px;
@@ -7217,10 +7223,10 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    min-height: 68px;
-    padding: 10px 12px !important;
-    border-radius: 16px !important;
+    gap: 11px;
+    min-height: 60px;
+    padding: 9px 11px !important;
+    border-radius: 14px !important;
     border: 1.5px solid transparent !important;
     background: transparent !important;
     box-shadow: none;
@@ -7231,14 +7237,14 @@
   }
 
   #student-payment-stepper .payment-stepper-step:hover {
-    background: rgba(241, 245, 249, 0.85) !important;
+    background: rgba(236, 253, 245, 0.6) !important;
     transform: translateX(2px);
   }
 
   #student-payment-stepper .payment-stepper-step.is-active {
-    background: #FFFFFF !important;
-    border-color: #BAE6FD !important;
-    box-shadow: 0 10px 24px -10px rgba(2, 132, 199, 0.18);
+    background: linear-gradient(135deg, #F0FDF9 0%, #ECFDF5 100%) !important;
+    border-color: #6EE7B7 !important;
+    box-shadow: 0 6px 18px -6px rgba(5, 150, 105, 0.18);
   }
 
   #student-payment-stepper .payment-stepper-top-row {
@@ -7252,30 +7258,30 @@
   }
 
   #student-payment-stepper .pb-stepper-circle {
-    width: 36px !important;
-    height: 36px;
-    min-width: 36px;
+    width: 34px !important;
+    height: 34px;
+    min-width: 34px;
     border-radius: 50% !important;
     background: #F8FAFC !important;
     border: 2px solid #CBD5E1 !important;
     color: #64748B;
-    font-size: 0.86rem;
+    font-size: 0.84rem;
     font-weight: 800;
     transition: all 220ms ease !important;
   }
 
   #student-payment-stepper .payment-stepper-step.is-active .pb-stepper-circle {
-    background: #0284C7 !important;
-    border-color: #0284C7 !important;
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    border-color: #059669 !important;
     color: #FFFFFF !important;
-    box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5px #0284C7;
+    box-shadow: 0 0 0 3px #D1FAE5;
   }
 
   #student-payment-stepper .payment-stepper-step.is-completed .pb-stepper-circle {
-    background: #10B981 !important;
-    border-color: #10B981 !important;
+    background: #059669 !important;
+    border-color: #059669 !important;
     color: #FFFFFF !important;
-    box-shadow: 0 4px 10px rgba(16, 185, 129, 0.28);
+    box-shadow: 0 4px 10px rgba(5, 150, 105, 0.25);
   }
 
   .pb-stepper-body-col {
@@ -7287,7 +7293,7 @@
   }
 
   .pb-stepper-step-kicker {
-    font-size: 0.65rem;
+    font-size: 0.64rem;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -7295,7 +7301,7 @@
   }
 
   #student-payment-stepper .payment-stepper-step.is-active .pb-stepper-step-kicker {
-    color: #0284C7;
+    color: #047857;
   }
 
   #student-payment-stepper .payment-stepper-step.is-completed .pb-stepper-step-kicker {
@@ -7303,11 +7309,14 @@
   }
 
   #student-payment-stepper .payment-stepper-title {
-    font-size: 0.94rem;
+    font-size: 0.9rem;
     font-weight: 800;
-    color: #64748B !important;
+    color: #475569 !important;
     margin: 0 !important;
-    line-height: 1.38;
+    line-height: 1.32;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   #student-payment-stepper .payment-stepper-step.is-active .payment-stepper-title,
@@ -7316,22 +7325,22 @@
   }
 
   #student-payment-stepper .payment-stepper-desc {
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     color: #64748B !important;
-    line-height: 1.42;
+    line-height: 1.38;
   }
 
   #student-payment-stepper .payment-stepper-step.is-active .payment-stepper-desc {
-    color: #475569 !important;
+    color: #065F46 !important;
   }
 
   .pb-stepper-status-pill {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 3px 10px;
+    padding: 3px 9px;
     border-radius: 9999px;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 800;
     white-space: nowrap;
     flex-shrink: 0;
@@ -7339,41 +7348,39 @@
 
   .pb-stepper-status-pill.is-completed {
     background: #D1FAE5;
-    color: #059669;
+    color: #065F46;
     border: 1px solid #A7F3D0;
   }
 
   .pb-stepper-status-pill.is-in-progress {
-    background: #DBEAFE;
-    color: #1D4ED8;
-    border: 1px solid #BFDBFE;
+    background: #D1FAE5;
+    color: #065F46;
+    border: 1px solid #A7F3D0;
   }
 
   .pb-stepper-status-pill.is-pending {
-    background: #FFFFFF;
-    color: #64748B;
-    border: 1px solid #CBD5E1;
+    display: none !important;
   }
 
-  /* "Having troubles? Contact Us" Card at Bottom of Stepper Sidebar (Matching image_a8917e.png) */
+  /* "Need help with billing? Contact School" Card at Bottom of Stepper Sidebar */
   .pb-stepper-help-contact-box {
     display: flex;
     align-items: center;
     gap: 12px;
     width: 100%;
-    padding: 12px 14px;
-    margin-top: 4px;
-    border-radius: 16px;
+    padding: 11px 13px;
+    margin-top: 2px;
+    border-radius: 14px;
     background: #FFFFFF;
-    border: 1.5px solid #CBD5E1;
+    border: 1.5px solid #E2E8F0;
     cursor: pointer;
     text-align: left;
     transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
   }
 
   .pb-stepper-help-contact-box:hover {
-    border-color: #0284C7;
-    box-shadow: 0 8px 20px -8px rgba(2, 132, 199, 0.2);
+    border-color: #6EE7B7;
+    box-shadow: 0 8px 20px -8px rgba(5, 150, 105, 0.18);
     transform: translateY(-1px);
   }
 
@@ -10134,21 +10141,63 @@
     }
   }
 
-  /* 3. Official PromptPay Logo & Payment Method Cards */
+  /* 3. Official PromptPay Logo & Harmonized Payment Method Cards */
+  .pb-pay-method-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+  }
+
+  .pb-pay-method-header input[type="radio"] {
+    margin: 0 !important;
+    width: 17px;
+    height: 17px;
+    accent-color: #059669;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
   .pb-payment-method-content {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
+    gap: 2px;
+  }
+
+  .pb-pay-method-title {
+    font-weight: 800;
+    font-size: 0.96rem;
+    color: #0F172A;
+    line-height: 1.3;
+  }
+
+  .pb-pay-method-desc {
+    font-size: 0.8rem;
+    color: #64748B;
+    line-height: 1.4;
+  }
+
+  .pb-promptpay-logo-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    box-sizing: border-box;
+    flex-shrink: 0;
   }
 
   .pb-promptpay-method-logo {
-    height: 34px;
+    height: 22px;
     width: auto;
-    max-width: 118px;
+    max-width: 108px;
     object-fit: contain;
     display: block;
-    margin-bottom: 2px;
+    margin: 0;
   }
 
   .pb-bank-method-icon-badge {
@@ -10157,10 +10206,72 @@
     justify-content: center;
     width: 34px;
     height: 34px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, rgba(6, 182, 212, 0.14), rgba(16, 185, 129, 0.16));
-    color: #0E7490;
-    margin-bottom: 2px;
+    border-radius: 8px;
+    background: #ECFDF5;
+    color: #047857;
+    border: 1px solid #A7F3D0;
+    box-sizing: border-box;
+    margin: 0;
+    flex-shrink: 0;
+  }
+
+  /* Step 1 Thoughtful All-Caught-Up Empty State & Muted Checkout Controls */
+  .pb-pay-empty-state {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #F0FDF9 0%, #ECFDF5 100%);
+    border: 1px solid #A7F3D0;
+  }
+  .pb-pay-empty-state.hidden {
+    display: none !important;
+  }
+  .pb-pay-empty-icon {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid #A7F3D0;
+    color: #059669;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px -4px rgba(5, 150, 105, 0.16);
+    flex-shrink: 0;
+  }
+  .pb-pay-empty-copy {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+  .pb-pay-empty-title {
+    margin: 0 0 3px 0;
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: #065F46;
+    line-height: 1.3;
+  }
+  .pb-pay-empty-desc {
+    margin: 0;
+    font-size: 0.84rem;
+    color: #047857;
+    line-height: 1.45;
+  }
+  .pb-pay-empty-cta {
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+  .pb-pay-checkout-controls {
+    transition: opacity 180ms ease;
+  }
+  .pb-pay-checkout-controls.is-empty-muted {
+    opacity: 0.55;
+    pointer-events: none;
+    user-select: none;
   }
 
   .pb-promptpay-qr-banner {
@@ -20245,8 +20356,8 @@
       background: #F8FAFC !important;
     }
     #student-payment-stepper .payment-stepper-step.is-active {
-      background: #FFFFFF !important;
-      border-color: #38BDF8 !important;
+      background: #ECFDF5 !important;
+      border-color: #6EE7B7 !important;
     }
     #student-payment-stepper .payment-stepper-title {
       font-size: 0.72rem;
@@ -30129,11 +30240,11 @@
     background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 38%, #F8FAFC 100%);
     border: 1.5px solid #E2E8F0;
     border-radius: 26px;
-    padding: 20px 18px;
+    padding: 18px 16px;
     box-shadow: 0 20px 42px -16px rgba(15, 23, 42, 0.08), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
 
   @media (max-width: 767px) {
@@ -30183,8 +30294,8 @@
       background: rgba(255, 255, 255, 0.97);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border: 1.5px solid #A5F3FC;
-      box-shadow: 0 10px 22px -10px rgba(6, 182, 212, 0.22);
+      border: 1.5px solid #A7F3D0;
+      box-shadow: 0 10px 22px -10px rgba(5, 150, 105, 0.18);
       left: auto;
       right: auto;
       margin: 0 0 12px 0;

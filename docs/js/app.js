@@ -24700,7 +24700,29 @@ var qrcode = (function() {
       clearChildren(tbody);
       var rows = Array.isArray(eligibleInvoices) ? eligibleInvoices : [];
 
-      if (rows.length === 0) {
+      var bulkToolbar = document.getElementById('payment-select-bulk-toolbar');
+      var tableWrap = document.getElementById('payment-unpaid-table-wrap');
+      var emptyCard = document.getElementById('payment-step1-all-caught-up');
+      var controlsWrap = document.getElementById('payment-step1-checkout-controls');
+      var isZeroUnpaid = rows.length === 0;
+
+      if (bulkToolbar) bulkToolbar.classList.toggle('hidden', isZeroUnpaid);
+      if (tableWrap) tableWrap.classList.toggle('hidden', isZeroUnpaid);
+      if (emptyCard) emptyCard.classList.toggle('hidden', !isZeroUnpaid);
+      if (controlsWrap) {
+        controlsWrap.classList.toggle('is-empty-muted', isZeroUnpaid);
+        controlsWrap.setAttribute('aria-disabled', isZeroUnpaid ? 'true' : 'false');
+      }
+
+      var emptyHistoryBtn = document.getElementById('btn-payment-empty-view-history');
+      if (emptyHistoryBtn && !emptyHistoryBtn.dataset.pbBoundHistory) {
+        emptyHistoryBtn.dataset.pbBoundHistory = '1';
+        emptyHistoryBtn.addEventListener('click', function () {
+          switchStudentPaymentSubView('history');
+        });
+      }
+
+      if (isZeroUnpaid) {
         var trEmpty = document.createElement('tr');
         var tdEmpty = document.createElement('td');
         tdEmpty.colSpan = 6;

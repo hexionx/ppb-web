@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="1e3ce4f5" />
+    <meta name="pb-build-version" content="8d1c8b40" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -56,7 +56,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=15d0f185" />
+    <link rel="stylesheet" href="css/styles.min.css?v=8e1bd4c2" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=d7a470c8" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=144acc54" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=144acc54" media="print" data-pb-async-css="1" />
@@ -3665,7 +3665,9 @@
     <div class="pb-payment-checkout-workspace" id="student-payment-checkout-workspace-box">
       <nav class="pb-payment-stepper-sidebar-card" aria-label="Student Payment Progress Stepper">
         <div class="pb-stepper-sidebar-header">
-          <span class="pb-stepper-brand-ring" aria-hidden="true"></span>
+          <span class="pb-stepper-brand-icon" aria-hidden="true">
+            <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+          </span>
           <div>
             <span class="pb-stepper-sidebar-overline" id="payment-stepper-progress-label">STEP 1 OF 5</span>
             <div class="pb-stepper-sidebar-heading">Checkout Progress</div>
@@ -3792,17 +3794,16 @@
 
         <!-- STEPPER PANEL 1: SELECT (Select Installments & Payment Method) -->
         <div id="payment-step-panel-select" class="card" style="margin-bottom: 18px; border: 2px solid var(--color-brand-border);">
-          <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
+          <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
             <div>
-              <span class="badge badge-ok">Step 1 of 5</span>
-              <h2 style="margin: 6px 0 4px 0; font-size: 1.22rem; color: var(--color-brand-deep);">
+              <h2 style="margin: 0 0 4px 0; font-size: 1.22rem; color: var(--color-brand-deep);">
                 1. Choose Installments &amp; Payment Method
               </h2>
               <p style="margin: 0; font-size: 0.9rem; color: var(--color-text-secondary);">
                 Check the tuition installments you wish to pay today.
               </p>
             </div>
-            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <div id="payment-select-bulk-toolbar" style="display: flex; gap: 6px; flex-wrap: wrap;">
               <button type="button" class="btn btn-outline btn-sm" id="btn-payment-select-first" title="Select first due installment">
                 <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 <span>First</span>
@@ -3819,7 +3820,7 @@
           </div>
 
           <!-- Eligible Unpaid Installments Table -->
-          <div class="table-responsive" style="margin-bottom: 16px;">
+          <div id="payment-unpaid-table-wrap" class="table-responsive" style="margin-bottom: 16px;">
             <table class="data-table" aria-label="Eligible Unpaid Tuition Installments">
               <thead>
                 <tr>
@@ -3843,106 +3844,118 @@
             </table>
           </div>
 
-          <!-- Live Selected Total Summary Bar -->
-          <div class="pb-pay-selected-summary-bar">
-            <div>
-              <span class="badge badge-ok" id="payment-selected-count-badge">0 installments selected</span>
-              <div style="font-size: 0.86rem; color: var(--color-text-secondary); margin-top: 4px;">
-                Selected Total to Pay:
-              </div>
+          <!-- Thoughtful Empty State (Shown when 0 unpaid installments exist) -->
+          <div id="payment-step1-all-caught-up" class="pb-pay-empty-state hidden" role="status" aria-live="polite">
+            <div class="pb-pay-empty-icon" aria-hidden="true">
+              <svg class="pb-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
             </div>
-            <div style="text-align: right;">
-              <div
-                id="payment-selected-total-thb"
-                style="font-size: 1.45rem; font-weight: 800; color: var(--color-brand-deep);"
-              >
-                0.00 THB
-              </div>
-              <div
-                id="payment-selected-total-satang"
-                class="hidden pb-public-launch-hidden"
-                style="display: none !important;"
-                aria-hidden="true"
-              ></div>
+            <div class="pb-pay-empty-copy">
+              <h3 class="pb-pay-empty-title">All caught up &mdash; no unpaid installments</h3>
+              <p class="pb-pay-empty-desc">Your tuition installments are settled. You can review past receipts anytime in Payment History.</p>
             </div>
-          </div>
-
-          <!-- Payment Method Selection -->
-          <h3 style="margin: 0 0 8px 0; font-size: 1.02rem; color: var(--color-brand-deep);">
-            Select Payment Method
-          </h3>
-          <div class="payment-method-grid" role="radiogroup" aria-label="Choose Payment Method">
-            <label class="payment-method-card is-selected" id="card-method-promptpay" for="radio-payment-method-promptpay">
-              <input
-                type="radio"
-                name="student-payment-method"
-                id="radio-payment-method-promptpay"
-                value="PROMPTPAY_QR"
-                checked
-                style="margin-top: 4px;"
-              />
-              <div class="pb-payment-method-content">
-                <img
-                  src="assets/promptpay-logo.png"
-                  alt="PromptPay"
-                  class="pb-promptpay-method-logo"
-                  width="120"
-                  height="40"
-                  loading="eager"
-                  decoding="async"
-                />
-                <div style="font-weight: 800; font-size: 0.98rem; color: var(--color-brand-deep);">
-                  PromptPay QR
-                </div>
-                <span style="font-size: 0.8rem; color: var(--color-text-secondary);">
-                  Scan QR in any mobile banking app
-                </span>
-              </div>
-            </label>
-
-            <label class="payment-method-card" id="card-method-bank" for="radio-payment-method-bank">
-              <input
-                type="radio"
-                name="student-payment-method"
-                id="radio-payment-method-bank"
-                value="BANK_TRANSFER"
-                style="margin-top: 4px;"
-              />
-              <div class="pb-payment-method-content">
-                <div class="pb-bank-method-icon-badge" aria-hidden="true">
-                  <svg class="pb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="3" y1="22" x2="21" y2="22"></line><line x1="6" y1="18" x2="6" y2="11"></line><line x1="10" y1="18" x2="10" y2="11"></line><line x1="14" y1="18" x2="14" y2="11"></line><line x1="18" y1="18" x2="18" y2="11"></line><polygon points="12 2 20 7 4 7"></polygon></svg>
-                </div>
-                <div style="font-weight: 800; font-size: 0.98rem; color: var(--color-brand-deep);">
-                  Bank Transfer
-                </div>
-                <span style="font-size: 0.8rem; color: var(--color-text-secondary);">
-                  Transfer directly to school account
-                </span>
-              </div>
-            </label>
-          </div>
-
-          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px;">
-            <button
-              type="button"
-              class="btn btn-primary"
-              id="btn-payment-create-reservation"
-            >
-              <span>Continue to Payment</span>
-              <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            <button type="button" class="btn btn-secondary btn-sm pb-pay-empty-cta" id="btn-payment-empty-view-history">
+              <span>View Payment History</span>
             </button>
-            <span
-              id="payment-checkout-action-hint"
-              style="font-size: 0.86rem; color: var(--color-text-secondary);"
-            >
-              Select at least 1 unpaid installment above to continue.
-            </span>
-            <span
-              id="payment-create-reservation-status"
-              role="status"
-              aria-live="polite"
-              style="font-size: 0.9rem; font-weight: 600; color: var(--color-brand-medium);"
-            ></span>
+          </div>
+
+          <div id="payment-step1-checkout-controls" class="pb-pay-checkout-controls">
+            <!-- Live Selected Total Summary Bar -->
+            <div class="pb-pay-selected-summary-bar">
+              <div>
+                <span class="badge badge-ok" id="payment-selected-count-badge">0 installments selected</span>
+                <div style="font-size: 0.86rem; color: var(--color-text-secondary); margin-top: 4px;">
+                  Selected Total to Pay:
+                </div>
+              </div>
+              <div style="text-align: right;">
+                <div
+                  id="payment-selected-total-thb"
+                  style="font-size: 1.45rem; font-weight: 800; color: var(--color-brand-deep);"
+                >
+                  0.00 THB
+                </div>
+                <div
+                  id="payment-selected-total-satang"
+                  class="hidden pb-public-launch-hidden"
+                  style="display: none !important;"
+                  aria-hidden="true"
+                ></div>
+              </div>
+            </div>
+
+            <!-- Payment Method Selection -->
+            <h3 style="margin: 14px 0 8px 0; font-size: 1.02rem; color: var(--color-brand-deep);">
+              Select Payment Method
+            </h3>
+            <div class="payment-method-grid" role="radiogroup" aria-label="Choose Payment Method">
+              <label class="payment-method-card is-selected" id="card-method-promptpay" for="radio-payment-method-promptpay">
+                <div class="pb-pay-method-header">
+                  <input
+                    type="radio"
+                    name="student-payment-method"
+                    id="radio-payment-method-promptpay"
+                    value="PROMPTPAY_QR"
+                    checked
+                  />
+                  <span class="pb-promptpay-logo-badge">
+                    <img
+                      src="assets/promptpay-logo.png"
+                      alt="PromptPay"
+                      class="pb-promptpay-method-logo"
+                      width="120"
+                      height="40"
+                      loading="eager"
+                      decoding="async"
+                    />
+                  </span>
+                </div>
+                <div class="pb-payment-method-content">
+                  <div class="pb-pay-method-title">PromptPay QR</div>
+                  <span class="pb-pay-method-desc">Scan QR in any mobile banking app</span>
+                </div>
+              </label>
+
+              <label class="payment-method-card" id="card-method-bank" for="radio-payment-method-bank">
+                <div class="pb-pay-method-header">
+                  <input
+                    type="radio"
+                    name="student-payment-method"
+                    id="radio-payment-method-bank"
+                    value="BANK_TRANSFER"
+                  />
+                  <span class="pb-bank-method-icon-badge" aria-hidden="true">
+                    <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="3" y1="22" x2="21" y2="22"></line><line x1="6" y1="18" x2="6" y2="11"></line><line x1="10" y1="18" x2="10" y2="11"></line><line x1="14" y1="18" x2="14" y2="11"></line><line x1="18" y1="18" x2="18" y2="11"></line><polygon points="12 2 20 7 4 7"></polygon></svg>
+                  </span>
+                </div>
+                <div class="pb-payment-method-content">
+                  <div class="pb-pay-method-title">Bank Transfer</div>
+                  <span class="pb-pay-method-desc">Transfer directly to school account</span>
+                </div>
+              </label>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px;">
+              <button
+                type="button"
+                class="btn btn-primary"
+                id="btn-payment-create-reservation"
+              >
+                <span>Continue to Payment</span>
+                <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </button>
+              <span
+                id="payment-checkout-action-hint"
+                style="font-size: 0.86rem; color: var(--color-text-secondary);"
+              >
+                Select at least 1 unpaid installment above to continue.
+              </span>
+              <span
+                id="payment-create-reservation-status"
+                role="status"
+                aria-live="polite"
+                style="font-size: 0.9rem; font-weight: 600; color: var(--color-brand-medium);"
+              ></span>
+            </div>
           </div>
         </div>
 
@@ -4239,8 +4252,7 @@
         <div id="payment-step-panel-upload" class="card hidden" style="margin-bottom: 18px; border: 2px solid var(--color-brand-deep);">
           <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
             <div>
-              <span class="badge badge-ok">Step 3 of 5</span>
-              <h2 style="margin: 6px 0 4px 0; font-size: 1.22rem; color: var(--color-brand-deep);">
+              <h2 style="margin: 0 0 4px 0; font-size: 1.22rem; color: var(--color-brand-deep);">
                 3. Upload Your Transfer Slip
               </h2>
               <p style="margin: 0; font-size: 0.9rem; color: var(--color-text-secondary);">
@@ -4408,8 +4420,7 @@
         <div id="payment-step-panel-review" class="card hidden" style="margin-bottom: 18px; border: 2px solid var(--color-brand-deep);">
           <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
             <div>
-              <span class="badge badge-incomplete">Step 4 of 5: In Review</span>
-              <h2 style="margin: 6px 0 4px 0; font-size: 1.22rem; color: var(--color-brand-deep);">
+              <h2 style="margin: 0 0 4px 0; font-size: 1.22rem; color: var(--color-brand-deep);">
                 4. Payment Submitted &mdash; Awaiting School Verification
               </h2>
               <p style="margin: 0; font-size: 0.9rem; color: var(--color-text-secondary);">
@@ -4474,8 +4485,7 @@
         <div id="payment-step-panel-paid" class="card hidden" style="margin-bottom: 18px; border: 2px solid #1B5E20;">
           <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
             <div>
-              <span class="badge badge-ok">Step 5 of 5: Verified Paid</span>
-              <h2 style="margin: 6px 0 4px 0; font-size: 1.22rem; color: #1B5E20;">
+              <h2 style="margin: 0 0 4px 0; font-size: 1.22rem; color: #1B5E20;">
                 5. Confirmed Tuition Payments
               </h2>
               <p style="margin: 0; font-size: 0.9rem; color: var(--color-text-secondary);">
@@ -14916,6 +14926,6 @@
     <script defer src="js/drive-storage.min.js?v=abdc3a9b"></script>
     <script defer src="js/supabase-backend.min.js?v=964db25a"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=9ed84be7"></script>
+    <script defer src="js/app.min.js?v=ee8af34c"></script>
   </body>
 </html>
