@@ -28003,7 +28003,7 @@
       display: none !important;
     }
   }
-  @media (max-width: 1360px) {
+  @media (max-width: 1520px) {
     body.pb-role-admin .pb-seasonal-header-badge,
     .site-header:has(#nav-desktop-admin:not(.hidden)) .pb-seasonal-header-badge {
       display: none !important;
@@ -32459,10 +32459,22 @@ textarea.form-input:focus-visible,
   }
 }
 @media (max-width: 480px) {
-  .site-header:has(#btn-header-history-back:not(.hidden)) .brand-logo-img {
-    max-width: 112px;
-    max-height: 30px;
+  .site-header:has(#btn-header-history-back:not(.hidden)) .brand-group {
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
   }
+  .site-header:has(#btn-header-history-back:not(.hidden)) .brand-logo-img {
+    width: auto !important;
+    height: 28px !important;
+    max-width: 110px !important;
+    max-height: 28px !important;
+    object-fit: contain;
+  }
+}
+
+#contact-email-value {
+  font-size: clamp(0.8rem, 1.32vw, 0.94rem);
 }
 
 /* Legacy Question Bank Modal Option Rows: keep rich text input wide and pin select compact */
