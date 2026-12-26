@@ -20043,7 +20043,7 @@
     border: 1.2px solid #0F172A;
     border-radius: 4px;
     padding: 2.4mm 2.8mm;
-    background: rgba(255, 255, 255, 0.94);
+    background: transparent;
   }
   .pb-al-omr-brand-head {
     display: flex;
@@ -20207,17 +20207,23 @@
     line-height: 0;
   }
   .pb-al-omr-mcq-table tr:nth-child(even) td {
-    background: #F8FAFC;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    background: transparent;
   }
   .pb-al-omr-mcq-qno {
     font-weight: 700;
     font-size: 9.4pt;
     line-height: 1.15;
     width: 6.2mm;
-    background: #F1F5F9;
+    background: transparent;
     font-variant-numeric: tabular-nums;
+  }
+  .pb-al-omr-page .pb-al-omr-seat-table tbody,
+  .pb-al-omr-page .pb-al-omr-seat-table tbody td,
+  .pb-al-omr-page .pb-al-omr-mcq-table tbody,
+  .pb-al-omr-page .pb-al-omr-mcq-table tbody td,
+  .pb-al-omr-page .pb-al-omr-complex-table tbody,
+  .pb-al-omr-page .pb-al-omr-complex-table tbody td {
+    background: transparent;
   }
   .pb-al-omr-complex-grid {
     display: grid;
@@ -20229,6 +20235,7 @@
     border: 0.9px solid #334155;
     border-radius: 3px;
     overflow: hidden;
+    background: transparent;
   }
   .pb-al-omr-complex-head {
     background: #E2E8F0;

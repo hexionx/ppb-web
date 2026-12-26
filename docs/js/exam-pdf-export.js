@@ -2151,7 +2151,7 @@
       var shadeNo = shadeKey && truthVal === false;
       subRows.push(
         '<tr>' +
-          '<td style="font-weight:700;width:11mm;background:#F8FAFC;font-variant-numeric:tabular-nums;">' + cq + '.' + (si + 1) + '</td>' +
+          '<td style="font-weight:700;width:11mm;font-variant-numeric:tabular-nums;">' + cq + '.' + (si + 1) + '</td>' +
           '<td style="text-align:center;">' +
             '<span class="pb-al-omr-yn-cell">' +
               buildOmrBubbleSvg('1', { shaded: shadeYes }) +
@@ -2396,7 +2396,7 @@
     var needsContinuationPage = hasComplexPart && (maxComplexSubRows > 5 || totalComplexSubRows > 18 || complexEntries.length > 5);
 
     var legendCardHtml =
-      '<div class="pb-al-omr-complex-card pb-al-omr-complex-legend" style="display:flex;flex-direction:column;justify-content:center;padding:2mm 2.5mm;background:#F8FAFC;">' +
+      '<div class="pb-al-omr-complex-card pb-al-omr-complex-legend" style="display:flex;flex-direction:column;justify-content:center;padding:2mm 2.5mm;background:transparent;">' +
         '<div style="font-size:9.2pt;font-weight:700;color:#065F46;margin-bottom:1mm;">เกณฑ์การระบายตอนที่ 2 (' + escHtml(complexRangeLbl) + ')</div>' +
         '<div style="font-size:8.6pt;line-height:1.32;color:#1E293B;">' +
           '<div>&bull; ระบาย <strong>วงกลม 1</strong> เมื่อข้อความย่อย <strong>"ใช่" (Yes)</strong></div>' +
@@ -2426,7 +2426,7 @@
     } else {
       var contStartNo = startPageNo + 1;
       rightColComplexSectionHtml =
-        '<div class="pb-al-omr-box" style="flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:2mm;background:#F8FAFC;">' +
+        '<div class="pb-al-omr-box" style="flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:2mm;background:transparent;">' +
           '<div class="pb-al-omr-sec-bar is-accent">' +
             '<span>ตอนที่ 2 : แบบเชิงซ้อน (' + escHtml(complexRangeLbl) + ' | Complex Yes/No)</span>' +
             '<span>ต่อหน้าถัดไป (Page ' + contStartNo + ')</span>' +
