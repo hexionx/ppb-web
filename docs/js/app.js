@@ -1897,7 +1897,7 @@
           return;
         }
         try {
-          window.open(item.objectUrl, '_blank');
+          window.open(item.objectUrl, '_blank', 'noopener,noreferrer');
         } catch (_openErr) {}
       }
 
@@ -1917,7 +1917,7 @@
           return;
         }
         try {
-          window.open(item.objectUrl, '_blank');
+          window.open(item.objectUrl, '_blank', 'noopener,noreferrer');
         } catch (_openImgErr) {}
       }
 

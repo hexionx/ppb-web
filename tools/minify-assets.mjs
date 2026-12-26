@@ -3,7 +3,7 @@
  * tools/minify-assets.mjs
  *
  * Parallel esbuild minifier for docs/css/*.css and docs/js/*.js.
- * Emits *.min.css (+ .map) and *.min.js (+ .map) alongside readable sources.
+ * Emits *.min.css and *.min.js alongside readable sources (opt-in .map source maps via --sourcemap).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -70,12 +70,14 @@ function runEsbuild(args) {
   });
 }
 
+const emitSourceMaps = process.argv.includes('--sourcemap');
+
 async function minifyBatch(dir, files, kind) {
   const outExt = kind === 'css' ? '.min.css' : '.min.js';
   const inExt = kind === 'css' ? '.css' : '.js';
   const commonArgs = [
     '--minify',
-    '--sourcemap=external',
+    ...(emitSourceMaps ? ['--sourcemap=external'] : []),
     '--charset=utf8',
     ...(kind === 'js' ? ['--target=es2018'] : []),
     `--out-extension:${inExt}=${outExt}`,
@@ -92,6 +94,14 @@ async function minifyBatch(dir, files, kind) {
 
   await runEsbuild([...entryPaths, ...commonArgs]);
 
+  if (!emitSourceMaps) {
+    for (const entry of fs.readdirSync(dir)) {
+      if (entry.endsWith(outExt + '.map')) {
+        fs.unlinkSync(path.join(dir, entry));
+      }
+    }
+  }
+
   let totalRaw = 0;
   let totalMin = 0;
   for (const f of files) {
@@ -99,8 +109,8 @@ async function minifyBatch(dir, files, kind) {
     const minName = f.slice(0, -inExt.length) + outExt;
     const minPath = path.join(dir, minName);
     const mapPath = minPath + '.map';
-    if (!fs.existsSync(minPath) || !fs.existsSync(mapPath)) {
-      throw new Error(`Missing minified output or source map for ${f}`);
+    if (!fs.existsSync(minPath) || (emitSourceMaps && !fs.existsSync(mapPath))) {
+      throw new Error(`Missing minified output${emitSourceMaps ? ' or source map' : ''} for ${f}`);
     }
     const rawBytes = fs.statSync(rawPath).size;
     const minBytes = fs.statSync(minPath).size;

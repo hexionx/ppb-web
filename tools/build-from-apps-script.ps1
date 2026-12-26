@@ -84,7 +84,7 @@ if ($statusView.Contains('includePartial_')) {
   $statusView = $loginView + "`r`n" + $statusView
 }
 
-# Minify CSS & JS into *.min.css / *.min.js (+ external .map source maps)
+# Minify CSS & JS into *.min.css / *.min.js (external .map source maps are opt-in via --sourcemap)
 $minifyScript = Join-Path $PSScriptRoot 'minify-assets.mjs'
 $nodeExe = (Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
 if (-not $nodeExe) {
