@@ -19964,6 +19964,13 @@
     border: 1px solid #334155;
     padding: 2.5px 4px;
     text-align: center;
+    vertical-align: middle;
+  }
+  .pb-cma-omr-print-table td {
+    line-height: 0;
+  }
+  .pb-cma-omr-print-table td:first-child {
+    line-height: 1.15;
   }
   .pb-cma-omr-circle {
     display: inline-flex;
@@ -20063,6 +20070,14 @@
     line-height: 1.15;
     color: #334155;
   }
+  .pb-al-omr-answerkey-badge {
+    font-size: 9pt;
+    font-weight: 700;
+    color: #065F46;
+    margin-top: 1mm;
+    margin-bottom: 1.2mm;
+    line-height: 1.15;
+  }
   .pb-al-omr-fill-line {
     font-size: 10.2pt;
     line-height: 1.52;
@@ -20104,38 +20119,44 @@
   .pb-al-omr-seat-table td {
     border: 0.75px solid #64748B;
     text-align: center;
+    vertical-align: middle;
     padding: 0.65mm 0;
+  }
+  .pb-al-omr-seat-table td {
+    line-height: 0;
   }
   .pb-al-omr-seat-write {
     height: 5.2mm;
     background: #F8FAFC;
   }
-  .pb-al-omr-bubble {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 4.1mm;
-    height: 4.1mm;
-    border: 1px solid #0F172A;
-    border-radius: 9999px;
-    font-size: 7.8pt;
-    font-weight: 700;
-    line-height: 1;
-    color: #0F172A;
-    background: #FFFFFF;
-    font-variant-numeric: tabular-nums;
-  }
-  .pb-al-omr-bubble.is-sm {
-    width: 3.5mm;
-    height: 3.5mm;
-    font-size: 6.8pt;
-  }
-  .pb-al-omr-bubble.is-shaded {
-    background: #0F172A;
-    color: #FFFFFF;
-    border-color: #0F172A;
+  .pb-omr-bubble-svg {
+    display: inline-block;
+    width: 3.6mm;
+    height: 3.6mm;
+    min-width: 3.6mm;
+    min-height: 3.6mm;
+    max-width: 3.6mm;
+    max-height: 3.6mm;
+    flex: 0 0 auto;
+    flex-shrink: 0;
+    vertical-align: middle;
+    overflow: visible;
+    shape-rendering: geometricPrecision;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  .pb-al-omr-legend-row {
+    display: flex;
+    align-items: center;
+    gap: 3mm;
+    margin-top: 1.6mm;
+    font-weight: 700;
+  }
+  .pb-al-omr-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.4mm;
+    line-height: 1;
   }
   .pb-al-omr-q0-row {
     display: flex;
@@ -20148,7 +20169,8 @@
   .pb-al-omr-q0-opt {
     display: inline-flex;
     align-items: center;
-    gap: 1.4mm;
+    gap: 1.5mm;
+    line-height: 1.1;
     font-size: 10.2pt;
     font-weight: 700;
     padding: 1mm 2mm;
@@ -20181,7 +20203,8 @@
     border: 0.75px solid #94A3B8;
     padding: 0.65mm 0.7mm;
     text-align: center;
-    line-height: 1;
+    vertical-align: middle;
+    line-height: 0;
   }
   .pb-al-omr-mcq-table tr:nth-child(even) td {
     background: #F8FAFC;
@@ -20191,6 +20214,7 @@
   .pb-al-omr-mcq-qno {
     font-weight: 700;
     font-size: 9.4pt;
+    line-height: 1.15;
     width: 6.2mm;
     background: #F1F5F9;
     font-variant-numeric: tabular-nums;
@@ -20231,19 +20255,15 @@
   .pb-al-omr-yn-cell {
     display: inline-flex;
     align-items: center;
-    gap: 1.1mm;
+    gap: 1.5mm;
+    line-height: 1.1;
     font-size: 8.8pt;
     font-weight: 700;
   }
   .pb-al-omr-yn-cell.is-compact {
-    gap: 0.9mm;
+    gap: 1.2mm;
+    line-height: 1.1;
     font-size: 8pt;
-  }
-  .pb-al-omr-bubble.is-xs {
-    width: 3.4mm;
-    height: 3.4mm;
-    font-size: 6.8pt;
-    line-height: 3.1mm;
   }
   .pb-al-omr-complex-card.is-many-stmts {
     grid-column: 1 / -1;
@@ -29835,15 +29855,13 @@
     #pb-pdf-print-root .pb-al-omr-seat-write {
       height: 4mm !important;
     }
-    #pb-pdf-print-root .pb-al-omr-bubble {
-      width: 3.3mm !important;
-      height: 3.3mm !important;
-      font-size: 6.8pt !important;
-    }
-    #pb-pdf-print-root .pb-al-omr-bubble.is-sm {
-      width: 3.1mm !important;
-      height: 3.1mm !important;
-      font-size: 6.4pt !important;
+    #pb-pdf-print-root .pb-omr-bubble-svg {
+      width: 3.4mm !important;
+      height: 3.4mm !important;
+      min-width: 3.4mm !important;
+      min-height: 3.4mm !important;
+      max-width: 3.4mm !important;
+      max-height: 3.4mm !important;
     }
     #pb-pdf-print-root .pb-al-omr-q0-row {
       margin-top: 1.2mm !important;
