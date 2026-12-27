@@ -32942,24 +32942,6 @@ textarea.form-input:focus-visible,
   scroll-margin-top: 96px;
 }
 
-/* Item #2: Formal Academic Crest Portrait Fallback */
-.pb-academic-crest-fallback {
-  background: radial-gradient(circle at 50% 24%, #065F46 0%, #064E3B 58%, #022C22 100%) !important;
-  gap: 10px !important;
-  padding: 20px 18px !important;
-}
-.pb-academic-crest-emblem {
-  width: auto !important;
-  height: auto !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 /* Item #3: Official Wikimedia LINE Brand Mark (#06C755) & Single-Line Recovery Action */
 .pb-line-official-tile {
   background: transparent !important;
