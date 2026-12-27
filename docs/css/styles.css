@@ -19119,10 +19119,13 @@
   }
 
   .pb-howto-cta-row > .btn {
-    flex: 1 1 200px;
+    flex: 1 1 220px;
     min-height: 46px;
+    padding: 12px 22px !important;
+    gap: 8px;
     justify-content: center;
     text-align: center;
+    box-sizing: border-box;
   }
 
   /* 4. CMS Action Bar Uniform Heights & Gaps */
@@ -31716,12 +31719,17 @@
     #landing-section-how-to-login .pb-howto-cta-row {
       margin-top: auto;
       padding-top: 20px;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
+      gap: 10px;
     }
     #landing-section-how-to-login .pb-howto-cta-row > .btn {
+      flex: 1 1 auto;
+      min-width: max-content;
+      max-width: 100%;
       white-space: nowrap;
-      padding-left: 16px;
-      padding-right: 16px;
+      padding: 12px 22px !important;
+      gap: 8px;
+      box-sizing: border-box;
     }
   }
   .pb-public-section-title,
