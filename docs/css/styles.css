@@ -3984,14 +3984,15 @@
   }
 
   .pb-contact-cta-btn.is-line {
-    background: linear-gradient(135deg, #0E7490 0%, #047857 100%) !important;
+    background: linear-gradient(135deg, #06C755 0%, #05B34C 100%) !important;
     border-color: transparent !important;
     color: #FFFFFF !important;
-    box-shadow: 0 10px 22px -10px rgba(4, 120, 87, 0.45);
+    box-shadow: 0 10px 22px -10px rgba(6, 199, 85, 0.5);
   }
 
   .pb-contact-cta-btn.is-line:hover {
-    filter: brightness(1.04);
+    background: linear-gradient(135deg, #05B34C 0%, #049C42 100%) !important;
+    filter: brightness(1.02);
     transform: translateY(-1px);
   }
 
@@ -8401,6 +8402,21 @@
     box-shadow:
       0 16px 32px -6px rgba(6, 182, 212, 0.55),
       0 6px 16px rgba(16, 185, 129, 0.32) !important;
+  }
+
+  #modal-login #btn-login-recovery-line.pb-auth-ref-submit-btn {
+    background: linear-gradient(135deg, #06C755 0%, #05B34C 100%) !important;
+    box-shadow:
+      0 12px 24px -6px rgba(6, 199, 85, 0.46),
+      0 4px 12px rgba(5, 179, 76, 0.28) !important;
+  }
+
+  #modal-login #btn-login-recovery-line.pb-auth-ref-submit-btn:hover:not(:disabled),
+  #modal-login #btn-login-recovery-line.pb-auth-ref-submit-btn:focus-visible:not(:disabled) {
+    background: linear-gradient(135deg, #05B34C 0%, #049C42 100%) !important;
+    box-shadow:
+      0 16px 30px -6px rgba(6, 199, 85, 0.55),
+      0 6px 16px rgba(4, 156, 66, 0.32) !important;
   }
 
   #modal-login .pb-auth-ref-sparkle-icon {
@@ -32936,28 +32952,48 @@ textarea.form-input:focus-visible,
   justify-content: center;
 }
 
-/* Item #3: Official LINE Brand Mark (#06C755) & Single-Line Recovery Action */
-.pb-line-icon-well {
-  background: #ECFDF5 !important;
-  border: 1px solid #BBF7D0 !important;
-  color: #06C755 !important;
-}
-.pb-line-brand-svg {
-  width: 24px !important;
-  height: 24px !important;
+/* Item #3: Official Wikimedia LINE Brand Mark (#06C755) & Single-Line Recovery Action */
+.pb-line-official-tile {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
-.pb-footer-contact-icon-circle.pb-line-icon-well {
-  background: rgba(6, 199, 85, 0.14) !important;
-  border-color: rgba(6, 199, 85, 0.34) !important;
+.pb-line-official-badge-svg {
+  display: block;
+  flex-shrink: 0;
+  stroke: none !important;
+  stroke-width: 0 !important;
+  border-radius: 22.5%;
+  box-shadow: 0 6px 14px -6px rgba(6, 199, 85, 0.48);
 }
-.pb-footer-contact-icon-circle .pb-line-brand-svg {
-  width: 20px !important;
-  height: 20px !important;
+.pb-contact-channel-icon.pb-line-official-tile .pb-line-official-badge-svg {
+  width: 44px !important;
+  height: 44px !important;
+}
+.pb-footer-contact-icon-circle.pb-line-official-tile {
+  width: 38px;
+  height: 38px;
+}
+.pb-footer-contact-icon-circle.pb-line-official-tile .pb-line-official-badge-svg {
+  width: 36px !important;
+  height: 36px !important;
+  box-shadow: 0 4px 12px -4px rgba(6, 199, 85, 0.5);
+}
+.pb-lockout-contact-icon.pb-line-official-tile .pb-line-official-badge-svg {
+  width: 36px !important;
+  height: 36px !important;
 }
 .pb-line-brand-btn,
 #contact-line-link.pb-line-brand-btn,
-#btn-login-recovery-line.pb-line-brand-btn {
+#btn-login-recovery-line.pb-line-brand-btn,
+#btn-lockout-open-line.pb-line-brand-btn {
   background: linear-gradient(135deg, #06C755 0%, #05B34C 100%) !important;
   border-color: #05B34C !important;
   color: #FFFFFF !important;
@@ -32966,14 +33002,18 @@ textarea.form-input:focus-visible,
 }
 .pb-line-brand-btn:hover,
 #contact-line-link.pb-line-brand-btn:hover,
-#btn-login-recovery-line.pb-line-brand-btn:hover {
+#btn-login-recovery-line.pb-line-brand-btn:hover,
+#btn-lockout-open-line.pb-line-brand-btn:hover {
   background: linear-gradient(135deg, #05B34C 0%, #049C42 100%) !important;
   border-color: #049C42 !important;
 }
 .pb-line-btn-svg {
-  width: 20px !important;
-  height: 20px !important;
+  width: 21px !important;
+  height: 21px !important;
   flex-shrink: 0;
+  stroke: none !important;
+  stroke-width: 0 !important;
+  display: inline-block;
 }
 .pb-auth-recovery-line-hint {
   margin: 8px 0 0 0;
