@@ -18,9 +18,9 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
  */
 
 const ALLOWED_ORIGIN_EXACT = new Set<string>(["https://hexionx.github.io"]);
-function isAllowedOrigin(origin: string): boolean {
+function isAllowedOrigin(origin: string, allowEmpty = false): boolean {
   const o = String(origin || "").trim();
-  if (!o) return true;
+  if (!o) return allowEmpty;
   if (ALLOWED_ORIGIN_EXACT.has(o)) return true;
   return /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(o);
 }
@@ -77,234 +77,6 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
       "Cache-Control": "no-store",
     },
   });
-}
-
-interface ExamAssetAccessResult {
-  isExamAsset: boolean;
-  allowed: boolean;
-  restrictedSolution?: boolean;
-}
-
-function isOnlySolutionPdfRef(
-  exam: Record<string, unknown>,
-  fileId: string,
-  cleanDriveId: string,
-): boolean {
-  const coverId = String(exam?.cover_image_file_id || "").trim();
-  if (coverId && (coverId === fileId || coverId === cleanDriveId)) {
-    return false;
-  }
-  const pdfCfg =
-    exam?.pdf_config && typeof exam.pdf_config === "object"
-      ? (exam.pdf_config as Record<string, unknown>)
-      : null;
-  if (!pdfCfg) return false;
-
-  const solutionKeys = [
-    "solutionPdfFileId",
-    "answerKeyPdfFileId",
-    "solutionFileId",
-    "solution_pdf_file_id",
-  ];
-  let matchedSolution = false;
-  for (const k of solutionKeys) {
-    const v = String(pdfCfg[k] || "").trim();
-    if (v && (v === fileId || v === cleanDriveId)) {
-      matchedSolution = true;
-    }
-  }
-  if (!matchedSolution) return false;
-
-  const clone: Record<string, unknown> = { ...pdfCfg };
-  for (const k of solutionKeys) delete clone[k];
-  const restJson = JSON.stringify(clone);
-  if (
-    (fileId && restJson.includes(fileId)) ||
-    (cleanDriveId && restJson.includes(cleanDriveId))
-  ) {
-    return false;
-  }
-  return true;
-}
-
-function isSolutionPdfRestrictedByPolicy(exam: Record<string, unknown>): boolean {
-  const pdfCfg =
-    exam?.pdf_config && typeof exam.pdf_config === "object"
-      ? (exam.pdf_config as Record<string, unknown>)
-      : null;
-  const pol =
-    pdfCfg?.solutionAccessPolicy &&
-      typeof pdfCfg.solutionAccessPolicy === "object"
-      ? (pdfCfg.solutionAccessPolicy as Record<string, unknown>)
-      : null;
-  if (!pol) return false;
-  if (pol.enableSolutions === false) return true;
-  if (pol.allowSolutionPdfDownload === false) return true;
-  return false;
-}
-
-/**
- * Mirrors evaluateStudentExamCatalogEntry (docs/js/supabase-exams.js) with 100% revocation parity:
- * - Never grants access solely from historical exam_attempts rows.
- * - Explicit STUDENT REVOKED assignment immediately denies access for that exam.
- * - Honors SELECTED_STUDENTS and COURSE_ENROLLED scopes + active enrollments in exam.course_id.
- * - Enforces pdf_config.solutionAccessPolicy when the asset is exclusively a Solution PDF.
- */
-async function hasExamAssetAccess(
-  supabaseUrl: string,
-  serviceRoleKey: string,
-  userId: string,
-  fileId: string,
-  cleanDriveId: string,
-): Promise<ExamAssetAccessResult> {
-  const headers = {
-    apikey: serviceRoleKey,
-    Authorization: `Bearer ${serviceRoleKey}`,
-  };
-  const examsResp = await fetch(
-    `${supabaseUrl}/rest/v1/exam_sets?status=in.(DRAFT,PUBLISHED,CLOSED)&select=exam_set_id,status,course_id,assignment_scope,cover_image_file_id,pdf_config`,
-    { headers },
-  );
-  if (!examsResp.ok) return { isExamAsset: false, allowed: false };
-  const allExams = await examsResp.json().catch(() => []);
-  if (!Array.isArray(allExams) || allExams.length === 0) {
-    return { isExamAsset: false, allowed: false };
-  }
-
-  const matchedExams = allExams.filter((ex: Record<string, unknown>) => {
-    const coverId = String(ex?.cover_image_file_id || "").trim();
-    if (
-      coverId &&
-      ((fileId && coverId === fileId) ||
-        (cleanDriveId && coverId === cleanDriveId))
-    ) {
-      return true;
-    }
-    if (ex?.pdf_config) {
-      const serialized =
-        typeof ex.pdf_config === "string"
-          ? ex.pdf_config
-          : JSON.stringify(ex.pdf_config);
-      if (
-        (fileId && serialized.includes(fileId)) ||
-        (cleanDriveId && serialized.includes(cleanDriveId))
-      ) {
-        return true;
-      }
-    }
-    return false;
-  });
-
-  if (matchedExams.length === 0) return { isExamAsset: false, allowed: false };
-
-  const matchedIds = matchedExams
-    .map((ex: Record<string, unknown>) => String(ex.exam_set_id || "").trim())
-    .filter(Boolean);
-  if (matchedIds.length === 0) return { isExamAsset: false, allowed: false };
-
-  const inFilter = matchedIds.map((id) => encodeURIComponent(id)).join(",");
-  const [assignResp, activeEnrResp] = await Promise.all([
-    fetch(
-      `${supabaseUrl}/rest/v1/exam_assignments?exam_set_id=in.(${inFilter})&select=exam_set_id,target_type,course_id,student_user_id,assignment_status`,
-      { headers },
-    ),
-    fetch(
-      `${supabaseUrl}/rest/v1/enrollments?user_id=eq.${encodeURIComponent(userId)}&status=eq.ACTIVE&select=course_id`,
-      { headers },
-    ),
-  ]);
-
-  const assignRows = assignResp.ok ? await assignResp.json().catch(() => []) : [];
-  const activeEnrRows = activeEnrResp.ok
-    ? await activeEnrResp.json().catch(() => [])
-    : [];
-
-  const activeCourseIds = new Set<string>(
-    (Array.isArray(activeEnrRows) ? activeEnrRows : [])
-      .map((r: Record<string, unknown>) => String(r?.course_id || "").trim())
-      .filter(Boolean),
-  );
-
-  const assignsByExam = new Map<string, Array<Record<string, unknown>>>();
-  if (Array.isArray(assignRows)) {
-    for (const a of assignRows) {
-      const eid = String((a as Record<string, unknown>)?.exam_set_id || "").trim();
-      if (!eid) continue;
-      if (!assignsByExam.has(eid)) assignsByExam.set(eid, []);
-      assignsByExam.get(eid)!.push(a as Record<string, unknown>);
-    }
-  }
-
-  let sawRestrictedSolution = false;
-
-  for (const exam of matchedExams as Array<Record<string, unknown>>) {
-    const exStatus = String(exam.status || "").toUpperCase();
-    if (exStatus !== "PUBLISHED" && exStatus !== "CLOSED") {
-      continue;
-    }
-    const eid = String(exam.exam_set_id || "").trim();
-    const exCourseId = String(exam.course_id || "").trim();
-    const scope = String(exam.assignment_scope || "COURSE_ENROLLED").toUpperCase();
-    const exAssigns = assignsByExam.get(eid) || [];
-
-    let stuAsg: Record<string, unknown> | null = null;
-    let crsAsgRevoked = false;
-    for (const a of exAssigns) {
-      const tType = String(a.target_type || "").toUpperCase();
-      if (tType === "STUDENT" && String(a.student_user_id || "") === userId) {
-        stuAsg = a;
-      }
-      if (
-        tType === "COURSE" &&
-        exCourseId &&
-        String(a.course_id || "") === exCourseId &&
-        String(a.assignment_status || "").toUpperCase() === "REVOKED"
-      ) {
-        crsAsgRevoked = true;
-      }
-    }
-
-    if (
-      stuAsg &&
-      String(stuAsg.assignment_status || "").toUpperCase() === "REVOKED"
-    ) {
-      continue;
-    }
-
-    const hasStudentAllow = Boolean(
-      stuAsg &&
-        String(stuAsg.assignment_status || "").toUpperCase() === "ASSIGNED",
-    );
-
-    let authorized = false;
-    if (scope === "SELECTED_STUDENTS") {
-      authorized = hasStudentAllow;
-    } else {
-      authorized =
-        hasStudentAllow ||
-        (Boolean(exCourseId) &&
-          activeCourseIds.has(exCourseId) &&
-          !crsAsgRevoked);
-    }
-
-    if (!authorized) continue;
-
-    if (
-      isOnlySolutionPdfRef(exam, fileId, cleanDriveId) &&
-      isSolutionPdfRestrictedByPolicy(exam)
-    ) {
-      sawRestrictedSolution = true;
-      continue;
-    }
-
-    return { isExamAsset: true, allowed: true };
-  }
-
-  return {
-    isExamAsset: true,
-    allowed: false,
-    restrictedSolution: sawRestrictedSolution,
-  };
 }
 
 function sanitizeSegment(name: string, maxLen = 80): string {
@@ -450,8 +222,8 @@ async function getServerDriveOAuthToken(
     );
   }
 
-  // Prefer POST JSON body so GAS_SECRET_KEY never travels in URL query strings.
-  let tokenResp = await fetch(cfg.gasTokenUrl, {
+  // Strictly POST JSON body so GAS_SECRET_KEY never travels in URL query strings.
+  const tokenResp = await fetch(cfg.gasTokenUrl, {
     method: "POST",
     redirect: "follow",
     headers: {
@@ -461,23 +233,7 @@ async function getServerDriveOAuthToken(
     body: JSON.stringify({ secret: cfg.gasSecretKey, action: "mintToken" }),
   });
 
-  // Safe transition fallback only if Apps Script web app has not yet been redeployed with doPost(e).
-  let tokenJson = await tokenResp.json().catch(() => null);
-  const legacyGetAllowed = Deno.env.get("DISABLE_LEGACY_GAS_GET") !== "true";
-  if (
-    legacyGetAllowed &&
-    (!tokenResp.ok || !tokenJson || typeof tokenJson.token !== "string")
-  ) {
-    console.warn("GAS POST token mint failed; attempting legacy GET transition fallback. Redeploy drive-only/Code.gs with doPost(e).");
-    const sep = cfg.gasTokenUrl.includes("?") ? "&" : "?";
-    const fullUrl = `${cfg.gasTokenUrl}${sep}secret=${encodeURIComponent(cfg.gasSecretKey)}`;
-    tokenResp = await fetch(fullUrl, {
-      method: "GET",
-      redirect: "follow",
-      headers: { "Cache-Control": "no-store" },
-    });
-    tokenJson = await tokenResp.json().catch(() => null);
-  }
+  const tokenJson = await tokenResp.json().catch(() => null);
 
   if (!tokenResp.ok) {
     throw Object.assign(
@@ -804,110 +560,53 @@ async function handleProxiedDriveDownload(
     );
   }
 
-  // Enforce portal file registry authorization for non-admin sessions
-  const fileResp = await fetch(
-    `${supabaseUrl}/rest/v1/files?drive_file_id=eq.${encodeURIComponent(cleanDriveId)}&status=eq.ACTIVE&select=file_id,purpose,course_id,owner_user_id,mime_type,original_filename&limit=1`,
+  // Enforce unified server-side file authorization (covers QUESTION_IMAGE, EXPLANATION_ATTACHMENT,
+  // EXAM_PDF_ASSET, unbound PDF_ATTACHMENT, course materials, and payment receipts).
+  let fileRow: Record<string, unknown> | null = null;
+  const checkResp = await fetch(
+    `${supabaseUrl}/rest/v1/rpc/pb_check_file_download_access`,
     {
+      method: "POST",
       headers: {
+        "Content-Type": "application/json",
         "apikey": serviceRoleKey,
         "Authorization": `Bearer ${serviceRoleKey}`,
       },
+      body: JSON.stringify({
+        p_session_token: sessionToken,
+        p_file_id: null,
+        p_drive_file_id: cleanDriveId,
+      }),
     },
   );
-  const fileRows = fileResp.ok ? await fileResp.json().catch(() => []) : [];
-  const fileRow = Array.isArray(fileRows) ? fileRows[0] : null;
-
-  if (auth.role !== "ADMIN") {
-    if (!fileRow) {
+  const checkJson = await checkResp.json().catch(() => null);
+  if (checkResp.ok && checkJson?.ok && checkJson?.data) {
+    fileRow = (checkJson.data.file && typeof checkJson.data.file === "object")
+      ? (checkJson.data.file as Record<string, unknown>)
+      : null;
+    if (auth.role !== "ADMIN" && checkJson.data.allowed !== true) {
       return jsonResponse(
         {
           ok: false,
           error: {
             code: "ERR_FORBIDDEN_RESOURCE",
-            message: "Requested file is not an authorized portal asset.",
+            message: "You are not authorized to download this portal file.",
           },
         },
         403,
       );
     }
-
-    const purpose = String(fileRow.purpose || "").toUpperCase();
-    if (
-      purpose === "PAYMENT_RECEIPT" &&
-      fileRow.owner_user_id &&
-      String(fileRow.owner_user_id) !== auth.userId
-    ) {
-      return jsonResponse(
-        {
-          ok: false,
-          error: {
-            code: "ERR_FORBIDDEN_RESOURCE",
-            message:
-              "Payment receipts may only be accessed by their owner or an administrator.",
-          },
+  } else if (auth.role !== "ADMIN") {
+    return jsonResponse(
+      {
+        ok: false,
+        error: {
+          code: "ERR_FORBIDDEN_RESOURCE",
+          message: "File authorization check failed.",
         },
-        403,
-      );
-    }
-
-    const courseId = String(fileRow.course_id || "").trim();
-    const courseBoundPurposes = new Set([
-      "COURSE_COVER",
-      "COURSE_IMAGE",
-      "COURSE_PDF",
-      "CARD_IMAGE",
-      "RICHTEXT_IMAGE",
-      "PDF_ATTACHMENT",
-    ]);
-    if (courseBoundPurposes.has(purpose)) {
-      const examAccess = await hasExamAssetAccess(
-        supabaseUrl,
-        serviceRoleKey,
-        auth.userId,
-        String(fileRow.file_id || "").trim(),
-        cleanDriveId,
-      );
-      if (examAccess.isExamAsset) {
-        if (!examAccess.allowed) {
-          return jsonResponse(
-            {
-              ok: false,
-              error: {
-                code: "ERR_FORBIDDEN_RESOURCE",
-                message: examAccess.restrictedSolution
-                  ? "Solution PDF access is currently restricted for this exam."
-                  : "Active enrollment or exam assignment is required to download this exam material.",
-              },
-            },
-            403,
-          );
-        }
-      } else if (courseId) {
-        const enrResp = await fetch(
-          `${supabaseUrl}/rest/v1/enrollments?user_id=eq.${encodeURIComponent(auth.userId)}&course_id=eq.${encodeURIComponent(courseId)}&status=eq.ACTIVE&select=enrollment_id&limit=1`,
-          {
-            headers: {
-              "apikey": serviceRoleKey,
-              "Authorization": `Bearer ${serviceRoleKey}`,
-            },
-          },
-        );
-        const enrRows = enrResp.ok ? await enrResp.json().catch(() => []) : [];
-        if (!Array.isArray(enrRows) || enrRows.length === 0) {
-          return jsonResponse(
-            {
-              ok: false,
-              error: {
-                code: "ERR_FORBIDDEN_RESOURCE",
-                message:
-                  "Active enrollment is required to download materials in this course.",
-              },
-            },
-            403,
-          );
-        }
-      }
-    }
+      },
+      403,
+    );
   }
 
   const mediaUrl =
@@ -1020,15 +719,127 @@ async function handleProxiedDriveDownload(
   });
 }
 
+async function handleSignPrivateStorageAssets(
+  supabaseUrl: string,
+  serviceRoleKey: string,
+  sessionToken: string,
+  bucketRaw: string,
+  pathsRaw: unknown,
+  listOnly: boolean,
+): Promise<Response> {
+  const bucket = String(bucketRaw || "").trim();
+  if (bucket !== "private-fonts" && bucket !== "exam-pdf-assets") {
+    return jsonResponse(
+      { ok: false, error: { code: "ERR_VALIDATION_FAILED", message: "Unsupported storage bucket." } },
+      400,
+    );
+  }
+
+  const auth = await validatePortalSession(
+    supabaseUrl,
+    serviceRoleKey,
+    sessionToken,
+    ["ADMIN", "STUDENT"],
+  );
+  if (!auth.ok || !auth.userId) {
+    return jsonResponse(
+      { ok: false, error: { code: auth.errorCode || "ERR_AUTH_REQUIRED", message: auth.errorMessage || "Valid portal session required." } },
+      403,
+    );
+  }
+
+  const srvHeaders = {
+    "apikey": serviceRoleKey,
+    "Authorization": `Bearer ${serviceRoleKey}`,
+    "Content-Type": "application/json",
+  };
+
+  if (bucket === "private-fonts" && listOnly) {
+    const listResp = await fetch(
+      `${supabaseUrl}/storage/v1/object/list/private-fonts`,
+      {
+        method: "POST",
+        headers: srvHeaders,
+        body: JSON.stringify({ prefix: "", limit: 60, offset: 0 }),
+      },
+    );
+    const listRows = listResp.ok ? await listResp.json().catch(() => []) : [];
+    const names = (Array.isArray(listRows) ? listRows : [])
+      .map((obj: Record<string, unknown>) => String(obj?.name || "").trim())
+      .filter(Boolean);
+    return jsonResponse({ ok: true, data: { bucket, files: names } });
+  }
+
+  const rawList = Array.isArray(pathsRaw) ? pathsRaw : [];
+  const cleanPaths: string[] = [];
+  for (const item of rawList.slice(0, 24)) {
+    const p = String(item || "").trim().replace(/^\/+/, "");
+    if (!p || p.includes("..") || /[\r\n]/.test(p)) continue;
+    cleanPaths.push(p);
+  }
+  if (cleanPaths.length === 0) {
+    return jsonResponse({ ok: true, data: { bucket, signedUrls: {} } });
+  }
+
+  // For students requesting exam-pdf-assets, verify exam access for each object prefix
+  const authorizedPaths: string[] = [];
+  if (bucket === "exam-pdf-assets" && auth.role !== "ADMIN") {
+    for (const p of cleanPaths) {
+      const seg = p.split("/")[0] || "";
+      if (seg === "shared") {
+        authorizedPaths.push(p);
+        continue;
+      }
+      if (!seg) continue;
+      const exCheck = await fetch(`${supabaseUrl}/rest/v1/rpc/pb_student_can_access_exam`, {
+        method: "POST",
+        headers: srvHeaders,
+        body: JSON.stringify({ p_user_id: auth.userId, p_exam_set_id: seg }),
+      });
+      const exAllowed = exCheck.ok ? await exCheck.json().catch(() => false) : false;
+      if (exAllowed === true) {
+        authorizedPaths.push(p);
+      }
+    }
+  } else {
+    authorizedPaths.push(...cleanPaths);
+  }
+
+  const signedUrls: Record<string, string> = {};
+  for (const p of authorizedPaths) {
+    const encodedPath = p.split("/").map((s) => encodeURIComponent(s)).join("/");
+    const signResp = await fetch(
+      `${supabaseUrl}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${encodedPath}`,
+      {
+        method: "POST",
+        headers: srvHeaders,
+        body: JSON.stringify({ expiresIn: 3600 }),
+      },
+    );
+    if (!signResp.ok) continue;
+    const signJson = await signResp.json().catch(() => null);
+    const relUrl = String(signJson?.signedURL || signJson?.signedUrl || "").trim();
+    if (relUrl) {
+      signedUrls[p] = relUrl.startsWith("http")
+        ? relUrl
+        : `${supabaseUrl}/storage/v1${relUrl.startsWith("/") ? relUrl : "/" + relUrl}`;
+    }
+  }
+
+  return jsonResponse({ ok: true, data: { bucket, signedUrls } });
+}
+
 Deno.serve(async (req: Request) => {
   const origin = (req.headers.get("origin") || "").trim();
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const isInternalSrv = Boolean(serviceRoleKey && req.headers.get("authorization") === `Bearer ${serviceRoleKey}`);
   if (req.method === "OPTIONS") {
     return new Response("ok", {
-      status: isAllowedOrigin(origin) ? 200 : 403,
+      status: isAllowedOrigin(origin, isInternalSrv) ? 200 : 403,
       headers: getCorsHeaders(req),
     });
   }
-  if (origin && !isAllowedOrigin(origin)) {
+  if (!isAllowedOrigin(origin, isInternalSrv)) {
     return withCors(
       req,
       jsonResponse(
@@ -1194,6 +1005,17 @@ async function handleMintDriveRequest(req: Request): Promise<Response> {
         serviceRoleKey,
         sessionToken,
         String(body.driveFileId || ""),
+      );
+    }
+
+    if (action === "signStorageAssets") {
+      return await handleSignPrivateStorageAssets(
+        supabaseUrl,
+        serviceRoleKey,
+        sessionToken,
+        String(body.bucket || ""),
+        body.paths,
+        Boolean(body.listOnly),
       );
     }
 

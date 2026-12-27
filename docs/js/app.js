@@ -4421,20 +4421,68 @@
      * Reads any previously saved bearer token from localStorage (Remember me)
      * or sessionStorage (current browser tab across F5 refreshes).
      */
+    var LEGACY_SESSION_TOKEN_KEYS = [
+      'pb_portal_session_token_v1',
+      'pb_session_token_v1'
+    ];
+
+    function purgeLegacySessionTokenKeys() {
+      for (var i = 0; i < LEGACY_SESSION_TOKEN_KEYS.length; i++) {
+        var lk = LEGACY_SESSION_TOKEN_KEYS[i];
+        try {
+          if (isLocalStorageAvailable()) window.localStorage.removeItem(lk);
+        } catch (_eLsRm) {}
+        try {
+          if (typeof window !== 'undefined' && window.sessionStorage) {
+            window.sessionStorage.removeItem(lk);
+          }
+        } catch (_eSsRm) {}
+      }
+    }
+
     function readPersistedTokenIfAvailable() {
       try {
         if (isLocalStorageAvailable()) {
           var raw = window.localStorage.getItem(STORAGE_KEY_SESSION_TOKEN);
           if (typeof raw === 'string' && /^[0-9a-f]{64}$/i.test(raw.trim())) {
+            purgeLegacySessionTokenKeys();
             return raw.trim().toLowerCase();
           }
         }
         if (typeof window !== 'undefined' && window.sessionStorage) {
           var sRaw = window.sessionStorage.getItem(STORAGE_KEY_SESSION_TOKEN);
           if (typeof sRaw === 'string' && /^[0-9a-f]{64}$/i.test(sRaw.trim())) {
+            purgeLegacySessionTokenKeys();
             return sRaw.trim().toLowerCase();
           }
         }
+        // Med #29: One-time migration from legacy token keys into canonical STORAGE_KEY_SESSION_TOKEN
+        for (var i = 0; i < LEGACY_SESSION_TOKEN_KEYS.length; i++) {
+          var legKey = LEGACY_SESSION_TOKEN_KEYS[i];
+          if (isLocalStorageAvailable()) {
+            var legLs = window.localStorage.getItem(legKey);
+            if (typeof legLs === 'string' && /^[0-9a-f]{64}$/i.test(legLs.trim())) {
+              var migratedLs = legLs.trim().toLowerCase();
+              try {
+                window.localStorage.setItem(STORAGE_KEY_SESSION_TOKEN, migratedLs);
+              } catch (_eMigLs) {}
+              purgeLegacySessionTokenKeys();
+              return migratedLs;
+            }
+          }
+          if (typeof window !== 'undefined' && window.sessionStorage) {
+            var legSs = window.sessionStorage.getItem(legKey);
+            if (typeof legSs === 'string' && /^[0-9a-f]{64}$/i.test(legSs.trim())) {
+              var migratedSs = legSs.trim().toLowerCase();
+              try {
+                window.sessionStorage.setItem(STORAGE_KEY_SESSION_TOKEN, migratedSs);
+              } catch (_eMigSs) {}
+              purgeLegacySessionTokenKeys();
+              return migratedSs;
+            }
+          }
+        }
+        purgeLegacySessionTokenKeys();
       } catch (err) {
         return null;
       }
@@ -4468,6 +4516,7 @@
       if (window.PBSupabaseBackend && typeof window.PBSupabaseBackend.setActiveSessionToken === 'function') {
         window.PBSupabaseBackend.setActiveSessionToken(inMemorySessionToken || '');
       }
+      purgeLegacySessionTokenKeys();
       var warningBanner = document.getElementById('remember-me-storage-warning');
 
       if (!effectiveRememberMe) {
@@ -4503,7 +4552,11 @@
 
       if (isLocalStorageAvailable()) {
         try {
-          window.localStorage.setItem(STORAGE_KEY_SESSION_TOKEN, rawToken);
+          if (cleanTok) {
+            window.localStorage.setItem(STORAGE_KEY_SESSION_TOKEN, cleanTok);
+          } else {
+            window.localStorage.removeItem(STORAGE_KEY_SESSION_TOKEN);
+          }
           currentStorageMode = 'LOCAL_STORAGE_REMEMBER_ME (Sliding persistent bearer token)';
           if (warningBanner) {
             warningBanner.classList.add('hidden');
@@ -4674,6 +4727,7 @@
           window.sessionStorage.removeItem(STORAGE_KEY_SESSION_TOKEN);
         }
       } catch (ignoreSesClearErr) {}
+      purgeLegacySessionTokenKeys();
       resetAllPortalSessionState('CREDENTIAL_CLEARED');
     }
 
@@ -9163,7 +9217,14 @@
       } catch (ignoreWriteBootErr) {}
     }
 
-    function initializeShell() {
+    var shellInitSeqCounter = 0;
+
+    function initializeShell(opt_options) {
+      var opts = opt_options && typeof opt_options === 'object' ? opt_options : {};
+      var myShellSeq = ++shellInitSeqCounter;
+      var hasActiveSignedInSession = Boolean(currentSessionMeta && currentSessionMeta.user);
+      var isSilentRefresh = Boolean(opts.silentRefresh) || (hasActiveSignedInSession && !opts.forceLoadingView);
+
       hideUiErrorBanner();
       pbCheckDeploymentFreshness();
 
@@ -9172,6 +9233,17 @@
         startupWatchdogTimer = null;
       }
       startupWatchdogTimer = setTimeout(function () {
+        if (myShellSeq !== shellInitSeqCounter) return;
+        if (isSilentRefresh && currentSessionMeta && currentSessionMeta.user) {
+          if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+            PBNotify.toast(
+              'warning',
+              'Refresh Timed Out',
+              'Server refresh took longer than 10 seconds. Keeping your active session open — you can retry in a moment.'
+            );
+          }
+          return;
+        }
         if (currentActiveViewName === 'loading') {
           syncHeaderNavigation(null);
           showSectionView('landing');
@@ -9218,7 +9290,7 @@
       }
 
       /* Fast-path initial paint: If no session token exists to restore, show the Landing Page immediately (0ms delay).
-       * When a persisted token exists (especially in Installed PWA Mode), keep #view-loading visible so there is zero landing-page flash. */
+       * When refreshing an already signed-in shell (`isSilentRefresh`), keep the active view mounted (no blank loading screen). */
       if (!candidateToken) {
         var cachedBoot = readCachedBootstrapData();
         if (cachedBoot) {
@@ -9232,7 +9304,7 @@
         }
         syncHeaderNavigation(null);
         showSectionView('landing');
-      } else {
+      } else if (!isSilentRefresh) {
         if (isInstalledPwaStartup) {
           setText('loading-heading-text', 'Restoring PPB Learning App\u2026');
           setText('loading-subtitle-text', 'Signing you back in automatically\u2026');
@@ -9251,6 +9323,7 @@
         { suppressErrorBanner: true }
       )
         .then(function (bootstrapData) {
+          if (myShellSeq !== shellInitSeqCounter) return;
           if (startupWatchdogTimer) {
             clearTimeout(startupWatchdogTimer);
             startupWatchdogTimer = null;
@@ -9353,11 +9426,22 @@
           }
         })
         .catch(function (err) {
+          if (myShellSeq !== shellInitSeqCounter) return;
           if (startupWatchdogTimer) {
             clearTimeout(startupWatchdogTimer);
             startupWatchdogTimer = null;
           }
           console.error('Shell initialization error:', err);
+          if (isSilentRefresh && currentSessionMeta && currentSessionMeta.user) {
+            if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+              PBNotify.toast(
+                'warning',
+                'Refresh Failed',
+                String((err && err.message) || 'Could not reach server. Staying on your current view.')
+              );
+            }
+            return;
+          }
           /* Fall back to interactive Landing Page + banner instead of trapping user if non-fatal */
           syncHeaderNavigation(null);
           showSectionView('landing');
@@ -12725,7 +12809,7 @@
             resData
           );
           writeCachedLogoState(null);
-          return initializeShell();
+          return initializeShell({ silentRefresh: true });
         })
         .catch(function (err) {
           setAdminSettingsAlert(
@@ -25655,6 +25739,8 @@ var qrcode = (function() {
       paymentCooldownIntervalId = setInterval(updateLabel, 1000);
     }
 
+    var studentPaymentSummaryReqSeq = 0;
+
     function loadStudentPaymentSummaryStep11(opt_options) {
       var opts = opt_options && typeof opt_options === 'object' ? opt_options : {};
       if (
@@ -25678,6 +25764,7 @@ var qrcode = (function() {
         }
       }
 
+      var myPaySeq = ++studentPaymentSummaryReqSeq;
       var paySkelEl = document.getElementById('student-payments-loading-skeleton');
       var payWsEl = document.getElementById('student-payment-checkout-workspace-box');
       var paySkelShown = false;
@@ -25685,6 +25772,7 @@ var qrcode = (function() {
       var isFirstPaymentLoad = !currentStudentPaymentSummary && paySkelEl && payWsEl && !payWsEl.classList.contains('hidden');
       if (isFirstPaymentLoad) {
         paySkelTimer = setTimeout(function () {
+          if (myPaySeq !== studentPaymentSummaryReqSeq) return;
           paySkelShown = true;
           payWsEl.classList.add('hidden');
           paySkelEl.classList.remove('hidden');
@@ -25708,6 +25796,9 @@ var qrcode = (function() {
       return rpcCallEnvelope('payment.getStudentSummary', {})
         .then(function (env) {
           finishPaymentSkeleton();
+          if (myPaySeq !== studentPaymentSummaryReqSeq) {
+            return currentStudentPaymentSummary;
+          }
           var d = env.data || {};
           currentStudentPaymentSummary = d;
           startBoundedRefreshCooldownUiStep11();
@@ -25787,6 +25878,7 @@ var qrcode = (function() {
         })
         .catch(function (err) {
           finishPaymentSkeleton();
+          if (myPaySeq !== studentPaymentSummaryReqSeq) return;
           setStudentPaymentsAlert(
             'danger',
             'Failed to Load Payment Summary (' + (err.code || 'ERR') + ')',
@@ -26534,17 +26626,22 @@ var qrcode = (function() {
               })
                 .then(function (env) {
                   var resData = (env && env.data) || {};
+                  var emailWarn = String(resData.emailNotificationWarning || '').trim();
                   setAdminInvoicesAlert(
-                    'success',
+                    emailWarn ? 'warning' : 'success',
                     'Payment Approved (Marked PAID): ' + p.paymentId,
-                    resData.duplicateApprovalPrevented
+                    (resData.duplicateApprovalPrevented
                       ? 'Idempotent replay: Payment ' +
                           p.paymentId +
                           ' was already marked PAID (duplicate approval prevented).'
                       : 'Payment session ' +
                           p.paymentId +
-                          ' and its linked invoices are now marked PAID in the database.'
+                          ' and its linked invoices are now marked PAID in the database.') +
+                      (emailWarn ? ' Note: ' + emailWarn : '')
                   );
+                  if (emailWarn && typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                    PBNotify.toast('warning', 'Email Delivery Notice', emailWarn);
+                  }
                   return loadAdminInvoicesStep10();
                 })
                 .catch(function (err) {
@@ -46188,7 +46285,7 @@ var qrcode = (function() {
                 return;
               }
               if (typeof handleConfirmAndSubmitExamAttemptPhase6 === 'function') {
-                return handleConfirmAndSubmitExamAttemptPhase6(attemptId);
+                return handleConfirmAndSubmitExamAttemptPhase6(attemptId, { rethrow: true });
               }
             },
             onAutoSubmitExpired: function (attemptId) {
@@ -46966,7 +47063,8 @@ var qrcode = (function() {
       }
     }
 
-    function handleConfirmAndSubmitExamAttemptPhase6(attemptId) {
+    function handleConfirmAndSubmitExamAttemptPhase6(attemptId, opt_options) {
+      var opts = opt_options && typeof opt_options === 'object' ? opt_options : {};
       var snap = window.PBExamAutosaveEngine.getSnapshot();
       var targetAttemptId = attemptId || (snap && snap.attempt && snap.attempt.attemptId) || '';
       if (!targetAttemptId) return Promise.resolve(null);
@@ -47037,6 +47135,9 @@ var qrcode = (function() {
             confirmBtn.textContent = 'Confirm & Submit Examination';
           }
           PBNotify.toast('danger', 'Submission Error', (err && err.message) || 'Unable to submit attempt.');
+          if (opts.rethrow) {
+            throw err;
+          }
         });
     }
 
@@ -51858,7 +51959,7 @@ var qrcode = (function() {
         if (typeof clearRpcReadCache === 'function') {
           clearRpcReadCache();
         }
-        return initializeShell();
+        return initializeShell({ silentRefresh: true });
       });
 
       function openChangePasswordModal() {
@@ -54569,9 +54670,15 @@ var qrcode = (function() {
             reviewNote: finalNote,
             idempotencyKey: 'adm_app_' + pid
           })
-            .then(function () {
+            .then(function (env) {
               approvedIds.push(pid);
               delete adminSelectedPaymentIdsMapStep11[pid];
+              var bw = env && env.data && env.data.emailNotificationWarning
+                ? String(env.data.emailNotificationWarning).trim()
+                : '';
+              if (bw && typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+                PBNotify.toast('warning', 'Email Delivery Notice (' + pid + ')', bw);
+              }
             })
             .catch(function (err) {
               failedList.push(pid + ' (' + ((err && err.message) || 'ERR') + ')');
@@ -55452,23 +55559,26 @@ var qrcode = (function() {
                   ? formatFriendlyEnumStatus(updatedPay.status || 'AWAITING_VERIFICATION')
                   : updatedPay.status || 'Awaiting Verification')
             );
+            var emailWarnSub = String(d.emailNotificationWarning || '').trim();
             setStudentPaymentsAlert(
-              'success',
+              emailWarnSub ? 'warning' : 'success',
               'Payment Submitted — Status: Awaiting Verification',
               'Session ' +
                 pid +
                 ' (' +
                 (updatedPay.totalAmountThbFormatted || '') +
-                ') and transfer receipt have been submitted for administrator verification.'
+                ') and transfer receipt have been submitted for administrator verification.' +
+                (emailWarnSub ? ' (' + emailWarnSub + ')' : '')
             );
             if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
               PBNotify.toast({
-                variant: 'success',
+                variant: emailWarnSub ? 'warning' : 'success',
                 title: 'Receipt Submitted (Awaiting Verification)',
                 message:
                   'Reference ' +
                   pid +
-                  ' is now awaiting administrator verification. Your balance updates after bank credit is verified.'
+                  ' is now awaiting administrator verification. Your balance updates after bank credit is verified.' +
+                  (emailWarnSub ? ' Note: ' + emailWarnSub : '')
               });
             }
             switchStudentPaymentStepper('review');

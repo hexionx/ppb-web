@@ -25,16 +25,21 @@
   function getActiveSessionToken() {
     if (activeClientSessionToken) return activeClientSessionToken;
     if (global.__PB_SESSION_TOKEN__) return String(global.__PB_SESSION_TOKEN__).trim();
+    var storageKeys = ['pb_lms_session_token_v1', 'pb_portal_session_token_v1', 'pb_session_token_v1'];
     try {
       if (global.sessionStorage) {
-        var sTok = global.sessionStorage.getItem('pb_portal_session_token_v1');
-        if (sTok) return String(sTok).trim();
+        for (var i = 0; i < storageKeys.length; i++) {
+          var sTok = global.sessionStorage.getItem(storageKeys[i]);
+          if (sTok && String(sTok).trim()) return String(sTok).trim();
+        }
       }
     } catch (_eSs) {}
     try {
       if (global.localStorage) {
-        var lTok = global.localStorage.getItem('pb_portal_session_token_v1');
-        if (lTok) return String(lTok).trim();
+        for (var j = 0; j < storageKeys.length; j++) {
+          var lTok = global.localStorage.getItem(storageKeys[j]);
+          if (lTok && String(lTok).trim()) return String(lTok).trim();
+        }
       }
     } catch (_eLs) {}
     return '';
@@ -63,11 +68,9 @@
     return /canceling statement due to statement timeout|statement timeout/i.test(msg);
   }
 
-  function isNonIdempotentFinancialUrl(input, opts) {
+  function isRetryableReadRequest(input, opts) {
     var method = String((opts && opts.method) || (typeof Request !== 'undefined' && input instanceof Request ? input.method : 'GET') || 'GET').toUpperCase();
-    if (method === 'GET' || method === 'HEAD') return false;
-    var urlStr = typeof input === 'string' ? input : (input && input.url ? String(input.url) : '');
-    return /\/rest\/v1\/(?:payment_receipts|tuition_invoices|installments|rpc\/pb_payment_)/i.test(urlStr);
+    return method === 'GET' || method === 'HEAD';
   }
 
   function sleepMs(ms) {
@@ -82,7 +85,8 @@
       hdrs.set('x-pb-session', tok);
       opts.headers = hdrs;
     }
-    var retryDelays = isNonIdempotentFinancialUrl(input, opts) ? [] : [500, 1200];
+    // Medium #14: Only retry idempotent GET/HEAD reads; never retry POST/PUT/PATCH/DELETE writes or RPCs
+    var retryDelays = isRetryableReadRequest(input, opts) ? [500, 1200] : [];
     var attempt = 0;
 
     function execFetch() {
@@ -1002,11 +1006,13 @@
 
   async function handleDirectFileUpload(payload, sessionToken, isAdminOnly) {
     var ses = await requireSession(sessionToken, isAdminOnly ? ['ADMIN'] : ['STUDENT', 'ADMIN']);
+    var isAdminActor = String(ses.role || '').toUpperCase() === 'ADMIN';
     var req = payload && typeof payload === 'object' ? payload : {};
-    var purpose = String(req.purpose || 'PDF_ATTACHMENT').trim().toUpperCase();
-    var targetType = String(req.targetEntityType || '').trim().toUpperCase();
-    var targetId = cleanSingleLine(req.targetEntityId, 64);
-    var courseId = cleanSingleLine(req.courseId, 64);
+    // High #4: Non-admin uploads are strictly locked to PAYMENT_RECEIPT with no entity-linkage overrides
+    var purpose = isAdminActor ? String(req.purpose || 'PDF_ATTACHMENT').trim().toUpperCase() : 'PAYMENT_RECEIPT';
+    var targetType = isAdminActor ? String(req.targetEntityType || '').trim().toUpperCase() : '';
+    var targetId = isAdminActor ? cleanSingleLine(req.targetEntityId, 64) : '';
+    var courseId = isAdminActor ? cleanSingleLine(req.courseId, 64) : '';
 
     if (!global.PB_DRIVE) {
       throw pbError('ERR_CONFIG_MISSING', 'PB_DRIVE helper module (docs/js/drive-storage.js) is not loaded.');
@@ -1032,19 +1038,34 @@
     var driveSubFolder = cleanSingleLine(req.subFolder, 80) || '';
     var drivePathSegments = null;
     var slipTargetInvoiceIds = [];
+    var boundPaymentId = '';
 
     var sb = getSupabase();
-    if (purpose === 'PAYMENT_RECEIPT' && req.paymentId) {
+    if (purpose === 'PAYMENT_RECEIPT') {
       driveCategory = driveCategory || 'Payment_Slips';
-      var payLookup = await sb.from('payments').select('*').eq('payment_id', cleanSingleLine(req.paymentId, 64)).maybeSingle();
+      boundPaymentId = cleanSingleLine(req.paymentId, 64);
+      if (!boundPaymentId) {
+        throw pbError('ERR_VALIDATION_FAILED', 'A valid paymentId is required to upload a payment receipt.');
+      }
+      var payQ = sb.from('payments').select('*').eq('payment_id', boundPaymentId);
+      if (!isAdminActor) payQ = payQ.eq('user_id', ses.userId);
+      var payLookup = await payQ.maybeSingle();
       var pRec = payLookup && payLookup.data ? payLookup.data : null;
-      slipTargetInvoiceIds = pRec
-        ? (Array.isArray(pRec.invoice_ids_json) ? pRec.invoice_ids_json : parseJsonSafe(pRec.invoice_ids_json, []))
-        : (Array.isArray(req.invoiceIds) ? req.invoiceIds : []);
+      if (!pRec) {
+        throw pbError('ERR_NOT_FOUND', 'Payment session not found or does not belong to your account.');
+      }
+      var pStatusUp = String(pRec.status || '').toUpperCase();
+      if (['PENDING_TRANSFER', 'RECEIPT_UPLOADED', 'PARTIAL_VERIFIED'].indexOf(pStatusUp) === -1) {
+        throw pbError('ERR_CONFLICT_VERSION', 'Cannot upload a payment slip for a payment in status ' + pStatusUp + '.');
+      }
+      // High #5: Derive invoiceIds exclusively from the verified owned payment row (never trust client invoiceIds fallback)
+      slipTargetInvoiceIds = Array.isArray(pRec.invoice_ids_json) ? pRec.invoice_ids_json : parseJsonSafe(pRec.invoice_ids_json, []);
 
       var invLookupRows = [];
       if (slipTargetInvoiceIds.length > 0) {
-        var invQ = await sb.from('invoices').select('*').in('invoice_id', slipTargetInvoiceIds);
+        var invQBuilder = sb.from('invoices').select('*').in('invoice_id', slipTargetInvoiceIds);
+        if (!isAdminActor) invQBuilder = invQBuilder.eq('user_id', ses.userId);
+        var invQ = await invQBuilder;
         invLookupRows = (invQ && invQ.data) || [];
       }
       var primaryInv = invLookupRows[0] || null;
@@ -1163,7 +1184,7 @@
     var updatedPortrait = null;
     var updatedHeroCard = null;
     var linkedEntity = null;
-    if (purpose === 'SCHOOL_LOGO' || targetType === 'SETTINGS_LOGO') {
+    if (isAdminActor && (purpose === 'SCHOOL_LOGO' || targetType === 'SETTINGS_LOGO')) {
       await upsertSettingKeys(ses.userId, { LOGO_FILE_ID: fileId });
       updatedLogo = {
         available: true,
@@ -1175,42 +1196,46 @@
         imageUrl: driveRes.directImageUrl
       };
       updatedLogo.publicLogo = Object.assign({}, updatedLogo);
-    } else if (purpose === 'INSTRUCTOR_PORTRAIT' || targetType === 'INSTRUCTOR_PORTRAIT' || targetType === 'SETTINGS_INSTRUCTOR_PORTRAIT') {
+    } else if (isAdminActor && (purpose === 'INSTRUCTOR_PORTRAIT' || targetType === 'INSTRUCTOR_PORTRAIT' || targetType === 'SETTINGS_INSTRUCTOR_PORTRAIT')) {
       await upsertSettingKeys(ses.userId, { INSTRUCTOR_PORTRAIT_FILE_ID: fileId });
       updatedPortrait = await resolvePublicMediaAssetDto(fileId, 0);
-    } else if (targetType === 'HERO_CARD_1' || targetType === 'HERO_CARD_2' || targetType === 'HERO_CARD_3' || purpose === 'HERO_SHUFFLE_CARD') {
+    } else if (isAdminActor && (targetType === 'HERO_CARD_1' || targetType === 'HERO_CARD_2' || targetType === 'HERO_CARD_3' || purpose === 'HERO_SHUFFLE_CARD')) {
       var slotMatch = targetType.match(/HERO_CARD_([123])/);
       var slotNum = slotMatch ? Number(slotMatch[1]) : 1;
       var keyName = 'HERO_CARD_' + slotNum + '_FILE_ID';
       await upsertSettingKeys(ses.userId, (function () { var o = {}; o[keyName] = fileId; return o; })());
       updatedHeroCard = await resolvePublicMediaAssetDto(fileId, slotNum);
-    } else if (purpose === 'PROMPTPAY_QR_IMAGE' || targetType === 'SETTINGS_PROMPTPAY_QR') {
+    } else if (isAdminActor && (purpose === 'PROMPTPAY_QR_IMAGE' || targetType === 'SETTINGS_PROMPTPAY_QR')) {
       await upsertSettingKeys(ses.userId, { PROMPTPAY_QR_FILE_ID: fileId });
-    } else if (purpose === 'PAYMENT_RECEIPT' && req.paymentId) {
-      await sb.from('payments').update({
+    } else if (purpose === 'PAYMENT_RECEIPT' && boundPaymentId) {
+      var payUpdQ = sb.from('payments').update({
         receipt_file_id: fileId,
         status: 'RECEIPT_UPLOADED',
         updated_at_utc: nowIso
-      }).eq('payment_id', cleanSingleLine(req.paymentId, 64));
+      }).eq('payment_id', boundPaymentId);
+      if (!isAdminActor) payUpdQ = payUpdQ.eq('user_id', ses.userId);
+      throwIfPgErr(await payUpdQ, 'Link receipt to payment');
       if (slipTargetInvoiceIds.length > 0) {
-        await sb.from('invoices').update({
+        var invUpdQ = sb.from('invoices').update({
           slip_drive_file_id: driveRes.driveFileId || '',
           slip_drive_url: driveRes.fileUrl || driveRes.webViewLink || '',
           slip_folder_name: driveRes.folderName || '',
           updated_at_utc: nowIso
         }).in('invoice_id', slipTargetInvoiceIds);
+        if (!isAdminActor) invUpdQ = invUpdQ.eq('user_id', ses.userId);
+        throwIfPgErr(await invUpdQ, 'Link receipt metadata to invoices');
       }
-    } else if ((targetType === 'COURSE' || targetType === 'COURSE_COVER') && targetId) {
+    } else if (isAdminActor && (targetType === 'COURSE' || targetType === 'COURSE_COVER') && targetId) {
       var curCrs = await sb.from('courses').select('version').eq('course_id', targetId).maybeSingle();
       var nextCrsVer = curCrs && curCrs.data ? Number(curCrs.data.version || 1) + 1 : 1;
       throwIfPgErr(await sb.from('courses').update({ cover_file_id: fileId, updated_at_utc: nowIso, version: nextCrsVer }).eq('course_id', targetId));
       linkedEntity = { newVersion: nextCrsVer };
-    } else if ((targetType === 'CARD' || targetType === 'CARD_IMAGE') && targetId) {
+    } else if (isAdminActor && (targetType === 'CARD' || targetType === 'CARD_IMAGE') && targetId) {
       var curCrd = await sb.from('cards').select('version').eq('card_id', targetId).maybeSingle();
       var nextCrdVer = curCrd && curCrd.data ? Number(curCrd.data.version || 1) + 1 : 1;
       throwIfPgErr(await sb.from('cards').update({ image_file_id: fileId, updated_at_utc: nowIso, version: nextCrdVer }).eq('card_id', targetId));
       linkedEntity = { newVersion: nextCrdVer };
-    } else if ((targetType === 'ASSESSMENT' || targetType === 'ASSESSMENT_PDF') && targetId) {
+    } else if (isAdminActor && (targetType === 'ASSESSMENT' || targetType === 'ASSESSMENT_PDF') && targetId) {
       var curAsm = await sb.from('assessments').select('version').eq('assessment_id', targetId).maybeSingle();
       var nextAsmVer = curAsm && curAsm.data ? Number(curAsm.data.version || 1) + 1 : 1;
       throwIfPgErr(await sb.from('assessments').update({ pdf_file_id: fileId, updated_at_utc: nowIso, version: nextAsmVer }).eq('assessment_id', targetId));
@@ -1342,12 +1367,25 @@
     var ses = await requireSession(sessionToken, ['STUDENT', 'ADMIN']);
     var req = payload && typeof payload === 'object' ? payload : {};
     var fileId = cleanSingleLine(req.fileId, 64);
-    var reqCourseId = cleanSingleLine(req.courseId, 64);
     if (!/^fil_[A-Za-z0-9_-]{4,64}$/.test(fileId)) {
       throw pbError('ERR_VALIDATION_FAILED', 'Invalid file reference.');
     }
 
     var sb = getSupabase();
+    if (ses.role !== 'ADMIN') {
+      // High #6: Authoritative server-side file authorization covering QUESTION_IMAGE,
+      // EXPLANATION_ATTACHMENT, EXAM_PDF_ASSET, unbound PDF_ATTACHMENT, course files, and receipts
+      var accessCheck = unwrapRpcResult(await sb.rpc('pb_check_file_download_access', {
+        p_session_token: sessionToken,
+        p_file_id: fileId,
+        p_drive_file_id: null
+      })) || {};
+      if (!accessCheck.allowed || !accessCheck.file) {
+        throw pbError('ERR_FORBIDDEN_RESOURCE', 'Access denied: you are not authorized to access this file.');
+      }
+      return mapFileRowToDto(accessCheck.file);
+    }
+
     var fileRow = throwIfPgErr(
       await sb.from('files').select('*').eq('file_id', fileId).eq('status', 'ACTIVE').maybeSingle(),
       'Load file record'
@@ -1355,32 +1393,6 @@
     if (!fileRow) {
       throw pbError('ERR_NOT_FOUND', 'Requested file "' + fileId + '" was not found or has been deleted.');
     }
-
-    // Student course access check when viewing course-bound materials
-    var effectiveCourseId = reqCourseId || fileRow.course_id || '';
-    if (ses.role !== 'ADMIN') {
-      var purpose = String(fileRow.purpose || '');
-      if (purpose === 'PAYMENT_RECEIPT' && fileRow.owner_user_id && fileRow.owner_user_id !== ses.userId) {
-        throw pbError('ERR_FORBIDDEN_RESOURCE', 'Payment receipts may only be accessed by their owner or an administrator.');
-      }
-      if (effectiveCourseId && (purpose === 'COURSE_COVER' || purpose === 'COURSE_IMAGE' || purpose === 'COURSE_PDF' || purpose === 'CARD_IMAGE' || purpose === 'RICHTEXT_IMAGE' || purpose === 'PDF_ATTACHMENT')) {
-        var enr = throwIfPgErr(
-          await sb.from('enrollments').select('enrollment_id').eq('user_id', ses.userId).eq('course_id', effectiveCourseId).eq('status', 'ACTIVE').maybeSingle()
-        );
-        if (!enr) {
-          var examAccess = await hasExamAssetAccessForStudent(sb, ses.userId, fileRow.file_id, fileRow.drive_file_id || '');
-          if (!examAccess.allowed) {
-            throw pbError(
-              'ERR_FORBIDDEN_RESOURCE',
-              examAccess.restrictedSolution
-                ? 'Solution PDF access is currently restricted for this exam.'
-                : 'Access denied: Active enrollment is required to view files in this course.'
-            );
-          }
-        }
-      }
-    }
-
     return mapFileRowToDto(fileRow);
   }
 
@@ -2407,14 +2419,15 @@
       sb.from('assessments').select('*'),
       sb.from('files').select('*').eq('status', 'ACTIVE'),
       sb.from('assessment_scores').select('*').eq('student_user_id', ses.userId).eq('course_id', courseId).eq('status', 'PUBLISHED').order('updated_at_utc', { ascending: false }),
-      sb.from('exam_sets').select('exam_set_id,status').eq('course_id', courseId).in('status', ['PUBLISHED', 'CLOSED'])
+      sb.rpc('pb_student_list_accessible_exam_sets', { p_session_token: sessionToken, p_exam_set_id: null, p_course_id: courseId })
     ]);
     var secs = throwIfPgErr(all[0]) || [];
     var cards = throwIfPgErr(all[1]) || [];
     var asms = throwIfPgErr(all[2]) || [];
     var files = throwIfPgErr(all[3]) || [];
     var scoreRows = throwIfPgErr(all[4]) || [];
-    var pubExamRows = (all[5] && !all[5].error && Array.isArray(all[5].data)) ? all[5].data : [];
+    var pubExamRpc = (all[5] && !all[5].error && all[5].data && all[5].data.ok && all[5].data.data) ? all[5].data.data.examSets : [];
+    var pubExamRows = Array.isArray(pubExamRpc) ? pubExamRpc : [];
     var asmMap = {}, filesMap = {}, cardsBySec = {};
     asms.forEach(function (a) { asmMap[a.assessment_id] = a; });
     files.forEach(function (f) { filesMap[f.file_id] = f; });
@@ -2896,23 +2909,39 @@
     var sb = getSupabase();
     var pRow = throwIfPgErr(await sb.from('payments').select('*').eq('payment_id', payId).eq('user_id', ses.userId).maybeSingle());
     if (!pRow) throw pbError('ERR_NOT_FOUND', 'Payment session not found.');
+    var curStatus = String(pRow.status || '').toUpperCase();
+    // Medium #19: Only allow confirming from RECEIPT_UPLOADED or PARTIAL_VERIFIED (never rewind PAID/APPROVED/CANCELLED/REJECTED)
+    if (curStatus === 'AWAITING_VERIFICATION') {
+      var alreadySummary = await handlePaymentGetStudentSummary({}, sessionToken);
+      alreadySummary.payment = (alreadySummary.paymentHistory || []).find(function (p) { return p.paymentId === payId; }) || null;
+      return alreadySummary;
+    }
+    if (curStatus !== 'RECEIPT_UPLOADED' && curStatus !== 'PARTIAL_VERIFIED') {
+      throw pbError('ERR_CONFLICT_VERSION', 'This payment session (' + curStatus + ') cannot be submitted for verification.');
+    }
     if (!pRow.receipt_file_id) throw pbError('ERR_VALIDATION_FAILED', 'Please upload a transfer slip before submitting.');
     var invIds = Array.isArray(pRow.invoice_ids_json) ? pRow.invoice_ids_json : parseJsonSafe(pRow.invoice_ids_json, []);
     var nowIso = nowUtcIso();
-    await sb.from('payments').update({ status: 'AWAITING_VERIFICATION', submitted_at_utc: nowIso, updated_at_utc: nowIso }).eq('payment_id', payId);
+    throwIfPgErr(await sb.from('payments').update({ status: 'AWAITING_VERIFICATION', submitted_at_utc: nowIso, updated_at_utc: nowIso }).eq('payment_id', payId).eq('user_id', ses.userId), 'Confirm payment submission');
     if (invIds.length > 0) {
-      await sb.from('invoices').update({ status: 'AWAITING_VERIFICATION', updated_at_utc: nowIso }).in('invoice_id', invIds);
+      throwIfPgErr(await sb.from('invoices').update({ status: 'AWAITING_VERIFICATION', updated_at_utc: nowIso }).in('invoice_id', invIds).eq('user_id', ses.userId).in('status', ['RESERVED', 'PARTIAL_PAID', 'UNPAID']), 'Update invoice verification status');
     }
-    // Fire Gmail notification to Admin asynchronously (non-blocking)
-    invokePortalEdgeFunction('send-payment-notification', {
-      sessionToken: sessionToken,
-      eventType: 'SLIP_SUBMITTED',
-      paymentId: payId
-    }, 'ERR_EMAIL_NOTIFY').catch(function () {});
+    // Low #32: Surface notification delivery failure warning instead of silently dropping it
+    var emailNotificationWarning = '';
+    try {
+      await invokePortalEdgeFunction('send-payment-notification', {
+        sessionToken: sessionToken,
+        eventType: 'SLIP_SUBMITTED',
+        paymentId: payId
+      }, 'ERR_EMAIL_NOTIFY');
+    } catch (mailErr) {
+      emailNotificationWarning = (mailErr && mailErr.message) ? String(mailErr.message) : 'Administrator notification email could not be sent.';
+    }
 
     var summary = await handlePaymentGetStudentSummary({}, sessionToken);
     var submittedDto = (summary.paymentHistory || []).find(function (p) { return p.paymentId === payId; }) || null;
     summary.payment = submittedDto;
+    if (emailNotificationWarning) summary.emailNotificationWarning = emailNotificationWarning;
     return summary;
   }
 
@@ -3327,14 +3356,21 @@
         updated_at_utc: nowIso
       }).in('invoice_id', invIds);
     }
+    var emailNotificationWarning = '';
     if (approved) {
-      invokePortalEdgeFunction('send-payment-notification', {
-        sessionToken: sessionToken,
-        eventType: 'PAYMENT_APPROVED',
-        paymentId: payId
-      }, 'ERR_EMAIL_NOTIFY').catch(function () {});
+      try {
+        await invokePortalEdgeFunction('send-payment-notification', {
+          sessionToken: sessionToken,
+          eventType: 'PAYMENT_APPROVED',
+          paymentId: payId
+        }, 'ERR_EMAIL_NOTIFY');
+      } catch (mailErr) {
+        emailNotificationWarning = (mailErr && mailErr.message) ? String(mailErr.message) : 'Student confirmation email could not be delivered.';
+      }
     }
-    return await handleAdminListPendingPayments({}, sessionToken);
+    var pendingListRes = await handleAdminListPendingPayments({}, sessionToken);
+    if (emailNotificationWarning) pendingListRes.emailNotificationWarning = emailNotificationWarning;
+    return pendingListRes;
   }
 
   // ==================== CLASS CALENDAR & UNAVAILABILITY ====================
@@ -3915,7 +3951,11 @@
           data = unwrapRpcResult(cancelRes);
         }
       } else if (action === 'auth.getIntegrityLockStatus') {
-        data = unwrapRpcResult(await getSupabase().rpc('pb_get_integrity_lock_status', { p_username: payload.username || '' }));
+        data = unwrapRpcResult(await getSupabase().rpc('pb_get_integrity_lock_status', {
+          p_username: (payload && payload.username) || '',
+          p_password: (payload && payload.password) || null,
+          p_session_token: token || null
+        }));
       } else if (action === 'privacy.acknowledge') {
         clearSessionValidationCache();
         data = unwrapRpcResult(await getSupabase().rpc('pb_privacy_acknowledge', {
@@ -4211,8 +4251,8 @@
             ? sbProf.from('cards').select('card_id,course_id').in('course_id', pCourseIds).eq('status', 'PUBLISHED')
             : Promise.resolve({ data: [] }),
           pCourseIds.length > 0
-            ? sbProf.from('exam_sets').select('exam_set_id,course_id').in('course_id', pCourseIds).in('status', ['PUBLISHED', 'CLOSED'])
-            : Promise.resolve({ data: [] }),
+            ? sbProf.rpc('pb_student_list_accessible_exam_sets', { p_session_token: token, p_exam_set_id: null, p_course_id: null })
+            : Promise.resolve({ data: null }),
           profileUid
             ? sbProf.from('assessment_scores').select('*').eq('student_user_id', profileUid).eq('status', 'PUBLISHED').order('updated_at_utc', { ascending: false })
             : Promise.resolve({ data: [] }),
@@ -4222,7 +4262,10 @@
         var pubSecCnt = {}, pubCardCnt = {}, pubExamCnt = {}, pubScoreCnt = {}, profCrsMap = {}, profAsmMap = {};
         (profAll[0].data || []).forEach(function (s) { pubSecCnt[s.course_id] = (pubSecCnt[s.course_id] || 0) + 1; });
         (profAll[1].data || []).forEach(function (crd) { pubCardCnt[crd.course_id] = (pubCardCnt[crd.course_id] || 0) + 1; });
-        (profAll[2].data || []).forEach(function (ex) { pubExamCnt[ex.course_id] = (pubExamCnt[ex.course_id] || 0) + 1; });
+        var profExamSets = (profAll[2] && !profAll[2].error && profAll[2].data && profAll[2].data.ok && profAll[2].data.data && Array.isArray(profAll[2].data.data.examSets))
+          ? profAll[2].data.data.examSets
+          : [];
+        profExamSets.forEach(function (ex) { pubExamCnt[ex.course_id] = (pubExamCnt[ex.course_id] || 0) + 1; });
         var profScoreRows = (profAll[3] && profAll[3].data) || [];
         profScoreRows.forEach(function (sc) { pubScoreCnt[sc.course_id] = (pubScoreCnt[sc.course_id] || 0) + 1; });
         (profAll[4].data || []).forEach(function (a) { profAsmMap[a.assessment_id] = a; });
@@ -4268,7 +4311,7 @@
       } else if (action === 'admin.uploadFile') {
         data = await handleDirectFileUpload(payload, token, true);
       } else if (action === 'payment.uploadReceipt') {
-        data = await handleDirectFileUpload(Object.assign({ purpose: 'PAYMENT_RECEIPT' }, payload), token, false);
+        data = await handleDirectFileUpload(Object.assign({}, payload || {}, { purpose: 'PAYMENT_RECEIPT', targetEntityType: '', targetEntityId: '' }), token, false);
       } else if (action === 'payment.verifySlip') {
         data = await handlePaymentVerifySlip(payload, token);
       } else if (action === 'admin.updateRdcwSettings') {

@@ -11,16 +11,33 @@
 (function () {
   'use strict';
 
-  // 1. Instant unauthenticated landing reveal (runs synchronously right after #view-landing)
+  // 1. Instant unauthenticated landing reveal + legacy session key migration (Med #29)
   try {
-    var keys = ['pb_lms_session_token_v1', 'pb_portal_session_token_v1', 'pb_session_token_v1'];
+    var canonicalKey = 'pb_lms_session_token_v1';
+    var legacyKeys = ['pb_portal_session_token_v1', 'pb_session_token_v1'];
+    var hexRe = /^[0-9a-f]{64}$/i;
     var hasTok = false;
-    for (var i = 0; i < keys.length; i++) {
+    var stores = [];
+    try { if (window.sessionStorage) stores.push(window.sessionStorage); } catch (_eS1) {}
+    try { if (window.localStorage) stores.push(window.localStorage); } catch (_eS2) {}
+    for (var si = 0; si < stores.length; si++) {
+      var st = stores[si];
       try {
-        if ((window.localStorage && window.localStorage.getItem(keys[i])) ||
-            (window.sessionStorage && window.sessionStorage.getItem(keys[i]))) {
+        var curVal = String(st.getItem(canonicalKey) || '').trim();
+        if (hexRe.test(curVal)) {
           hasTok = true;
-          break;
+          continue;
+        }
+        for (var li = 0; li < legacyKeys.length; li++) {
+          var legVal = String(st.getItem(legacyKeys[li]) || '').trim();
+          if (hexRe.test(legVal)) {
+            st.setItem(canonicalKey, legVal);
+            st.removeItem(legacyKeys[li]);
+            hasTok = true;
+            break;
+          } else if (legVal) {
+            st.removeItem(legacyKeys[li]);
+          }
         }
       } catch (_eSt) {}
     }

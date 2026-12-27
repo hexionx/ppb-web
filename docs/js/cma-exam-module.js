@@ -625,8 +625,28 @@
         if (typeof opts.onConfirm === 'function') {
           Promise.resolve()
             .then(function () { return opts.onConfirm(closeDlg, okBtn, cancelBtn); })
-            .catch(function () {})
-            .then(closeDlg);
+            .then(function (res) {
+              if (res !== false) closeDlg();
+              else {
+                okBtn.disabled = false;
+                if (cancelBtn) cancelBtn.disabled = false;
+                okBtn.textContent = opts.confirmText || tr('dialogOk');
+              }
+            })
+            .catch(function (err) {
+              okBtn.disabled = false;
+              if (cancelBtn) cancelBtn.disabled = false;
+              okBtn.textContent = opts.confirmText || tr('dialogOk');
+              var errBox = body.querySelector('.cma-dialog-inline-error');
+              if (!errBox) {
+                errBox = document.createElement('p');
+                errBox.className = 'cma-dialog-inline-error';
+                errBox.setAttribute('role', 'alert');
+                errBox.style.cssText = 'margin:10px 0 0;padding:8px 10px;border-radius:8px;background:#FFF1F2;border:1px solid #FECDD3;color:#9F1239;font-size:0.84rem;font-weight:600;';
+                body.appendChild(errBox);
+              }
+              errBox.textContent = (err && err.message) ? String(err.message) : 'Submission failed. Your attempt is still in progress — please try again.';
+            });
         } else {
           closeDlg();
         }
@@ -1113,16 +1133,25 @@
       var bt = String(global.PBSupabaseBackend.getActiveSessionToken() || '').trim();
       if (bt) return bt;
     }
+    if (global.__PB_SESSION_TOKEN__) {
+      var gt = String(global.__PB_SESSION_TOKEN__).trim();
+      if (gt) return gt;
+    }
+    var keys = ['pb_lms_session_token_v1', 'pb_portal_session_token_v1', 'pb_session_token_v1'];
     try {
       if (global.sessionStorage) {
-        var stTok = global.sessionStorage.getItem('pb_portal_session_token_v1');
-        if (stTok) return String(stTok).trim();
+        for (var i = 0; i < keys.length; i++) {
+          var stTok = global.sessionStorage.getItem(keys[i]);
+          if (stTok && String(stTok).trim()) return String(stTok).trim();
+        }
       }
     } catch (_e1) {}
     try {
       if (global.localStorage) {
-        var lsTok = global.localStorage.getItem('pb_portal_session_token_v1');
-        if (lsTok) return String(lsTok).trim();
+        for (var j = 0; j < keys.length; j++) {
+          var lsTok = global.localStorage.getItem(keys[j]);
+          if (lsTok && String(lsTok).trim()) return String(lsTok).trim();
+        }
       }
     } catch (_e2) {}
     return '';
@@ -2328,13 +2357,17 @@
         keepOpenOnConfirm: true,
         confirmBusyText: 'Submitting & Grading...',
         onConfirm: function () {
-          return st.autosaveEngine.flushPendingSaves(false).catch(function () {}).then(function () {
+          // High #25: Propagate save/submit errors so the dialog stays open if submit fails
+          return st.autosaveEngine.flushPendingSaves(false).then(function () {
             var attemptId = snap.attempt.attemptId;
             var isAdmPrev = Boolean(snap.attempt._isAdminPreview);
             if (typeof st.onSubmitExam === 'function') {
-              return Promise.resolve(st.onSubmitExam(attemptId, isAdmPrev, snap))
-                .catch(function () {})
-                .then(function () { close(); });
+              return Promise.resolve(st.onSubmitExam(attemptId, isAdmPrev, snap)).then(function (submitRes) {
+                if (submitRes === false) {
+                  throw new Error('Could not complete exam submission. Your attempt is still in progress — please try again.');
+                }
+                close();
+              });
             }
             close();
           });

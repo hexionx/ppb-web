@@ -475,42 +475,52 @@
       return result;
     }
 
-    // List available objects in `private-fonts` once so missing optional .woff2 files
-    // fall back cleanly to bundled Arabic-numeral TTFs without firing 8x HTTP 400 sign requests.
+    // List available objects in `private-fonts` via authenticated Edge Function proxy
+    // (private-fonts SELECT is locked to server-side proxy only; zero anonymous bucket listing).
     if (!availableFontFilesPromise) {
       availableFontFilesPromise = withTimeout(
-        sb.storage
-          .from(FONT_BUCKET)
-          .list('', { limit: 60 })
-          .then(function (listRes) {
+        callSignStorageAssets(FONT_BUCKET, [], true)
+          .then(function (data) {
             var set = Object.create(null);
-            if (listRes && Array.isArray(listRes.data)) {
-              listRes.data.forEach(function (obj) {
-                if (obj && obj.name) set[String(obj.name)] = true;
-              });
-            }
+            var files = data && Array.isArray(data.files) ? data.files : [];
+            files.forEach(function (name) {
+              if (name) set[String(name)] = true;
+            });
             return set;
           })
           .catch(function () {
             return Object.create(null);
           }),
-        3000,
+        3500,
         Object.create(null)
       );
     }
     var existingFontsMap = await availableFontFilesPromise;
+
+    var neededPaths = spec.files
+      .filter(function (f) { return Boolean(existingFontsMap[f.path]); })
+      .map(function (f) { return f.path; });
+    var signedFontMap = {};
+    if (neededPaths.length > 0) {
+      try {
+        var signData = await withTimeout(callSignStorageAssets(FONT_BUCKET, neededPaths, false), 4000, null);
+        if (signData && signData.signedUrls && typeof signData.signedUrls === 'object') {
+          signedFontMap = signData.signedUrls;
+        }
+      } catch (_eSignFonts) {}
+    }
 
     var tasks = spec.files.map(async function (f) {
       if (!existingFontsMap[f.path]) {
         return false;
       }
       try {
-        var signed = await withTimeout(sb.storage.from(FONT_BUCKET).createSignedUrl(f.path, 3600), 3000, null);
-        if (!signed || signed.error || !signed.data || !signed.data.signedUrl) {
-          result.errors.push(f.path + ': ' + ((signed && signed.error && signed.error.message) || 'not found'));
+        var signedUrl = signedFontMap[f.path] || '';
+        if (!signedUrl) {
+          result.errors.push(f.path + ': signed URL unavailable');
           return false;
         }
-        var face = new FontFace(spec.family, 'url("' + signed.data.signedUrl + '") format("woff2")', {
+        var face = new FontFace(spec.family, 'url("' + signedUrl + '") format("woff2")', {
           weight: f.weight,
           style: f.style,
           display: 'swap'
@@ -551,6 +561,33 @@
 
   // ==================== ASSET & IMAGE URL RESOLUTION ====================
 
+  async function callSignStorageAssets(bucket, paths, listOnly) {
+    var cfg = global.PB_CONFIG && typeof global.PB_CONFIG === 'object' ? global.PB_CONFIG : {};
+    var sbUrl = String(cfg.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+    var anonKey = String(cfg.SUPABASE_ANON_KEY || '').trim();
+    var token = resolveActiveAdminToken();
+    if (!sbUrl || !anonKey || !token) return null;
+    var resp = await fetch(sbUrl + '/functions/v1/mint-drive-token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': anonKey,
+        'Authorization': 'Bearer ' + anonKey,
+        'x-pb-session': token
+      },
+      body: JSON.stringify({
+        action: 'signStorageAssets',
+        sessionToken: token,
+        bucket: bucket,
+        paths: Array.isArray(paths) ? paths : [],
+        listOnly: Boolean(listOnly)
+      })
+    });
+    if (!resp.ok) return null;
+    var json = await resp.json().catch(function () { return null; });
+    return (json && json.ok && json.data) ? json.data : null;
+  }
+
   async function resolveAssetUrl(rawUrl) {
     var s = String(rawUrl || '').trim();
     if (!s) return '';
@@ -563,13 +600,13 @@
       if (slash <= 0) return '';
       var bucket = rest.slice(0, slash);
       var objPath = rest.slice(slash + 1);
-      var sb = getSb();
-      if (!sb || !sb.storage) return '';
+      // High #10: Sign private `exam-pdf-assets` / `private-fonts` through authenticated Edge Function
       try {
-        var res = await sb.storage.from(bucket).createSignedUrl(objPath, 3600);
-        if (res && res.data && res.data.signedUrl) {
-          signedAssetCache[s] = { url: res.data.signedUrl, expiresAt: Date.now() + 3000 * 1000 };
-          return res.data.signedUrl;
+        var signData = await withTimeout(callSignStorageAssets(bucket, [objPath], false), 4000, null);
+        var url = signData && signData.signedUrls && signData.signedUrls[objPath];
+        if (url) {
+          signedAssetCache[s] = { url: url, expiresAt: Date.now() + 3000 * 1000 };
+          return url;
         }
       } catch (_e) {}
       return '';
@@ -669,13 +706,22 @@
     if (global.__PB_SESSION_TOKEN__) {
       return String(global.__PB_SESSION_TOKEN__).trim();
     }
+    var keys = ['pb_lms_session_token_v1', 'pb_portal_session_token_v1', 'pb_session_token_v1'];
     try {
-      var sTok = (window.sessionStorage && (window.sessionStorage.getItem('pb_portal_session_token_v1') || window.sessionStorage.getItem('pb_session_token_v1'))) || '';
-      if (sTok) return String(sTok).trim();
+      if (window.sessionStorage) {
+        for (var i = 0; i < keys.length; i++) {
+          var sTok = window.sessionStorage.getItem(keys[i]);
+          if (sTok && String(sTok).trim()) return String(sTok).trim();
+        }
+      }
     } catch (_eS) {}
     try {
-      var lTok = (window.localStorage && (window.localStorage.getItem('pb_portal_session_token_v1') || window.localStorage.getItem('pb_session_token_v1'))) || '';
-      if (lTok) return String(lTok).trim();
+      if (window.localStorage) {
+        for (var j = 0; j < keys.length; j++) {
+          var lTok = window.localStorage.getItem(keys[j]);
+          if (lTok && String(lTok).trim()) return String(lTok).trim();
+        }
+      }
     } catch (_eL) {}
     return '';
   }
@@ -3096,12 +3142,8 @@
     if (saveBtn) saveBtn.disabled = true;
     if (statusEl) statusEl.textContent = 'Saving...';
     try {
-      var token = '';
+      var token = resolveActiveAdminToken();
       if (global.PB_API && typeof global.PB_API.dispatchDirect === 'function') {
-        try {
-          token = (window.sessionStorage && window.sessionStorage.getItem('pb_session_token_v1')) ||
-                  (window.localStorage && window.localStorage.getItem('pb_session_token_v1')) || '';
-        } catch (_eT) {}
         // Prefer in-app RPC helper if exposed
         var res;
         if (typeof global.__pbRpcCallEnvelope === 'function') {

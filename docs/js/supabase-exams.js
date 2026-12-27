@@ -2795,6 +2795,15 @@
           delete cfg.expectedSetCode;
           delete cfg.excludedAttemptIds;
           delete cfg.excludedUserIds;
+          if (!pubSummary) {
+            delete cfg.classStatsSnapshot;
+          }
+          if (!(chosen && chosen.rel && chosen.rel.canDownloadSolutionPdf)) {
+            delete cfg.solutionPdfFileId;
+            delete cfg.answerKeyPdfFileId;
+            delete cfg.solutionFileId;
+            delete cfg.solution_pdf_file_id;
+          }
         }
         return cfg;
       })()
@@ -2836,6 +2845,38 @@
     };
   }
 
+  async function loadStudentAccessibleExamSets(token, opt_examSetId, opt_courseId) {
+    var activeTok = token || (B().getActiveSessionToken ? B().getActiveSessionToken() : '');
+    var rpcRes = await sb().rpc('pb_student_list_accessible_exam_sets', {
+      p_session_token: activeTok || '',
+      p_exam_set_id: opt_examSetId || null,
+      p_course_id: opt_courseId || null
+    });
+    var unwrapped = B().unwrapRpcResult(rpcRes) || {};
+    return Array.isArray(unwrapped.examSets) ? unwrapped.examSets : [];
+  }
+
+  async function loadStudentOwnAttempts(token, opt_examSetId, opt_attemptId) {
+    var activeTok = token || (B().getActiveSessionToken ? B().getActiveSessionToken() : '');
+    var rpcRes = await sb().rpc('pb_student_list_own_attempts', {
+      p_session_token: activeTok || '',
+      p_exam_set_id: opt_examSetId || null,
+      p_attempt_id: opt_attemptId || null
+    });
+    var unwrapped = B().unwrapRpcResult(rpcRes) || {};
+    return Array.isArray(unwrapped.attempts) ? unwrapped.attempts : [];
+  }
+
+  async function loadStudentAttemptResponses(token, attemptId) {
+    var activeTok = token || (B().getActiveSessionToken ? B().getActiveSessionToken() : '');
+    var rpcRes = await sb().rpc('pb_student_get_attempt_responses', {
+      p_session_token: activeTok || '',
+      p_attempt_id: attemptId || ''
+    });
+    var unwrapped = B().unwrapRpcResult(rpcRes) || {};
+    return Array.isArray(unwrapped.responses) ? unwrapped.responses : [];
+  }
+
   async function handleStudentListExams(payload, token) {
     var ses = await B().requireSession(token, ['STUDENT', 'ADMIN']);
     var req = payload || {};
@@ -2843,12 +2884,12 @@
     var searchQ = String(req.search || '').trim().toLowerCase();
 
     var all = await Promise.all([
-      sb().from('exam_sets').select('*').in('status', ['PUBLISHED', 'CLOSED']),
+      loadStudentAccessibleExamSets(token, null, fCrs || null),
       sb().from('exam_versions').select('*'),
       sb().from('exam_sections').select('*'),
       sb().from('exam_items').select('*'),
       sb().from('exam_assignments').select('*'),
-      sb().from('exam_attempts').select('*').eq('student_user_id', ses.userId),
+      loadStudentOwnAttempts(token, null, null),
       sb().from('enrollments').select('course_id,status').eq('user_id', ses.userId).eq('status', 'ACTIVE'),
       sb().from('courses').select('course_id,course_code,title,status'),
       sb().from('cards').select('card_id,course_id,assessment_id,title').eq('card_type', 'ASSESSMENT_LINK_CARD').eq('status', 'PUBLISHED'),
@@ -2856,11 +2897,11 @@
       loadQuestionBankBundle(null, token, null, false)
     ]);
 
-    var exsRows = okPg(all[0], 'List student exams') || [];
+    var exsRows = all[0] || [];
     var exvById = {}; (okPg(all[1]) || []).forEach(function (v) { exvById[v.exam_version_id] = v; });
     var exSecs = okPg(all[2]) || [], exItems = okPg(all[3]) || [];
     var assignByEx = {}; (okPg(all[4]) || []).forEach(function (a) { if (!assignByEx[a.exam_set_id]) assignByEx[a.exam_set_id] = []; assignByEx[a.exam_set_id].push(a); });
-    var attByEx = {}; (okPg(all[5]) || []).forEach(function (a) { if (!attByEx[a.exam_set_id]) attByEx[a.exam_set_id] = []; attByEx[a.exam_set_id].push(a); });
+    var attByEx = {}; (all[5] || []).forEach(function (a) { if (!attByEx[a.exam_set_id]) attByEx[a.exam_set_id] = []; attByEx[a.exam_set_id].push(a); });
     var enrCrsIds = {}; (okPg(all[6]) || []).forEach(function (e) { enrCrsIds[e.course_id] = true; });
     var crsById = {}; (okPg(all[7]) || []).forEach(function (c) { crsById[c.course_id] = c; });
     var cardsRows = okPg(all[8]) || [], asmById = {}; (okPg(all[9]) || []).forEach(function (a) { asmById[a.assessment_id] = a; });
@@ -2996,7 +3037,9 @@
       var cat = await handleStudentListExams({}, token);
       entry = cat.exams.find(function (e) { return e.examSetId === examSetId; });
       if (!entry) throw err('ERR_FORBIDDEN_RESOURCE', 'Examination not found or not assigned to your account.');
-      ex = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', examSetId).single());
+      var accExList = await loadStudentAccessibleExamSets(token, examSetId, null);
+      ex = accExList[0] || null;
+      if (!ex) throw err('ERR_FORBIDDEN_RESOURCE', 'Examination not found or not assigned to your account.');
       ver = okPg(await sb().from('exam_versions').select('*').eq('exam_version_id', ex.active_exam_version_id).single());
       stuAsg = okPg(await sb().from('exam_assignments').select('*').eq('exam_set_id', examSetId).eq('target_type', 'STUDENT').eq('student_user_id', ses.userId).eq('assignment_status', 'ASSIGNED').maybeSingle());
     }
@@ -3026,8 +3069,9 @@
     };
   }
 
-  async function evaluateSingleItemScore(qvRec, rawPayload, pointsBp, negPointsBp) {
+  async function evaluateSingleItemScore(qvRec, rawPayload, pointsBp, negPointsBp, opt_optionsList) {
     var spec = asJsonObj(qvRec && qvRec.grading_spec_private_json, {});
+    var optsArr = Array.isArray(opt_optionsList) ? opt_optionsList : [];
     var rawPtsBp = resolvePointsBp(pointsBp, resolvePointsBp(qvRec && qvRec.default_points_bp, 100));
     var isFreeItem = (rawPtsBp === 0 || Boolean(spec.isFreeQuestion));
     var maxBp = isFreeItem ? 0 : Math.max(0, rawPtsBp);
@@ -3051,20 +3095,53 @@
 
     if (qType === 'SINGLE_CHOICE' || qType === 'TRUE_FALSE') {
       var selId = String(p.selectedOptionId || '').trim();
+      if (!selId && String(p.selectedOptionKey || '').trim() && optsArr.length > 0) {
+        var wantKey = String(p.selectedOptionKey).trim().toUpperCase();
+        var keyMatch = optsArr.find(function (o) { return String(o.option_key || '').trim().toUpperCase() === wantKey; });
+        if (keyMatch && keyMatch.option_id) selId = String(keyMatch.option_id).trim();
+      }
       if (!selId) return { isAnswered: false, gradingSource: 'AUTO_ENGINE', correctnessState: 'UNANSWERED', awardedPointsBp: 0, maxPointsBp: maxBp, requiresManualReview: false };
-      var isHit = (Array.isArray(spec.correctOptionIds) ? spec.correctOptionIds : []).indexOf(selId) !== -1;
+      // Match server grader order: check question_options.is_correct_private first, then spec.correctOptionIds
+      var isHit = optsArr.some(function (o) {
+        return String(o.option_id || '').trim() === selId && Boolean(o.is_correct_private);
+      });
+      if (!isHit && Array.isArray(spec.correctOptionIds)) {
+        isHit = spec.correctOptionIds.map(function (c) { return String(c || '').trim(); }).indexOf(selId) !== -1;
+      }
       return { isAnswered: true, gradingSource: 'AUTO_ENGINE', correctnessState: isHit ? 'CORRECT' : 'INCORRECT', awardedPointsBp: isHit ? maxBp : (negBp > 0 ? -negBp : 0), maxPointsBp: maxBp, requiresManualReview: false };
     }
     if (qType === 'COMPLEX_MULTIPLE_CHOICE') {
       var rawDec = p.statementDecisions && typeof p.statementDecisions === 'object' ? p.statementDecisions : {};
       var truthMap = spec.statementTruthMap && typeof spec.statementTruthMap === 'object' ? spec.statementTruthMap : {};
-      var sIds = Object.keys(truthMap), ans = 0, matched = 0;
-      sIds.forEach(function (sid) {
-        var g = String(rawDec[sid] || '').trim().toUpperCase();
-        if (g === 'YES' || g === 'NO') { ans += 1; if (g === (truthMap[sid] ? 'YES' : 'NO')) matched += 1; }
-      });
+      var totS = 0, ans = 0, matched = 0;
+      if (optsArr.length > 0) {
+        optsArr.forEach(function (opt) {
+          totS += 1;
+          var oid = String(opt.option_id || '');
+          var okey = String(opt.option_key || '');
+          var expected = Object.prototype.hasOwnProperty.call(truthMap, oid)
+            ? Boolean(truthMap[oid])
+            : Boolean(opt.is_correct_private);
+          var g = String(rawDec[oid] !== undefined ? rawDec[oid] : (rawDec[okey] !== undefined ? rawDec[okey] : rawDec[okey.toLowerCase()] || '')).trim().toUpperCase();
+          if (g === 'YES' || g === 'TRUE' || g === '1') {
+            ans += 1;
+            if (expected) matched += 1;
+          } else if (g === 'NO' || g === 'FALSE' || g === '2') {
+            ans += 1;
+            if (!expected) matched += 1;
+          }
+        });
+      } else {
+        var sIds = Object.keys(truthMap);
+        totS = sIds.length;
+        sIds.forEach(function (sid) {
+          var g = String(rawDec[sid] || '').trim().toUpperCase();
+          if (g === 'YES' || g === 'TRUE' || g === '1') { ans += 1; if (Boolean(truthMap[sid])) matched += 1; }
+          else if (g === 'NO' || g === 'FALSE' || g === '2') { ans += 1; if (!Boolean(truthMap[sid])) matched += 1; }
+        });
+      }
       if (ans === 0) return { isAnswered: false, gradingSource: 'AUTO_ENGINE', correctnessState: 'UNANSWERED', awardedPointsBp: 0, maxPointsBp: maxBp, requiresManualReview: false };
-      var totS = sIds.length || 3;
+      totS = totS || 3;
       var cmcRule = String(spec.scoringRule || 'TCAS_COMPLEX_3_TIER').trim().toUpperCase();
       if (cmcRule === 'MIN_CORRECT_THRESHOLD') {
         var minPass = Math.max(1, Math.min(totS, parseInt(spec.minCorrectToPass, 10) || totS));
@@ -3083,7 +3160,10 @@
       var uniq = [], seen = {};
       selArr.forEach(function (id) { if (!seen[id]) { seen[id] = true; uniq.push(id); } });
       if (uniq.length === 0) return { isAnswered: false, gradingSource: 'AUTO_ENGINE', correctnessState: 'UNANSWERED', awardedPointsBp: 0, maxPointsBp: maxBp, requiresManualReview: false };
-      var corrArr = Array.isArray(spec.correctOptionIds) ? spec.correctOptionIds : [];
+      var corrArr = optsArr.filter(function (o) { return Boolean(o.is_correct_private); }).map(function (o) { return String(o.option_id || '').trim(); }).filter(Boolean);
+      if (corrArr.length === 0 && Array.isArray(spec.correctOptionIds)) {
+        corrArr = spec.correctOptionIds.map(function (c) { return String(c || '').trim(); }).filter(Boolean);
+      }
       var corrMap = {}; corrArr.forEach(function (c) { corrMap[c] = true; });
       var cOk = 0, cBad = 0;
       uniq.forEach(function (u) { if (corrMap[u]) cOk += 1; else cBad += 1; });
@@ -3349,6 +3429,11 @@
           delete cfg.expectedSetCode;
           delete cfg.excludedAttemptIds;
           delete cfg.excludedUserIds;
+          delete cfg.classStatsSnapshot;
+          delete cfg.solutionPdfFileId;
+          delete cfg.answerKeyPdfFileId;
+          delete cfg.solutionFileId;
+          delete cfg.solution_pdf_file_id;
           return cfg;
         })()
       },
@@ -3422,13 +3507,16 @@
     var entry = cat.exams.find(function (e) { return e.examSetId === examSetId; });
     if (!entry) throw err('ERR_FORBIDDEN_RESOURCE', 'Access denied to start this examination.');
 
-    var ex = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', examSetId).single());
+    var accExRows = await loadStudentAccessibleExamSets(token, examSetId, null);
+    var ex = accExRows[0] || null;
+    if (!ex) throw err('ERR_FORBIDDEN_RESOURCE', 'Examination not found or not accessible.');
     var ver = okPg(await sb().from('exam_versions').select('*').eq('exam_version_id', ex.active_exam_version_id).single());
     var rawVerItems = okPg(await sb().from('exam_items').select('question_version_id').eq('exam_version_id', ver.exam_version_id)) || [];
     var verQvIds = rawVerItems.map(function (x) { return x.question_version_id; }).filter(Boolean);
     var qbB = await loadQuestionBankBundle(verQvIds, token, null, false);
 
-    var inProg = okPg(await sb().from('exam_attempts').select('*').eq('exam_set_id', examSetId).eq('student_user_id', ses.userId).eq('attempt_status', 'IN_PROGRESS').maybeSingle());
+    var ownAttsForEx = await loadStudentOwnAttempts(token, examSetId, null);
+    var inProg = ownAttsForEx.find(function (a) { return a && a.attempt_status === 'IN_PROGRESS'; }) || null;
     if (inProg) {
       inProg = await finalizeExpiredAttemptIfNeeded(inProg, ex, ses.userId, token);
       if (inProg.attempt_status === 'IN_PROGRESS') {
@@ -3436,6 +3524,10 @@
         inProg = okPg(await sb().from('exam_attempts').update({ active_lease_token: newLease, updated_at_utc: nowIso() }).eq('attempt_id', inProg.attempt_id).select('*').single());
         return await buildStudentWorkspaceBundle(inProg, ex, ver, qbB);
       }
+      // Refresh catalog entry after expired attempt was finalized so attempt count is accurate
+      cat = await handleStudentListExams({}, token);
+      entry = cat.exams.find(function (e) { return e.examSetId === examSetId; }) || entry;
+      ownAttsForEx = await loadStudentOwnAttempts(token, examSetId, null);
     }
 
     if (entry.prerequisiteStatus && !entry.prerequisiteStatus.isSatisfied) {
@@ -3446,13 +3538,27 @@
       );
     }
 
+    // High #3: Enforce open window, close window, CLOSED status, and attempt limits before starting
+    if (!entry.canStartNewAttempt || ex.status !== 'PUBLISHED') {
+      if (entry.availabilityState === 'UPCOMING') {
+        throw err('ERR_EXAM_NOT_OPEN', 'This examination has not opened yet.');
+      }
+      if (entry.availabilityState === 'CLOSED' || ex.status === 'CLOSED') {
+        throw err('ERR_EXAM_CLOSED', 'This examination window has closed and no new attempts can be started.');
+      }
+      if (entry.availabilityState === 'ATTEMPTS_EXHAUSTED') {
+        throw err('ERR_ATTEMPTS_EXHAUSTED', 'You have used all allowed attempts for this examination.');
+      }
+      throw err('ERR_FORBIDDEN_RESOURCE', 'You cannot start a new attempt for this examination at this time.');
+    }
+
     var stuAsg = okPg(await sb().from('exam_assignments').select('*').eq('exam_set_id', examSetId).eq('target_type', 'STUDENT').eq('student_user_id', ses.userId).eq('assignment_status', 'ASSIGNED').maybeSingle());
     var iPol = resolveAttemptIntegrityPolicy(ex, ver, stuAsg);
     if (iPol.requiresAcknowledgment && !Boolean(payload && (payload.integrityPolicyAcknowledged || payload.policyAcknowledged))) {
       throw err('ERR_VALIDATION_FAILED', 'Please review and acknowledge the examination anti-copy policy before starting.', { integrityPolicyAcknowledged: 'Acknowledgment required.' });
     }
 
-    var prevAtts = okPg(await sb().from('exam_attempts').select('attempt_number').eq('exam_set_id', examSetId).eq('student_user_id', ses.userId)) || [];
+    var prevAtts = ownAttsForEx || [];
     var nextNo = prevAtts.reduce(function (m, a) { return Math.max(m, Number(a.attempt_number) || 0); }, 0) + 1;
     var now = nowIso(), nowMs = Date.now();
     var effDead = entry.effectiveDurationMinutes > 0 ? new Date(nowMs + entry.effectiveDurationMinutes * 60000).toISOString() : null;
@@ -3536,18 +3642,22 @@
     return await buildStudentWorkspaceBundle(attRow, ex, ver, qbB);
   }
 
-  async function loadOwnedAttemptOrThrow(attemptId, userId) {
-    var att = okPg(await sb().from('exam_attempts').select('*').eq('attempt_id', attemptId).maybeSingle());
+  async function loadOwnedAttemptOrThrow(attemptId, userId, opt_token) {
+    var activeTok = opt_token || (B().getActiveSessionToken ? B().getActiveSessionToken() : '');
+    var attList = await loadStudentOwnAttempts(activeTok, null, attemptId);
+    var att = attList[0] || null;
     if (!att) throw err('ERR_NOT_FOUND', 'Examination attempt not found.');
     if (att.student_user_id !== userId) throw err('ERR_FORBIDDEN_RESOURCE', 'Access denied: This attempt belongs to another user.');
-    var ex = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', att.exam_set_id).single());
+    var exList = await loadStudentAccessibleExamSets(activeTok, att.exam_set_id, null);
+    var ex = exList[0] || null;
+    if (!ex) throw err('ERR_NOT_FOUND', 'Examination set not found.');
     return { att: att, ex: ex };
   }
 
   async function handleStudentGetAttempt(payload, token) {
     var ses = await B().requireSession(token, ['STUDENT', 'ADMIN']);
     var attemptId = clean(payload && payload.attemptId, 64);
-    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId);
+    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId, token);
     var att = await finalizeExpiredAttemptIfNeeded(res.att, res.ex, ses.userId, token);
     if (att.attempt_status !== 'IN_PROGRESS') {
       var cnt = okPg(await sb().from('attempt_items').select('attempt_item_id').eq('attempt_id', attemptId)) || [];
@@ -3576,13 +3686,32 @@
     var ses = await B().requireSession(token, ['STUDENT', 'ADMIN']);
     var req = payload || {};
     var attemptId = clean(req.attemptId, 64);
-    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId);
+    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId, token);
     var att = await finalizeExpiredAttemptIfNeeded(res.att, res.ex, ses.userId, token);
     if (att.attempt_status !== 'IN_PROGRESS') {
       throw err('ERR_CONFLICT_VERSION', 'Attempt is no longer IN_PROGRESS (' + att.attempt_status + ').');
     }
     var iState = buildAttemptIntegrityStateDto(att, res.ex);
     if (iState.isCurrentlySuspended) throw err('ERR_FORBIDDEN_RESOURCE', 'Interaction temporarily suspended under copy-restriction policy.');
+
+    // Medium #26: Enforce single active exam lease across concurrent tabs/devices
+    var reqLease = clean(req.leaseToken, 96);
+    var forceTakeover = Boolean(req.forceTakeoverLease);
+    var currentLease = String(att.active_lease_token || '').trim();
+    if (currentLease && reqLease && reqLease !== currentLease) {
+      if (forceTakeover) {
+        var takenLease = genId('lse_');
+        att = okPg(await sb().from('exam_attempts').update({
+          active_lease_token: takenLease,
+          updated_at_utc: nowIso()
+        }).eq('attempt_id', attemptId).select('*').single());
+      } else {
+        throw err(
+          'ERR_EXAM_LEASE_CONFLICT',
+          'This examination attempt is active in another tab or device. Take over this session or return to the active tab.'
+        );
+      }
+    }
 
     if (req.setCodeQ0) {
       await recordAttemptSetCodeQ0(ses, attemptId, req.setCodeQ0);
@@ -3690,7 +3819,14 @@
     var ses = await B().requireSession(token, ['STUDENT', 'ADMIN']);
     var req = payload || {};
     var attemptId = clean(req.attemptId, 64);
-    await loadOwnedAttemptOrThrow(attemptId, ses.userId);
+    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId, token);
+    if (res.att.attempt_status !== 'IN_PROGRESS') {
+      throw err('ERR_CONFLICT_VERSION', 'Attempt is no longer IN_PROGRESS.');
+    }
+    var reqLease = clean(req.leaseToken, 96);
+    if (res.att.active_lease_token && reqLease && reqLease !== res.att.active_lease_token && !req.forceTakeoverLease) {
+      throw err('ERR_EXAM_LEASE_CONFLICT', 'This examination attempt is active in another tab or device.');
+    }
     var updates = Array.isArray(req.flags) ? req.flags : (req.attemptItemId ? [{ attemptItemId: req.attemptItemId, isFlagged: Boolean(req.isFlagged) }] : []);
     var now = nowIso();
     for (var i = 0; i < updates.length; i++) {
@@ -3707,19 +3843,19 @@
     var ses = await B().requireSession(token, ['STUDENT', 'ADMIN']);
     var req = payload || {};
     var attemptId = clean(req.attemptId, 64), itemId = clean(req.attemptItemId, 64);
-    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId);
+    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId, token);
     if (res.ex.exam_mode !== 'PRACTICE' || !res.ex.allow_per_question_practice_feedback) {
       throw err('ERR_FORBIDDEN_RESOURCE', 'Per-question feedback check is only available in enabled Practice mode exams.');
     }
     if (req.responsePayload) {
-      await handleStudentSaveResponses({ attemptId: attemptId, items: [{ attemptItemId: itemId, responsePayload: req.responsePayload }] }, token);
+      await handleStudentSaveResponses({ attemptId: attemptId, leaseToken: req.leaseToken, items: [{ attemptItemId: itemId, responsePayload: req.responsePayload }] }, token);
     }
     var ati = okPg(await sb().from('attempt_items').select('*').eq('attempt_item_id', itemId).eq('attempt_id', attemptId).single());
     var pracQb = await loadQuestionBankBundle([ati.question_version_id], token, attemptId, true);
     var qv = pracQb.qvById[ati.question_version_id];
     if (!qv) throw err('ERR_NOT_FOUND', 'Question version not found.');
     var resp = okPg(await sb().from('attempt_responses').select('*').eq('attempt_item_id', itemId).maybeSingle());
-    var ev = await evaluateSingleItemScore(qv, resp ? asJsonObj(resp.response_payload_json, {}) : {}, ati.points_bp, ati.negative_points_bp);
+    var ev = await evaluateSingleItemScore(qv, resp ? asJsonObj(resp.response_payload_json, {}) : {}, ati.points_bp, ati.negative_points_bp, pracQb.qoByQvId[ati.question_version_id] || []);
     var expDoc = qv.explanation_richtext_json ? asRichDoc(qv.explanation_richtext_json) : B().normalizeRichTextDoc('', false).doc;
     return {
       attemptItemId: itemId,
@@ -3736,16 +3872,30 @@
     var ses = await B().requireSession(token, ['STUDENT', 'ADMIN']);
     var req = payload || {};
     var attemptId = clean(req.attemptId, 64);
-    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId);
+    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId, token);
     var att = res.att, ex = res.ex;
 
     if (req.setCodeQ0) {
       await recordAttemptSetCodeQ0(ses, attemptId, req.setCodeQ0);
     }
+    // High #11: Never swallow final response save errors — propagate failures so student isn't graded on stale answers
     if (att.attempt_status === 'IN_PROGRESS' && Array.isArray(req.finalResponses) && req.finalResponses.length > 0) {
-      try { await handleStudentSaveResponses({ attemptId: attemptId, items: req.finalResponses }, token); } catch (ignoreSaveErr) {}
+      try {
+        await handleStudentSaveResponses({
+          attemptId: attemptId,
+          leaseToken: req.leaseToken,
+          forceTakeoverLease: Boolean(req.forceTakeoverLease),
+          items: req.finalResponses
+        }, token);
+      } catch (saveErr) {
+        var errCode = String((saveErr && (saveErr.pbCode || saveErr.code)) || '');
+        if (errCode !== 'ERR_CONFLICT_VERSION') {
+          throw saveErr;
+        }
+      }
     }
-    att = okPg(await sb().from('exam_attempts').select('*').eq('attempt_id', attemptId).single());
+    var refreshedAtts = await loadStudentOwnAttempts(token, null, attemptId);
+    att = refreshedAtts[0] || att;
     if (att.attempt_status === 'IN_PROGRESS') {
       var now = nowIso();
       var startMs = Date.parse(att.started_at_utc) || Date.now();
@@ -4778,15 +4928,19 @@
   async function handleStudentGetPublishedResult(payload, token) {
     var ses = await B().requireSession(token, ['STUDENT', 'ADMIN']);
     var req = payload || {}, attemptId = clean(req.attemptId, 64), examSetId = clean(req.examSetId, 64);
-    var att = attemptId ? okPg(await sb().from('exam_attempts').select('*').eq('attempt_id', attemptId).maybeSingle()) : null;
+    var att = null;
+    if (attemptId) {
+      var attResList = await loadStudentOwnAttempts(token, null, attemptId);
+      att = attResList[0] || null;
+    }
     var preloadedEx = null;
     if (!att && examSetId) {
       var initPair = await Promise.all([
-        sb().from('exam_attempts').select('*').eq('exam_set_id', examSetId).eq('student_user_id', ses.userId),
-        sb().from('exam_sets').select('*').eq('exam_set_id', examSetId).maybeSingle()
+        loadStudentOwnAttempts(token, examSetId, null),
+        loadStudentAccessibleExamSets(token, examSetId, null)
       ]);
-      var list = okPg(initPair[0]) || [];
-      preloadedEx = okPg(initPair[1]) || null;
+      var list = initPair[0] || [];
+      preloadedEx = (initPair[1] && initPair[1][0]) || null;
       var submittedList = list.filter(function (a) {
         return a && (a.attempt_status === 'SUBMITTED' || a.attempt_status === 'EXPIRED_SUBMITTED');
       });
@@ -4819,8 +4973,14 @@
     if (att.student_user_id !== ses.userId && ses.role !== 'ADMIN') throw err('ERR_FORBIDDEN_RESOURCE', 'Access denied.');
     var ex = preloadedEx && preloadedEx.exam_set_id === att.exam_set_id
       ? preloadedEx
-      : okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', att.exam_set_id).single());
-    var preHistRows = okPg(await sb().from('exam_attempts').select('*').eq('exam_set_id', ex.exam_set_id).eq('student_user_id', att.student_user_id)) || [];
+      : ((await loadStudentAccessibleExamSets(token, att.exam_set_id, null))[0] || null);
+    if (!ex && ses.role === 'ADMIN') {
+      ex = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', att.exam_set_id).maybeSingle());
+    }
+    if (!ex) throw err('ERR_NOT_FOUND', 'Examination set not found.');
+    var preHistRows = (ses.role === 'ADMIN' && att.student_user_id !== ses.userId)
+      ? (okPg(await sb().from('exam_attempts').select('*').eq('exam_set_id', ex.exam_set_id).eq('student_user_id', att.student_user_id)) || [])
+      : (await loadStudentOwnAttempts(token, ex.exam_set_id, null));
     var preStuAsg = okPg(await sb().from('exam_assignments').select('*').eq('exam_set_id', ex.exam_set_id).eq('target_type', 'STUDENT').eq('student_user_id', att.student_user_id).maybeSingle());
     var usedAttRes = 0;
     var bestPubPctRes = 0;
@@ -4844,25 +5004,31 @@
       closeAtUtc: effCloseRes
     };
     var rel = resolveEffectiveReleaseState(att, ex, nowResMs, resStudentCtx);
-    var includeExp = rel.effectiveExplanationStatus === 'RELEASED';
+    var isScorePublished = (ses.role === 'ADMIN') || (rel.effectivePublicationStatus === 'PUBLISHED');
+    var includeExp = isScorePublished && (rel.effectiveExplanationStatus === 'RELEASED');
 
     var all = await Promise.all([
       sb().from('exam_sections').select('*').eq('exam_version_id', att.exam_version_id),
       sb().from('attempt_items').select('*').eq('attempt_id', att.attempt_id),
-      sb().from('attempt_responses').select('*').eq('attempt_id', att.attempt_id),
-      sb().from('result_revisions').select('*').eq('attempt_id', att.attempt_id),
+      loadStudentAttemptResponses(token, att.attempt_id),
+      isScorePublished ? sb().from('result_revisions').select('*').eq('attempt_id', att.attempt_id) : Promise.resolve({ data: [], error: null }),
       Promise.resolve({ data: preHistRows, error: null }),
       loadQuestionBankBundle(null, token, att.attempt_id, includeExp)
     ]);
     var secs = okPg(all[0]) || [], atiRows = (okPg(all[1]) || []).sort(function (a, b) { return (Number(a.display_number) || 0) - (Number(b.display_number) || 0); });
-    var resps = okPg(all[2]) || [], revs = okPg(all[3]) || [], hist = okPg(all[4]) || [], qbB = all[5];
+    var resps = all[2] || [], revs = okPg(all[3]) || [], hist = okPg(all[4]) || [], qbB = all[5];
     var secMap = {}; secs.forEach(function (s) { secMap[s.exam_section_id] = { examSectionId: s.exam_section_id, title: s.title, sortOrder: Number(s.sort_order) || 0, questionCount: 0, earnedBp: 0, maxBp: 0 }; });
     var respMap = {}; resps.forEach(function (r) { respMap[r.attempt_item_id] = r; });
 
     var reviewItems = atiRows.map(function (ati, k) {
       var qb = qbB.qbById[ati.question_id], qv = qbB.qvById[ati.question_version_id], resp = respMap[ati.attempt_item_id];
-      var iMax = resolvePointsBp(ati.points_bp, 100), iEarn = resp ? Number(resp.awarded_points_bp) || 0 : 0;
-      if (secMap[ati.exam_section_id]) { secMap[ati.exam_section_id].questionCount += 1; secMap[ati.exam_section_id].maxBp += iMax; secMap[ati.exam_section_id].earnedBp += Math.max(0, iEarn); }
+      var iMax = resolvePointsBp(ati.points_bp, 100);
+      var iEarn = isScorePublished && resp ? Number(resp.awarded_points_bp) || 0 : 0;
+      if (secMap[ati.exam_section_id]) {
+        secMap[ati.exam_section_id].questionCount += 1;
+        secMap[ati.exam_section_id].maxBp += iMax;
+        if (isScorePublished) secMap[ati.exam_section_id].earnedBp += Math.max(0, iEarn);
+      }
       var rawOpts = qbB.qoByQvId[ati.question_version_id] || [];
       var projQ = qb && qv ? projectQuestionVersionDto(qb, qv, rawOpts, qv.stimulus_id ? qbB.stById[qv.stimulus_id] : null, includeExp) : null;
       if (projQ && !includeExp && ses.role !== 'ADMIN') {
@@ -4877,6 +5043,7 @@
           projQ.options.forEach(function (o) { delete o.isCorrect; });
         }
       }
+      var isAnsItem = Boolean(resp && resp.is_answered);
       var itDto = {
         attemptItemId: ati.attempt_item_id,
         displayNumber: Number(ati.display_number) || k + 1,
@@ -4885,15 +5052,15 @@
         questionCode: qb ? qb.question_code : '',
         questionType: qv ? qv.question_type : '',
         isFreeQuestion: iMax === 0 || Boolean(projQ && projQ.isFreeQuestion),
-        isAnswered: Boolean(resp && resp.is_answered),
+        isAnswered: isAnsItem,
         isFlagged: Boolean(ati.is_flagged),
         studentResponse: resp ? asJsonObj(resp.response_payload_json, {}) : {},
-        correctnessState: resp ? resp.correctness_state : 'UNANSWERED',
-        awardedPointsBp: iEarn,
-        awardedPointsDisplay: formatPointsBp(iEarn),
+        correctnessState: isScorePublished ? (resp ? resp.correctness_state : 'UNANSWERED') : (isAnsItem ? 'RECORDED' : 'UNANSWERED'),
+        awardedPointsBp: isScorePublished ? iEarn : 0,
+        awardedPointsDisplay: isScorePublished ? formatPointsBp(iEarn) : '—',
         maxPointsBp: iMax,
         maxPointsDisplay: iMax === 0 ? 'Free Question' : formatPointsBp(iMax),
-        instructorFeedback: resp ? resp.instructor_feedback || '' : '',
+        instructorFeedback: isScorePublished && resp ? (resp.instructor_feedback || '') : '',
         question: projQ
       };
       if (includeExp && projQ && projQ.privateGradingData) {
@@ -4906,18 +5073,32 @@
     });
 
     var secBreakdown = Object.keys(secMap).map(function (k) { return secMap[k]; }).sort(function (a, b) { return a.sortOrder - b.sortOrder; }).map(function (s) {
+      if (!isScorePublished) {
+        return {
+          examSectionId: s.examSectionId,
+          title: s.title,
+          questionCount: s.questionCount,
+          earnedDisplay: '—',
+          maxDisplay: formatPointsBp(s.maxBp),
+          scoreDisplay: 'Pending release',
+          percentageFormatted: '—'
+        };
+      }
       var p = s.maxBp > 0 ? Math.round((s.earnedBp / s.maxBp) * 1000) / 10 : 0;
       return { examSectionId: s.examSectionId, title: s.title, questionCount: s.questionCount, earnedDisplay: formatPointsBp(s.earnedBp), maxDisplay: formatPointsBp(s.maxBp), scoreDisplay: formatPointsBp(s.earnedBp) + ' / ' + formatPointsBp(s.maxBp), percentageFormatted: p.toFixed(1) + '%' };
     });
 
     var receiptDto = buildReceiptBundle(att, ex, atiRows.length);
-    var revNote = revs.filter(function (r) { return r.revision_type === 'ADMIN_REGRADE'; }).pop();
+    var revNote = isScorePublished ? revs.filter(function (r) { return r.revision_type === 'ADMIN_REGRADE'; }).pop() : null;
     var exPdfCfgFull = asJsonObj(ex.pdf_config, {});
     var sanitizedPdfCfg = Object.assign({}, exPdfCfgFull);
     if (ses.role !== 'ADMIN') {
       delete sanitizedPdfCfg.expectedSetCode;
       delete sanitizedPdfCfg.excludedAttemptIds;
       delete sanitizedPdfCfg.excludedUserIds;
+      if (!isScorePublished) {
+        delete sanitizedPdfCfg.classStatsSnapshot;
+      }
       if (!includeExp || !rel.canDownloadSolutionPdf) {
         delete sanitizedPdfCfg.solutionPdfFileId;
         delete sanitizedPdfCfg.answerKeyPdfFileId;
@@ -4926,33 +5107,27 @@
       }
     }
 
-    // Privacy-safe Class Benchmark (Max / Min / Avg) — strictly anonymized aggregates only
+    // Privacy-safe Class Benchmark (Max / Min / Avg) — strictly anonymized Admin snapshot for students (never query classmates' rows)
     var classStatsDto = null;
     if (rel.effectivePublicationStatus === 'PUBLISHED') {
       var cachedSnap = exPdfCfgFull.classStatsSnapshot && typeof exPdfCfgFull.classStatsSnapshot === 'object'
         ? exPdfCfgFull.classStatsSnapshot
         : null;
       var liveStats = null;
-      try {
-        var globalExclStu = await loadGlobalExcludedUserIds();
-        var peerRes = await sb()
-          .from('exam_attempts')
-          .select('attempt_id,student_user_id,attempt_status,grading_status,total_score_bp,max_score_bp,percentage_bp,passed_flag,started_at_utc,submitted_at_utc,time_used_seconds')
-          .eq('exam_set_id', ex.exam_set_id);
-        var peerRows = (peerRes && !peerRes.error && Array.isArray(peerRes.data)) ? peerRes.data : [];
-        if (peerRows.length > 0) {
-          var liveCalc = computeExamLeaderboardAndClassStats(ex, peerRows, {}, {}, globalExclStu.map);
-          // If RLS limits student to only their own row(s), prefer Admin-computed snapshot when snapshot has >= participants
-          var distinctPeerStudents = {};
-          peerRows.forEach(function (pr) { if (pr.student_user_id) distinctPeerStudents[pr.student_user_id] = true; });
-          var seesMultipleStudents = Object.keys(distinctPeerStudents).length > 1;
-          if (seesMultipleStudents && (!cachedSnap || liveCalc.classStats.participantCount > (Number(cachedSnap.participantCount) || 0))) {
-            liveStats = liveCalc.classStats;
-          } else if (!cachedSnap && liveCalc.classStats.participantCount >= 1) {
-            liveStats = liveCalc.classStats;
+      if (ses.role === 'ADMIN') {
+        try {
+          var globalExclStu = await loadGlobalExcludedUserIds();
+          var peerRes = await sb()
+            .from('exam_attempts')
+            .select('attempt_id,student_user_id,attempt_status,grading_status,total_score_bp,max_score_bp,percentage_bp,passed_flag,started_at_utc,submitted_at_utc,time_used_seconds')
+            .eq('exam_set_id', ex.exam_set_id);
+          var peerRows = (peerRes && !peerRes.error && Array.isArray(peerRes.data)) ? peerRes.data : [];
+          if (peerRows.length > 0) {
+            var liveCalc = computeExamLeaderboardAndClassStats(ex, peerRows, {}, {}, globalExclStu.map);
+            if (liveCalc.classStats.participantCount >= 1) liveStats = liveCalc.classStats;
           }
-        }
-      } catch (_ePeerStats) {}
+        } catch (_ePeerStats) {}
+      }
 
       var chosenStats = liveStats || ((cachedSnap && (Number(cachedSnap.participantCount) || 0) >= 1) ? cachedSnap : null);
       if (chosenStats && (Number(chosenStats.participantCount) || 0) >= 1) {
@@ -6852,7 +7027,7 @@
     var req = payload || {};
     var attemptId = clean(req.attemptId, 64);
     if (!attemptId) return { recorded: false };
-    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId);
+    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId, token);
     var att = res.att, now = nowIso();
     var evtType = String(req.eventType || 'OFF_SCREEN_BLUR').toUpperCase();
     if (['OFF_SCREEN_BLUR', 'SHORTCUT_BLOCKED', 'CONTEXT_MENU_BLOCKED', 'FULLSCREEN_EXIT'].indexOf(evtType) === -1) {
@@ -6896,7 +7071,7 @@
     var ses = await B().requireSession(token, ['STUDENT', 'ADMIN']);
     var req = payload || {};
     var attemptId = clean(req.attemptId, 64), clientId = clean(req.eventClientId, 64) || genId('cevt_');
-    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId);
+    var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId, token);
     var att = res.att, now = nowIso();
     var replay = okPg(await sb().from('exam_integrity_events').select('*').eq('attempt_id', attemptId).eq('event_client_id', clientId).maybeSingle());
     if (replay) {
@@ -6927,7 +7102,12 @@
     }
 
     var lockOutcome = shouldInvalidate
-      ? await recomputeStudentIntegrityProfile(ses.userId, attemptId, att.max_invalidations_lock_snapshot, token)
+      ? (ses.role === 'ADMIN'
+          ? await recomputeStudentIntegrityProfile(ses.userId, attemptId, att.max_invalidations_lock_snapshot, token)
+          : (B().unwrapRpcResult(await sb().rpc('pb_student_recompute_own_integrity_profile', {
+              p_session_token: token,
+              p_trigger_attempt_id: attemptId
+            })) || { accountLocked: false, lockEval: { distinctNonOverturnedCopyInvalidations: 0, effectiveActiveStrikes: 0 } }))
       : { accountLocked: false, lockEval: { distinctNonOverturnedCopyInvalidations: 0, effectiveActiveStrikes: 0 } };
 
     var targetReg = ['QUESTION_STEM', 'OPTION_TEXT', 'SHARED_STIMULUS', 'QUESTION_CAPTION'].indexOf(String(req.targetRegion || '').toUpperCase()) !== -1

@@ -1,9 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const ALLOWED_ORIGIN_EXACT = new Set<string>(["https://hexionx.github.io"]);
-function isAllowedOrigin(origin: string): boolean {
+function isAllowedOrigin(origin: string, allowEmpty = false): boolean {
   const o = String(origin || "").trim();
-  if (!o) return true;
+  if (!o) return allowEmpty;
   if (ALLOWED_ORIGIN_EXACT.has(o)) return true;
   return /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(o);
 }
@@ -60,13 +60,15 @@ async function sha256Hex(input: string): Promise<string> {
 
 Deno.serve(async (req: Request) => {
   const origin = (req.headers.get("origin") || "").trim();
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const isInternalSrv = Boolean(serviceRoleKey && req.headers.get("authorization") === `Bearer ${serviceRoleKey}`);
   if (req.method === "OPTIONS") {
     return new Response("ok", {
-      status: isAllowedOrigin(origin) ? 200 : 403,
+      status: isAllowedOrigin(origin, isInternalSrv) ? 200 : 403,
       headers: getCorsHeaders(req),
     });
   }
-  if (origin && !isAllowedOrigin(origin)) {
+  if (!isAllowedOrigin(origin, isInternalSrv)) {
     return withCors(req, jsonResponse({ ok: false, error: { code: "ERR_ORIGIN_FORBIDDEN", message: "Origin not allowed." } }, 403));
   }
   return withCors(req, await handleAdminOtpRequest(req));
@@ -171,6 +173,46 @@ async function handleAdminOtpRequest(req: Request): Promise<Response> {
     const actorUserId = String(authJson.data.userId);
     const actorUsername = String(authJson.data?.user?.username || actorUserId);
 
+    // Rate-limit OTP generation: max 1 per 45s per admin+email, max 5 per 10m per admin
+    const tenMinAgoIso = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const recentResp = await fetch(
+      `${supabaseUrl}/rest/v1/admin_email_otps?actor_user_id=eq.${encodeURIComponent(actorUserId)}&created_at_utc=gte.${encodeURIComponent(tenMinAgoIso)}&select=otp_id,target_email,created_at_utc&order=created_at_utc.desc&limit=10`,
+      {
+        headers: {
+          "apikey": serviceRoleKey,
+          "Authorization": `Bearer ${serviceRoleKey}`,
+        },
+      },
+    );
+    if (recentResp.ok) {
+      const recentRows: Array<Record<string, unknown>> = await recentResp.json().catch(() => []);
+      if (recentRows.length >= 5) {
+        return jsonResponse({
+          ok: false,
+          error: {
+            code: "ERR_RATE_LIMITED",
+            message: "Too many verification codes requested recently. Please wait 10 minutes before requesting another code.",
+          },
+        }, 429);
+      }
+      const sameTarget = recentRows.find(
+        (r) => String(r.target_email || "").trim().toLowerCase() === newEmail.toLowerCase(),
+      );
+      if (sameTarget && sameTarget.created_at_utc) {
+        const ageSec = (Date.now() - Date.parse(String(sameTarget.created_at_utc))) / 1000;
+        if (isFinite(ageSec) && ageSec < 45) {
+          const waitSec = Math.max(1, Math.ceil(45 - ageSec));
+          return jsonResponse({
+            ok: false,
+            error: {
+              code: "ERR_RATE_LIMITED",
+              message: `Please wait ${waitSec} seconds before requesting another verification code for this email.`,
+            },
+          }, 429);
+        }
+      }
+    }
+
     // Cryptographically random 6-digit OTP
     const randBuf = new Uint32Array(1);
     crypto.getRandomValues(randBuf);
@@ -205,7 +247,17 @@ async function handleAdminOtpRequest(req: Request): Promise<Response> {
       }, 500);
     }
 
-    const emailSubject = `Pattanabhumi Biology — Verify Your Administrator Email (${otpCode})`;
+    const cleanupStoredOtp = async () => {
+      await fetch(`${supabaseUrl}/rest/v1/admin_email_otps?otp_id=eq.${encodeURIComponent(otpId)}`, {
+        method: "DELETE",
+        headers: {
+          "apikey": serviceRoleKey,
+          "Authorization": `Bearer ${serviceRoleKey}`,
+        },
+      }).catch(() => {});
+    };
+
+    const emailSubject = "Pattanabhumi Biology — Administrator Email Verification Code";
     const emailText = `Pattanabhumi Biology\n\nVerify your administrator email change\n\nWe received a request from ${actorUsername} to verify ${newEmail}. Please enter the code below in the browser window where you started this update:\n\n${otpCode}\n\nIf you did not request this verification code, please disregard it. The code will remain active for 10 minutes.\n\n© 2026 Pattanabhumi Biology. All rights reserved.`;
     const emailHtml = `
       <!DOCTYPE html>
@@ -318,6 +370,7 @@ async function handleAdminOtpRequest(req: Request): Promise<Response> {
       }
 
       if (!gasResp.ok || !gasJson || gasJson.ok !== true) {
+        await cleanupStoredOtp();
         const gasErrMsg =
           (gasJson && typeof gasJson.error === "string" && gasJson.error) ||
           (gasRaw && gasRaw.trim().startsWith("<")
@@ -351,6 +404,7 @@ async function handleAdminOtpRequest(req: Request): Promise<Response> {
       });
 
       if (!resendResp.ok) {
+        await cleanupStoredOtp();
         const resendErr = await resendResp.json().catch(() => ({}));
         return jsonResponse({
           ok: false,

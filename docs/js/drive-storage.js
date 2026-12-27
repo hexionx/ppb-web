@@ -120,8 +120,8 @@
 
   async function computeSha256HexFromBlob(blob) {
     try {
-      var buf = await blob.arrayBuffer();
       if (global.crypto && global.crypto.subtle && typeof global.crypto.subtle.digest === 'function') {
+        var buf = await blob.arrayBuffer();
         var hashBuf = await global.crypto.subtle.digest('SHA-256', buf);
         var bytes = new Uint8Array(hashBuf);
         var hex = [];
@@ -130,16 +130,10 @@
         }
         return hex.join('');
       }
-      // Deterministic non-empty fallback digest when crypto.subtle is unavailable on insecure origins
-      var arr = new Uint8Array(buf);
-      var h1 = 0x811c9dc5;
-      for (var j = 0; j < arr.length; j++) {
-        h1 ^= arr[j];
-        h1 = Math.imul(h1, 0x01000193);
-      }
-      return ('fallback_' + (h1 >>> 0).toString(16) + '_' + String(arr.length)).padEnd(64, '0').slice(0, 64);
+      // Low #30: Return empty string rather than synthetic/zero hash so server falls back to unique trans_ref
+      return '';
     } catch (e) {
-      return '0'.repeat(64);
+      return '';
     }
   }
 

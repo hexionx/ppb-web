@@ -1,9 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const ALLOWED_ORIGIN_EXACT = new Set<string>(["https://hexionx.github.io"]);
-function isAllowedOrigin(origin: string): boolean {
+function isAllowedOrigin(origin: string, allowEmpty = false): boolean {
   const o = String(origin || "").trim();
-  if (!o) return true;
+  if (!o) return allowEmpty;
   if (ALLOWED_ORIGIN_EXACT.has(o)) return true;
   return /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(o);
 }
@@ -122,13 +122,15 @@ function buildBillingEmailHtml(params: {
 
 Deno.serve(async (req: Request) => {
   const origin = (req.headers.get("origin") || "").trim();
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const isInternalSrv = Boolean(serviceRoleKey && req.headers.get("authorization") === `Bearer ${serviceRoleKey}`);
   if (req.method === "OPTIONS") {
     return new Response("ok", {
-      status: isAllowedOrigin(origin) ? 200 : 403,
+      status: isAllowedOrigin(origin, isInternalSrv) ? 200 : 403,
       headers: getCorsHeaders(req),
     });
   }
-  if (origin && !isAllowedOrigin(origin)) {
+  if (!isAllowedOrigin(origin, isInternalSrv)) {
     return withCors(req, jsonResponse({ ok: false, error: { code: "ERR_ORIGIN_FORBIDDEN", message: "Origin not allowed." } }, 403));
   }
   return withCors(req, await handlePaymentNotification(req));
@@ -347,9 +349,13 @@ async function handlePaymentNotification(req: Request): Promise<Response> {
     const gasJson = await gasResp.json().catch(() => null);
     if (!gasResp.ok || !gasJson || gasJson.ok !== true) {
       return jsonResponse({
-        ok: true,
+        ok: false,
+        error: {
+          code: "ERR_EMAIL_SEND_FAILED",
+          message: String(gasJson?.error || `Email delivery failed (HTTP ${gasResp.status}).`),
+        },
         data: { status: "FAILED", eventType, reason: gasJson?.error || `HTTP ${gasResp.status}` },
-      });
+      }, 502);
     }
 
     return jsonResponse({ ok: true, data: { status: "SENT", eventType } });

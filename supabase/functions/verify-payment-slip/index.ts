@@ -21,9 +21,9 @@ const RDCW_INQUIRY_URL = "https://suba.rdcw.co.th/v2/inquiry";
 const RDCW_TIMEOUT_MS = 12000;
 
 const ALLOWED_ORIGIN_EXACT = new Set<string>(["https://hexionx.github.io"]);
-function isAllowedOrigin(origin: string): boolean {
+function isAllowedOrigin(origin: string, allowEmpty = false): boolean {
   const o = String(origin || "").trim();
-  if (!o) return true;
+  if (!o) return allowEmpty;
   if (ALLOWED_ORIGIN_EXACT.has(o)) return true;
   return /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(o);
 }
@@ -84,10 +84,11 @@ function matchesMaskedAccount(slipVal: string, configuredRaw: string): boolean {
   const cfgDigits = digitsOnly(configuredRaw);
   if (!cfgDigits || cfgDigits.length < 4) return false;
 
-  const slipClean = String(slipVal || "").replace(/[^0-9xX*]/g, "");
+  const slipClean = String(slipVal || "").replace(/[^0-9xX*\u2022]/g, "");
   const slipDigits = digitsOnly(slipClean);
   if (slipDigits.length < 4) return false;
 
+  const hasMaskChars = /[xX*\u2022]/.test(slipClean);
   const candidates = new Set<string>([cfgDigits]);
   if (cfgDigits.length === 10 && cfgDigits.startsWith("0")) {
     candidates.add("66" + cfgDigits.slice(1));
@@ -96,8 +97,13 @@ function matchesMaskedAccount(slipVal: string, configuredRaw: string): boolean {
   }
 
   for (const cand of candidates) {
-    if (slipDigits === cand) return true;
+    // 1. Unmasked account/proxy value: require exact full digit equality
+    if (!hasMaskChars) {
+      if (slipDigits === cand) return true;
+      continue;
+    }
 
+    // 2. Full-length positional masked match (e.g. xxx-x-x5678-9 -> xxxxx56789)
     if (slipClean.length === cand.length) {
       let allPosMatch = true;
       let visibleMatched = 0;
@@ -112,29 +118,36 @@ function matchesMaskedAccount(slipVal: string, configuredRaw: string): boolean {
         }
       }
       if (allPosMatch && visibleMatched >= 4) return true;
+      continue;
     }
 
-    const runs = slipClean
-      .split(/[xX*]+/)
-      .filter((r) => r.length >= 4);
-    if (runs.length > 0 && runs.every((r) => cand.includes(r))) {
-      return true;
-    }
-
-    if (slipDigits.length >= 4 && slipDigits.length < cand.length) {
-      if (cand.endsWith(slipDigits) || cand.slice(0, -1).endsWith(slipDigits)) {
-        return true;
+    // 3. Leading-masked truncated value (e.g. xxxx5678 for a 10-digit account):
+    //    require right-aligned positional match across every visible digit (>= 4 matched).
+    if (slipClean.length < cand.length && /^[xX*\u2022]/.test(slipClean)) {
+      const offset = cand.length - slipClean.length;
+      let allAlignedMatch = true;
+      let visibleMatched = 0;
+      for (let i = 0; i < slipClean.length; i++) {
+        const ch = slipClean[i];
+        if (ch >= "0" && ch <= "9") {
+          if (ch !== cand[offset + i]) {
+            allAlignedMatch = false;
+            break;
+          }
+          visibleMatched++;
+        }
       }
+      if (allAlignedMatch && visibleMatched >= 4) return true;
     }
   }
   return false;
 }
 
 /**
- * Normalizes RDCW v2 slip amount safely to THB (handles paidLocalAmount float,
- * nested amount.amount object, THB float/decimal, or integer satang format).
+ * Normalizes RDCW v2 slip amount strictly to THB without arbitrary satang division.
+ * RDCW v2 returns `paidLocalAmount`, `amount.amount`, and scalar `amount` in THB.
  */
-function extractSlipAmountThb(slipData: Record<string, unknown>, expectedAmountThb: number): number {
+function extractSlipAmountThb(slipData: Record<string, unknown>, _expectedAmountThb: number): number {
   if (slipData.paidLocalAmount !== undefined && slipData.paidLocalAmount !== null && slipData.paidLocalAmount !== "") {
     const pLoc = Number(slipData.paidLocalAmount);
     if (isFinite(pLoc) && pLoc > 0) return round2(pLoc);
@@ -144,24 +157,14 @@ function extractSlipAmountThb(slipData: Record<string, unknown>, expectedAmountT
     const nested = Number((rawAmt as Record<string, unknown>).amount);
     if (isFinite(nested) && nested > 0) return round2(nested);
   }
+  if (slipData.amountSatang !== undefined && slipData.amountSatang !== null && slipData.amountSatang !== "") {
+    const sat = Number(slipData.amountSatang);
+    if (isFinite(sat) && sat > 0) return round2(sat / 100);
+  }
   if (rawAmt === undefined || rawAmt === null || rawAmt === "") return NaN;
   const rawStr = String(rawAmt).trim();
   const num = Number(rawStr);
   if (!isFinite(num) || num <= 0) return NaN;
-
-  // Decimal string or non-integer is unambiguously THB
-  if (rawStr.includes(".") || !Number.isInteger(num)) {
-    return round2(num);
-  }
-  // Exact match heuristics for integer values (THB vs satang)
-  if (expectedAmountThb > 0) {
-    if (Math.abs(num - expectedAmountThb) <= 0.01) return round2(num);
-    if (Math.abs(num / 100 - expectedAmountThb) <= 0.01) return round2(num / 100);
-    // If integer is ~100x expected or clearly satang-scaled (> 20x expected and >= 10000)
-    if (num >= 10000 && num > expectedAmountThb * 20) {
-      return round2(num / 100);
-    }
-  }
   return round2(num);
 }
 
@@ -210,13 +213,15 @@ async function persistAuditVerification(
 
 Deno.serve(async (req: Request) => {
   const origin = (req.headers.get("origin") || "").trim();
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const isInternalSrv = Boolean(serviceRoleKey && req.headers.get("authorization") === `Bearer ${serviceRoleKey}`);
   if (req.method === "OPTIONS") {
     return new Response("ok", {
-      status: isAllowedOrigin(origin) ? 200 : 403,
+      status: isAllowedOrigin(origin, isInternalSrv) ? 200 : 403,
       headers: getCorsHeaders(req),
     });
   }
-  if (origin && !isAllowedOrigin(origin)) {
+  if (!isAllowedOrigin(origin, isInternalSrv)) {
     return withCors(
       req,
       jsonResponse(
@@ -331,7 +336,8 @@ async function handleVerifyPaymentSlip(req: Request): Promise<Response> {
     const existingSlips = Array.isArray(payment.verified_slips_json) ? payment.verified_slips_json : [];
     const nowIso = new Date().toISOString();
 
-    if (String(payment.status || "").toUpperCase() === "APPROVED") {
+    const currentPayStatus = String(payment.status || "").toUpperCase();
+    if (currentPayStatus === "APPROVED" || currentPayStatus === "PAID") {
       return jsonResponse({
         ok: true,
         mode: "AUTO_APPROVED",
@@ -359,6 +365,25 @@ async function handleVerifyPaymentSlip(req: Request): Promise<Response> {
           verifiedSlips: existingSlips,
         },
       });
+    }
+
+    const verifiableStatuses = new Set([
+      "PENDING_TRANSFER",
+      "RECEIPT_UPLOADED",
+      "PARTIAL_VERIFIED",
+      "AWAITING_VERIFICATION",
+    ]);
+    if (!verifiableStatuses.has(currentPayStatus)) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: {
+            code: "ERR_PAYMENT_NOT_PAYABLE",
+            message: `Payment session status is ${currentPayStatus || "INVALID"} and cannot be verified or auto-approved.`,
+          },
+        },
+        409,
+      );
     }
 
     const makeFallback = async (reason: string, extra?: Record<string, unknown>) => {
@@ -437,7 +462,8 @@ async function handleVerifyPaymentSlip(req: Request): Promise<Response> {
         const shaRows = await shaResp.json().catch(() => []);
         if (Array.isArray(shaRows) && shaRows.length > 0) {
           const dupRow = shaRows[0];
-          const dupRec: Record<string, unknown> = {
+          const isAdminCaller = actorRole === "ADMIN";
+          const dupAuditRec: Record<string, unknown> = {
             provider: "RDCW",
             mode: "MISMATCH_WARNING",
             status: "MISMATCH_WARNING",
@@ -457,6 +483,15 @@ async function handleVerifyPaymentSlip(req: Request): Promise<Response> {
             ],
             verifiedAtUtc: nowIso,
           };
+          const dupClientRec: Record<string, unknown> = isAdminCaller
+            ? dupAuditRec
+            : {
+                ...dupAuditRec,
+                duplicatePaymentId: undefined,
+                mismatchDetails: [
+                  "This exact transfer slip has already been submitted and verified. If you believe this is an error, please contact the school administrator.",
+                ],
+              };
           await Promise.all([
             fetch(`${supabaseUrl}/rest/v1/payments?payment_id=eq.${encodeURIComponent(paymentId)}`, {
               method: "PATCH",
@@ -472,7 +507,7 @@ async function handleVerifyPaymentSlip(req: Request): Promise<Response> {
                 updated_at_utc: nowIso,
               }),
             }).catch(() => {}),
-            persistAuditVerification(supabaseUrl, serviceRoleKey, actorUserId, actorRole, paymentId, dupRec),
+            persistAuditVerification(supabaseUrl, serviceRoleKey, actorUserId, actorRole, paymentId, dupAuditRec),
           ]);
           return jsonResponse({
             ok: true,
@@ -485,7 +520,7 @@ async function handleVerifyPaymentSlip(req: Request): Promise<Response> {
             expectedAmountThb,
             remainingAmountThb: round2(Math.max(0, expectedAmountThb - existingPaidThb)),
             verifiedSlips: existingSlips,
-            data: dupRec,
+            data: dupClientRec,
           });
         }
       }
@@ -756,7 +791,8 @@ async function handleVerifyPaymentSlip(req: Request): Promise<Response> {
           const lRows = await lookupDup.json().catch(() => []);
           if (Array.isArray(lRows) && lRows[0]) dupPayId = String(lRows[0].payment_id || "");
         }
-        const dupRefRec: Record<string, unknown> = {
+        const isAdminCaller = actorRole === "ADMIN";
+        const dupRefAuditRec: Record<string, unknown> = {
           provider: "RDCW",
           mode: "MISMATCH_WARNING",
           status: "MISMATCH_WARNING",
@@ -781,6 +817,15 @@ async function handleVerifyPaymentSlip(req: Request): Promise<Response> {
           ],
           verifiedAtUtc: nowIso,
         };
+        const dupRefClientRec: Record<string, unknown> = isAdminCaller
+          ? dupRefAuditRec
+          : {
+              ...dupRefAuditRec,
+              duplicatePaymentId: undefined,
+              mismatchDetails: [
+                "This transfer reference has already been submitted and verified. If you believe this is an error, please contact the school administrator.",
+              ],
+            };
         await Promise.all([
           fetch(`${supabaseUrl}/rest/v1/payments?payment_id=eq.${encodeURIComponent(paymentId)}`, {
             method: "PATCH",
@@ -796,7 +841,7 @@ async function handleVerifyPaymentSlip(req: Request): Promise<Response> {
               updated_at_utc: nowIso,
             }),
           }).catch(() => {}),
-          persistAuditVerification(supabaseUrl, serviceRoleKey, actorUserId, actorRole, paymentId, dupRefRec),
+          persistAuditVerification(supabaseUrl, serviceRoleKey, actorUserId, actorRole, paymentId, dupRefAuditRec),
         ]);
         return jsonResponse({
           ok: true,
@@ -809,7 +854,7 @@ async function handleVerifyPaymentSlip(req: Request): Promise<Response> {
           expectedAmountThb,
           remainingAmountThb: round2(Math.max(0, expectedAmountThb - existingPaidThb)),
           verifiedSlips: existingSlips,
-          data: dupRefRec,
+          data: dupRefClientRec,
         });
       }
       return await makeFallback("PROVIDER_UNAVAILABLE", {
