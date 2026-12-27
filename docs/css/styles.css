@@ -6317,32 +6317,36 @@
     }
   }
 
-  /* 4D. Folded Cover Screens & Ultra-Compact Mobile Devices (<= 370px, e.g. Galaxy Z Fold Cover) */
+  /* 4D. Folded Cover Screens & Ultra-Compact Mobile Devices (<= 370px, e.g. Galaxy Z Fold Cover / 320px iPhone SE) */
   @media (max-width: 370px) {
     .main-container {
       padding: 10px 8px 60px 8px;
     }
 
     .brand-name {
-      font-size: 0.95rem;
+      font-size: 0.9rem;
     }
 
     .brand-subtitle {
       display: none !important;
     }
 
+    .site-header .brand-logo-img {
+      max-height: 32px;
+      max-width: 118px;
+    }
+
     .mobile-contact-btn span {
-      display: none;
+      display: inline !important;
+      font-size: 0.76rem;
     }
 
     .mobile-contact-btn {
-      padding: 8px 10px;
-      min-width: 40px;
+      padding: 6px 10px !important;
+      min-width: 44px;
+      min-height: 44px !important;
+      gap: 4px !important;
     }
-
-    
-
-    
 
     .pb-hero-vesicle-tag {
       display: none;
@@ -6662,14 +6666,10 @@
     display: none !important;
   }
 
-  /* 4. Remove Extra Content Jump Buttons from Home Page */
+  /* 4. Remove Redundant Hero Scroll Buttons (Keep Benefits & How to Log In visible in Header & Mobile Drawer) */
   #btn-landing-scroll-instructor,
   #btn-landing-scroll-login-guide,
-  #btn-landing-open-contact,
-  #nav-desktop-sec-benefits,
-  #nav-desktop-sec-login-steps,
-  #nav-mobile-sec-benefits,
-  #nav-mobile-sec-login-steps {
+  #btn-landing-open-contact {
     display: none !important;
   }
 
@@ -7117,7 +7117,7 @@
     
 
     .mobile-contact-btn:not(.hidden) {
-      min-height: 38px !important;
+      min-height: 44px !important;
       padding: 6px 13px !important;
       font-size: 0.81rem !important;
       font-weight: 700 !important;
@@ -16555,7 +16555,7 @@
     
 
     .mobile-contact-btn:not(.hidden) {
-      min-height: 38px !important;
+      min-height: 44px !important;
       padding: 6px 13px !important;
       font-size: 0.81rem !important;
       font-weight: 700 !important;
@@ -19347,29 +19347,28 @@
   }
   @media (max-width: 767px) {
     #student-payment-stepper.payment-stepper {
-      display: flex !important;
-      flex-direction: row;
-      overflow-x: auto;
-      overflow-y: hidden;
-      gap: 8px;
-      padding: 4px 2px 8px 2px !important;
-      scrollbar-width: none !important;
-      -webkit-overflow-scrolling: touch;
-    }
-    #student-payment-stepper.payment-stepper::-webkit-scrollbar {
-      display: none !important;
+      display: grid !important;
+      grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+      overflow: visible !important;
+      gap: 4px !important;
+      padding: 4px 0 6px 0 !important;
     }
     #student-payment-stepper.payment-stepper > li {
-      flex: 0 0 auto;
-      min-width: 108px !important;
+      min-width: 0 !important;
+      width: 100% !important;
     }
     #student-payment-stepper.payment-stepper > li:not(:last-child)::after {
       display: none !important;
     }
     #student-payment-stepper .payment-stepper-step {
-      padding: 8px 10px !important;
-      min-height: 54px;
-      gap: 4px;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      text-align: center !important;
+      padding: 6px 3px !important;
+      min-height: 64px !important;
+      gap: 4px !important;
+      border-radius: 11px !important;
       border: 1px solid #E2E8F0 !important;
       background: #F8FAFC !important;
     }
@@ -19377,11 +19376,29 @@
       background: #ECFDF5 !important;
       border-color: #6EE7B7 !important;
     }
+    #student-payment-stepper .pb-stepper-circle {
+      width: 24px !important;
+      height: 24px !important;
+      min-width: 24px !important;
+      font-size: 0.72rem !important;
+    }
+    #student-payment-stepper .pb-stepper-step-kicker,
+    #student-payment-stepper .pb-stepper-status-pill {
+      display: none !important;
+    }
+    #student-payment-stepper .pb-stepper-text-col {
+      align-items: center !important;
+      min-width: 0 !important;
+      width: 100% !important;
+    }
     #student-payment-stepper .payment-stepper-title {
-      font-size: 0.72rem;
-      white-space: nowrap;
-      overflow: visible;
-      text-overflow: clip;
+      font-size: 0.64rem !important;
+      line-height: 1.18 !important;
+      text-align: center !important;
+      white-space: normal !important;
+      word-break: break-word !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
     }
     .pb-pay-subview-tabs {
       flex-direction: column;
@@ -28665,10 +28682,10 @@
     gap: 8px;
   }
   .hamburger-btn {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    min-height: 40px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0;
     border-radius: 12px;
     background: #F8FAFC;
@@ -28796,6 +28813,26 @@
     .site-header .header-inner {
       padding: 8px 10px;
       gap: 6px;
+    }
+    .site-header .brand-group {
+      max-width: calc(100% - 146px);
+      overflow: hidden;
+    }
+    .site-header .brand-logo-img {
+      width: auto !important;
+      height: auto !important;
+      max-height: 30px !important;
+      max-width: 118px !important;
+      object-fit: contain;
+    }
+    .site-header .mobile-controls {
+      gap: 6px;
+    }
+    .site-header .mobile-contact-btn:not(.hidden) {
+      padding: 6px 9px !important;
+      font-size: 0.74rem !important;
+      gap: 4px !important;
+      min-height: 44px !important;
     }
   }
 
@@ -32661,6 +32698,255 @@ textarea.form-input:focus-visible,
   .pb-pay-alert-close {
     transition: none !important;
     transform: none !important;
+  }
+}
+
+/* =========================================================================
+ * WAVE 3 UX/UI, ACCESSIBILITY, 200% ZOOM & MOBILE RESPONSIVE POLISH
+ * ========================================================================= */
+
+/* 1. Container-query + Media-query Header Collapse (Prevents 200% zoom clipping) */
+.site-header {
+  container-type: inline-size;
+  container-name: pb-header;
+}
+@media (max-width: 900px) {
+  .site-header .desktop-nav {
+    display: none !important;
+  }
+  .site-header .mobile-controls {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .site-header .hamburger-btn {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .site-header .mobile-contact-btn:not(.hidden) {
+    min-height: 44px !important;
+  }
+}
+@container pb-header (max-width: 900px) {
+  .header-inner {
+    min-height: 60px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .header-inner > .brand-group {
+    margin-right: auto;
+    min-width: 0;
+  }
+  .header-inner > .mobile-controls {
+    margin-left: auto;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .desktop-nav {
+    display: none !important;
+  }
+  .hamburger-btn {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .mobile-contact-btn:not(.hidden) {
+    min-height: 44px !important;
+  }
+}
+
+/* 2. Small-Phone & Short-Viewport Modal Scrollability (320x568 Login / Password / Calendar) */
+#modal-login-dialog.pb-auth-ref-dialog,
+#modal-change-password .modal-dialog,
+#modal-admin-calendar-event .modal-dialog {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  max-height: calc(100dvh - 20px) !important;
+}
+@media (max-width: 420px), (max-height: 640px) {
+  #modal-login.modal-backdrop {
+    padding: 10px !important;
+    align-items: center !important;
+  }
+  #modal-login-dialog.pb-auth-ref-dialog {
+    padding: 14px 16px 14px 16px !important;
+    border-radius: 22px !important;
+    max-height: calc(100dvh - 16px) !important;
+  }
+  #modal-login .pb-auth-ref-header {
+    margin-bottom: 10px !important;
+  }
+  #modal-login .pb-auth-ref-logo-img {
+    max-height: 34px !important;
+  }
+  #modal-login .pb-auth-ref-title {
+    font-size: 1.12rem !important;
+    margin: 4px 0 2px 0 !important;
+  }
+  #modal-login .pb-auth-ref-subtitle {
+    font-size: 0.78rem !important;
+    margin-bottom: 4px !important;
+  }
+  #modal-login .pb-auth-ref-field-group {
+    margin-bottom: 8px !important;
+  }
+  #modal-login .pb-auth-ref-input {
+    min-height: 40px !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+  #modal-login .pb-auth-ref-meta-row {
+    margin: 6px 0 10px 0 !important;
+  }
+  #modal-login .pb-auth-ref-submit-btn {
+    min-height: 42px !important;
+    padding: 9px 16px !important;
+  }
+  #modal-login .pb-auth-ref-security-footer {
+    margin-top: 10px !important;
+    padding-top: 8px !important;
+  }
+}
+#input-login-recovery-identifier.is-field-invalid {
+  border-color: #DC2626 !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
+}
+
+/* 3. Footer Contact Email Wrapping at 320px */
+.site-footer .pb-footer-contact-item {
+  min-width: 0;
+  max-width: 100%;
+}
+.site-footer .pb-footer-contact-item > div {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.site-footer .pb-footer-contact-link {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 4. Class Recording YouTube Fallback Note (Student S1) */
+.pb-yt-fallback-note {
+  margin: 6px 0 0 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: #64748B;
+}
+
+/* 5. Phone Course Section Cards Full Title Visibility (Student S5) */
+@media (max-width: 560px) {
+  #student-course-section-cards-nav {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+  #student-course-section-cards-nav .section-selector-card {
+    padding: 11px 14px !important;
+    min-height: 0 !important;
+  }
+  #student-course-section-cards-nav .section-selector-card > .badge,
+  #student-course-section-cards-nav .section-selector-card > .badge > span {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+  #student-course-section-cards-nav .section-selector-title {
+    display: block !important;
+    -webkit-line-clamp: unset !important;
+    overflow: visible !important;
+    white-space: normal !important;
+    font-size: 0.92rem !important;
+  }
+}
+
+/* 6. Horizontal Scroll Affordance & Mobile Swipe Hints (Admin A1, A2, A3, A5 & Student S4) */
+.pb-hscroll-hint-bar {
+  display: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #0F766E;
+  margin: 0 0 5px 0;
+  padding: 2px 4px;
+  user-select: none;
+  pointer-events: none;
+}
+.pb-hscroll-hint-bar.is-visible {
+  display: flex;
+}
+@media (min-width: 768px) {
+  .pb-hscroll-hint-bar.is-mobile-only {
+    display: none !important;
+  }
+}
+.admin-subnav.pb-can-scroll-right,
+#student-exam-mode-quick-tabs.pb-can-scroll-right {
+  box-shadow: inset -22px 0 16px -14px rgba(15, 23, 42, 0.24) !important;
+}
+.admin-subnav.pb-can-scroll-left,
+#student-exam-mode-quick-tabs.pb-can-scroll-left {
+  box-shadow: inset 22px 0 16px -14px rgba(15, 23, 42, 0.24) !important;
+}
+.admin-subnav.pb-can-scroll-left.pb-can-scroll-right,
+#student-exam-mode-quick-tabs.pb-can-scroll-left.pb-can-scroll-right {
+  box-shadow:
+    inset 22px 0 16px -14px rgba(15, 23, 42, 0.24),
+    inset -22px 0 16px -14px rgba(15, 23, 42, 0.24) !important;
+}
+.table-responsive.pb-can-scroll-right,
+.pb-scores-table-wrap.pb-can-scroll-right {
+  box-shadow:
+    0 2px 10px -4px rgba(15, 36, 25, 0.06),
+    inset -20px 0 16px -12px rgba(15, 23, 42, 0.22) !important;
+}
+.table-responsive.pb-can-scroll-left,
+.pb-scores-table-wrap.pb-can-scroll-left {
+  box-shadow:
+    0 2px 10px -4px rgba(15, 36, 25, 0.06),
+    inset 20px 0 16px -12px rgba(15, 23, 42, 0.22) !important;
+}
+.table-responsive.pb-can-scroll-left.pb-can-scroll-right,
+.pb-scores-table-wrap.pb-can-scroll-left.pb-can-scroll-right {
+  box-shadow:
+    0 2px 10px -4px rgba(15, 36, 25, 0.06),
+    inset 20px 0 16px -12px rgba(15, 23, 42, 0.22),
+    inset -20px 0 16px -12px rgba(15, 23, 42, 0.22) !important;
+}
+@media (max-width: 767px) {
+  .table-responsive,
+  .pb-scores-table-wrap {
+    scrollbar-width: thin !important;
+    scrollbar-color: #94A3B8 #F1F5F9 !important;
+  }
+  .table-responsive::-webkit-scrollbar,
+  .pb-scores-table-wrap::-webkit-scrollbar {
+    height: 6px !important;
+    display: block !important;
+  }
+  .table-responsive::-webkit-scrollbar-track,
+  .pb-scores-table-wrap::-webkit-scrollbar-track {
+    background: #F1F5F9;
+    border-radius: 999px;
+  }
+  .table-responsive::-webkit-scrollbar-thumb,
+  .pb-scores-table-wrap::-webkit-scrollbar-thumb {
+    background: #94A3B8;
+    border-radius: 999px;
   }
 }
 

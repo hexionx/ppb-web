@@ -388,28 +388,28 @@
   .pb-inline-actions .pb-inline-cta { width: 100%; padding: 9px 14px; }
   .pb-inline-close { position: absolute; top: 10px; right: 10px; }
 
-  /* Mobile Toasts: Top-Center Dynamic Island Drop-Down */
+  /* Mobile Toasts: Bottom-Anchored Above Safe Area (Never covers sticky header or hero) */
   #pbToastStack {
-    top: max(12px, env(safe-area-inset-top));
-    bottom: auto;
+    top: auto;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
     left: 12px;
     right: 12px;
     width: auto;
   }
   body.pb-cma-cbt-active #pbToastStack {
-    top: calc(58px + env(safe-area-inset-top, 0px));
-    bottom: auto;
+    top: auto;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   }
   .pb-toast {
-    top: 0;
-    bottom: auto;
+    top: auto;
+    bottom: 0;
     left: 0;
     right: 0;
-    border-radius: 18px;
-    transform-origin: top center;
+    border-radius: 16px;
+    transform-origin: bottom center;
     box-shadow: 0 14px 32px -8px rgba(15, 23, 42, 0.22), 0 4px 10px -4px rgba(15, 23, 42, 0.1);
   }
-  .pb-toast-enter { animation: pbToastSlideDown 0.36s cubic-bezier(0.21, 1.02, 0.73, 1); }
+  .pb-toast-enter { animation: pbToastSlideUp 0.34s cubic-bezier(0.21, 1.02, 0.73, 1); }
 }
 
 @keyframes pbBannerSheen { 0%, 65% { transform: translateX(-120%); } 100% { transform: translateX(140%); } }

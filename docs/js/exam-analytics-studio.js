@@ -1197,12 +1197,16 @@
     var roster = getGrowthRoster(d);
     var nS = roster.length;
     var hasReturnExam = Boolean(state.standaloneReturnExamSetId);
+    var isInitialGrowthLoad = Boolean(state.growthLoading && nS === 0);
+    var countPillText = isInitialGrowthLoad
+      ? 'Loading students...'
+      : (nS + ' Student' + (nS === 1 ? '' : 's'));
     return (
       '<div class="pb-eas-header pb-eas-header--growth">' +
         '<div class="pb-eas-header-id">' +
           '<div class="pb-eas-header-badges">' +
             '<span class="pb-eas-code-pill">' + icon('student-growth', 14) + '<span>LONGITUDINAL</span></span>' +
-            '<span class="pb-eas-count-pill">' + icon('admin-users', 13) + ' ' + nS + ' Student' + (nS === 1 ? '' : 's') + '</span>' +
+            '<span class="pb-eas-count-pill">' + icon('admin-users', 13) + ' ' + countPillText + '</span>' +
           '</div>' +
           '<h3 class="pb-eas-title">Student Growth &amp; Coaching</h3>' +
         '</div>' +
@@ -1994,7 +1998,9 @@
           var dispRUser = maskUsername(r.username);
           return '<option value="' + esc(r.userId) + '"' + (r.userId === activeUid ? ' selected' : '') + '>' + esc(dispRName) + (dispRUser ? ' (' + esc(dispRUser) + ')' : '') + '</option>';
         }).join('')
-      : '<option value="">No students available</option>';
+      : (state.growthLoading
+          ? '<option value="">Loading students...</option>'
+          : '<option value="">No students available</option>');
 
     var activeCourseId = (state.data && state.data.courseId) ? String(state.data.courseId) : '';
     var availCourses = (state.growthData && Array.isArray(state.growthData.availableCourses)) ? state.growthData.availableCourses : [];
@@ -2023,7 +2029,7 @@
       '<div class="pb-eas-card pb-eas-growth-toolbar">' +
         '<div class="pb-eas-growth-sel-group">' +
           '<button type="button" class="pb-eas-btn" data-eas-growth-nav="-1"' + (activeIdx <= 0 || state.growthLoading ? ' disabled' : '') + ' aria-label="Previous student" title="Previous student">Prev</button>' +
-          '<select id="pb-eas-growth-stu-select" class="form-input pb-eas-growth-select" aria-label="Select student for longitudinal growth">' + stuOpts + '</select>' +
+          '<select id="pb-eas-growth-stu-select" class="form-input pb-eas-growth-select" aria-label="Select student for longitudinal growth"' + (state.growthLoading && roster.length === 0 ? ' disabled' : '') + '>' + stuOpts + '</select>' +
           '<button type="button" class="pb-eas-btn" data-eas-growth-nav="1"' + (activeIdx < 0 || activeIdx >= roster.length - 1 || state.growthLoading ? ' disabled' : '') + ' aria-label="Next student" title="Next student">Next</button>' +
           renderPrivacyToggleHtml() +
         '</div>' +

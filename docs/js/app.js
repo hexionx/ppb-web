@@ -125,9 +125,73 @@
      * Synchronizes aria-hidden and body.pb-modal-open across all modal backdrops
      * so both openModalDialog() callers and direct classList toggles stay consistent.
      */
+    function getTopmostVisibleModalBackdrop() {
+      var backdrops = document.querySelectorAll('.modal-backdrop, .pb-modal-backdrop');
+      var topEl = null;
+      for (var i = 0; i < backdrops.length; i++) {
+        var el = backdrops[i];
+        if (el && !el.classList.contains('hidden') && el.getAttribute('aria-hidden') !== 'true') {
+          topEl = el;
+        }
+      }
+      return topEl;
+    }
+
+    function syncBackgroundInertForModal(activeBackdropEl) {
+      var prevInert = document.querySelectorAll('[data-pb-modal-inert="1"]');
+      for (var r = 0; r < prevInert.length; r++) {
+        var rel = prevInert[r];
+        try {
+          rel.inert = false;
+        } catch (_eInertRm) {}
+        rel.removeAttribute('inert');
+        var prevAria = rel.getAttribute('data-pb-prev-aria-hidden');
+        if (prevAria === null || prevAria === '__NONE__') {
+          rel.removeAttribute('aria-hidden');
+        } else {
+          rel.setAttribute('aria-hidden', prevAria);
+        }
+        rel.removeAttribute('data-pb-prev-aria-hidden');
+        rel.removeAttribute('data-pb-modal-inert');
+      }
+      if (!activeBackdropEl) return;
+
+      var targets = [];
+      ['site-header-navbar', 'mobile-nav-drawer', 'site-footer-bar'].forEach(function (id) {
+        var node = document.getElementById(id);
+        if (node && !node.contains(activeBackdropEl)) targets.push(node);
+      });
+      var mainEl = document.getElementById('main-content');
+      if (mainEl) {
+        if (mainEl.contains(activeBackdropEl)) {
+          var children = mainEl.children;
+          for (var c = 0; c < children.length; c++) {
+            var ch = children[c];
+            if (ch === activeBackdropEl || ch.contains(activeBackdropEl)) continue;
+            targets.push(ch);
+          }
+        } else {
+          targets.push(mainEl);
+        }
+      }
+
+      for (var t = 0; t < targets.length; t++) {
+        var el = targets[t];
+        if (!el || el.getAttribute('data-pb-modal-inert') === '1') continue;
+        var curAria = el.getAttribute('aria-hidden');
+        el.setAttribute('data-pb-prev-aria-hidden', curAria === null ? '__NONE__' : curAria);
+        el.setAttribute('data-pb-modal-inert', '1');
+        el.setAttribute('aria-hidden', 'true');
+        try {
+          el.inert = true;
+        } catch (_eInertAdd) {}
+        el.setAttribute('inert', '');
+      }
+    }
+
     function syncAllModalAccessibilityAndScrollLock() {
       var backdrops = document.querySelectorAll('.modal-backdrop, .pb-modal-backdrop');
-      var anyOpen = false;
+      var activeTop = null;
       for (var i = 0; i < backdrops.length; i++) {
         var el = backdrops[i];
         var isHidden = el.classList.contains('hidden');
@@ -136,12 +200,41 @@
           el.setAttribute('aria-hidden', expectedAria);
         }
         if (!isHidden) {
-          anyOpen = true;
+          activeTop = el;
         }
       }
+      var anyOpen = Boolean(activeTop);
       if (document.body && document.body.classList) {
         document.body.classList.toggle('pb-modal-open', anyOpen);
       }
+      if (document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.toggle('pb-modal-open', anyOpen);
+      }
+      syncBackgroundInertForModal(activeTop);
+    }
+
+    function closeAllDismissibleModalsOnRouteChange() {
+      var nonDismissible = {
+        'modal-privacy-gate': true,
+        'modal-account-locked': true
+      };
+      if (typeof PBAdminActionModal === 'object' && PBAdminActionModal && typeof PBAdminActionModal.getActiveId === 'function' && PBAdminActionModal.getActiveId()) {
+        PBAdminActionModal.close();
+      }
+      var backdrops = document.querySelectorAll('.modal-backdrop, .pb-modal-backdrop');
+      for (var i = 0; i < backdrops.length; i++) {
+        var el = backdrops[i];
+        if (!el || el.classList.contains('hidden')) continue;
+        var mid = el.id || '';
+        if (nonDismissible[mid]) continue;
+        if (mid && typeof closeModalDialog === 'function') {
+          closeModalDialog(mid);
+        } else {
+          el.classList.add('hidden');
+          el.setAttribute('aria-hidden', 'true');
+        }
+      }
+      syncAllModalAccessibilityAndScrollLock();
     }
 
     /**
@@ -4921,16 +5014,25 @@
         return [];
       }
       var nodes = container.querySelectorAll(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
       var result = [];
       for (var i = 0; i < nodes.length; i++) {
         var el = nodes[i];
-        if (!el.classList.contains('hidden') && el.offsetParent !== null) {
-          result.push(el);
-        } else if (!el.classList.contains('hidden')) {
-          result.push(el);
+        if (!el || el.hasAttribute('disabled') || el.hasAttribute('inert')) continue;
+        if (el.classList && el.classList.contains('hidden')) continue;
+        if (typeof el.closest === 'function') {
+          var hiddenAnc = el.closest('[hidden], .hidden, [inert]');
+          if (hiddenAnc && hiddenAnc !== container && container.contains(hiddenAnc)) continue;
+          var ariaHiddenAnc = el.closest('[aria-hidden="true"]');
+          if (ariaHiddenAnc && ariaHiddenAnc !== container && container.contains(ariaHiddenAnc)) continue;
         }
+        try {
+          var cs = window.getComputedStyle(el);
+          if (!cs || cs.display === 'none' || cs.visibility === 'hidden') continue;
+        } catch (_eCs) {}
+        if (typeof el.getClientRects === 'function' && el.getClientRects().length === 0) continue;
+        result.push(el);
       }
       return result;
     }
@@ -4995,12 +5097,7 @@
       activeModalId = modalId;
       modalEl.classList.remove('hidden');
       modalEl.setAttribute('aria-hidden', 'false');
-      if (document.body && document.body.classList) {
-        document.body.classList.add('pb-modal-open');
-      }
-      if (document.documentElement && document.documentElement.classList) {
-        document.documentElement.classList.add('pb-modal-open');
-      }
+      syncAllModalAccessibilityAndScrollLock();
 
       var targetFocus = opt_initialFocusId
         ? document.getElementById(opt_initialFocusId)
@@ -5084,6 +5181,7 @@
       if (!activeModalId && document.documentElement && document.documentElement.classList) {
         document.documentElement.classList.remove('pb-modal-open');
       }
+      syncAllModalAccessibilityAndScrollLock();
       if (
         !activeModalId &&
         lastFocusedBeforeModal &&
@@ -5687,6 +5785,9 @@
       if (typeof PBAdminActionModal === 'object' && PBAdminActionModal && currentActiveViewName !== viewName) {
         PBAdminActionModal.close();
       }
+      if (currentActiveViewName && currentActiveViewName !== viewName && typeof closeAllDismissibleModalsOnRouteChange === 'function') {
+        closeAllDismissibleModalsOnRouteChange();
+      }
       if (currentActiveViewName !== viewName) {
         if (currentActiveViewName === 'admin' && typeof closeExamAnalyticsProjectorIfOpen === 'function') {
           closeExamAnalyticsProjectorIfOpen();
@@ -5878,10 +5979,76 @@
     var PBPortalRouter = (function () {
       var isRestoringRoute = false;
       var pendingPostAuthHash = '';
+      var pendingInitialRouteNotice = null;
       var initialized = false;
       var routeStack = [];
       var currentTrackedHash = '';
       var MAX_ROUTE_STACK = 30;
+
+      function isInPageAnchorHash(rawHash) {
+        var h = String(rawHash || '').trim().toLowerCase();
+        if (!h || h === '#' || h === '#/') return false;
+        return h === '#main-content' || h.indexOf('#landing-section-') === 0;
+      }
+
+      function replaceLocationHashSilently(nextHash) {
+        currentTrackedHash = nextHash;
+        if (typeof window === 'undefined' || !window.location) return;
+        if (window.location.hash === nextHash) return;
+        try {
+          if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState({ pbHash: nextHash }, '', nextHash);
+          } else {
+            window.location.hash = nextHash;
+          }
+        } catch (_eRepHash) {}
+      }
+
+      function notifyProtectedSignInRequired(targetHash) {
+        if (targetHash) {
+          setPendingHash(targetHash);
+        }
+        showSectionView('landing');
+        replaceLocationHashSilently('#/landing');
+        if (typeof openModalDialog === 'function') {
+          openModalDialog('modal-login', 'input-login-username');
+        }
+        if (typeof setLoginInlineAlert === 'function') {
+          setLoginInlineAlert(
+            'info',
+            'Sign In Required',
+            'Please sign in with your portal account to access that page.'
+          );
+        }
+        if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+          PBNotify.toast('info', 'Sign In Required', 'Please sign in to access that page.');
+        }
+      }
+
+      function notifyUnknownRouteRedirect(user) {
+        var fallbackView = user ? (user.role === 'ADMIN' ? 'admin' : 'profile') : 'landing';
+        showSectionView(fallbackView);
+        replaceLocationHashSilently(user ? (user.role === 'ADMIN' ? '#/admin/overview' : '#/profile') : '#/landing');
+        if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+          PBNotify.toast(
+            'warning',
+            'Page Not Found',
+            user ? 'That portal link does not exist. Returned to your dashboard.' : 'That page does not exist. Returned to Home.'
+          );
+        }
+      }
+
+      function notifyAdminAccessRequiredForStudent() {
+        showSectionView('profile');
+        replaceLocationHashSilently('#/profile');
+        if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+          PBNotify.toast(
+            'warning',
+            'Administrator Access Required',
+            'That section is only available to school administrators. Returned to My Profile.'
+          );
+        }
+      }
 
       function clearHistory() {
         routeStack = [];
@@ -6083,7 +6250,7 @@
           return true;
         }
         if (!user) {
-          setPendingHash(
+          var protectedTargetHash =
             desc.view === 'courseDetail'
               ? '#/course/' + encodeURIComponent(desc.courseId)
               : desc.view === 'admin-exams'
@@ -6096,9 +6263,16 @@
                   : '')
               : desc.view === 'admin'
               ? '#/admin/' + encodeURIComponent(desc.adminTab || 'overview')
-              : '#/' + desc.view
-          );
-          showSectionView('landing');
+              : desc.view === 'examWorkspace'
+              ? '#/exam/' + encodeURIComponent(desc.attemptId)
+              : desc.view === 'examPreview'
+              ? '#/exam-preview/' + encodeURIComponent(desc.examSetId)
+              : '#/' + desc.view;
+          notifyProtectedSignInRequired(protectedTargetHash);
+          return true;
+        }
+        if ((desc.view === 'admin' || desc.view === 'admin-exams' || desc.view === 'examPreview') && user.role !== 'ADMIN') {
+          notifyAdminAccessRequiredForStudent();
           return true;
         }
         if (desc.view === 'courseDetail' && desc.courseId) {
@@ -6157,13 +6331,20 @@
         var hadExplicitPending = Boolean(pendingPostAuthHash);
         var raw = pendingPostAuthHash || (typeof window !== 'undefined' && window.location ? window.location.hash : '');
         pendingPostAuthHash = '';
+        pendingInitialRouteNotice = null;
+        if (!raw || raw === '#' || raw === '#/' || isInPageAnchorHash(raw)) return false;
         var desc = parseHash(raw);
-        if (!desc) return false;
-        // On fresh login, always route Students -> My Profile and Admins -> Admin Dashboard
-        // unless an explicit protected course/exam deep-link was requested prior to sign-in.
+        if (!desc) {
+          notifyUnknownRouteRedirect(user);
+          return true;
+        }
+        if ((desc.view === 'admin' || desc.view === 'admin-exams' || desc.view === 'examPreview') && user && user.role !== 'ADMIN') {
+          notifyAdminAccessRequiredForStudent();
+          return true;
+        }
+        // On fresh login, honor any explicit protected route the user requested prior to sign-in.
         if (opt_restoreStatus === 'FRESH_LOGIN' || opt_restoreStatus === 'PRIVACY_ACKNOWLEDGED') {
-          var isDeepItemLink = hadExplicitPending && (desc.view === 'courseDetail' || desc.view === 'examWorkspace');
-          if (!isDeepItemLink) {
+          if (!hadExplicitPending) {
             return false;
           }
         }
@@ -6180,84 +6361,138 @@
         return handled;
       }
 
-      function init() {
-        if (initialized || typeof window === 'undefined' || !window.addEventListener) return;
-        initialized = true;
-        // Capture any deep link passed before bootstrap overwrites location
-        if (window.location && window.location.hash) {
-          var initDesc = parseHash(window.location.hash);
-          if (initDesc && initDesc.view !== 'landing' && initDesc.view !== 'contact') {
-            pendingPostAuthHash = window.location.hash;
-          }
+      function handleUnauthenticatedInitialHash() {
+        var notice = pendingInitialRouteNotice;
+        pendingInitialRouteNotice = null;
+        var raw = (notice && notice.hash) || (typeof window !== 'undefined' && window.location ? window.location.hash : '');
+        if (!raw || raw === '#' || raw === '#/' || isInPageAnchorHash(raw)) return false;
+        var desc = parseHash(raw);
+        if (desc && desc.view === 'contact') {
+          showSectionView('contact');
+          replaceLocationHashSilently('#/contact');
+          return true;
         }
-        window.addEventListener('popstate', function () {
-          if (typeof setMobileMenuOpen === 'function') {
-            setMobileMenuOpen(false);
-          }
-          if (isRestoringRoute) return;
-          if (typeof closeExamAnalyticsProjectorIfOpen === 'function') {
-            closeExamAnalyticsProjectorIfOpen();
-          }
-          var snap =
-            window.PBExamAutosaveEngine && typeof window.PBExamAutosaveEngine.getSnapshot === 'function'
-              ? window.PBExamAutosaveEngine.getSnapshot()
-              : null;
-          if (currentActiveViewName === 'examWorkspace' && snap && snap.attempt) {
-            if (snap.attempt._isAdminPreview && isCurrentSessionAdminUser()) {
-              var exBtn = document.getElementById('btn-exam-ws-exit-course');
-              if (exBtn) {
-                isRestoringRoute = true;
-                try {
-                  exBtn.click();
-                } finally {
-                  isRestoringRoute = false;
-                  syncHashForCurrentState(true);
-                }
-                return;
-              }
-            } else {
-              // Guard live timed/practice exam attempt from accidental swipe-back/back-button loss
-              window.PBExamAutosaveEngine.flushPendingSaves(false).catch(function () {});
-              syncHashForCurrentState(true);
-              if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-                var canExitPractice = Boolean(snap.exam && snap.exam.examMode === 'PRACTICE');
-                PBNotify.toast(
-                  'warning',
-                  'Active Examination Protected',
-                  canExitPractice
-                    ? 'Your progress is protected. Use "Exit to Course" or "Review & Submit Exam" to leave cleanly.'
-                    : 'Navigation is locked while taking an exam. Use "Review & Submit Exam" when you are ready to finish.'
-                );
+        if (desc && desc.view === 'landing') {
+          return false;
+        }
+        if (desc) {
+          notifyProtectedSignInRequired(raw);
+          return true;
+        }
+        notifyUnknownRouteRedirect(null);
+        return true;
+      }
+
+      function handleBrowserRouteEvent() {
+        if (typeof setMobileMenuOpen === 'function') {
+          setMobileMenuOpen(false);
+        }
+        if (isRestoringRoute) return;
+        var rawHash = (typeof window !== 'undefined' && window.location) ? String(window.location.hash || '') : '';
+        if (isInPageAnchorHash(rawHash)) {
+          return;
+        }
+        if (typeof closeAllDismissibleModalsOnRouteChange === 'function') {
+          closeAllDismissibleModalsOnRouteChange();
+        }
+        if (typeof closeExamAnalyticsProjectorIfOpen === 'function') {
+          closeExamAnalyticsProjectorIfOpen();
+        }
+        var snap =
+          window.PBExamAutosaveEngine && typeof window.PBExamAutosaveEngine.getSnapshot === 'function'
+            ? window.PBExamAutosaveEngine.getSnapshot()
+            : null;
+        if (currentActiveViewName === 'examWorkspace' && snap && snap.attempt) {
+          if (snap.attempt._isAdminPreview && isCurrentSessionAdminUser()) {
+            var exBtn = document.getElementById('btn-exam-ws-exit-course');
+            if (exBtn) {
+              isRestoringRoute = true;
+              try {
+                exBtn.click();
+              } finally {
+                isRestoringRoute = false;
+                syncHashForCurrentState(true);
               }
               return;
             }
-          }
-          if (
-            typeof confirmDiscardUnsavedChangesIfNeeded === 'function' &&
-            !confirmDiscardUnsavedChangesIfNeeded('navigating via browser history')
-          ) {
+          } else {
+            // Guard live timed/practice exam attempt from accidental swipe-back/back-button loss
+            window.PBExamAutosaveEngine.flushPendingSaves(false).catch(function () {});
             syncHashForCurrentState(true);
+            if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+              var canExitPractice = Boolean(snap.exam && snap.exam.examMode === 'PRACTICE');
+              PBNotify.toast(
+                'warning',
+                'Active Examination Protected',
+                canExitPractice
+                  ? 'Your progress is protected. Use "Exit to Course" or "Review & Submit Exam" to leave cleanly.'
+                  : 'Navigation is locked while taking an exam. Use "Review & Submit Exam" when you are ready to finish.'
+              );
+            }
             return;
           }
-          var desc = parseHash(window.location.hash);
-          var usr = currentSessionMeta && currentSessionMeta.user ? currentSessionMeta.user : null;
-          if (!desc) {
-            desc = usr ? { view: usr.role === 'ADMIN' ? 'admin' : 'profile', adminTab: 'overview' } : { view: 'landing' };
-          }
+        }
+        if (
+          typeof confirmDiscardUnsavedChangesIfNeeded === 'function' &&
+          !confirmDiscardUnsavedChangesIfNeeded('navigating via browser history')
+        ) {
+          syncHashForCurrentState(true);
+          return;
+        }
+        var usr = currentSessionMeta && currentSessionMeta.user ? currentSessionMeta.user : null;
+        if (!rawHash || rawHash === '#' || rawHash === '#/') {
           isRestoringRoute = true;
           try {
-            if (!applyDescriptor(desc, usr)) {
-              showSectionView(usr ? (usr.role === 'ADMIN' ? 'admin' : 'profile') : 'landing');
-            }
+            showSectionView(usr ? (usr.role === 'ADMIN' ? 'admin' : 'profile') : 'landing');
           } finally {
             isRestoringRoute = false;
           }
-          var poppedHash = computeCurrentHash();
-          currentTrackedHash = poppedHash;
-          if (routeStack.length > 0 && routeStack[routeStack.length - 1] === poppedHash) {
-            routeStack.pop();
+          currentTrackedHash = computeCurrentHash();
+          return;
+        }
+        var desc = parseHash(rawHash);
+        if (!desc) {
+          isRestoringRoute = true;
+          try {
+            notifyUnknownRouteRedirect(usr);
+          } finally {
+            isRestoringRoute = false;
           }
-        });
+          return;
+        }
+        isRestoringRoute = true;
+        try {
+          if (!applyDescriptor(desc, usr)) {
+            showSectionView(usr ? (usr.role === 'ADMIN' ? 'admin' : 'profile') : 'landing');
+            syncHashForCurrentState(true);
+          }
+        } finally {
+          isRestoringRoute = false;
+        }
+        var poppedHash = computeCurrentHash();
+        currentTrackedHash = poppedHash;
+        if (routeStack.length > 0 && routeStack[routeStack.length - 1] === poppedHash) {
+          routeStack.pop();
+        }
+      }
+
+      function init() {
+        if (initialized || typeof window === 'undefined' || !window.addEventListener) return;
+        initialized = true;
+        // Capture any deep link or unknown hash passed before bootstrap overwrites location
+        if (window.location && window.location.hash && !isInPageAnchorHash(window.location.hash)) {
+          var initRaw = window.location.hash;
+          var initDesc = parseHash(initRaw);
+          if (initDesc && initDesc.view !== 'landing' && initDesc.view !== 'contact') {
+            pendingPostAuthHash = initRaw;
+            pendingInitialRouteNotice = { type: 'protected', hash: initRaw };
+          } else if (!initDesc && initRaw !== '#' && initRaw !== '#/') {
+            pendingInitialRouteNotice = { type: 'unknown', hash: initRaw };
+          } else if (initDesc && initDesc.view === 'contact') {
+            pendingInitialRouteNotice = { type: 'contact', hash: initRaw };
+          }
+        }
+        window.addEventListener('popstate', handleBrowserRouteEvent);
       }
 
       function navigateToHash(rawHash) {
@@ -6288,7 +6523,8 @@
         canGoBack: canGoBack,
         clearHistory: clearHistory,
         syncHashForCurrentState: syncHashForCurrentState,
-        restoreFromLocationOrPending: restoreFromLocationOrPending
+        restoreFromLocationOrPending: restoreFromLocationOrPending,
+        handleUnauthenticatedInitialHash: handleUnauthenticatedInitialHash
       });
     })();
     PBPortalRouter.init();
@@ -8108,6 +8344,16 @@
         resetAllPortalSessionState('SESSION_ENDED');
         syncHeaderNavigation(null);
         showSectionView('landing');
+        if (
+          opt_restoreStatus !== 'LOGGED_OUT' &&
+          opt_restoreStatus !== 'SESSION_SUPERSEDED' &&
+          opt_restoreStatus !== 'INVALID_OR_EXPIRED' &&
+          typeof PBPortalRouter === 'object' &&
+          PBPortalRouter &&
+          typeof PBPortalRouter.handleUnauthenticatedInitialHash === 'function'
+        ) {
+          PBPortalRouter.handleUnauthenticatedInitialHash();
+        }
 
         if (opt_restoreStatus === 'SESSION_SUPERSEDED') {
           var supMsg =
@@ -10794,6 +11040,13 @@
             resumeEmbeddedPdfFramesInElement(panel);
           }
         }
+      }
+      var admOvSummaryStrip = document.getElementById('admin-overview-summary-strip');
+      if (admOvSummaryStrip) {
+        admOvSummaryStrip.classList.toggle('hidden', currentAdminTab !== 'overview');
+      }
+      if (typeof PBHorizontalScrollCues === 'object' && PBHorizontalScrollCues && typeof PBHorizontalScrollCues.syncAll === 'function') {
+        setTimeout(function () { PBHorizontalScrollCues.syncAll(); }, 30);
       }
       if (currentAdminTab === 'settings') {
         loadAdminSettingsStep6();
@@ -26152,6 +26405,7 @@ var qrcode = (function() {
       }
 
       if (barEl) {
+        barEl.classList.toggle('hidden', approvableTotal === 0);
         barEl.classList.toggle('has-selection', selectedCount > 0);
       }
       setText(
@@ -50969,7 +51223,35 @@ var qrcode = (function() {
           var tdEmptyP = document.createElement('td');
           tdEmptyP.colSpan = 7;
           tdEmptyP.style.textAlign = 'center';
-          tdEmptyP.textContent = 'No student integrity incidents or locked accounts recorded.';
+          tdEmptyP.style.padding = '18px 12px';
+          var unrevCnt = Number(sum.unreviewedEventsCount || 0);
+          var totEvCnt = Number(sum.totalEventsCount || 0);
+          if (unrevCnt > 0 || totEvCnt > 0) {
+            var emptyTxt = document.createElement('div');
+            emptyTxt.style.marginBottom = '8px';
+            emptyTxt.textContent =
+              unrevCnt > 0
+                ? 'No locked accounts yet — ' +
+                  String(unrevCnt) +
+                  (unrevCnt === 1 ? ' unreviewed event is' : ' unreviewed events are') +
+                  ' waiting in Monitoring Log.'
+                : 'No locked accounts recorded (' +
+                  String(totEvCnt) +
+                  (totEvCnt === 1 ? ' reviewed event' : ' reviewed events') +
+                  ' in Monitoring Log).';
+            tdEmptyP.appendChild(emptyTxt);
+            var jumpLogBtn = document.createElement('button');
+            jumpLogBtn.type = 'button';
+            jumpLogBtn.className = 'btn btn-outline btn-sm';
+            jumpLogBtn.textContent = 'Open Monitoring Log';
+            jumpLogBtn.addEventListener('click', function () {
+              var evTabBtn = document.getElementById('btn-integrity-subtab-events');
+              if (evTabBtn) evTabBtn.click();
+            });
+            tdEmptyP.appendChild(jumpLogBtn);
+          } else {
+            tdEmptyP.textContent = 'No student integrity incidents or locked accounts recorded.';
+          }
           trEmptyP.appendChild(tdEmptyP);
           profTbody.appendChild(trEmptyP);
         } else {
@@ -51481,6 +51763,12 @@ var qrcode = (function() {
           ) {
             evt.preventDefault();
             closeModalDialog('admin-exam-publish-confirm-modal');
+          } else if (activeModalId === 'modal-admin-calendar-event') {
+            evt.preventDefault();
+            closeModalDialog('modal-admin-calendar-event');
+          } else if (activeModalId === 'modal-change-password') {
+            evt.preventDefault();
+            closeModalDialog('modal-change-password');
           } else if (activeModalId === 'modal-release-notes') {
             evt.preventDefault();
             if (typeof PBReleaseNotesManager === 'object' && PBReleaseNotesManager && typeof PBReleaseNotesManager.dismissModal === 'function') {
@@ -51516,19 +51804,40 @@ var qrcode = (function() {
               evt.preventDefault();
               PBAdminActionModal.close();
             }
+          } else {
+            var fallbackTopModal = getTopmostVisibleModalBackdrop();
+            if (
+              fallbackTopModal &&
+              fallbackTopModal.id &&
+              fallbackTopModal.id !== 'modal-privacy-gate' &&
+              fallbackTopModal.id !== 'modal-account-locked'
+            ) {
+              evt.preventDefault();
+              closeModalDialog(fallbackTopModal.id);
+            }
           }
           return;
         }
 
-        if (evt.key === 'Tab' && activeModalId) {
-          var activeModalEl = document.getElementById(activeModalId);
+        if (evt.key === 'Tab') {
+          var activeModalEl =
+            (activeModalId ? document.getElementById(activeModalId) : null) ||
+            getTopmostVisibleModalBackdrop();
+          if (!activeModalEl || activeModalEl.classList.contains('hidden')) {
+            return;
+          }
           var focusables = getFocusableElements(activeModalEl);
           if (focusables.length === 0) {
+            evt.preventDefault();
             return;
           }
           var firstEl = focusables[0];
           var lastEl = focusables[focusables.length - 1];
-          if (evt.shiftKey && document.activeElement === firstEl) {
+          var isInside = activeModalEl.contains(document.activeElement);
+          if (!isInside) {
+            evt.preventDefault();
+            (evt.shiftKey ? lastEl : firstEl).focus();
+          } else if (evt.shiftKey && document.activeElement === firstEl) {
             evt.preventDefault();
             lastEl.focus();
           } else if (!evt.shiftKey && document.activeElement === lastEl) {
@@ -51902,9 +52211,44 @@ var qrcode = (function() {
         });
       }
 
+      var recoveryIdentifierInp = document.getElementById('input-login-recovery-identifier');
+      var recoveryInlineErr = document.getElementById('login-recovery-inline-error');
+      if (recoveryIdentifierInp) {
+        recoveryIdentifierInp.addEventListener('input', function () {
+          recoveryIdentifierInp.classList.remove('is-field-invalid');
+          recoveryIdentifierInp.removeAttribute('aria-invalid');
+          if (recoveryInlineErr) {
+            recoveryInlineErr.textContent = '';
+            recoveryInlineErr.classList.add('hidden');
+          }
+        });
+      }
+
       var recoveryLineBtn = document.getElementById('btn-login-recovery-line');
       if (recoveryLineBtn) {
         recoveryLineBtn.addEventListener('click', function (evt) {
+          var identVal = recoveryIdentifierInp ? String(recoveryIdentifierInp.value || '').trim() : '';
+          if (!identVal) {
+            evt.preventDefault();
+            if (recoveryInlineErr) {
+              recoveryInlineErr.textContent = 'Please enter your school username or email before requesting a reset via LINE.';
+              recoveryInlineErr.classList.remove('hidden');
+            }
+            if (recoveryIdentifierInp) {
+              recoveryIdentifierInp.classList.add('is-field-invalid');
+              recoveryIdentifierInp.setAttribute('aria-invalid', 'true');
+              try { recoveryIdentifierInp.focus(); } catch (_eRecFoc) {}
+            }
+            return;
+          }
+          if (recoveryInlineErr) {
+            recoveryInlineErr.textContent = '';
+            recoveryInlineErr.classList.add('hidden');
+          }
+          if (recoveryIdentifierInp) {
+            recoveryIdentifierInp.classList.remove('is-field-invalid');
+            recoveryIdentifierInp.removeAttribute('aria-invalid');
+          }
           var forgotAnchor = document.getElementById('link-forgot-password');
           var isConfigured =
             !forgotAnchor || forgotAnchor.getAttribute('data-line-configured') === 'true';
@@ -52479,10 +52823,34 @@ var qrcode = (function() {
         });
       }
 
+      function getBangkokYmdOffset(daysAhead) {
+        var offsetMs = (7 * 60 * 60 * 1000) + ((Number(daysAhead) || 0) * 24 * 60 * 60 * 1000);
+        var d = new Date(Date.now() + offsetMs);
+        var y = d.getUTCFullYear();
+        var m = String(d.getUTCMonth() + 1).padStart(2, '0');
+        var day = String(d.getUTCDate()).padStart(2, '0');
+        return String(y) + '-' + m + '-' + day;
+      }
+
+      function ensureDefaultAdminInvoiceDueDate() {
+        var dueInp = document.getElementById('input-admin-invoice-due-date');
+        if (!dueInp) return;
+        var todayYmd = getBangkokYmdOffset(0);
+        var curVal = String(dueInp.value || '').trim();
+        if (!curVal || !/^\d{4}-\d{2}-\d{2}$/.test(curVal) || curVal < todayYmd) {
+          dueInp.value = getBangkokYmdOffset(7);
+          if (typeof PBDateTimePicker === 'object' && PBDateTimePicker && typeof PBDateTimePicker.syncAll === 'function') {
+            PBDateTimePicker.syncAll();
+          }
+        }
+      }
+      ensureDefaultAdminInvoiceDueDate();
+
       var openInvoiceModalBtn = document.getElementById('btn-admin-open-invoice-modal');
       if (openInvoiceModalBtn) {
         openInvoiceModalBtn.addEventListener('click', function () {
           setText('admin-create-invoice-status', '');
+          ensureDefaultAdminInvoiceDueDate();
           var stuSel = document.getElementById('select-admin-invoice-student');
           if (stuSel && stuSel.options && stuSel.options.length <= 1 && typeof loadAdminInvoicesStep10 === 'function') {
             loadAdminInvoicesStep10();
@@ -56959,10 +57327,14 @@ var qrcode = (function() {
         var examEl = document.getElementById('view-exam-workspace');
         var loadEl = document.getElementById('view-loading');
         var fatalEl = document.getElementById('view-fatal-error');
+        var landingEl = document.getElementById('view-landing');
+        var contactEl = document.getElementById('view-contact');
         var inSuppressedView =
           (examEl && !examEl.classList.contains('hidden')) ||
           (loadEl && !loadEl.classList.contains('hidden')) ||
-          (fatalEl && !fatalEl.classList.contains('hidden'));
+          (fatalEl && !fatalEl.classList.contains('hidden')) ||
+          (landingEl && !landingEl.classList.contains('hidden')) ||
+          (contactEl && !contactEl.classList.contains('hidden'));
         var show = isMobileHandsetDevice() && !isDismissed() && !inSuppressedView;
         el.classList.toggle('hidden', !show);
       }
@@ -56987,7 +57359,7 @@ var qrcode = (function() {
           var obs = new MutationObserver(function () {
             syncVisibility();
           });
-          ['view-exam-workspace', 'view-loading', 'view-fatal-error'].forEach(function (vid) {
+          ['view-exam-workspace', 'view-loading', 'view-fatal-error', 'view-landing', 'view-contact'].forEach(function (vid) {
             var node = document.getElementById(vid);
             if (node) obs.observe(node, { attributes: true, attributeFilter: ['class'] });
           });
@@ -59315,17 +59687,19 @@ var qrcode = (function() {
         } catch (_e) {}
         if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
           if (activeSeason === 'christmas') {
-            PBNotify.toast(
-              'success',
-              'Merry Christmas & Happy Holidays',
-              'Warm wishes from Pattanabhumi Biology — wishing you a joyful and successful December!'
-            );
+            PBNotify.toast({
+              variant: 'success',
+              title: 'Merry Christmas & Happy Holidays',
+              message: 'Warm wishes from Pattanabhumi Biology — wishing you a joyful and successful December!',
+              duration: 4200
+            });
           } else {
-            PBNotify.toast(
-              'success',
-              'Happy New Year ' + activeYear + '!',
-              'Wishing all Pattanabhumi Biology students focus, confidence, and top scores this year.'
-            );
+            PBNotify.toast({
+              variant: 'success',
+              title: 'Happy New Year ' + activeYear + '!',
+              message: 'Wishing all Pattanabhumi Biology students focus, confidence, and top scores this year.',
+              duration: 4200
+            });
             if (!fxDisabled && !prefersReducedMotion() && typeof window !== 'undefined') {
               ensureCanvasMountedAndStart();
               var vw = window.innerWidth || 1024;
@@ -60127,6 +60501,101 @@ var qrcode = (function() {
       });
     })();
 
+    var PBHorizontalScrollCues = (function () {
+      var SELECTOR = '.admin-subnav, #student-exam-mode-quick-tabs, .table-responsive, .pb-scores-table-wrap';
+      var initialized = false;
+      var syncTimer = null;
+
+      function updateOne(el) {
+        if (!el || !el.classList) return;
+        if (el.offsetParent === null || el.clientWidth <= 0) {
+          el.classList.remove('pb-can-scroll-left', 'pb-can-scroll-right');
+          if (el._pbScrollHintEl) el._pbScrollHintEl.classList.remove('is-visible');
+          return;
+        }
+        var overflow = el.scrollWidth - el.clientWidth;
+        var canLeft = el.scrollLeft > 4;
+        var canRight = (overflow - el.scrollLeft) > 6;
+        el.classList.toggle('pb-can-scroll-left', canLeft);
+        el.classList.toggle('pb-can-scroll-right', canRight);
+
+        var isTableWrap = el.classList.contains('table-responsive') || el.classList.contains('pb-scores-table-wrap');
+        if (overflow > 8) {
+          if (!el._pbScrollHintEl && el.parentNode) {
+            var hint = document.createElement('div');
+            hint.className = 'pb-hscroll-hint-bar is-mobile-only';
+            hint.setAttribute('aria-hidden', 'true');
+            el.parentNode.insertBefore(hint, el);
+            el._pbScrollHintEl = hint;
+          }
+          if (el._pbScrollHintEl) {
+            if (isTableWrap) {
+              el._pbScrollHintEl.textContent = canLeft && canRight
+                ? '\u2190 Swipe table for more & actions \u2192'
+                : canRight
+                ? 'Swipe table horizontally for actions \u2192'
+                : '\u2190 Swipe table left to return';
+            } else {
+              el._pbScrollHintEl.textContent = canLeft && canRight
+                ? '\u2190 Swipe tabs \u2192'
+                : canRight
+                ? 'Swipe tabs for more \u2192'
+                : '\u2190 Swipe tabs left';
+            }
+            el._pbScrollHintEl.classList.toggle('is-visible', canLeft || canRight);
+          }
+        } else if (el._pbScrollHintEl) {
+          el._pbScrollHintEl.classList.remove('is-visible');
+        }
+      }
+
+      function bindOne(el) {
+        if (!el || el.dataset.pbScrollCueBound === '1') return;
+        el.dataset.pbScrollCueBound = '1';
+        el.addEventListener('scroll', function () {
+          updateOne(el);
+        }, { passive: true });
+      }
+
+      function syncAll() {
+        var nodes = document.querySelectorAll(SELECTOR);
+        for (var i = 0; i < nodes.length; i++) {
+          bindOne(nodes[i]);
+          updateOne(nodes[i]);
+        }
+      }
+
+      function scheduleSync() {
+        if (syncTimer) clearTimeout(syncTimer);
+        syncTimer = setTimeout(function () {
+          syncTimer = null;
+          syncAll();
+        }, 120);
+      }
+
+      function init() {
+        if (initialized) return;
+        initialized = true;
+        if (typeof window !== 'undefined' && window.addEventListener) {
+          window.addEventListener('resize', scheduleSync, { passive: true });
+          window.addEventListener('orientationchange', scheduleSync, { passive: true });
+        }
+        if (typeof MutationObserver === 'function') {
+          var mainRoot = document.getElementById('main-content');
+          if (mainRoot) {
+            var mo = new MutationObserver(scheduleSync);
+            mo.observe(mainRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+          }
+        }
+        scheduleSync();
+      }
+
+      return Object.freeze({
+        init: init,
+        syncAll: syncAll
+      });
+    })();
+
     var PBPortalEnhancements = (function () {
       function setNavElHidden(id, hide) {
         var el = document.getElementById(id);
@@ -60167,6 +60636,9 @@ var qrcode = (function() {
         PBAnnouncementsManager.bind();
         PBSeasonalThemeManager.init();
         PBDateTimePicker.init();
+        if (typeof PBHorizontalScrollCues === 'object' && PBHorizontalScrollCues && typeof PBHorizontalScrollCues.init === 'function') {
+          PBHorizontalScrollCues.init();
+        }
       }
 
       return Object.freeze({
