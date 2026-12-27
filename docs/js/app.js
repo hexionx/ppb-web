@@ -6129,9 +6129,56 @@
         if (seg0 === 'payments' || seg0 === 'billing') return { view: 'payments' };
         if (seg0 === 'calendar') return { view: 'calendar' };
         if (seg0 === 'course' && seg1) return { view: 'courseDetail', courseId: seg1 };
-        if (seg0 === 'admin') return { view: 'admin', adminTab: seg1 || 'overview' };
+        if (seg0 === 'admin') {
+          var rawAdminTab = String(seg1 || 'overview').trim().toLowerCase();
+          if (rawAdminTab === 'billing' || rawAdminTab === 'invoices' || rawAdminTab === 'payments') {
+            return { view: 'payments' };
+          }
+          if (rawAdminTab === 'calendar') {
+            return { view: 'calendar' };
+          }
+          if (rawAdminTab === 'exams') {
+            return { view: 'admin-exams', studioTab: 'builder', examSetId: '', studentUserId: '' };
+          }
+          if (rawAdminTab === 'absences' || rawAdminTab === 'unavailability') {
+            return { view: 'admin', adminTab: 'unavailability' };
+          }
+          if (rawAdminTab === 'audit') {
+            return { view: 'admin', adminTab: 'overview' };
+          }
+          var validAdminTabs = {
+            overview: true,
+            users: true,
+            courses: true,
+            unavailability: true,
+            announcements: true,
+            settings: true,
+            assessments: true,
+            'exam-creation': true,
+            'exam-integrity': true,
+            'exam-analytics': true,
+            'exam-student-growth': true
+          };
+          if (!validAdminTabs[rawAdminTab]) {
+            return null;
+          }
+          return { view: 'admin', adminTab: rawAdminTab };
+        }
         if (seg0 === 'admin-exams') {
-          var stTab = seg1 || 'builder';
+          var stTab = String(seg1 || 'builder').trim().toLowerCase();
+          if (stTab === 'sets') stTab = 'builder';
+          if (stTab === 'questions') stTab = 'qbank';
+          var validStudioTabs = {
+            builder: true,
+            grading: true,
+            analytics: true,
+            'student-growth': true,
+            qbank: true,
+            integrity: true
+          };
+          if (!validStudioTabs[stTab]) {
+            return null;
+          }
           var seg2 = parts[2] || '';
           return {
             view: 'admin-exams',
@@ -6470,7 +6517,11 @@
           isRestoringRoute = false;
         }
         var poppedHash = computeCurrentHash();
-        currentTrackedHash = poppedHash;
+        if (window.location && window.location.hash !== poppedHash) {
+          replaceLocationHashSilently(poppedHash);
+        } else {
+          currentTrackedHash = poppedHash;
+        }
         if (routeStack.length > 0 && routeStack[routeStack.length - 1] === poppedHash) {
           routeStack.pop();
         }
@@ -10990,9 +11041,12 @@
       if (typeof PBAdminActionModal === 'object' && PBAdminActionModal) {
         PBAdminActionModal.close();
       }
-      if (targetTab === 'invoices') {
+      if (targetTab === 'invoices' || targetTab === 'billing' || targetTab === 'payments') {
         handleNavigateToView('payments');
         return true;
+      }
+      if (targetTab === 'absences') {
+        targetTab = 'unavailability';
       }
       if (targetTab === 'calendar') {
         handleNavigateToView('calendar');
@@ -11003,6 +11057,22 @@
         return true;
       }
       if (targetTab === 'audit') {
+        targetTab = 'overview';
+      }
+      var knownAdminTabs = {
+        overview: true,
+        users: true,
+        courses: true,
+        unavailability: true,
+        announcements: true,
+        settings: true,
+        assessments: true,
+        'exam-creation': true,
+        'exam-integrity': true,
+        'exam-analytics': true,
+        'exam-student-growth': true
+      };
+      if (!knownAdminTabs[targetTab]) {
         targetTab = 'overview';
       }
       if (targetTab !== 'exam-analytics' && typeof closeExamAnalyticsProjectorIfOpen === 'function') {
@@ -36512,7 +36582,28 @@ var qrcode = (function() {
       });
       if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
         try {
-          navigator.serviceWorker.register('./sw.js').catch(function () {});
+          var pbHadExistingSwController = Boolean(navigator.serviceWorker.controller);
+          var pbSwReloadTriggered = false;
+          if (pbHadExistingSwController) {
+            navigator.serviceWorker.addEventListener('controllerchange', function () {
+              if (pbSwReloadTriggered) return;
+              if (typeof currentActiveViewName !== 'undefined' && currentActiveViewName === 'examWorkspace') return;
+              try {
+                if (window.sessionStorage && window.sessionStorage.getItem('pb_sw_controller_reloaded_v1') === '1') return;
+                if (window.sessionStorage) window.sessionStorage.setItem('pb_sw_controller_reloaded_v1', '1');
+              } catch (_eSwSs) {}
+              pbSwReloadTriggered = true;
+              window.location.reload();
+            });
+          }
+          navigator.serviceWorker
+            .register('./sw.js', { updateViaCache: 'none' })
+            .then(function (reg) {
+              if (reg && typeof reg.update === 'function') {
+                reg.update().catch(function () {});
+              }
+            })
+            .catch(function () {});
         } catch (_eSw) {}
       }
     }
@@ -59677,49 +59768,32 @@ var qrcode = (function() {
       }
 
       function triggerFirstVisitGreeting() {
+        // Seasonal greeting is shown unobtrusively via the header pill (.pb-seasonal-header-badge)
+        // and optional ambient canvas FX without popping a floating toast over page content.
         if (!activeSeason || isExamWorkspaceActive()) return;
-        var relModal = document.getElementById('modal-release-notes');
-        if (relModal && !relModal.classList.contains('hidden')) return;
         var greetedKey = 'pb_season_greeted_' + activeSeason + '_' + activeYear;
         try {
           if (window.localStorage && window.localStorage.getItem(greetedKey) === '1') return;
           if (window.localStorage) window.localStorage.setItem(greetedKey, '1');
         } catch (_e) {}
-        if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
-          if (activeSeason === 'christmas') {
-            PBNotify.toast({
-              variant: 'success',
-              title: 'Merry Christmas & Happy Holidays',
-              message: 'Warm wishes from Pattanabhumi Biology — wishing you a joyful and successful December!',
-              duration: 4200
+        if (activeSeason === 'newyear' && !fxDisabled && !prefersReducedMotion() && typeof window !== 'undefined') {
+          ensureCanvasMountedAndStart();
+          var vw = window.innerWidth || 1024;
+          var vh = window.innerHeight || 768;
+          var spColors = ['#FBBF24', '#FDE68A', '#38BDF8', '#10B981', '#FFFFFF'];
+          for (var s = 0; s < 18; s++) {
+            var ang = Math.PI + (Math.random() * Math.PI * 0.65);
+            var spd = 2.0 + Math.random() * 3.4;
+            particles.push({
+              isSparkle: true,
+              x: vw - 44,
+              y: vh - 44,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              r: 1.8 + Math.random() * 1.8,
+              alpha: 0.95,
+              color: spColors[s % spColors.length]
             });
-          } else {
-            PBNotify.toast({
-              variant: 'success',
-              title: 'Happy New Year ' + activeYear + '!',
-              message: 'Wishing all Pattanabhumi Biology students focus, confidence, and top scores this year.',
-              duration: 4200
-            });
-            if (!fxDisabled && !prefersReducedMotion() && typeof window !== 'undefined') {
-              ensureCanvasMountedAndStart();
-              var vw = window.innerWidth || 1024;
-              var vh = window.innerHeight || 768;
-              var spColors = ['#FBBF24', '#FDE68A', '#38BDF8', '#10B981', '#FFFFFF'];
-              for (var s = 0; s < 18; s++) {
-                var ang = Math.PI + (Math.random() * Math.PI * 0.65);
-                var spd = 2.0 + Math.random() * 3.4;
-                particles.push({
-                  isSparkle: true,
-                  x: vw - 44,
-                  y: vh - 44,
-                  vx: Math.cos(ang) * spd,
-                  vy: Math.sin(ang) * spd,
-                  r: 1.8 + Math.random() * 1.8,
-                  alpha: 0.95,
-                  color: spColors[s % spColors.length]
-                });
-              }
-            }
           }
         }
       }

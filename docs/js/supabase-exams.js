@@ -3260,13 +3260,20 @@
     var now = nowIso();
     var startMs = Date.parse(att.started_at_utc) || Date.now();
     var usedSec = Math.max(0, Math.round((Date.now() - startMs) / 1000));
-    var upd = okPg(await sb().from('exam_attempts').update({
+    okPg(await sb().from('exam_attempts').update({
       attempt_status: 'EXPIRED_SUBMITTED',
       submitted_at_utc: now,
       time_used_seconds: usedSec,
       active_lease_token: '',
       updated_at_utc: now
-    }).eq('attempt_id', att.attempt_id).select('*').single());
+    }).eq('attempt_id', att.attempt_id));
+    var upd = Object.assign({}, att, {
+      attempt_status: 'EXPIRED_SUBMITTED',
+      submitted_at_utc: now,
+      time_used_seconds: usedSec,
+      active_lease_token: '',
+      updated_at_utc: now
+    });
     return await gradeSubmittedAttempt(upd, exRow, 'EXPIRE_FINALIZE', actorUserId, opt_token);
   }
 
@@ -3694,17 +3701,22 @@
     var iState = buildAttemptIntegrityStateDto(att, res.ex);
     if (iState.isCurrentlySuspended) throw err('ERR_FORBIDDEN_RESOURCE', 'Interaction temporarily suspended under copy-restriction policy.');
 
-    // Medium #26: Enforce single active exam lease across concurrent tabs/devices
+    // Medium #26: Enforce single active exam lease across concurrent tabs/devices (reject missing or mismatched lease)
     var reqLease = clean(req.leaseToken, 96);
     var forceTakeover = Boolean(req.forceTakeoverLease);
     var currentLease = String(att.active_lease_token || '').trim();
-    if (currentLease && reqLease && reqLease !== currentLease) {
+    if (currentLease && (!reqLease || reqLease !== currentLease)) {
       if (forceTakeover) {
         var takenLease = genId('lse_');
-        att = okPg(await sb().from('exam_attempts').update({
+        var leaseNow = nowIso();
+        okPg(await sb().from('exam_attempts').update({
           active_lease_token: takenLease,
-          updated_at_utc: nowIso()
-        }).eq('attempt_id', attemptId).select('*').single());
+          updated_at_utc: leaseNow
+        }).eq('attempt_id', attemptId));
+        att = Object.assign({}, att, {
+          active_lease_token: takenLease,
+          updated_at_utc: leaseNow
+        });
       } else {
         throw err(
           'ERR_EXAM_LEASE_CONFLICT',
@@ -3824,7 +3836,7 @@
       throw err('ERR_CONFLICT_VERSION', 'Attempt is no longer IN_PROGRESS.');
     }
     var reqLease = clean(req.leaseToken, 96);
-    if (res.att.active_lease_token && reqLease && reqLease !== res.att.active_lease_token && !req.forceTakeoverLease) {
+    if (res.att.active_lease_token && (!reqLease || reqLease !== res.att.active_lease_token) && !req.forceTakeoverLease) {
       throw err('ERR_EXAM_LEASE_CONFLICT', 'This examination attempt is active in another tab or device.');
     }
     var updates = Array.isArray(req.flags) ? req.flags : (req.attemptItemId ? [{ attemptItemId: req.attemptItemId, isFlagged: Boolean(req.isFlagged) }] : []);
@@ -3900,13 +3912,20 @@
       var now = nowIso();
       var startMs = Date.parse(att.started_at_utc) || Date.now();
       var usedSec = Math.max(0, Math.round((Date.now() - startMs) / 1000));
-      att = okPg(await sb().from('exam_attempts').update({
+      okPg(await sb().from('exam_attempts').update({
         attempt_status: 'SUBMITTED',
         submitted_at_utc: now,
         time_used_seconds: usedSec,
         active_lease_token: '',
         updated_at_utc: now
-      }).eq('attempt_id', attemptId).select('*').single());
+      }).eq('attempt_id', attemptId));
+      att = Object.assign({}, att, {
+        attempt_status: 'SUBMITTED',
+        submitted_at_utc: now,
+        time_used_seconds: usedSec,
+        active_lease_token: '',
+        updated_at_utc: now
+      });
       att = await gradeSubmittedAttempt(att, ex, 'SUBMIT_ATTEMPT', ses.userId, token);
     }
     var cnt = (okPg(await sb().from('attempt_items').select('attempt_item_id').eq('attempt_id', attemptId)) || []).length;
@@ -7085,20 +7104,33 @@
     var suspUntil = shouldInvalidate ? null : new Date(Date.now() + suspSec * 1000).toISOString();
 
     if (shouldInvalidate) {
-      att = okPg(await sb().from('exam_attempts').update({
+      okPg(await sb().from('exam_attempts').update({
         attempt_status: 'INVALIDATED_COPY_POLICY',
         copy_warning_count: nextWarn,
         invalidation_reason_code: 'COPY_POLICY_LIMIT_EXCEEDED',
         invalidated_at_utc: now,
         active_lease_token: '',
         updated_at_utc: now
-      }).eq('attempt_id', attemptId).select('*').single());
+      }).eq('attempt_id', attemptId));
+      att = Object.assign({}, att, {
+        attempt_status: 'INVALIDATED_COPY_POLICY',
+        copy_warning_count: nextWarn,
+        invalidation_reason_code: 'COPY_POLICY_LIMIT_EXCEEDED',
+        invalidated_at_utc: now,
+        active_lease_token: '',
+        updated_at_utc: now
+      });
     } else {
-      att = okPg(await sb().from('exam_attempts').update({
+      okPg(await sb().from('exam_attempts').update({
         copy_warning_count: nextWarn,
         suspension_until_utc: suspUntil,
         updated_at_utc: now
-      }).eq('attempt_id', attemptId).select('*').single());
+      }).eq('attempt_id', attemptId));
+      att = Object.assign({}, att, {
+        copy_warning_count: nextWarn,
+        suspension_until_utc: suspUntil,
+        updated_at_utc: now
+      });
     }
 
     var lockOutcome = shouldInvalidate
@@ -7112,8 +7144,9 @@
 
     var targetReg = ['QUESTION_STEM', 'OPTION_TEXT', 'SHARED_STIMULUS', 'QUESTION_CAPTION'].indexOf(String(req.targetRegion || '').toUpperCase()) !== -1
       ? String(req.targetRegion).toUpperCase() : 'QUESTION_STEM';
-    var eie = okPg(await sb().from('exam_integrity_events').insert({
-      integrity_event_id: genId('eie_'),
+    var newEieId = genId('eie_');
+    okPg(await sb().from('exam_integrity_events').insert({
+      integrity_event_id: newEieId,
       event_client_id: clientId,
       attempt_id: attemptId,
       exam_set_id: att.exam_set_id,
@@ -7134,12 +7167,12 @@
       detected_at_client_utc: clean(req.detectedAtClientUtc, 48) || now,
       recorded_at_utc: now,
       version: 1
-    }).select('*').single());
+    }));
 
     return {
       idempotentReplay: false,
       acknowledgedEventId: clientId,
-      integrityEventId: eie.integrity_event_id,
+      integrityEventId: newEieId,
       attemptId: attemptId,
       attemptStatus: att.attempt_status,
       outcomeAction: outcome,

@@ -2168,7 +2168,12 @@
           if (snapQ0 && snapQ0.attempt && !snapQ0.attempt._isAdminPreview && global.PBClientCore && typeof global.PBClientCore.rpcCallEnvelope === 'function') {
             global.PBClientCore.rpcCallEnvelope(
               'exams.saveResponses',
-              { attemptId: attIdQ0, setCodeQ0: st.setCodeQ0, items: [] },
+              {
+                attemptId: attIdQ0,
+                leaseToken: (snapQ0.attempt && snapQ0.attempt.leaseToken) || '',
+                setCodeQ0: st.setCodeQ0,
+                items: []
+              },
               { suppressErrorBanner: true, allowConcurrent: true }
             ).catch(function () {});
           }
