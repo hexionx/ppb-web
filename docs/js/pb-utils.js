@@ -201,6 +201,31 @@
     return dec !== undefined ? n.toFixed(dec) : String(n);
   }
 
+  var SESSION_STORAGE_KEYS = [
+    'pb_lms_session_token_v1',
+    'pb_portal_session_token_v1',
+    'pb_session_token_v1'
+  ];
+
+  function readStoredSessionToken() {
+    if (global.__PB_SESSION_TOKEN__) {
+      var mem = String(global.__PB_SESSION_TOKEN__).trim();
+      if (mem) return mem;
+    }
+    var stores = [];
+    try { if (global.sessionStorage) stores.push(global.sessionStorage); } catch (_eS) {}
+    try { if (global.localStorage) stores.push(global.localStorage); } catch (_eL) {}
+    for (var s = 0; s < stores.length; s++) {
+      for (var k = 0; k < SESSION_STORAGE_KEYS.length; k++) {
+        try {
+          var v = stores[s].getItem(SESSION_STORAGE_KEYS[k]);
+          if (v && String(v).trim()) return String(v).trim();
+        } catch (_eG) {}
+      }
+    }
+    return '';
+  }
+
   global.PBUtils = {
     escapeHtml: escapeHtml,
     pad2: pad2,
@@ -210,6 +235,8 @@
     calculateDekCohorts: calculateDekCohorts,
     formatSatangToThb: formatSatangToThb,
     formatBytes: formatBytes,
-    fmtNum: fmtNum
+    fmtNum: fmtNum,
+    SESSION_STORAGE_KEYS: SESSION_STORAGE_KEYS,
+    readStoredSessionToken: readStoredSessionToken
   };
 })(typeof window !== 'undefined' ? window : globalThis);

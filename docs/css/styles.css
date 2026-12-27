@@ -28918,68 +28918,22 @@
     background: #FFFFFF !important;
     box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
   }
-  /* Semantic Active & Hover Accents: Exams Studio & Integrity Subnavs (5-Color System) */
-  #admin-exams-studio-subnav .admin-subnav-btn.is-active,
-  #admin-exams-studio-subnav .admin-subnav-btn[aria-selected="true"],
-  #admin-integrity-subnav .admin-subnav-btn.is-active,
-  #admin-integrity-subnav .admin-subnav-btn[aria-selected="true"] {
-    color: #FFFFFF;
-  }
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="builder"]:hover:not(.is-active) {
+  /* Unified Pattanabhumi Brand-Emerald Active State for Exams Studio & Integrity Subnavs
+   * (Status chips retain Amber/Rose semantic cues inside each workspace.) */
+  #admin-exams-studio-subnav .admin-subnav-btn:hover:not(.is-active),
+  #admin-integrity-subnav .admin-subnav-btn:hover:not(.is-active) {
     background: #ECFDF5;
     border-color: #6EE7B7;
     color: #047857;
   }
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="builder"].is-active,
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="builder"][aria-selected="true"] {
-    background: linear-gradient(135deg, #059669 0%, #10B981 100%);
-    border-color: #047857;
-    box-shadow: 0 6px 14px -6px rgba(5, 150, 105, 0.45);
-  }
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="grading"]:hover:not(.is-active) {
-    background: #FFFBEB;
-    border-color: #FCD34D;
-    color: #92400E;
-  }
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="grading"].is-active,
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="grading"][aria-selected="true"] {
-    background: linear-gradient(135deg, #D97706 0%, #F59E0B 100%);
-    border-color: #B45309;
-    box-shadow: 0 6px 14px -6px rgba(217, 119, 6, 0.45);
-  }
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="analytics"]:hover:not(.is-active),
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="student-growth"]:hover:not(.is-active),
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="qbank"]:hover:not(.is-active) {
-    background: #EEF2FF;
-    border-color: #C7D2FE;
-    color: #3730A3;
-  }
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="analytics"].is-active,
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="analytics"][aria-selected="true"],
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="student-growth"].is-active,
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="student-growth"][aria-selected="true"],
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="qbank"].is-active,
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="qbank"][aria-selected="true"] {
-    background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%);
-    border-color: #4338CA;
-    box-shadow: 0 6px 14px -6px rgba(79, 70, 229, 0.45);
-  }
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="integrity"]:hover:not(.is-active),
-  #admin-integrity-subnav .admin-subnav-btn[data-integrity-subtab="profiles"]:hover:not(.is-active),
-  #admin-integrity-subnav .admin-subnav-btn[data-integrity-subtab="events"]:hover:not(.is-active) {
-    background: #FFF1F2;
-    border-color: #FECDD3;
-    color: #9F1239;
-  }
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="integrity"].is-active,
-  #admin-exams-studio-subnav .admin-subnav-btn[data-exam-studio-tab="integrity"][aria-selected="true"],
-  #admin-integrity-subnav .admin-subnav-btn[data-integrity-subtab="profiles"].is-active,
-  #admin-integrity-subnav .admin-subnav-btn[data-integrity-subtab="profiles"][aria-selected="true"],
-  #admin-integrity-subnav .admin-subnav-btn[data-integrity-subtab="events"].is-active,
-  #admin-integrity-subnav .admin-subnav-btn[data-integrity-subtab="events"][aria-selected="true"] {
-    background: linear-gradient(135deg, #BE123C 0%, #E11D48 100%);
-    border-color: #9F1239;
-    box-shadow: 0 6px 14px -6px rgba(190, 18, 60, 0.45);
+  #admin-exams-studio-subnav .admin-subnav-btn.is-active,
+  #admin-exams-studio-subnav .admin-subnav-btn[aria-selected="true"],
+  #admin-integrity-subnav .admin-subnav-btn.is-active,
+  #admin-integrity-subnav .admin-subnav-btn[aria-selected="true"] {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    border-color: #047857 !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 6px 14px -6px rgba(5, 150, 105, 0.42) !important;
   }
   #admin-exams-studio-subnav .admin-subnav-btn:focus-visible,
   #admin-integrity-subnav .admin-subnav-btn:focus-visible {
@@ -32948,6 +32902,444 @@ textarea.form-input:focus-visible,
     background: #94A3B8;
     border-radius: 999px;
   }
+}
+
+/* ==========================================================================
+ * VISUAL DESIGN REVIEW POLISH PASS (Items 2-10 + Secondary Layout Fixes 1-8)
+ * ========================================================================== */
+
+/* Secondary #8: Sticky-header scroll margin for public anchor sections */
+.pb-public-section,
+#landing-section-how-to-login,
+#landing-section-benefits,
+#landing-section-pillars,
+#landing-section-about,
+#landing-section-instructor {
+  scroll-margin-top: 96px;
+}
+
+/* Item #2: Formal Academic Crest Portrait Fallback */
+.pb-academic-crest-fallback {
+  background: radial-gradient(circle at 50% 24%, #065F46 0%, #064E3B 58%, #022C22 100%) !important;
+  gap: 10px !important;
+  padding: 20px 18px !important;
+}
+.pb-academic-crest-emblem {
+  width: auto !important;
+  height: auto !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Item #3: Official LINE Brand Mark (#06C755) & Single-Line Recovery Action */
+.pb-line-icon-well {
+  background: #ECFDF5 !important;
+  border: 1px solid #BBF7D0 !important;
+  color: #06C755 !important;
+}
+.pb-line-brand-svg {
+  width: 24px !important;
+  height: 24px !important;
+  flex-shrink: 0;
+}
+.pb-footer-contact-icon-circle.pb-line-icon-well {
+  background: rgba(6, 199, 85, 0.14) !important;
+  border-color: rgba(6, 199, 85, 0.34) !important;
+}
+.pb-footer-contact-icon-circle .pb-line-brand-svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+.pb-line-brand-btn,
+#contact-line-link.pb-line-brand-btn,
+#btn-login-recovery-line.pb-line-brand-btn {
+  background: linear-gradient(135deg, #06C755 0%, #05B34C 100%) !important;
+  border-color: #05B34C !important;
+  color: #FFFFFF !important;
+  white-space: nowrap !important;
+  box-shadow: 0 8px 18px -8px rgba(6, 199, 85, 0.55) !important;
+}
+.pb-line-brand-btn:hover,
+#contact-line-link.pb-line-brand-btn:hover,
+#btn-login-recovery-line.pb-line-brand-btn:hover {
+  background: linear-gradient(135deg, #05B34C 0%, #049C42 100%) !important;
+  border-color: #049C42 !important;
+}
+.pb-line-btn-svg {
+  width: 20px !important;
+  height: 20px !important;
+  flex-shrink: 0;
+}
+.pb-auth-recovery-line-hint {
+  margin: 8px 0 0 0;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #64748B;
+}
+.pb-auth-recovery-line-hint strong {
+  color: #065F46;
+}
+
+/* Item #6: Single-Line Phone Hero CTA */
+.pb-hero-cta-mobile-label {
+  display: none;
+}
+.pb-hero-cta-desktop-label {
+  display: inline;
+}
+@media (max-width: 639px) {
+  .pb-hero-cta-desktop-label {
+    display: none !important;
+  }
+  .pb-hero-cta-mobile-label {
+    display: inline !important;
+  }
+  #btn-landing-open-login.btn-hero-login {
+    white-space: nowrap !important;
+    padding: 13px 20px !important;
+    font-size: 0.94rem !important;
+    line-height: 1.2 !important;
+  }
+}
+
+/* Item #7: Compact Phone Login & Recovery Modal Header + One-Line Footer */
+.pb-auth-mobile-inline-shield {
+  display: none;
+}
+.pb-auth-footer-mobile-text {
+  display: none;
+}
+.pb-auth-footer-desktop-text {
+  display: inline;
+}
+@media (max-width: 639px) {
+  #modal-login .pb-auth-ref-dialog {
+    padding: 16px 16px 14px !important;
+  }
+  #modal-login .pb-auth-ref-orb-stage {
+    display: none !important;
+  }
+  #modal-login .pb-auth-ref-hero {
+    margin-top: 2px !important;
+    margin-bottom: 12px !important;
+    text-align: left !important;
+    align-items: flex-start !important;
+  }
+  #modal-login .pb-auth-ref-title {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    font-size: 1.32rem !important;
+    margin: 4px 0 4px 0 !important;
+  }
+  #modal-login .pb-auth-mobile-inline-shield {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%);
+    border: 1px solid #A7F3D0;
+    color: #047857;
+    flex-shrink: 0;
+  }
+  #modal-login .pb-auth-ref-subtitle {
+    font-size: 0.84rem !important;
+    line-height: 1.45 !important;
+    text-align: left !important;
+    margin: 0 !important;
+  }
+  #modal-login .pb-auth-footer-desktop-text {
+    display: none !important;
+  }
+  #modal-login .pb-auth-footer-mobile-text {
+    display: inline !important;
+  }
+  #modal-login .pb-auth-ref-security-footer,
+  #modal-login .pb-auth-ref-security-footer .pb-security-status-badge {
+    font-size: 0.72rem !important;
+    white-space: nowrap !important;
+    padding-top: 10px !important;
+  }
+}
+
+/* Item #8: Tab Strip Smooth Edge Fade & Remaining-Count Chip (+N) */
+.pb-hscroll-hint-bar.is-tab-strip-hint {
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: auto;
+  padding: 2px 2px 4px;
+}
+.pb-hscroll-hint-label {
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: #64748B;
+}
+.pb-hscroll-more-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  border: 1px solid #A7F3D0;
+  background: #ECFDF5;
+  color: #047857;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.pb-hscroll-more-chip:hover {
+  background: #D1FAE5;
+}
+.pb-hscroll-more-chip:active {
+  transform: scale(0.97);
+}
+@media (max-width: 767px) {
+  .admin-subnav.pb-can-scroll-right:not(.pb-can-scroll-left),
+  #student-exam-mode-quick-tabs.pb-can-scroll-right:not(.pb-can-scroll-left) {
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 34px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 34px), transparent 100%);
+  }
+  .admin-subnav.pb-can-scroll-left:not(.pb-can-scroll-right),
+  #student-exam-mode-quick-tabs.pb-can-scroll-left:not(.pb-can-scroll-right) {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 28px, #000 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 28px, #000 100%);
+  }
+  .admin-subnav.pb-can-scroll-left.pb-can-scroll-right,
+  #student-exam-mode-quick-tabs.pb-can-scroll-left.pb-can-scroll-right {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 24px, #000 calc(100% - 30px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 24px, #000 calc(100% - 30px), transparent 100%);
+  }
+}
+
+/* Item #10: Compact 1-Line Mobile Device Advisory & Above-the-Fold Phone Calendar Grid */
+.pb-mobile-device-short-desc,
+.pb-mobile-tip-dismiss-short {
+  display: none;
+}
+@media (max-width: 640px) {
+  .pb-mobile-device-banner {
+    padding: 7px 10px !important;
+    margin: 0 auto 8px auto !important;
+    border-radius: 12px !important;
+  }
+  .pb-mobile-device-banner-inner {
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    align-items: center !important;
+  }
+  .pb-mobile-device-icon {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 8px !important;
+    flex-shrink: 0 !important;
+  }
+  .pb-mobile-device-copy {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .pb-mobile-device-title {
+    display: block !important;
+    font-size: 0.78rem !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .pb-mobile-device-desc,
+  .pb-mobile-tip-dismiss-full {
+    display: none !important;
+  }
+  .pb-mobile-device-short-desc {
+    display: block !important;
+    font-size: 0.71rem !important;
+    line-height: 1.25 !important;
+    color: #92400E !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .pb-mobile-tip-dismiss-short {
+    display: inline !important;
+  }
+  .pb-mobile-device-dismiss-btn {
+    flex-shrink: 0 !important;
+    padding: 5px 10px !important;
+    min-height: 30px !important;
+    font-size: 0.74rem !important;
+    white-space: nowrap !important;
+  }
+
+  /* Compact Phone Calendar Controls so the 7-column Month Grid starts above the fold */
+  #view-calendar .pb-mcal-header {
+    padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+  #view-calendar .pb-mcal-icon-badge,
+  #view-calendar .pb-mcal-tz-pill,
+  #view-calendar .pb-mcal-subtitle {
+    display: none !important;
+  }
+  #view-calendar .pb-mcal-header-left {
+    flex: 1 1 auto !important;
+    gap: 0 !important;
+  }
+  #view-calendar .pb-mcal-month-heading {
+    font-size: 1.12rem !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+  }
+  #view-calendar .pb-mcal-header-right {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+  #view-calendar .pb-mcal-today-btn {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    min-height: 34px !important;
+    padding: 5px 11px !important;
+    font-size: 0.78rem !important;
+  }
+  #view-calendar .pb-mcal-circle-btn {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  #view-calendar .pb-mcal-seg-track {
+    min-height: 34px !important;
+  }
+  #view-calendar .pb-mcal-seg-btn {
+    padding: 5px 10px !important;
+    font-size: 0.76rem !important;
+  }
+  #view-calendar #btn-calendar-open-unavailability-modal {
+    min-height: 34px !important;
+    padding: 5px 10px !important;
+    font-size: 0.76rem !important;
+    white-space: nowrap !important;
+  }
+  #view-calendar #btn-calendar-refresh {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  #view-calendar .pb-mcal-filter-strip {
+    padding: 7px 10px !important;
+    gap: 6px !important;
+  }
+  #view-calendar .pb-mcal-filter-pills {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    width: 100% !important;
+  }
+  #view-calendar .pb-mcal-filter-pills::-webkit-scrollbar {
+    display: none !important;
+  }
+  #view-calendar .pb-mcal-filter-pill {
+    flex-shrink: 0 !important;
+    padding: 4px 10px !important;
+    font-size: 0.74rem !important;
+    min-height: 30px !important;
+  }
+  #view-calendar .pb-mcal-jump-form {
+    display: none !important;
+  }
+
+  /* Secondary #7: Hide repeated Exam Studio callout on non-overview phone admin tabs */
+  #admin-header-overview-card[data-active-admin-tab]:not([data-active-admin-tab="overview"]) .pb-admin-exam-studio-banner {
+    display: none !important;
+  }
+}
+
+/* Secondary #2 & #3: Non-Overlapping Flex Scroll Bodies on Exam Start & Add Calendar Event Modals */
+#modal-student-exam-instructions .pb-exam-inst-popup-dialog {
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: calc(100dvh - 24px) !important;
+  overflow: hidden !important;
+}
+#modal-student-exam-instructions .pb-exam-inst-popup-header,
+#modal-student-exam-instructions .pb-exam-inst-footer {
+  flex-shrink: 0 !important;
+}
+#modal-student-exam-instructions .pb-exam-inst-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding-bottom: 24px !important;
+}
+#modal-admin-calendar-event .modal-dialog {
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: calc(100dvh - 24px) !important;
+  overflow: hidden !important;
+}
+#modal-admin-calendar-event .modal-header {
+  flex-shrink: 0 !important;
+}
+#modal-admin-calendar-event #form-admin-calendar-event {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+#modal-admin-calendar-event .modal-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding-bottom: 20px !important;
+}
+#modal-admin-calendar-event .pb-modal-footer {
+  flex-shrink: 0 !important;
+  background: #FFFFFF !important;
+}
+
+/* Secondary #4 & #5: Right-Aligned Sticky Action Footer on Create Invoice & Create User Modals */
+.pb-admin-modal-sticky-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 12px 0 4px 0;
+  border-top: 1px solid #E2E8F0;
+  background: #FFFFFF;
+}
+.pb-admin-modal-target.is-modal-open .pb-admin-modal-sticky-footer,
+.pb-admin-modal-card.is-modal-open .pb-admin-modal-sticky-footer {
+  position: sticky;
+  bottom: -18px;
+  z-index: 6;
+  padding-bottom: 14px;
+  box-shadow: 0 -8px 18px -12px rgba(15, 23, 42, 0.14);
+}
+
+/* Secondary #6: Prevent Configured Recipient Email Mid-Word Wrapping on Absences KPI Card */
+.pb-unavail-recipient-card {
+  min-width: 0;
+}
+.pb-unavail-recipient-value {
+  font-size: 0.82rem !important;
+  line-height: 1.35 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 100%;
+  display: block;
 }
 
 @media print {

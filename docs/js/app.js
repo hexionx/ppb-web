@@ -5048,7 +5048,7 @@
       var isRecovery = mode === 'recovery';
       var signinPane = document.getElementById('login-view-signin-pane');
       var recoveryPane = document.getElementById('login-view-recovery-pane');
-      var titleEl = document.getElementById('login-modal-title');
+      var titleTextEl = document.getElementById('login-modal-title-text') || document.getElementById('login-modal-title');
       var descEl = document.getElementById('login-modal-desc');
       var chipEl = document.querySelector('#modal-login .pb-auth-ref-status-chip');
       if (signinPane) {
@@ -5057,8 +5057,8 @@
       if (recoveryPane) {
         recoveryPane.classList.toggle('hidden', !isRecovery);
       }
-      if (titleEl) {
-        titleEl.textContent = isRecovery ? 'Forgot Password?' : 'Welcome Back!';
+      if (titleTextEl) {
+        titleTextEl.textContent = isRecovery ? 'Forgot Password?' : 'Welcome Back!';
       }
       if (descEl) {
         descEl.textContent = isRecovery
@@ -9810,7 +9810,7 @@
       'class-recordings': '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
       'contact': '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
       'copy': '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
-      'course-assessment': '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+      'course-assessment': '<rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
       'delete': '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
       'edit': '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
       'export-pdf': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>',
@@ -11114,6 +11114,10 @@
       var admOvSummaryStrip = document.getElementById('admin-overview-summary-strip');
       if (admOvSummaryStrip) {
         admOvSummaryStrip.classList.toggle('hidden', currentAdminTab !== 'overview');
+      }
+      var admHdrCardEl = document.getElementById('admin-header-overview-card');
+      if (admHdrCardEl) {
+        admHdrCardEl.setAttribute('data-active-admin-tab', currentAdminTab || 'overview');
       }
       if (typeof PBHorizontalScrollCues === 'object' && PBHorizontalScrollCues && typeof PBHorizontalScrollCues.syncAll === 'function') {
         setTimeout(function () { PBHorizontalScrollCues.syncAll(); }, 30);
@@ -22043,9 +22047,12 @@
 
       /* Render and toggle Phase 3 Native Examination Catalog Card */
       var nativeExamsCard = document.getElementById('student-course-native-exams-card');
-      if (d.nativeExamCatalog) {
+      if (d.nativeExamCatalog && (!d.nativeExamCatalog.courseId || (d.course && d.nativeExamCatalog.courseId === d.course.courseId))) {
         renderStudentCourseExamCatalogCardsPhase3(d.nativeExamCatalog);
       } else if (d.course && d.course.courseId) {
+        if (lastStudentCourseExamsBundlePhase3 && Array.isArray(lastStudentCourseExamsBundlePhase3.exams) && currentStudentCourseId === d.course.courseId) {
+          renderStudentCourseExamCatalogCardsPhase3(lastStudentCourseExamsBundlePhase3);
+        }
         loadStudentCourseExamsCatalogPhase3(d.course.courseId);
       }
       if (nativeExamsCard) {
@@ -29423,10 +29430,10 @@ var qrcode = (function() {
           );
           var recipientVal = String(d.configuredNotificationRecipient || '').trim();
           var hasConfiguredRecipient = Boolean(recipientVal && recipientVal.toUpperCase() !== 'UNCONFIGURED');
-          setText(
-            'admin-unavail-configured-recipient',
-            hasConfiguredRecipient ? recipientVal : 'UNCONFIGURED'
-          );
+          var recDisplay = hasConfiguredRecipient ? recipientVal : 'UNCONFIGURED';
+          setText('admin-unavail-configured-recipient', recDisplay);
+          var recEl = document.getElementById('admin-unavail-configured-recipient');
+          if (recEl) recEl.title = recDisplay;
           var unavailEmailBadge = document.getElementById('admin-unavail-email-status-badge');
           if (unavailEmailBadge) {
             unavailEmailBadge.className = hasConfiguredRecipient ? 'badge badge-ok' : 'badge badge-incomplete';
@@ -30131,12 +30138,16 @@ var qrcode = (function() {
       currentStudentCourseId = courseId;
       currentStudentCourseExamsCatalogPhase3 = [];
       lastStudentCourseExamsBundlePhase3 = null;
-      setText('student-course-stat-exams', '-');
-      setText('student-course-exams-count-badge', 'Loading...');
       var allowPreview = Boolean(opt_fromAdminPreview) && isCurrentSessionAdminUser();
       currentStudentCourseFromAdminPreview = allowPreview;
 
       var cachedBundle = !allowPreview && courseId ? studentCourseDetailCacheById[courseId] : null;
+      if (cachedBundle && cachedBundle.nativeExamCatalog && Array.isArray(cachedBundle.nativeExamCatalog.exams)) {
+        setText('student-course-stat-exams', String(cachedBundle.nativeExamCatalog.exams.length));
+      } else {
+        setText('student-course-stat-exams', '-');
+        setText('student-course-exams-count-badge', 'Loading...');
+      }
       showSectionView('courseDetail');
       if (cachedBundle && cachedBundle.course) {
         setStudentCourseLoadingSkeletonState(false);
@@ -37394,6 +37405,7 @@ var qrcode = (function() {
         })
         .catch(function (err) {
           if (reqSeq !== studentExamCatalogReqSeq) return;
+          setText('student-course-exams-count-badge', '0 Assessments');
           setText(
             'student-course-exams-empty-text',
             'Unable to load examination catalog: ' + ((err && err.message) || 'Error')
@@ -52655,6 +52667,12 @@ var qrcode = (function() {
           }
         });
       }
+      var cancelUserEditorBtn = document.getElementById('btn-user-editor-cancel');
+      if (cancelUserEditorBtn) {
+        cancelUserEditorBtn.addEventListener('click', function () {
+          PBAdminActionModal.close();
+        });
+      }
 
       var openPwResetModalBtn = document.getElementById('btn-admin-open-pw-reset-modal');
       if (openPwResetModalBtn) {
@@ -52951,6 +52969,12 @@ var qrcode = (function() {
             var sEl = document.getElementById('select-admin-invoice-student');
             if (sEl && typeof sEl.focus === 'function') sEl.focus();
           }, 40);
+        });
+      }
+      var cancelInvoiceModalBtn = document.getElementById('btn-admin-create-invoice-cancel');
+      if (cancelInvoiceModalBtn) {
+        cancelInvoiceModalBtn.addEventListener('click', function () {
+          PBAdminActionModal.close();
         });
       }
 
@@ -60580,6 +60604,20 @@ var qrcode = (function() {
       var initialized = false;
       var syncTimer = null;
 
+      function countHiddenTabsRight(el) {
+        if (!el || !el.querySelectorAll) return 0;
+        var items = el.querySelectorAll('button:not(.hidden)');
+        var viewRight = el.scrollLeft + el.clientWidth;
+        var count = 0;
+        for (var i = 0; i < items.length; i++) {
+          var b = items[i];
+          if (b.offsetParent === null) continue;
+          var bRight = b.offsetLeft + b.offsetWidth;
+          if (bRight > viewRight + 8) count++;
+        }
+        return count;
+      }
+
       function updateOne(el) {
         if (!el || !el.classList) return;
         if (el.offsetParent === null || el.clientWidth <= 0) {
@@ -60597,8 +60635,30 @@ var qrcode = (function() {
         if (overflow > 8) {
           if (!el._pbScrollHintEl && el.parentNode) {
             var hint = document.createElement('div');
-            hint.className = 'pb-hscroll-hint-bar is-mobile-only';
-            hint.setAttribute('aria-hidden', 'true');
+            hint.className = 'pb-hscroll-hint-bar is-mobile-only' + (isTableWrap ? '' : ' is-tab-strip-hint');
+            if (isTableWrap) {
+              hint.setAttribute('aria-hidden', 'true');
+            } else {
+              var hintLabel = document.createElement('span');
+              hintLabel.className = 'pb-hscroll-hint-label';
+              hint.appendChild(hintLabel);
+              var moreBtn = document.createElement('button');
+              moreBtn.type = 'button';
+              moreBtn.className = 'pb-hscroll-more-chip';
+              moreBtn.setAttribute('aria-label', 'Scroll to view more tabs');
+              moreBtn.addEventListener('click', function () {
+                var step = Math.max(140, Math.round(el.clientWidth * 0.72));
+                var remaining = el.scrollWidth - el.clientWidth - el.scrollLeft;
+                if (remaining <= 10) {
+                  el.scrollTo({ left: 0, behavior: 'smooth' });
+                } else {
+                  el.scrollBy({ left: step, behavior: 'smooth' });
+                }
+              });
+              hint.appendChild(moreBtn);
+              el._pbScrollLabelEl = hintLabel;
+              el._pbScrollMoreBtn = moreBtn;
+            }
             el.parentNode.insertBefore(hint, el);
             el._pbScrollHintEl = hint;
           }
@@ -60610,11 +60670,25 @@ var qrcode = (function() {
                 ? 'Swipe table horizontally for actions \u2192'
                 : '\u2190 Swipe table left to return';
             } else {
-              el._pbScrollHintEl.textContent = canLeft && canRight
-                ? '\u2190 Swipe tabs \u2192'
-                : canRight
-                ? 'Swipe tabs for more \u2192'
-                : '\u2190 Swipe tabs left';
+              var hiddenRight = countHiddenTabsRight(el);
+              if (el._pbScrollLabelEl) {
+                el._pbScrollLabelEl.textContent = canLeft && canRight
+                  ? 'Swipe tabs'
+                  : canRight
+                  ? 'Swipe tabs for more'
+                  : '\u2190 Swipe tabs left';
+              }
+              if (el._pbScrollMoreBtn) {
+                if (hiddenRight > 0) {
+                  el._pbScrollMoreBtn.textContent = '+' + String(hiddenRight) + ' more \u2192';
+                  el._pbScrollMoreBtn.classList.remove('hidden');
+                } else if (canLeft) {
+                  el._pbScrollMoreBtn.textContent = '\u2190 Back';
+                  el._pbScrollMoreBtn.classList.remove('hidden');
+                } else {
+                  el._pbScrollMoreBtn.classList.add('hidden');
+                }
+              }
             }
             el._pbScrollHintEl.classList.toggle('is-visible', canLeft || canRight);
           }

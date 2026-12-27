@@ -275,19 +275,28 @@
       var bTok = String(global.PBSupabaseBackend.getActiveSessionToken() || '').trim();
       if (bTok) return bTok;
     }
+    if (global.PBUtils && typeof global.PBUtils.readStoredSessionToken === 'function') {
+      var uTok = global.PBUtils.readStoredSessionToken();
+      if (uTok) return uTok;
+    }
     if (global.__PB_SESSION_TOKEN__) {
       return String(global.__PB_SESSION_TOKEN__).trim();
     }
+    var keys = ['pb_lms_session_token_v1', 'pb_portal_session_token_v1', 'pb_session_token_v1'];
     try {
       if (global.sessionStorage) {
-        var sTok = global.sessionStorage.getItem('pb_lms_session_token_v1') || global.sessionStorage.getItem('pb_portal_session_token_v1');
-        if (sTok) return String(sTok).trim();
+        for (var i = 0; i < keys.length; i++) {
+          var sTok = global.sessionStorage.getItem(keys[i]);
+          if (sTok && String(sTok).trim()) return String(sTok).trim();
+        }
       }
     } catch (_eSs) {}
     try {
       if (global.localStorage) {
-        var lTok = global.localStorage.getItem('pb_lms_session_token_v1') || global.localStorage.getItem('pb_portal_session_token_v1');
-        if (lTok) return String(lTok).trim();
+        for (var j = 0; j < keys.length; j++) {
+          var lTok = global.localStorage.getItem(keys[j]);
+          if (lTok && String(lTok).trim()) return String(lTok).trim();
+        }
       }
     } catch (_eLs) {}
     return '';
