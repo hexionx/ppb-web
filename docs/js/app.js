@@ -5077,6 +5077,179 @@
       }
     }
 
+    var PBLoginRecaptcha = (function () {
+      var SCRIPT_URL = 'https://www.google.com/recaptcha/api.js?render=explicit';
+      var scriptLoadPromise = null;
+      var widgetId = null;
+      var renderingInFlight = false;
+      var validationAlertActive = false;
+
+      function getSiteKey() {
+        var cfg = typeof window !== 'undefined' && window.PB_CONFIG ? window.PB_CONFIG : null;
+        return cfg && typeof cfg.RECAPTCHA_V2_SITE_KEY === 'string'
+          ? cfg.RECAPTCHA_V2_SITE_KEY.trim()
+          : '';
+      }
+
+      function loadScriptOnce() {
+        if (typeof window === 'undefined' || typeof document === 'undefined') {
+          return Promise.reject(new Error('Browser environment required for reCAPTCHA.'));
+        }
+        if (window.grecaptcha && typeof window.grecaptcha.ready === 'function') {
+          return Promise.resolve();
+        }
+        if (scriptLoadPromise) {
+          return scriptLoadPromise;
+        }
+        scriptLoadPromise = new Promise(function (resolve, reject) {
+          var existing = document.querySelector('script[data-pb-recaptcha-script="1"]');
+          if (existing) {
+            if (window.grecaptcha && typeof window.grecaptcha.ready === 'function') {
+              resolve();
+              return;
+            }
+            existing.addEventListener('load', function () { resolve(); }, { once: true });
+            existing.addEventListener('error', function () {
+              scriptLoadPromise = null;
+              reject(new Error('Failed to load Google reCAPTCHA script.'));
+            }, { once: true });
+            return;
+          }
+          var s = document.createElement('script');
+          s.src = SCRIPT_URL;
+          s.async = true;
+          s.defer = true;
+          s.setAttribute('data-pb-recaptcha-script', '1');
+          s.onload = function () {
+            resolve();
+          };
+          s.onerror = function () {
+            if (s.parentNode) s.parentNode.removeChild(s);
+            scriptLoadPromise = null;
+            reject(new Error('Failed to load Google reCAPTCHA script.'));
+          };
+          (document.head || document.documentElement).appendChild(s);
+        });
+        return scriptLoadPromise;
+      }
+
+      function renderWidgetIfReady(siteKey) {
+        if (widgetId !== null) return true;
+        var containerEl = document.getElementById('login-recaptcha-widget');
+        if (!containerEl || !window.grecaptcha || typeof window.grecaptcha.render !== 'function') {
+          return false;
+        }
+        try {
+          widgetId = window.grecaptcha.render(containerEl, {
+            sitekey: siteKey,
+            theme: 'light',
+            size: 'normal',
+            callback: function () {
+              if (validationAlertActive) {
+                validationAlertActive = false;
+                setLoginInlineAlert('hidden');
+              }
+            },
+            'expired-callback': function () {
+              validationAlertActive = true;
+              setLoginInlineAlert(
+                'warning',
+                'Verification Expired',
+                'Your reCAPTCHA verification expired. Please check "I\'m not a robot" again.',
+                { suppressToast: true }
+              );
+            },
+            'error-callback': function () {
+              validationAlertActive = true;
+              setLoginInlineAlert(
+                'danger',
+                'Verification Unavailable',
+                'Could not load Google reCAPTCHA. Please check your connection and try again.',
+                { suppressToast: true }
+              );
+            }
+          });
+          return true;
+        } catch (_renderErr) {
+          return false;
+        }
+      }
+
+      function ensureMounted() {
+        var siteKey = getSiteKey();
+        var wrapEl = document.getElementById('login-recaptcha-wrap');
+        if (!siteKey) {
+          if (wrapEl) wrapEl.classList.add('hidden');
+          return Promise.resolve(false);
+        }
+        if (wrapEl) wrapEl.classList.remove('hidden');
+        if (widgetId !== null) {
+          return Promise.resolve(true);
+        }
+        if (renderingInFlight) {
+          return Promise.resolve(false);
+        }
+        renderingInFlight = true;
+        return loadScriptOnce()
+          .then(function () {
+            return new Promise(function (resolve) {
+              if (window.grecaptcha && typeof window.grecaptcha.ready === 'function') {
+                window.grecaptcha.ready(function () {
+                  renderingInFlight = false;
+                  resolve(renderWidgetIfReady(siteKey));
+                });
+              } else {
+                renderingInFlight = false;
+                resolve(renderWidgetIfReady(siteKey));
+              }
+            });
+          })
+          .catch(function () {
+            renderingInFlight = false;
+            validationAlertActive = true;
+            setLoginInlineAlert(
+              'danger',
+              'Verification Unavailable',
+              'Could not load Google reCAPTCHA. Please check your connection and try again.',
+              { suppressToast: true }
+            );
+            return false;
+          });
+      }
+
+      function getResponse() {
+        if (widgetId === null) return '';
+        try {
+          if (window.grecaptcha && typeof window.grecaptcha.getResponse === 'function') {
+            return String(window.grecaptcha.getResponse(widgetId) || '').trim();
+          }
+        } catch (_eGet) {}
+        return '';
+      }
+
+      function reset() {
+        validationAlertActive = false;
+        if (widgetId === null) return;
+        try {
+          if (window.grecaptcha && typeof window.grecaptcha.reset === 'function') {
+            window.grecaptcha.reset(widgetId);
+          }
+        } catch (_eReset) {}
+      }
+
+      function markValidationAlertActive() {
+        validationAlertActive = true;
+      }
+
+      return Object.freeze({
+        getSiteKey: getSiteKey,
+        ensureMounted: ensureMounted,
+        getResponse: getResponse,
+        reset: reset,
+        markValidationAlertActive: markValidationAlertActive
+      });
+    })();
+
     function openModalDialog(modalId, opt_initialFocusId) {
       if (modalId === 'modal-login') {
         setLoginModalPaneMode('signin');
@@ -5085,6 +5258,9 @@
           if (remPwaChk) {
             remPwaChk.checked = true;
           }
+        }
+        if (typeof PBLoginRecaptcha === 'object' && PBLoginRecaptcha) {
+          PBLoginRecaptcha.ensureMounted();
         }
       }
       var modalEl = document.getElementById(modalId);
@@ -5160,8 +5336,13 @@
           zoomImg.classList.add('hidden');
         }
       }
-      if (modalId === 'modal-login' && typeof PBLoginSessionGuard === 'object' && PBLoginSessionGuard && PBLoginSessionGuard.isActive()) {
-        PBLoginSessionGuard.cancel(true);
+      if (modalId === 'modal-login') {
+        if (typeof PBLoginSessionGuard === 'object' && PBLoginSessionGuard && PBLoginSessionGuard.isActive()) {
+          PBLoginSessionGuard.cancel(true);
+        }
+        if (typeof PBLoginRecaptcha === 'object' && PBLoginRecaptcha) {
+          PBLoginRecaptcha.reset();
+        }
       } else if (modalId === 'modal-session-login-challenge' && typeof PBSessionWatcher === 'object' && PBSessionWatcher && typeof PBSessionWatcher.onChallengeModalClosed === 'function') {
         PBSessionWatcher.onChallengeModalClosed();
       }
@@ -8059,6 +8240,9 @@
         if (panel) panel.classList.add('hidden');
         if (unsavedEl) unsavedEl.classList.add('hidden');
         if (formEl) formEl.classList.remove('hidden');
+        if (typeof PBLoginRecaptcha === 'object' && PBLoginRecaptcha) {
+          PBLoginRecaptcha.reset();
+        }
 
         if (opt_notifyServer && prev && prev.challengeId && prev.challengeSecret) {
           rpcCallEnvelope(
@@ -10116,6 +10300,26 @@
       }
       setLoginPasswordVisibilityPhase3(false);
 
+      var recaptchaSiteKey =
+        typeof PBLoginRecaptcha === 'object' && PBLoginRecaptcha
+          ? PBLoginRecaptcha.getSiteKey()
+          : '';
+      var recaptchaToken = '';
+      if (recaptchaSiteKey) {
+        recaptchaToken = PBLoginRecaptcha.getResponse();
+        if (!recaptchaToken) {
+          PBLoginRecaptcha.ensureMounted();
+          PBLoginRecaptcha.markValidationAlertActive();
+          setLoginInlineAlert(
+            'danger',
+            'Verification Required',
+            'Please verify that you are not a robot before signing in.',
+            { suppressToast: true }
+          );
+          return Promise.resolve();
+        }
+      }
+
       var submitBtnLbl = document.getElementById('label-login-submit-btn');
       if (submitBtn) {
         submitBtn.disabled = true;
@@ -10142,12 +10346,16 @@
           username: username,
           password: password,
           rememberMe: rememberMe,
-          deviceLabel: getClientDeviceLabel()
+          deviceLabel: getClientDeviceLabel(),
+          recaptchaToken: recaptchaToken
         },
         { suppressErrorBanner: true }
       )
         .then(function (envelope) {
           handleLoginFormSubmit._inFlight = false;
+          if (typeof PBLoginRecaptcha === 'object' && PBLoginRecaptcha) {
+            PBLoginRecaptcha.reset();
+          }
           if (username) {
             clientLoginFailureCountsByUsername[username.toLowerCase()] = 0;
           }
@@ -10183,6 +10391,9 @@
         })
         .catch(function (err) {
           handleLoginFormSubmit._inFlight = false;
+          if (typeof PBLoginRecaptcha === 'object' && PBLoginRecaptcha) {
+            PBLoginRecaptcha.reset();
+          }
           var dlg = document.querySelector('#modal-login .pb-login-modal-dialog');
           if (dlg) {
             dlg.classList.remove('is-login-error-shake');

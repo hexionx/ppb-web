@@ -3805,8 +3805,12 @@
     }
     var json = await resp.json().catch(function () { return null; });
     if (!json || !json.ok) {
-      var errObj = (json && json.error) || {};
-      throw pbError(errObj.code || fallbackCode || 'ERR_INTERNAL', errObj.message || ('Edge Function failed (HTTP ' + resp.status + ').'));
+      var errObj = (json && json.error && typeof json.error === 'object') ? json.error : {};
+      throw pbError(
+        errObj.code || (json && json.code) || fallbackCode || 'ERR_INTERNAL',
+        errObj.message || (json && json.message) || ('Edge Function failed (HTTP ' + resp.status + ').'),
+        errObj.fieldErrors || (json && json.fieldErrors)
+      );
     }
     return json.data || {};
   }
@@ -3833,20 +3837,36 @@
         data = await handlePublicGetBootstrap(payload, token);
       } else if (action === 'auth.login') {
         clearSessionValidationCache();
-        var loginRpcRes = await getSupabase().rpc('pb_auth_login', {
-          p_username: payload.username || '',
-          p_password: payload.password || '',
-          p_remember_me: Boolean(payload.rememberMe),
-          p_device_label: cleanSingleLine(payload.deviceLabel || '', 64)
-        });
-        if (isMissingRpcError(loginRpcRes, 'pb_auth_login')) {
-          loginRpcRes = await getSupabase().rpc('pb_auth_login', {
+        var recaptchaSiteKey = String((getCfg() && getCfg().RECAPTCHA_V2_SITE_KEY) || '').trim();
+        if (recaptchaSiteKey) {
+          data = await invokePortalEdgeFunction(
+            'auth-login-recaptcha',
+            {
+              username: payload.username || '',
+              password: payload.password || '',
+              rememberMe: Boolean(payload.rememberMe),
+              deviceLabel: cleanSingleLine(payload.deviceLabel || '', 64),
+              recaptchaToken: String(payload.recaptchaToken || '').trim()
+            },
+            'ERR_LOGIN_FAILED',
+            'Login verification service ("auth-login-recaptcha") is not deployed on Supabase.'
+          );
+        } else {
+          var loginRpcRes = await getSupabase().rpc('pb_auth_login', {
             p_username: payload.username || '',
             p_password: payload.password || '',
-            p_remember_me: Boolean(payload.rememberMe)
+            p_remember_me: Boolean(payload.rememberMe),
+            p_device_label: cleanSingleLine(payload.deviceLabel || '', 64)
           });
+          if (isMissingRpcError(loginRpcRes, 'pb_auth_login')) {
+            loginRpcRes = await getSupabase().rpc('pb_auth_login', {
+              p_username: payload.username || '',
+              p_password: payload.password || '',
+              p_remember_me: Boolean(payload.rememberMe)
+            });
+          }
+          data = unwrapRpcResult(loginRpcRes);
         }
-        data = unwrapRpcResult(loginRpcRes);
         if (data && !data.challengeRequired && (data.sessionToken || data.authToken)) {
           setActiveSessionToken(data.sessionToken || data.authToken);
         }

@@ -32808,6 +32808,33 @@ textarea.form-input:focus-visible,
     padding-top: 8px !important;
   }
 }
+/* Lazy-Loaded Google reCAPTCHA v2 Checkbox in #form-login */
+.pb-login-recaptcha-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  margin: 6px 0 10px 0;
+  min-height: 78px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.pb-login-recaptcha-wrap.hidden {
+  display: none !important;
+}
+#login-recaptcha-widget {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+  transform-origin: center top;
+}
+@media (max-width: 339px) {
+  #login-recaptcha-widget {
+    transform: scale(0.86);
+    margin-bottom: -10px;
+  }
+}
 #input-login-recovery-identifier.is-field-invalid {
   border-color: #DC2626 !important;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
