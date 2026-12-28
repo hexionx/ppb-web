@@ -18656,7 +18656,7 @@
         if (charCounterEl) {
           var jsonLen = JSON.stringify(state.doc).length;
           charCounterEl.textContent =
-            'pb-richtext-v1 JSON: ' + String(jsonLen) + ' / 30,000 chars';
+            'Content size: ' + String(jsonLen) + ' / 30,000 chars';
         }
       }
 
@@ -18736,6 +18736,7 @@
                   var sp = spansArr[spanIndex];
                   var spanRow = document.createElement('div');
                   spanRow.style.display = 'flex';
+                  spanRow.className = 'pb-rt-span-row';
                   spanRow.style.gap = '6px';
                   spanRow.style.alignItems = 'center';
                   spanRow.style.marginTop = '4px';
@@ -18757,7 +18758,8 @@
                   inp.style.padding = '6px 9px';
                   inp.style.fontSize = '0.9rem';
                   inp.value = sp.text || '';
-                  inp.placeholder = 'Enter text for this span...';
+                  inp.placeholder = 'Enter text';
+                  inp.setAttribute('aria-label', editorLabel + ', block ' + (blockIndex + 1) + ', ' + spanTag.textContent);
 
                   inp.addEventListener('focus', function () {
                     state.activeBlockIdx = blockIndex;
@@ -18781,7 +18783,7 @@
                   addSpanBtn.type = 'button';
                   addSpanBtn.className = 'pb-rt-btn';
                   addSpanBtn.title = 'Add another inline text span after this one';
-                  addSpanBtn.textContent = '+Span';
+                  addSpanBtn.textContent = '+ Span';
                   addSpanBtn.addEventListener('click', function () {
                     spansArr.splice(spanIndex + 1, 0, { text: '' });
                     state.activeBlockIdx = blockIndex;
@@ -18798,6 +18800,7 @@
                     rmSpanBtn.type = 'button';
                     rmSpanBtn.className = 'pb-rt-btn';
                     rmSpanBtn.textContent = 'x';
+                    rmSpanBtn.setAttribute('aria-label', 'Remove ' + spanTag.textContent);
                     rmSpanBtn.addEventListener('click', function () {
                       spansArr.splice(spanIndex, 1);
                       state.activeSpanIdx = Math.max(0, spanIndex - 1);
@@ -19281,18 +19284,20 @@
         var previewHeader = document.createElement('div');
         previewHeader.style.display = 'flex';
         previewHeader.style.justifyContent = 'space-between';
+        previewHeader.style.flexWrap = 'wrap';
+        previewHeader.style.gap = '6px';
         previewHeader.style.alignItems = 'center';
         previewHeader.style.marginBottom = '6px';
 
         var previewTitle = document.createElement('span');
         previewTitle.className = 'status-label';
         previewTitle.style.margin = '0';
-        previewTitle.textContent = 'Live Safe DOM Preview (document.createElement, Zero innerHTML)';
+        previewTitle.textContent = 'Live preview';
 
         charCounterEl = document.createElement('span');
         charCounterEl.style.fontSize = '0.76rem';
         charCounterEl.style.color = 'var(--color-text-muted)';
-        charCounterEl.textContent = 'pb-richtext-v1 JSON: 0 / 30,000 chars';
+        charCounterEl.textContent = 'Content size: 0 / 30,000 chars';
 
         previewHeader.appendChild(previewTitle);
         previewHeader.appendChild(charCounterEl);

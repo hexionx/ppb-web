@@ -1200,6 +1200,14 @@
     overflow-y: auto;
   }
 
+  .pb-rt-span-row .pb-rt-btn { flex: none; white-space: nowrap; min-height: 36px; }
+  .pb-rt-span-row .form-input { min-width: 0; flex: 1 1 auto; }
+  @media (max-width: 640px) {
+    .pb-rt-span-row { flex-wrap: wrap; }
+    .pb-rt-span-row .form-input { order: 1; flex-basis: 100%; }
+    .pb-rt-span-row > span { margin-right: auto; }
+  }
+
   .pb-rt-block-row {
     border: 1px solid var(--color-brand-border);
     border-radius: var(--radius-sm);
