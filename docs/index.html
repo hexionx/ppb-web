@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="be98137b" />
+    <meta name="pb-build-version" content="9a53c4ac" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -57,7 +57,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=eb869a76" />
+    <link rel="stylesheet" href="css/styles.min.css?v=ffc60b67" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=d7a470c8" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=22f4ee37" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=22f4ee37" media="print" data-pb-async-css="1" />
@@ -79,7 +79,7 @@
           type="button"
           class="brand-group"
           id="btn-brand-home"
-          aria-label="Pattanabhumi Biology Home"
+          title="Home"
         >
           <img
             id="brand-logo-img"
@@ -89,15 +89,15 @@
             height="50"
             fetchpriority="high"
             decoding="async"
-            alt="Pattanabhumi Biology logo"
+            alt=""
             data-pb-fallback-show="brand-logo-badge"
           />
           <span class="brand-logo-placeholder hidden" id="brand-logo-badge" aria-hidden="true">PB</span>
           <span class="brand-titles pb-sr-only">
             <span class="brand-name" id="header-school-name">Pattanabhumi Biology</span>
-            <span class="brand-subtitle">Biology Tutoring &amp; Learning Portal</span>
+            <span class="brand-subtitle">Home</span>
           </span>
-          <span class="pb-seasonal-header-badge hidden" id="pb-seasonal-header-badge" aria-hidden="true"></span>
+          <span class="pb-seasonal-header-badge hidden" id="pb-seasonal-header-badge"></span>
         </button>
 
         <!-- Desktop Navigation (Role-Aware: Unauthenticated vs. Student vs. Admin) with Sliding Green Pill Track -->
@@ -3480,13 +3480,13 @@
     </div>
 
     <!-- Create Unpaid Invoice Form (Direct child of #admin-panel-invoices so PBAdminActionModal works on any Billing subtab) -->
-    <form
-      id="form-admin-create-invoice"
+    <div
+      id="admin-create-invoice-dialog"
       class="pb-admin-modal-target"
-      novalidate
       style="padding: 16px; background: var(--color-bg-subtle); border: 1px solid var(--color-brand-border); border-radius: var(--radius-md); margin-bottom: 18px;"
     >
       <h3 style="margin: 0 0 12px 0; font-size: 1.1rem; color: var(--color-brand-deep);">
+      <form id="form-admin-create-invoice" novalidate>
         Assign Student Tuition Invoice
       </h3>
 
@@ -3617,7 +3617,7 @@
                 <th style="width: 88px; text-align: center;">Hours</th>
                 <th style="width: 96px; text-align: center;">Rate (THB)</th>
                 <th style="width: 98px; text-align: right;">Amount</th>
-                <th style="width: 48px;"></th>
+                <th style="width: 48px;"><span class="pb-sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody id="admin-invoice-items-tbody"></tbody>
@@ -3640,7 +3640,8 @@
           <span>Create Invoice</span>
         </button>
       </div>
-    </form>
+      </form>
+    </div>
 
     <!-- Hidden Maintenance Card (Preserved for DOM compatibility) -->
     <div class="card hidden pb-public-launch-hidden" id="admin-payment-maintenance-card" style="display: none !important;" aria-hidden="true">
@@ -4998,15 +4999,15 @@
       <div class="pb-mcal-filter-strip">
         <div class="pb-mcal-filter-pills" id="calendar-scope-filter-group" role="group" aria-label="Filter calendar events by category">
           <button type="button" class="pb-mcal-filter-pill is-active" data-cal-scope-filter="ALL" aria-pressed="true">
-            <span>All Events</span>
+            <span>All</span>
           </button>
           <button type="button" class="pb-mcal-filter-pill" data-cal-scope-filter="COURSE" aria-pressed="false">
             <span class="pb-mcal-dot is-course" aria-hidden="true"></span>
-            <span>Course Class</span>
+            <span>Classes</span>
           </button>
           <button type="button" class="pb-mcal-filter-pill" data-cal-scope-filter="SCHOOL_WIDE" aria-pressed="false">
             <span class="pb-mcal-dot is-school" aria-hidden="true"></span>
-            <span>School-Wide Event</span>
+            <span>School events</span>
           </button>
         </div>
 
@@ -5051,7 +5052,7 @@
               style="display: none !important;"
             />
             <button type="submit" class="btn btn-outline btn-sm" id="btn-calendar-load-month">
-              Go to Month
+              Go
             </button>
           </form>
         </div>
@@ -5162,7 +5163,7 @@
         <div id="calendar-empty-state" class="pb-mcal-slim-empty-bar hidden" role="status" aria-live="polite">
           <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg>
           <span id="calendar-empty-state-desc">
-            No classes or school-wide events scheduled in <strong id="calendar-empty-month-label">this month</strong> — use the arrows or month selector above to browse other months.
+            No events in <strong id="calendar-empty-month-label">this month</strong>.
           </span>
         </div>
 
@@ -5640,7 +5641,7 @@
           <p class="banner-title" id="admin-overview-config-prompt-title">Finish School Settings &amp; Website Configuration</p>
           <p class="banner-text" id="admin-overview-config-prompt-message"></p>
         </div>
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%;">
           <div id="admin-overview-config-prompt-actions" class="pb-config-jump-pills" style="margin: 0;"></div>
           <button type="button" class="btn btn-outline btn-sm" id="btn-admin-config-prompt-dismiss">
             Remind Me Later
@@ -6293,7 +6294,7 @@
               role="button"
               tabindex="0"
               aria-pressed="true"
-              aria-label="Select Hero Shuffle Card 1 (Front)"
+
             >
               <div class="pb-admin-hero-card-slot-header">
                 <span class="badge badge-ok">Card 1 (Front)</span>
@@ -6312,7 +6313,7 @@
               role="button"
               tabindex="0"
               aria-pressed="false"
-              aria-label="Select Hero Shuffle Card 2 (Middle)"
+
             >
               <div class="pb-admin-hero-card-slot-header">
                 <span class="badge badge-ok">Card 2 (Middle)</span>
@@ -6331,7 +6332,7 @@
               role="button"
               tabindex="0"
               aria-pressed="false"
-              aria-label="Select Hero Shuffle Card 3 (Back)"
+
             >
               <div class="pb-admin-hero-card-slot-header">
                 <span class="badge badge-ok">Card 3 (Back)</span>
@@ -6348,10 +6349,10 @@
           <!-- Mobile Instagram-Style Swipe Pagination Bar for Admin Hero Cards 1, 2 & 3 -->
           <div class="pb-ig-gallery-bar pb-admin-ig-gallery-bar" id="admin-hero-ig-bar" aria-label="Hero shuffle card slot swipe indicator">
             <span class="pb-ig-counter-pill" id="admin-hero-ig-counter">1 / 3</span>
-            <div class="pb-ig-dots-row" role="tablist" aria-label="Select hero card slot">
-              <button type="button" class="pb-ig-dot is-active" data-admin-hero-ig-dot="0" aria-label="Card 1 of 3"></button>
-              <button type="button" class="pb-ig-dot" data-admin-hero-ig-dot="1" aria-label="Card 2 of 3"></button>
-              <button type="button" class="pb-ig-dot" data-admin-hero-ig-dot="2" aria-label="Card 3 of 3"></button>
+            <div class="pb-ig-dots-row" role="group" aria-label="Select hero card slot">
+              <button type="button" class="pb-ig-dot is-active" data-admin-hero-ig-dot="0" aria-pressed="true" aria-label="Card 1 of 3"></button>
+              <button type="button" class="pb-ig-dot" data-admin-hero-ig-dot="1" aria-pressed="false" aria-label="Card 2 of 3"></button>
+              <button type="button" class="pb-ig-dot" data-admin-hero-ig-dot="2" aria-pressed="false" aria-label="Card 3 of 3"></button>
             </div>
             <span class="pb-ig-swipe-hint">Swipe to browse</span>
           </div>
@@ -7615,7 +7616,7 @@
             <input
               type="file"
               class="form-input"
-              id="input-course-editor-cover-file"
+              aria-label="Course cover image file" id="input-course-editor-cover-file"
               accept="image/png,image/jpeg,image/webp,image/gif"
               style="flex: 1; min-width: 220px;"
             />
@@ -7775,13 +7776,13 @@
         </div>
 
         <!-- Section Add / Rename Form -->
-        <form
-          id="form-admin-section-editor"
+        <div
+          id="admin-section-editor-dialog"
           class="pb-admin-modal-target"
-          novalidate
           style="padding: 14px; background: var(--color-bg-subtle); border: 1px solid var(--color-brand-border); border-radius: var(--radius-md); margin-bottom: 16px;"
         >
           <input type="hidden" id="input-section-editor-id" value="" />
+          <form id="form-admin-section-editor" novalidate>
           <input type="hidden" id="input-section-editor-version" value="" />
 
           <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
@@ -7827,7 +7828,8 @@
               style="font-size: 0.88rem; font-weight: 600; color: var(--color-brand-medium);"
             ></span>
           </div>
-        </form>
+          </form>
+        </div>
 
         <!-- Ordered Sections & Cards List -->
         <div id="admin-course-sections-list"></div>
@@ -8568,13 +8570,13 @@
       </div>
 
       <!-- Create / Edit Student Assessment Score Form -->
-      <form
-        id="form-admin-score-editor"
+      <div
+        id="admin-score-editor-dialog"
         class="pb-admin-modal-target"
-        novalidate
         style="padding: 16px; background: var(--pb-surface-subtle, #EEF4F0); border: 1px solid var(--pb-border-default, #D5E2DA); border-radius: var(--pb-radius-md, 12px); margin-bottom: 18px;"
       >
         <input type="hidden" id="input-admin-score-id" value="" />
+        <form id="form-admin-score-editor" novalidate>
         <input type="hidden" id="input-admin-score-version" value="" />
 
         <div class="form-grid-2col">
@@ -8679,7 +8681,8 @@
             style="font-size: 0.88rem; font-weight: 600; color: var(--pb-brand-primary);"
           ></span>
         </div>
-      </form>
+        </form>
+      </div>
 
       <!-- Filter Bar for Recorded Student Assessment Scores -->
       <div
@@ -10622,12 +10625,12 @@
           <span class="badge badge-ok" id="admin-qbank-mode-badge">
             Question Bank &amp; Shared Passages
           </span>
-          <h3
+          <h2
             id="admin-qbank-heading"
             style="margin: 8px 0 4px 0; font-size: 1.24rem; color: var(--color-brand-deep);"
           >
             Question Bank &amp; Shared Passages
-          </h3>
+          </h2>
           <p style="margin: 0; font-size: 0.9rem; color: var(--color-text-secondary);">
             Create reusable biology questions across all 7 question types with shared passages and private answer keys.
           </p>
@@ -11192,9 +11195,9 @@
             <span class="badge badge-danger" id="admin-integrity-invalidations-badge">0 Active Copy Invalidations</span>
             <span class="badge badge-danger" id="admin-integrity-locked-accounts-badge">0 Integrity-Locked Accounts</span>
           </div>
-          <h3 style="margin: 8px 0 4px 0; font-size: 1.2rem; color: var(--color-brand-deep);">
+          <h2 style="margin: 8px 0 4px 0; font-size: 1.2rem; color: var(--color-brand-deep);">
             Examination Integrity, Copy-Restriction Monitoring &amp; Student Appeals
-          </h3>
+          </h2>
           <p id="admin-integrity-disclaimer-text" style="margin: 0; font-size: 0.85rem; color: var(--color-text-secondary); line-height: 1.45;">
             Records below represent detected/reported browser copy events within protected question areas, not indisputable proof of academic misconduct. All automated invalidations and account locks remain subject to human administrator review and reversal.
           </p>
@@ -15220,7 +15223,7 @@
     </footer>
 
     <!-- Core boot scripts (deferred, exact execution order) + strict-CSP JSON lazy asset manifest -->
-    <div hidden id="pb-lazy-assets-manifest">{&quot;pdfExport&quot;:&quot;js/exam-pdf-export.min.js?v=29df37dd&quot;,&quot;cmaModule&quot;:&quot;js/cma-exam-module.min.js?v=7b8571dc&quot;,&quot;tuitionInvoice&quot;:&quot;js/tuition-invoice.min.js?v=3e4e523f&quot;,&quot;examAnalyticsJs&quot;:&quot;js/exam-analytics-studio.min.js?v=fd2f25c4&quot;,&quot;examAnalyticsCss&quot;:&quot;css/pb_exam_analytics.min.css?v=1abb74fa&quot;,&quot;supabaseExamsJs&quot;:&quot;js/supabase-exams.min.js?v=7a5b9529&quot;,&quot;qrCode&quot;:&quot;https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js&quot;,&quot;qrCodeIntegrity&quot;:&quot;sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k&quot;}</div>
+    <div hidden id="pb-lazy-assets-manifest">{&quot;pdfExport&quot;:&quot;js/exam-pdf-export.min.js?v=29df37dd&quot;,&quot;cmaModule&quot;:&quot;js/cma-exam-module.min.js?v=7b8571dc&quot;,&quot;tuitionInvoice&quot;:&quot;js/tuition-invoice.min.js?v=3e4e523f&quot;,&quot;examAnalyticsJs&quot;:&quot;js/exam-analytics-studio.min.js?v=131075cc&quot;,&quot;examAnalyticsCss&quot;:&quot;css/pb_exam_analytics.min.css?v=1abb74fa&quot;,&quot;supabaseExamsJs&quot;:&quot;js/supabase-exams.min.js?v=7a5b9529&quot;,&quot;qrCode&quot;:&quot;https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js&quot;,&quot;qrCodeIntegrity&quot;:&quot;sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k&quot;}</div>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
     <script defer src="js/pb-utils.min.js?v=5499da66"></script>
     <script defer src="js/icons.min.js?v=b63887f7"></script>
@@ -15229,6 +15232,6 @@
     <script defer src="js/drive-storage.min.js?v=540c3b97"></script>
     <script defer src="js/supabase-backend.min.js?v=55af65db"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=da36b5fb"></script>
+    <script defer src="js/app.min.js?v=603bdd16"></script>
   </body>
 </html>

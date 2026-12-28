@@ -1174,7 +1174,7 @@
             '<span class="pb-eas-code-pill">' + esc(d.examCode || 'EXAM') + '</span>' +
             '<span class="pb-eas-count-pill">' + icon('admin-users', 13) + ' ' + nP + ' Graded Participant' + (nP === 1 ? '' : 's') + '</span>' +
           '</div>' +
-          '<h3 class="pb-eas-title">' + esc(d.examTitle || 'Exam Analytics Studio') + '</h3>' +
+          '<h2 class="pb-eas-title">' + esc(d.examTitle || 'Exam Analytics Studio') + '</h2>' +
         '</div>' +
         '<div class="pb-eas-header-actions">' +
           (state.activeTab !== 'growth' ? renderPrivacyToggleHtml() : '') +
@@ -1208,7 +1208,7 @@
             '<span class="pb-eas-code-pill">' + icon('student-growth', 14) + '<span>LONGITUDINAL</span></span>' +
             '<span class="pb-eas-count-pill">' + icon('admin-users', 13) + ' ' + countPillText + '</span>' +
           '</div>' +
-          '<h3 class="pb-eas-title">Student Growth &amp; Coaching</h3>' +
+          '<h2 class="pb-eas-title">Student Growth &amp; Coaching</h2>' +
         '</div>' +
         '<div class="pb-eas-header-actions">' +
           (hasReturnExam
@@ -1324,17 +1324,17 @@
     var histCard =
       '<div class="pb-eas-card">' +
         '<div class="pb-eas-card-head">' +
-          '<h4 class="pb-eas-card-title">' + icon('score-histogram', 16) + '<span>Score Distribution</span></h4>' +
+          '<h3 class="pb-eas-card-title">' + icon('score-histogram', 16) + '<span>Score Distribution</span></h3>' +
           '<div class="pb-eas-pill-group">' +
             '<button type="button" class="pb-eas-btn' + (state.histMode === 'decile' ? ' is-active' : '') + '" data-eas-hist-mode="decile">10 Bins</button>' +
             '<button type="button" class="pb-eas-btn' + (state.histMode === 'quintile' ? ' is-active' : '') + '" data-eas-hist-mode="quintile">5 Quintiles</button>' +
           '</div>' +
         '</div>' +
         '<div class="pb-eas-svg-wrap">' + buildHistogramSvg(activeBins, sm) + '</div>' +
-        '<div class="pb-eas-band-bar" aria-label="Performance bands proportional bar">' +
+        '<div class="pb-eas-band-bar" role="group" aria-label="Performance bands proportional bar">' +
           bands.map(function (b) {
             if (!b.pctOfClass) return '';
-            return '<button type="button" class="pb-eas-band-seg pb-eas-tip-target" data-eas-band-jump="' + esc(b.key) + '" data-tip="' + esc(b.label + ': ' + b.count + ' (' + fmtNum(b.pctOfClass, 1) + '%) — Click to filter students') + '" style="width:' + b.pctOfClass + '%;background:' + bandColor(b.key) + ';"></button>';
+            return '<button type="button" class="pb-eas-band-seg pb-eas-tip-target" aria-label="Filter students by ' + esc(b.label + ', ' + b.count + ' students') + '" data-eas-band-jump="' + esc(b.key) + '" data-tip="' + esc(b.label + ': ' + b.count + ' (' + fmtNum(b.pctOfClass, 1) + '%) — Click to filter students') + '" style="width:' + b.pctOfClass + '%;background:' + bandColor(b.key) + ';"></button>';
           }).join('') +
         '</div>' +
         '<div class="pb-eas-band-grid">' +
@@ -1352,7 +1352,7 @@
     var scatterCard =
       '<div class="pb-eas-card">' +
         '<div class="pb-eas-card-head">' +
-          '<h4 class="pb-eas-card-title">' + icon('scatter-time-score', 16) + '<span>Time Spent vs. Score Quadrants</span></h4>' +
+          '<h3 class="pb-eas-card-title">' + icon('scatter-time-score', 16) + '<span>Time Spent vs. Score Quadrants</span></h3>' +
           '<span class="pb-eas-card-sub">Hover or tap any point to inspect student quadrant</span>' +
         '</div>' +
         '<div class="pb-eas-svg-wrap">' + buildScatterSvg(d.timeVsScorePoints, sm) + '</div>' +
@@ -1567,7 +1567,7 @@
     var barCard =
       '<div class="pb-eas-card">' +
         '<div class="pb-eas-card-head">' +
-          '<h4 class="pb-eas-card-title">' + icon('topic-blueprint', 16) + '<span>Topic Mastery Breakdown (Weakest to Strongest)</span></h4>' +
+          '<h3 class="pb-eas-card-title">' + icon('topic-blueprint', 16) + '<span>Topic Mastery Breakdown (Weakest to Strongest)</span></h3>' +
           '<span class="pb-eas-card-sub">Based on MyTCAS Bio Blueprint topic tags</span>' +
         '</div>' +
         '<div class="pb-eas-choice-bars">' +
@@ -1596,10 +1596,10 @@
       heatCard =
         '<div class="pb-eas-card">' +
           '<div class="pb-eas-card-head">' +
-            '<h4 class="pb-eas-card-title">' + icon('matrix-heatmap', 16) + '<span>Student x Topic Mastery Heatmap</span></h4>' +
+            '<h3 class="pb-eas-card-title">' + icon('matrix-heatmap', 16) + '<span>Student x Topic Mastery Heatmap</span></h3>' +
             '<span class="pb-eas-card-sub">Click any student name to open their drill-down report</span>' +
           '</div>' +
-          '<div class="pb-eas-matrix-wrap">' +
+          '<div class="pb-eas-matrix-wrap" role="region" aria-label="Scrollable results table" tabindex="0">' +
             '<table class="pb-eas-matrix-table pb-eas-topic-heatmap-table">' +
               '<thead><tr><th class="is-sticky-col">Student</th>' +
                 topics.map(function (t) { return '<th class="pb-eas-topic-th" title="' + esc(t.topicName) + '">' + esc(t.topicName) + '</th>'; }).join('') +
@@ -1680,7 +1680,7 @@
 
     var matrixHtml =
       matrixLegend +
-      '<div class="pb-eas-matrix-wrap">' +
+      '<div class="pb-eas-matrix-wrap" role="region" aria-label="Scrollable results table" tabindex="0">' +
         '<table class="pb-eas-matrix-table">' +
           '<thead><tr>' +
             '<th class="is-sticky-col">Student (Rank)</th>' +
@@ -1732,7 +1732,7 @@
     var selectorHtml =
       '<div class="pb-eas-card">' +
         '<div class="pb-eas-card-head">' +
-          '<h4 class="pb-eas-card-title">' + icon('cross-exam-trend', 16) + '<span>Select 2-5 Exams to Compare</span></h4>' +
+          '<h3 class="pb-eas-card-title">' + icon('cross-exam-trend', 16) + '<span>Select 2-5 Exams to Compare</span></h3>' +
           '<button type="button" class="pb-eas-btn pb-eas-btn--primary" data-eas-action="run-compare"' + (state.compareLoading ? ' disabled' : '') + '>' + (state.compareLoading ? 'Loading Trend...' : 'Compare Selected Exams') + '</button>' +
         '</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
@@ -1783,13 +1783,13 @@
       selectorHtml +
       '<div class="pb-eas-card">' +
         '<div class="pb-eas-card-head">' +
-          '<h4 class="pb-eas-card-title">' + icon('cross-exam-trend', 16) + '<span>Class Mean &amp; Individual Growth Overlay</span></h4>' +
+          '<h3 class="pb-eas-card-title">' + icon('cross-exam-trend', 16) + '<span>Class Mean &amp; Individual Growth Overlay</span></h3>' +
           '<select id="pb-eas-compare-stu-select" class="form-input" style="width:210px;padding:5px 10px;font-size:0.78rem;min-height:32px;">' +
             '<option value="">Overlay Student (Optional)</option>' + stuOpts +
           '</select>' +
         '</div>' +
         '<div class="pb-eas-svg-wrap">' + buildTrendSvg(cd, state.compareSelectedUserId) + '</div>' +
-        '<div class="pb-eas-matrix-wrap" style="max-height:280px;">' +
+        '<div class="pb-eas-matrix-wrap" role="region" aria-label="Scrollable results table" tabindex="0" style="max-height:280px;">' +
           '<table class="pb-eas-matrix-table">' +
             '<thead><tr><th class="is-sticky-col">Student</th>' +
               cd.exams.map(function (ex) { return '<th>' + esc(ex.examCode) + '</th>'; }).join('') +
@@ -2028,7 +2028,7 @@
     var topBar =
       '<div class="pb-eas-card pb-eas-growth-toolbar">' +
         '<div class="pb-eas-growth-sel-group">' +
-          '<button type="button" class="pb-eas-btn" data-eas-growth-nav="-1"' + (activeIdx <= 0 || state.growthLoading ? ' disabled' : '') + ' aria-label="Previous student" title="Previous student">Prev</button>' +
+          '<button type="button" class="pb-eas-btn" data-eas-growth-nav="-1"' + (activeIdx <= 0 || state.growthLoading ? ' disabled' : '') + ' aria-label="Previous student" title="Previous student">Previous</button>' +
           '<select id="pb-eas-growth-stu-select" class="form-input pb-eas-growth-select" aria-label="Select student for longitudinal growth"' + (state.growthLoading && roster.length === 0 ? ' disabled' : '') + '>' + stuOpts + '</select>' +
           '<button type="button" class="pb-eas-btn" data-eas-growth-nav="1"' + (activeIdx < 0 || activeIdx >= roster.length - 1 || state.growthLoading ? ' disabled' : '') + ' aria-label="Next student" title="Next student">Next</button>' +
           renderPrivacyToggleHtml() +
@@ -2103,7 +2103,7 @@
     var chartHtml =
       '<div class="pb-eas-card">' +
         '<div class="pb-eas-card-head">' +
-          '<h4 class="pb-eas-card-title">' + icon('cross-exam-trend', 16) + '<span>Growth Trajectory — Raw Score %, Class Mean &amp; Percentile</span></h4>' +
+          '<h3 class="pb-eas-card-title">' + icon('cross-exam-trend', 16) + '<span>Growth Trajectory — Raw Score %, Class Mean &amp; Percentile</span></h3>' +
           '<span class="pb-eas-count-pill">' + esc(maskStudentName(gd.student, gd.student.userId)) + '</span>' +
         '</div>' +
         '<div class="pb-eas-svg-wrap">' + buildStudentGrowthSvg(gd, false) + '</div>' +
@@ -2123,7 +2123,7 @@
 
     var topicTableHtml = filteredTopics.length === 0
       ? '<div class="pb-eas-empty">No topics match the selected filter.</div>'
-      : '<div class="pb-eas-matrix-wrap">' +
+      : '<div class="pb-eas-matrix-wrap" role="region" aria-label="Scrollable results table" tabindex="0">' +
           '<table class="pb-eas-matrix-table pb-eas-growth-heatmap">' +
             '<thead><tr><th class="is-sticky-col" style="text-align:left;">Topic (Blueprint)</th>' +
               tl.map(function (ex) { return '<th>' + esc(ex.examCode) + '</th>'; }).join('') +
@@ -2154,7 +2154,7 @@
     var heatmapHtml =
       '<div class="pb-eas-card">' +
         '<div class="pb-eas-card-head">' +
-          '<h4 class="pb-eas-card-title">' + icon('topic-blueprint', 16) + '<span>Topic Mastery Over Time</span></h4>' +
+          '<h3 class="pb-eas-card-title">' + icon('topic-blueprint', 16) + '<span>Topic Mastery Over Time</span></h3>' +
           '<div class="pb-eas-growth-chips">' +
             topicFilters.map(function (tf) {
               return '<button type="button" class="pb-eas-chip' + (state.growthTopicFilter === tf.id ? ' is-active' : '') + '" data-eas-growth-topic-filter="' + tf.id + '">' + esc(tf.label) + '</button>';
@@ -2199,14 +2199,14 @@
     var calibHtml =
       '<div class="pb-eas-growth-2col">' +
         '<div class="pb-eas-card">' +
-          '<h4 class="pb-eas-card-title">' + icon('distractor-alert', 16) + '<span>Question Type &amp; Difficulty Profile</span></h4>' +
+          '<h3 class="pb-eas-card-title">' + icon('distractor-alert', 16) + '<span>Question Type &amp; Difficulty Profile</span></h3>' +
           '<div class="pb-eas-growth-subhead">By Question Type (Earliest &rarr; Latest Shift)</div>' +
           qtBarsHtml +
           '<div class="pb-eas-growth-subhead" style="margin-top:10px;">By Class Item Difficulty (Line = Class Avg)</div>' +
           diffBarsHtml +
         '</div>' +
         '<div class="pb-eas-card">' +
-          '<h4 class="pb-eas-card-title">' + icon('flag-review', 16) + '<span>Pacing &amp; Flagging Calibration</span></h4>' +
+          '<h3 class="pb-eas-card-title">' + icon('flag-review', 16) + '<span>Pacing &amp; Flagging Calibration</span></h3>' +
           '<div class="pb-eas-growth-quad-shift">' +
             '<div><div class="q-lbl">First Exam</div><div class="q-val">' + esc(formatQuadrantLabel(bp.earliestQuadrant)) + '</div></div>' +
             '<div class="q-arrow">&rarr;</div>' +
@@ -2261,7 +2261,7 @@
     var notesHtml =
       '<div class="pb-eas-card">' +
         '<div class="pb-eas-card-head">' +
-          '<h4 class="pb-eas-card-title">' + icon('edit', 16) + '<span>Teacher Coaching Notes &amp; Next Focus</span></h4>' +
+          '<h3 class="pb-eas-card-title">' + icon('edit', 16) + '<span>Teacher Coaching Notes &amp; Next Focus</span></h3>' +
           '<span class="pb-eas-growth-lock-badge">' + icon('modal-locked', 13) + '<span>Admin Only &mdash; Hidden from Students</span></span>' +
         '</div>' +
         '<div class="pb-eas-growth-note-composer">' +
@@ -2436,7 +2436,7 @@
               '<h3 style="margin:2px 0 0 0;font-size:1.05rem;color:#0f172a;">' + esc(maskStudentName(stu, stu.userId, state.selectedStudentIndex)) + '</h3>' +
             '</div>' +
             '<div style="display:flex;gap:6px;align-items:center;">' +
-              '<button type="button" class="pb-eas-btn" data-eas-stu-nav="-1"' + (state.selectedStudentIndex <= 0 ? ' disabled' : '') + ' aria-label="Previous student" title="Previous student">Prev</button>' +
+              '<button type="button" class="pb-eas-btn" data-eas-stu-nav="-1"' + (state.selectedStudentIndex <= 0 ? ' disabled' : '') + ' aria-label="Previous student" title="Previous student">Previous</button>' +
               '<button type="button" class="pb-eas-btn" data-eas-stu-nav="1"' + (state.selectedStudentIndex >= students.length - 1 ? ' disabled' : '') + ' aria-label="Next student" title="Next student">Next</button>' +
               '<button type="button" class="pb-eas-btn" data-eas-action="close-drawer" aria-label="Close student drawer">Close</button>' +
             '</div>' +
@@ -2461,8 +2461,8 @@
                 '<div style="width:' + ((stu.unansweredCount / totalQ) * 100) + '%;background:#cbd5e1;"></div>' +
               '</div>' +
             '</div>' +
-            (topicRows ? '<div class="pb-eas-card"><h4 class="pb-eas-card-title">' + icon('topic-blueprint', 15) + '<span>Topic Comparison (Line = Class Avg)</span></h4><div style="display:flex;flex-direction:column;gap:8px;">' + topicRows + '</div></div>' : '') +
-            '<div class="pb-eas-matrix-wrap" style="max-height:280px;">' +
+            (topicRows ? '<div class="pb-eas-card"><h3 class="pb-eas-card-title">' + icon('topic-blueprint', 15) + '<span>Topic Comparison (Line = Class Avg)</span></h3><div style="display:flex;flex-direction:column;gap:8px;">' + topicRows + '</div></div>' : '') +
+            '<div class="pb-eas-matrix-wrap" role="region" aria-label="Scrollable results table" tabindex="0" style="max-height:280px;">' +
               '<table class="pb-eas-matrix-table"><thead><tr><th style="text-align:left;">Q#</th><th style="text-align:left;">Topic</th><th>Response</th><th>Result</th><th>Points</th><th>Flag</th></tr></thead><tbody>' + itemRows + '</tbody></table>' +
             '</div>' +
           '</div>' +

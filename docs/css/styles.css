@@ -1134,6 +1134,10 @@
   }
 
   .pb-rt-toolbar-group {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    flex-wrap: wrap;
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -9184,7 +9188,7 @@
   .pb-ig-swipe-hint {
     font-size: 0.72rem;
     font-weight: 700;
-    color: #0891B2;
+    color: #0369A1;
   }
 
   /* (5) Account Lockout Pop-Up Dialog (#modal-account-locked) */
@@ -10681,7 +10685,7 @@
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #0891B2;
+    color: #0369A1;
   }
 
   .pb-admin-profile-tile-title {
@@ -15261,6 +15265,11 @@
     }
   }
 
+  .pb-recording-open {
+    border: 0; padding: 0; background: transparent; cursor: pointer;
+    font: inherit; text-align: inherit; color: inherit;
+  }
+  .pb-yt-card:focus-within { outline: 3px solid #0369A1; outline-offset: 2px; }
   .pb-yt-card {
     display: flex;
     flex-direction: column;
@@ -23784,9 +23793,9 @@
   }
 
   /* Wide modal & unclipped numeric inputs for Assign Student Tuition Invoice (#form-admin-create-invoice) */
-  #view-admin #form-admin-create-invoice.is-modal-open,
-  #view-payments #form-admin-create-invoice.is-modal-open,
-  body > #form-admin-create-invoice.is-modal-open {
+  #view-admin #admin-create-invoice-dialog.is-modal-open,
+  #view-payments #admin-create-invoice-dialog.is-modal-open,
+  body > #admin-create-invoice-dialog.is-modal-open {
     width: min(96vw, 960px) !important;
   }
 
@@ -31793,10 +31802,10 @@
   /* B2: Equal-width 2x2 grid for Admin Users ACTIONS column */
   .pb-admin-users-actions-grid {
     display: grid !important;
-    grid-template-columns: repeat(2, minmax(96px, 1fr)) !important;
+    grid-template-columns: repeat(2, minmax(128px, 1fr)) !important;
     gap: 6px !important;
     align-items: stretch;
-    min-width: 198px;
+    min-width: 262px;
   }
   .pb-admin-users-actions-grid > .btn {
     width: 100% !important;
@@ -31804,7 +31813,7 @@
     white-space: nowrap !important;
     padding: 5px 10px !important;
     font-size: 0.78rem !important;
-    min-height: 32px !important;
+    min-height: 36px !important;
   }
 
   /* B3: 4 Category Sub-Cards in Create / Edit Examination Set form */
@@ -33393,6 +33402,7 @@ textarea.form-input:focus-visible,
     opacity: 1 !important;
     color: #526175 !important;
   }
+  #view-payments .pb-pay-subview-tab.is-active span,
   #student-payment-subview-tabs .pb-pay-subview-tab.is-active span { color: #0369A1 !important; }
   @media (max-width: 640px) {
     #view-calendar .pb-mcal-filter-pills,
@@ -33403,7 +33413,41 @@ textarea.form-input:focus-visible,
       flex-wrap: wrap !important;
       justify-content: center !important;
     }
-    #view-calendar .pb-mcal-header-right > * { width: auto !important; flex: 0 1 auto !important; }
+    #view-calendar .pb-mcal-header-right > * { width: auto !important; flex: 0 0 auto !important; }
     #view-calendar .pb-mcal-filter-right { flex-wrap: wrap !important; gap: 6px !important; }
+  }
+}
+@layer legacy {
+  #admin-overview-config-prompt-actions { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .pb-rt-toolbar-group > *:is(.pb-select-wrap, select, input) { min-width: 0; max-width: 100%; }
+  #view-calendar #btn-calendar-open-unavailability-modal { flex-shrink: 0; }
+  @media (max-width: 640px) {
+    #view-calendar .pb-mcal-header-right { gap: 4px !important; }
+    #view-calendar .pb-mcal-header-right #btn-gcal-header-today,
+    #view-calendar .pb-mcal-header-right #btn-calendar-refresh,
+    #view-calendar .pb-mcal-header-right #btn-calendar-open-unavailability-modal {
+      width: auto !important; min-width: 36px !important; flex: 0 0 auto !important;
+    }
+    #view-calendar .pb-mcal-header-right #btn-gcal-header-today { padding: 4px 8px !important; }
+    #view-calendar .pb-mcal-header-right #btn-gcal-header-today .pb-icon { display: none !important; }
+    #view-calendar .pb-mcal-header-right .pb-mcal-nav-circles { gap: 2px !important; }
+    #view-calendar .pb-mcal-header-right .pb-mcal-circle-btn { width: 36px !important; min-width: 36px !important; }
+    #view-calendar .pb-mcal-header-right #btn-gcal-header-today { min-width: 52px !important; }
+    #view-calendar .pb-mcal-header-right #btn-calendar-open-unavailability-modal { flex-grow: 1 !important; }
+    #view-calendar .pb-mcal-filter-right { width: 100%; }
+    #view-calendar #form-calendar-month-selector select.pb-mcal-select { padding: 5px 24px 5px 8px !important; }
+    #view-calendar .pb-mcal-header-right button,
+    #view-calendar #btn-calendar-open-unavailability-modal,
+    #view-calendar .pb-mcal-filter-pill { min-height: 36px !important; }
+    #view-calendar .pb-mcal-filter-pills { justify-content: center; gap: 4px !important; }
+    #view-calendar .pb-mcal-filter-pill,
+    #view-calendar .pb-mcal-seg-btn { padding: 4px 7px !important; }
+    #view-calendar #form-calendar-month-selector {
+      display: grid !important; width: 100%; gap: 5px !important;
+      grid-template-columns: minmax(0, 1fr) minmax(90px, 1fr) auto !important;
+    }
+    #form-calendar-month-selector .pb-select-wrap,
+    #form-calendar-month-selector .pb-mcal-select { width: 100% !important; min-width: 0 !important; }
+    #view-calendar #form-calendar-month-selector #btn-calendar-load-month { grid-column: auto !important; min-height: 36px; padding: 5px 10px !important; }
   }
 }
