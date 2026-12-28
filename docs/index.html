@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="1bbcc44a" />
+    <meta name="pb-build-version" content="5464f25a" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -11616,14 +11616,18 @@
 
           <div class="form-group" style="margin-bottom: 0;">
             <label class="form-label" for="input-admin-unavail-filter-date">
-              Filter by Date / Month
+              Filter by Date
             </label>
             <input
               type="text"
-              class="form-input"
+              readonly
+              class="pb-dtp-hidden-input"
               id="input-admin-unavail-filter-date"
-              placeholder="YYYY-MM or YYYY-MM-DD"
-              maxlength="10"
+              data-pb-dtp="1"
+              data-pb-dtp-mode="date"
+              data-pb-dtp-placeholder="All Dates"
+              placeholder="All Dates"
+              autocomplete="off"
             />
           </div>
 
@@ -15232,6 +15236,6 @@
     <script defer src="js/drive-storage.min.js?v=540c3b97"></script>
     <script defer src="js/supabase-backend.min.js?v=55af65db"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=ed81b942"></script>
+    <script defer src="js/app.min.js?v=a7668a5a"></script>
   </body>
 </html>

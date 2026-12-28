@@ -56618,6 +56618,9 @@ var qrcode = (function() {
           if (stSel) stSel.value = 'ALL';
           if (dtInp) dtInp.value = '';
           if (qInp) qInp.value = '';
+          if (typeof PBDateTimePicker === 'object' && PBDateTimePicker) {
+            PBDateTimePicker.syncAll();
+          }
           loadAdminUnavailabilityRequestsStep14();
         });
       }
@@ -59611,6 +59614,9 @@ var qrcode = (function() {
       var fxDisabled = false;
       var canvasEl = null;
       var canvasCtx = null;
+      var canvasCssW = 0;
+      var canvasCssH = 0;
+      var canvasDpr = 1;
       var particles = [];
       var rafId = null;
       var isRunning = false;
@@ -59712,15 +59718,32 @@ var qrcode = (function() {
         }
       }
 
+      function measureCanvasCssBox() {
+        var w = 0;
+        var h = 0;
+        if (canvasEl && typeof canvasEl.getBoundingClientRect === 'function') {
+          var rect = canvasEl.getBoundingClientRect();
+          if (rect && rect.width > 0 && rect.height > 0) {
+            w = rect.width;
+            h = rect.height;
+          }
+        }
+        if (!(w > 0)) w = (typeof window !== 'undefined' && window.innerWidth) || 1024;
+        if (!(h > 0)) h = (typeof window !== 'undefined' && window.innerHeight) || 768;
+        return { w: Math.max(1, w), h: Math.max(1, h) };
+      }
+
       function resizeCanvas() {
         if (!canvasEl || !canvasCtx || typeof window === 'undefined') return;
+        var box = measureCanvasCssBox();
         var dpr = Math.min(2, window.devicePixelRatio || 1);
-        var vw = window.innerWidth || 1024;
-        var vh = window.innerHeight || 768;
-        canvasEl.width = Math.round(vw * dpr);
-        canvasEl.height = Math.round(vh * dpr);
+        canvasCssW = box.w;
+        canvasCssH = box.h;
+        canvasDpr = dpr;
+        canvasEl.width = Math.max(1, Math.round(canvasCssW * dpr));
+        canvasEl.height = Math.max(1, Math.round(canvasCssH * dpr));
         canvasCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (particles.length === 0) seedParticles(vw, vh);
+        if (particles.length === 0) seedParticles(canvasCssW, canvasCssH);
       }
 
       function pauseLoop() {
@@ -59733,10 +59756,27 @@ var qrcode = (function() {
       }
 
       function drawFrame() {
-        if (!isRunning || !canvasCtx || typeof window === 'undefined') return;
-        var vw = window.innerWidth || 1024;
-        var vh = window.innerHeight || 768;
-        canvasCtx.clearRect(0, 0, vw, vh);
+        if (!isRunning || !canvasCtx || !canvasEl || typeof window === 'undefined') return;
+        var curBox = measureCanvasCssBox();
+        var curDpr = Math.min(2, window.devicePixelRatio || 1);
+        var expectedW = Math.max(1, Math.round(curBox.w * curDpr));
+        var expectedH = Math.max(1, Math.round(curBox.h * curDpr));
+        if (
+          Math.abs(curBox.w - canvasCssW) > 0.5 ||
+          Math.abs(curBox.h - canvasCssH) > 0.5 ||
+          curDpr !== canvasDpr ||
+          canvasEl.width !== expectedW ||
+          canvasEl.height !== expectedH
+        ) {
+          resizeCanvas();
+        }
+
+        canvasCtx.setTransform(1, 0, 0, 1, 0, 0);
+        canvasCtx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+        canvasCtx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+
+        var vw = canvasCssW || curBox.w;
+        var vh = canvasCssH || curBox.h;
 
         for (var i = particles.length - 1; i >= 0; i--) {
           var p = particles[i];
@@ -59815,6 +59855,7 @@ var qrcode = (function() {
         }
         if (canvasEl) canvasEl.style.display = 'block';
         if (!isRunning) {
+          resizeCanvas();
           isRunning = true;
           rafId = requestAnimationFrame(drawFrame);
         }
@@ -59916,6 +59957,9 @@ var qrcode = (function() {
         if (typeof window !== 'undefined') {
           window.addEventListener('resize', resizeCanvas);
           window.addEventListener('hashchange', syncVisibility);
+          if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+            window.visualViewport.addEventListener('resize', resizeCanvas);
+          }
         }
         if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.body) {
           examObserver = new MutationObserver(function () {
