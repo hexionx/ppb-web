@@ -1315,6 +1315,13 @@
         trigger.setAttribute('aria-expanded', 'false');
         var ariaLbl = selectEl.getAttribute('aria-label');
         if (ariaLbl) trigger.setAttribute('aria-label', ariaLbl);
+        else if (selectEl.getAttribute('aria-labelledby')) {
+          trigger.setAttribute('aria-labelledby', selectEl.getAttribute('aria-labelledby'));
+        } else if (selectEl.labels && selectEl.labels.length) {
+          var labelEl = selectEl.labels[0];
+          if (!labelEl.id) labelEl.id = 'pb-filter-label-' + (selectEl.id || document.querySelectorAll('.pb-select-wrap').length);
+          trigger.setAttribute('aria-labelledby', labelEl.id);
+        } else trigger.setAttribute('aria-label', selectEl.title || selectEl.name || 'Select option');
 
         var textSpan = document.createElement('span');
         textSpan.className = 'pb-select-trigger-text';
@@ -28146,7 +28153,19 @@ var qrcode = (function() {
       var firstDow = Number(r.firstDayOfWeek || 0);
       var daysInMonth = Number(r.daysInMonth || 30);
 
-      /* Leading outside-month cells before the 1st of the month */
+      var weekRow;
+      function appendDay(day) {
+        if (!weekRow || weekRow.childElementCount === 7) {
+          weekRow = document.createElement('div');
+          weekRow.setAttribute('role', 'row');
+          weekRow.style.display = 'contents';
+          gridEl.appendChild(weekRow);
+        }
+        weekRow.appendChild(day);
+      }
+      var focusDate = [currentCalendarSelectedDayFilterStep13, todayBkk].find(function (key) {
+        return key && key.slice(0, 7) === r.monthKey;
+      }) || r.monthKey + '-01';
       var ymParts = String(r.monthKey || '2026-10').split('-');
       var curY = parseInt(ymParts[0], 10) || 2026;
       var curM = parseInt(ymParts[1], 10) || 10;
@@ -28162,7 +28181,7 @@ var qrcode = (function() {
         padNum.textContent = String(prevMonthDays - firstDow + p + 1);
         padHead.appendChild(padNum);
         padCell.appendChild(padHead);
-        gridEl.appendChild(padCell);
+        appendDay(padCell);
       }
 
       /* Numbered day cells 1..daysInMonth */
@@ -28183,7 +28202,13 @@ var qrcode = (function() {
               ? ' is-selected-day'
               : '');
           cell.setAttribute('role', 'gridcell');
-          cell.setAttribute('tabindex', '0');
+          cell.setAttribute('aria-colindex', String((firstDow + dNum - 1) % 7 + 1));
+          cell.tabIndex = dateKey === focusDate ? 0 : -1;
+          cell.addEventListener('focus', function () {
+            var previous = gridEl.querySelector('[role="gridcell"][tabindex="0"]');
+            if (previous) previous.tabIndex = -1;
+            cell.tabIndex = 0;
+          });
           cell.setAttribute('data-calendar-date-bkk', dateKey);
           cell.setAttribute(
             'aria-label',
@@ -28318,13 +28343,21 @@ var qrcode = (function() {
 
           cell.addEventListener('click', selectThisDay);
           cell.addEventListener('keydown', function (evt) {
-            if (evt.key === 'Enter' || evt.key === ' ') {
+            if (evt.target !== cell) return;
+            var delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[evt.key];
+            if (delta) {
+              evt.preventDefault();
+              var target = gridEl.querySelectorAll('[role="gridcell"]')[dNum - 1 + delta];
+              if (target) target.focus();
+            } else if (evt.key === 'Enter' || evt.key === ' ') {
               evt.preventDefault();
               selectThisDay();
+              var selected = gridEl.querySelector('[data-calendar-date-bkk="' + dateKey + '"]');
+              if (selected) selected.focus();
             }
           });
 
-          gridEl.appendChild(cell);
+          appendDay(cell);
         })(dayNum);
       }
 
@@ -28344,7 +28377,7 @@ var qrcode = (function() {
           trNum.textContent = String(t + 1);
           trHead.appendChild(trNum);
           trailCell.appendChild(trHead);
-          gridEl.appendChild(trailCell);
+          appendDay(trailCell);
         }
       }
     }
@@ -33612,19 +33645,18 @@ var qrcode = (function() {
                     title: 'Delete Question Permanently?',
                     targetLabel: 'Question to Delete',
                     targetDetail: qLabel,
-                    message: 'This permanently deletes the question from the Question Bank and removes it from any exam sets containing it. This cannot be undone.',
+                    message: 'Only unused questions can be permanently deleted. Archive a question to keep its exam history.',
                     confirmText: 'Delete Question',
                     loadingText: 'Deleting Question...',
                     onConfirm: function () {
                       return rpcCallEnvelope('admin.questions.archive', {
                         questionId: q.questionId,
-                        deletePermanently: true,
-                        forceDelete: true
+                        deletePermanently: true
                       }).then(function (env) {
                         invalidateQBankClientCachePhase2();
                         renderQuestionBankTablePhase2(env.data);
-                        if (typeof loadAdminExamsCatalogPhase3 === 'function') {
-                          loadAdminExamsCatalogPhase3();
+                        if (typeof loadAdminExamSetsPhase3 === 'function') {
+                          loadAdminExamSetsPhase3();
                         }
                         PBNotify.toast('success', 'Question Deleted', qLabel + ' permanently deleted.');
                       });
@@ -36150,37 +36182,34 @@ var qrcode = (function() {
             {
               icon: 'delete',
               label: 'Delete',
-              title: 'Delete question set and all contained questions',
+              title: 'Delete unused question set',
               danger: true,
               onClick: function () {
                 var qCnt = Number(ex.totalQuestionsCount || ex.questionCount || 0);
                 var setTitle = ex.title || ex.examCode || ex.examSetId;
                 PBConfirmModal.run({
                   badgeText: 'Confirm Question Set Deletion',
-                  title: 'Delete Question Set & Contained Questions?',
+                  title: 'Delete Unused Question Set?',
                   targetLabel: 'Question Set (' + String(qCnt) + (qCnt === 1 ? ' question)' : ' questions)'),
                   targetDetail: setTitle,
                   message:
                     'Permanently delete question set "' +
                     setTitle +
-                    '" and ALL ' +
-                    String(qCnt) +
-                    (qCnt === 1 ? ' question' : ' questions') +
-                    ' contained inside it? This cannot be undone.',
+                    '" while keeping bank questions? This cannot be undone.',
                   confirmText: 'Delete Question Set',
                   loadingText: 'Deleting Set...',
                   onConfirm: function () {
                     return rpcCallEnvelope('admin.exams.delete', { examSetId: ex.examSetId }).then(function (env) {
                       renderAdminExamsTablePhase3(env.data);
                       invalidateQBankClientCachePhase2();
-                      if (typeof loadQuestionBankListPhase2 === 'function') {
-                        loadQuestionBankListPhase2();
+                      if (typeof loadAdminQuestionBankPhase2 === 'function') {
+                        loadAdminQuestionBankPhase2();
                       }
                       if (typeof loadAdminCoursesAndAssessmentsStep7 === 'function') {
                         loadAdminCoursesAndAssessmentsStep7();
                       }
-                      setText('admin-exams-status-banner', 'Deleted question set "' + (ex.title || ex.examCode) + '" and its contained questions.');
-                      PBNotify.toast('success', 'Question Set Deleted', 'Removed set and its contained questions.');
+                      setText('admin-exams-status-banner', 'Deleted question set "' + (ex.title || ex.examCode) + '". Bank questions preserved.');
+                      PBNotify.toast('success', 'Question Set Deleted', 'Removed the set. Bank questions were preserved.');
                     });
                   }
                 });
@@ -36252,6 +36281,9 @@ var qrcode = (function() {
       };
       var isSilentRefresh = Boolean((opt_opts && opt_opts.silent) || lastAdminExamsBundlePhase3);
       if (!isSilentRefresh) {
+        ['total','published','draft'].forEach(function (key) {
+          setText('admin-exams-' + key + '-badge', 'Loading...');
+        });
         setText('admin-exams-status-banner', 'Loading examination sets...');
       }
       return rpcCallEnvelope('admin.exams.list', payload)
@@ -36261,6 +36293,9 @@ var qrcode = (function() {
           return env.data;
         })
         .catch(function (err) {
+          if (!lastAdminExamsBundlePhase3) ['total','published','draft'].forEach(function (key) {
+            setText('admin-exams-' + key + '-badge', 'Unavailable');
+          });
           setText('admin-exams-status-banner', 'Error loading exams: ' + ((err && err.message) || 'Failed'));
         });
     }
@@ -45665,8 +45700,8 @@ var qrcode = (function() {
             selEl.title = card.topicTags;
             markFormsCardDirty(card);
             updateFormsBuilderSummaryBadge();
-            if (typeof renderFormsOutlineDrawer === 'function') {
-              renderFormsOutlineDrawer();
+            if (typeof renderFormsOutlineDrawerContent === 'function') {
+              renderFormsOutlineDrawerContent();
             }
             return;
           }
@@ -48186,8 +48221,8 @@ var qrcode = (function() {
           moreBtn.type = 'button';
           moreBtn.className = 'btn btn-outline btn-sm pb-lb-more-trigger';
           moreBtn.setAttribute('aria-haspopup', 'menu');
-          moreBtn.setAttribute('aria-label', 'Exclusion and delete actions for ' + (att.studentUsername || att.studentFullName || 'student'));
           setBtnVectorIcon(moreBtn, 'menu', 'Actions', 'Exclude / Include / Delete Attempt');
+          moreBtn.setAttribute('aria-label', 'Actions for ' + (att.studentUsername || att.studentFullName || 'student'));
           moreBtn.addEventListener('click', function (ev) {
             ev.stopPropagation();
             openAdminLeaderboardRowActionMenuPhase6(att, moreBtn);
@@ -49500,31 +49535,28 @@ var qrcode = (function() {
         btnMaintSweep.addEventListener('click', function () {
           var selEx = document.getElementById('select-admin-attempts-exam-filter');
           var examSetId = selEx ? String(selEx.value || '').trim() : '';
-          btnMaintSweep.disabled = true;
-          PBRpc.call('admin.exams.runMaintenance', { examSetId: examSetId })
-            .then(function (res) {
-              btnMaintSweep.disabled = false;
-              if (res && res.ok && res.data) {
-                if (typeof renderAdminAttemptsTablePhase6 === 'function') {
-                  renderAdminAttemptsTablePhase6(res.data.attempts || [], res.data.summary || {});
-                }
-                var m = res.data.maintenance || {};
-                if (typeof PBNotify !== 'undefined' && PBNotify.toast) {
-                  PBNotify.toast(
-                    'Sweep complete: ' +
-                      (m.expiredFinalizedCount || 0) +
-                      ' expired finalized, ' +
-                      (m.scheduledPromotedCount || 0) +
-                      ' scheduled published.',
-                    'success',
-                    4000
-                  );
-                }
-              }
-            })
-            .catch(function () {
-              btnMaintSweep.disabled = false;
-            });
+          if (!examSetId) {
+            PBNotify.toast('warning', 'Choose an exam', 'Select an examination set or All Examination Sets.');
+            return;
+          }
+          PBConfirmModal.run({
+            badgeText: 'Exam grading',
+            title: 'Finalize expired attempts?',
+            targetLabel: 'Examination set',
+            targetDetail: selEx.options[selEx.selectedIndex].text,
+            message: 'Attempts past their grace deadline will be submitted and graded. Results may be released under the exam policy.',
+            confirmText: 'Finalize Expired Attempts',
+            loadingText: 'Finalizing...',
+            onConfirm: function () {
+              btnMaintSweep.disabled = true;
+              return Promise.resolve().then(function () {
+                return rpcCallEnvelope('admin.exams.runMaintenance', { examSetId: examSetId });
+              }).then(function (env) {
+                PBNotify.toast('success', 'Expiry check complete', String(env.data.finalizedExpiredCount) + ' expired attempts finalized.');
+                return loadAdminAttemptsQueuePhase6();
+              }).finally(function () { btnMaintSweep.disabled = false; });
+            }
+          });
         });
       }
       var regradeForm = document.getElementById('form-admin-exam-regrade');
@@ -60645,7 +60677,7 @@ var qrcode = (function() {
               var moreBtn = document.createElement('button');
               moreBtn.type = 'button';
               moreBtn.className = 'pb-hscroll-more-chip';
-              moreBtn.setAttribute('aria-label', 'Scroll to view more tabs');
+              moreBtn.title = 'Scroll tabs';
               moreBtn.addEventListener('click', function () {
                 var step = Math.max(140, Math.round(el.clientWidth * 0.72));
                 var remaining = el.scrollWidth - el.clientWidth - el.scrollLeft;
@@ -60664,6 +60696,7 @@ var qrcode = (function() {
           }
           if (el._pbScrollHintEl) {
             if (isTableWrap) {
+              el.tabIndex = 0;
               el._pbScrollHintEl.textContent = canLeft && canRight
                 ? '\u2190 Swipe table for more & actions \u2192'
                 : canRight

@@ -19281,7 +19281,7 @@
   }
   @media (max-width: 560px) {
     .btn.pb-mobile-device-dismiss-btn {
-      width: 100%;
+      width: auto;
       justify-content: center;
     }
   }
@@ -22941,7 +22941,7 @@
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #0D9488;
+    color: #0F766E;
   }
 
   .pb-mcal-inspector-date {
@@ -24043,7 +24043,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     overflow-x: auto;
     padding-bottom: 2px;
   }
@@ -24250,10 +24250,6 @@
   }
   .pb-lb-row-excluded {
     background: #F8FAFC;
-    opacity: 0.78;
-  }
-  .pb-lb-row-excluded:hover {
-    opacity: 0.94;
   }
   .pb-lb-rank-pill {
     display: inline-flex;
@@ -24847,7 +24843,6 @@
 
   .pb-scores-table tbody tr.pb-lb-row-excluded td {
     background: #F8FAFC !important;
-    opacity: 0.86;
   }
 
   .pb-scores-table tbody tr.pb-lb-row-excluded:hover td {
@@ -33382,3 +33377,33 @@ textarea.form-input:focus-visible,
       display: none !important;
     }
   }
+
+@layer legacy {
+  #pb-mobile-device-tip .pb-mobile-device-dismiss-btn {
+    width: auto !important;
+    min-height: 36px !important;
+    flex: 0 0 auto !important;
+  }
+  #pb-mobile-device-tip .pb-mobile-device-short-desc,
+  #pb-mobile-device-tip .pb-mobile-device-title { white-space: normal !important; }
+  #view-calendar #calendar-month-grid .is-outside-month {
+    opacity: 1 !important;
+  }
+  #view-calendar #calendar-month-grid .is-outside-month .calendar-day-number {
+    opacity: 1 !important;
+    color: #526175 !important;
+  }
+  #student-payment-subview-tabs .pb-pay-subview-tab.is-active span { color: #0369A1 !important; }
+  @media (max-width: 640px) {
+    #view-calendar .pb-mcal-filter-pills,
+    #view-calendar [role="group"][aria-label*="category"] { flex-wrap: wrap !important; }
+    #view-calendar .pb-mcal-header-right {
+      display: flex !important;
+      flex-direction: row !important;
+      flex-wrap: wrap !important;
+      justify-content: center !important;
+    }
+    #view-calendar .pb-mcal-header-right > * { width: auto !important; flex: 0 1 auto !important; }
+    #view-calendar .pb-mcal-filter-right { flex-wrap: wrap !important; gap: 6px !important; }
+  }
+}

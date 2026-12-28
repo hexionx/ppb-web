@@ -180,12 +180,13 @@
     };
   }
 
-  async function fetchAllRowsPaged(tableName, selectExpr) {
+  async function fetchAllRowsPaged(tableName, selectExpr, orderKey) {
     var out = [];
     var pageSize = 1000;
     var offset = 0;
     while (true) {
       var q = sb().from(tableName).select(selectExpr || '*');
+      if (orderKey) q = q.order(orderKey, { ascending: true });
       if (typeof q.range !== 'function') {
         return okPg(await q, 'Load ' + tableName) || [];
       }
@@ -1151,40 +1152,11 @@
     var qb = okPg(await sb().from('question_bank').select('*').eq('question_id', qId).maybeSingle());
     if (!qb) throw err('ERR_NOT_FOUND', 'Question not found.');
     var wantDelete = Boolean(payload && payload.deletePermanently);
-    var used = Number(qb.used_in_attempts_count || 0);
     if (wantDelete) {
-      if (used > 0 && !Boolean(payload && payload.forceDelete)) {
-        throw err('ERR_FORBIDDEN_OPERATION', 'This question is referenced in ' + used + ' student exam attempt(s). Confirm force deletion or archive it instead.');
-      }
-      var refItems = okPg(await sb().from('exam_items').select('exam_item_id,exam_version_id,exam_section_id').eq('question_id', qId)) || [];
-      if (refItems.length > 0) {
-        okPg(await sb().from('exam_items').delete().eq('question_id', qId), 'Remove question from exam sets');
-        var verSeen = {}, verIds = [];
-        refItems.forEach(function (ri) {
-          if (ri.exam_version_id && !verSeen[ri.exam_version_id]) { verSeen[ri.exam_version_id] = true; verIds.push(ri.exam_version_id); }
-        });
-        for (var vi = 0; vi < verIds.length; vi++) {
-          var vId = verIds[vi];
-          var remSecs = okPg(await sb().from('exam_sections').select('*').eq('exam_version_id', vId)) || [];
-          var remItems = okPg(await sb().from('exam_items').select('*').eq('exam_version_id', vId)) || [];
-          var vQ = 0, vBp = 0;
-          for (var si = 0; si < remSecs.length; si++) {
-            var sRec = remSecs[si];
-            var sItems = remItems.filter(function (x) { return x.exam_section_id === sRec.exam_section_id; });
-            var sDraw = sRec.selection_mode === 'QUESTION_POOL' ? Math.min(sItems.length, Math.max(0, Number(sRec.pool_draw_count) || 0)) : sItems.length;
-            var sMaxBp = 0;
-            for (var kk = 0; kk < sDraw; kk++) sMaxBp += resolvePointsBp(sItems[kk] && sItems[kk].points_bp, 100);
-            vQ += sDraw;
-            vBp += sMaxBp;
-            await sb().from('exam_sections').update({ section_questions_count: sDraw, section_max_points_bp: sMaxBp }).eq('exam_section_id', sRec.exam_section_id);
-          }
-          await sb().from('exam_versions').update({ total_questions_count: vQ, max_points_bp: vBp }).eq('exam_version_id', vId);
-        }
-      }
-      if (used > 0) {
-        await sb().from('attempt_items').delete().eq('question_id', qId);
-      }
-      okPg(await sb().from('question_bank').delete().eq('question_id', qId), 'Delete question');
+      okPg(await sb().rpc('pb_remove_unused_exam_resource', {
+        p_session_token: token, p_kind: 'QUESTION', p_id: qId
+      }), 'Delete unused question');
+      invalidateQuestionBankBundleCache();
       await B().writeAuditEvent(admin.userId, 'ADMIN', 'ADMIN_QUESTION_DELETED', 'QuestionBank', qId, { questionCode: qb.question_code || qId });
     } else {
       okPg(await sb().from('question_bank').update({ status: nextStatus, updated_at_utc: nowIso() }).eq('question_id', qId), 'Archive question');
@@ -1374,6 +1346,9 @@
       });
     });
 
+    if (totQ !== Number(verRow.total_questions_count)) {
+      blockingErrors.push({ code: 'DRAFT_COUNT_MISMATCH', message: 'Question count differs from the saved draft. Check the sections before publishing.' });
+    }
     if (exRow.score_release_policy === 'SCHEDULED' && !exRow.score_release_at_utc) {
       blockingErrors.push({ code: 'MISSING_SCORE_RELEASE_AT', message: 'Scheduled score release requires a release date/time.' });
     }
@@ -1439,21 +1414,20 @@
     var searchQ = String(req.search || '').trim().toLowerCase();
 
     var all = await Promise.all([
-      sb().from('exam_sets').select('*'),
-      sb().from('exam_versions').select('*'),
-      sb().from('exam_sections').select('*'),
-      sb().from('exam_items').select('*'),
-      sb().from('exam_assignments').select('*'),
-      sb().from('exam_attempts').select('attempt_id,exam_set_id,attempt_status'),
-      sb().from('courses').select('course_id,course_code,title,status'),
-      sb().from('files').select('file_id,status'),
+      fetchAllRowsPaged('exam_sets', 'exam_set_id,assessment_id,course_id,exam_code,title,description_richtext_json,instructions_richtext_json,cover_image_file_id,exam_mode,active_exam_version_id,draft_exam_version_id,latest_version_no,assignment_scope,open_at_utc,close_at_utc,duration_minutes,grace_seconds,max_attempts,retake_cooldown_minutes,navigation_mode,aggregation_rule,score_release_policy,score_release_at_utc,explanation_release_policy,explanation_release_at_utc,pass_threshold_pct,randomize_questions,randomize_options,allow_per_question_practice_feedback,status,created_by_user_id,created_at_utc,updated_at_utc,version,copy_policy_enabled,copy_policy_version,max_copy_warnings,copy_suspension_seconds,max_integrity_invalidations_before_lock,pdf_config,prerequisite_card_ids,prerequisite_mode,prerequisite_min_pct', 'exam_set_id'),
+      fetchAllRowsPaged('exam_versions', 'exam_version_id,exam_set_id,version_no,version_state,exam_mode,title,instructions_richtext_json,duration_minutes,grace_seconds,total_questions_count,max_points_bp,negative_marking_enabled,unanswered_points_bp,navigation_mode,randomize_questions,randomize_options,allow_per_question_practice_feedback,published_by_user_id,published_at_utc,created_at_utc', 'exam_version_id'),
+      fetchAllRowsPaged('exam_sections', 'exam_section_id,exam_version_id,exam_set_id,title,instructions_richtext_json,sort_order,selection_mode,pool_draw_count,lock_section_order,randomize_items_within_section,section_questions_count,section_max_points_bp,created_at_utc', 'exam_section_id'),
+      fetchAllRowsPaged('exam_items', 'exam_item_id,exam_version_id,exam_section_id,exam_set_id,question_id,question_version_id,sort_order,lock_item_position,lock_option_order,points_bp,negative_points_bp,is_pool_candidate,pool_group_tag,created_at_utc', 'exam_item_id'),
+      fetchAllRowsPaged('exam_assignments', 'assignment_id,exam_set_id,course_id,target_type,student_user_id,assignment_status,open_at_override_utc,override_deadline_utc,extra_time_minutes,extra_attempts_granted,accommodation_reason,updated_at_utc,version', 'assignment_id'),
+      fetchAllRowsPaged('exam_attempts', 'attempt_id,exam_set_id,attempt_status', 'attempt_id'),
+      fetchAllRowsPaged('courses', 'course_id,course_code,title,status', 'course_id'),
+      fetchAllRowsPaged('files', 'file_id,status', 'file_id'),
       sb().rpc('pb_admin_list_users', { p_session_token: token, p_limit: 200 }),
       loadQuestionBankBundle()
     ]);
 
-    var exsRows = okPg(all[0], 'List exams') || [];
-    var exvRows = okPg(all[1]) || [], exsSec = okPg(all[2]) || [], exItems = okPg(all[3]) || [];
-    var exAssigns = okPg(all[4]) || [], attRows = okPg(all[5]) || [], crsRows = okPg(all[6]) || [], fileRows = okPg(all[7]) || [];
+    var exsRows = all[0], exvRows = all[1], exsSec = all[2], exItems = all[3];
+    var exAssigns = all[4], attRows = all[5], crsRows = all[6], fileRows = all[7];
     var usersList = (B().unwrapRpcResult(all[8]) || {}).users || [];
     var qbB = all[9];
 
@@ -1726,11 +1700,6 @@
       if (hasPrereqCardIds) insertExObj.prerequisite_card_ids = validatedPrereqCardIds;
       if (hasPrereqMode) insertExObj.prerequisite_mode = validatedPrereqMode;
       if (hasPrereqMinPct) insertExObj.prerequisite_min_pct = validatedPrereqMinPct;
-      var insExRes = await sb().from('exam_sets').insert(insertExObj).select('*').single();
-      if (insExRes && insExRes.error && (insExRes.error.code === 'PGRST204' || /prerequisite_(card_ids|mode|min_pct)/i.test(String(insExRes.error.message || '')))) {
-        throw err('ERR_SCHEMA_MIGRATION_REQUIRED', 'Database migration required: Run supabase/migrations/20261224_video_prerequisites.sql in Supabase SQL Editor and execute "NOTIFY pgrst, \'reload schema\';" before saving video prerequisites.');
-      }
-      exRow = okPg(insExRes, 'Create exam set');
     } else {
       var updateExObj = {
         course_id: courseId,
@@ -1767,11 +1736,6 @@
       if (hasPrereqCardIds) updateExObj.prerequisite_card_ids = validatedPrereqCardIds;
       if (hasPrereqMode) updateExObj.prerequisite_mode = validatedPrereqMode;
       if (hasPrereqMinPct) updateExObj.prerequisite_min_pct = validatedPrereqMinPct;
-      var updExRes = await sb().from('exam_sets').update(updateExObj).eq('exam_set_id', examSetId).select('*').single();
-      if (updExRes && updExRes.error && (updExRes.error.code === 'PGRST204' || /prerequisite_(card_ids|mode|min_pct)/i.test(String(updExRes.error.message || '')))) {
-        throw err('ERR_SCHEMA_MIGRATION_REQUIRED', 'Database migration required: Run supabase/migrations/20261224_video_prerequisites.sql in Supabase SQL Editor and execute "NOTIFY pgrst, \'reload schema\';" before saving video prerequisites.');
-      }
-      exRow = okPg(updExRes, 'Update exam set');
     }
 
     var totalQ = 0, totalMaxBp = 0, anyNeg = false;
@@ -1790,10 +1754,11 @@
         var itObj = itInput && typeof itInput === 'object' ? itInput : {};
         var qid = clean(itObj.questionId, 64);
         var qb = qbB.qbById[qid];
-        if (!qb) return;
-        var qvid = clean(itObj.questionVersionId, 64) || qb.active_version_id;
-        var qv = qbB.qvById[qvid] || qbB.qvById[qb.active_version_id];
-        if (!qv) return;
+        var qvid = clean(itObj.questionVersionId, 64) || (qb && qb.active_version_id);
+        var qv = qbB.qvById[qvid];
+        if (!qb || !qv || qv.question_id !== qid) {
+          throw err('ERR_VALIDATION_FAILED', 'Section ' + (sIdx + 1) + ', question ' + (k + 1) + ' is unavailable. Refresh the bank and reselect it.');
+        }
         var qvSpec = asJsonObj(qv.grading_spec_private_json, {});
         var qvDefBp = resolvePointsBp(qv.default_points_bp, 100);
         var isFreeIt = Boolean(itObj.isFreeQuestion)
@@ -1872,16 +1837,16 @@
       policy_snapshot_json: {}
     };
 
-    if (createNewVer) {
-      okPg(await sb().from('exam_versions').insert(Object.assign({ exam_version_id: targetVerId, created_at_utc: now }, verFields)), 'Create exam version');
-    } else {
-      okPg(await sb().from('exam_items').delete().eq('exam_version_id', targetVerId));
-      okPg(await sb().from('exam_sections').delete().eq('exam_version_id', targetVerId));
-      okPg(await sb().from('exam_versions').update(verFields).eq('exam_version_id', targetVerId), 'Update exam version');
-    }
-
-    if (sectionsToInsert.length > 0) okPg(await sb().from('exam_sections').insert(sectionsToInsert), 'Insert exam sections');
-    if (itemsToInsert.length > 0) okPg(await sb().from('exam_items').insert(itemsToInsert), 'Insert exam items');
+    okPg(await sb().rpc('pb_save_exam_draft_atomic', {
+      p_session_token: token,
+      p_set_id: examSetId,
+      p_expected_version: isCreate ? null : exRow.version,
+      p_header: isCreate ? insertExObj : updateExObj,
+      p_version_id: targetVerId,
+      p_version: verFields,
+      p_sections: sectionsToInsert,
+      p_items: itemsToInsert
+    }), 'Save draft');
 
     await B().writeAuditEvent(admin.userId, 'ADMIN', 'ADMIN_EXAM_DRAFT_SAVED', 'ExamSet', examSetId, { examCode: examCode, versionNo: nextVerNo });
     var listB = await handleAdminListExams({}, token);
@@ -1971,33 +1936,13 @@
     var exRow = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', examSetId).maybeSingle());
     if (!exRow) throw err('ERR_NOT_FOUND', 'Examination set not found.');
 
-    var itemRows = okPg(await sb().from('exam_items').select('question_id').eq('exam_set_id', examSetId)) || [];
-    var qSeen = {}, qIdsToDelete = [];
-    itemRows.forEach(function (it) {
-      if (it.question_id && !qSeen[it.question_id]) {
-        qSeen[it.question_id] = true;
-        qIdsToDelete.push(it.question_id);
-      }
-    });
-
-    if (exRow.assessment_id) {
-      await sb().from('cards').update({ assessment_id: '' }).eq('assessment_id', exRow.assessment_id);
-      await sb().from('assessment_scores').delete().eq('assessment_id', exRow.assessment_id);
-      await sb().from('assessments').delete().eq('assessment_id', exRow.assessment_id);
-    }
-
-    okPg(await sb().from('exam_sets').delete().eq('exam_set_id', examSetId), 'Delete exam set');
-
-    for (var qi = 0; qi < qIdsToDelete.length; qi += 100) {
-      var chunk = qIdsToDelete.slice(qi, qi + 100);
-      await sb().from('attempt_items').delete().in('question_id', chunk);
-      await sb().from('exam_items').delete().in('question_id', chunk);
-      okPg(await sb().from('question_bank').delete().in('question_id', chunk), 'Delete contained exam questions');
-    }
+    okPg(await sb().rpc('pb_remove_unused_exam_resource', {
+      p_session_token: token, p_kind: 'SET', p_id: examSetId
+    }), 'Delete unused exam');
 
     await B().writeAuditEvent(admin.userId, 'ADMIN', 'ADMIN_EXAM_DELETED', 'ExamSet', examSetId, {
       examCode: exRow.exam_code || examSetId,
-      deletedQuestionCount: qIdsToDelete.length
+      deletedQuestionCount: 0
     });
     return await handleAdminListExams({}, token);
   }
@@ -4415,6 +4360,12 @@
     };
   }
 
+  async function adminAttemptChange(token, id, patch, remove) {
+    return okPg(await sb().rpc('pb_admin_attempt_change', {
+      p_session_token: token, p_id: id, p_patch: patch, p_remove: !!remove
+    }), 'Update exam attempt');
+  }
+
   async function handleAdminSaveManualGrading(payload, token) {
     var admin = await B().requireSession(token, ['ADMIN']);
     var req = payload || {};
@@ -4504,7 +4455,7 @@
       actor_user_id: admin.userId,
       created_at_utc: now
     }));
-    okPg(await sb().from('exam_attempts').update({
+    await adminAttemptChange(token, attemptId, {
       grading_status: gradStatus,
       auto_score_bp: autoBp,
       manual_score_bp: manualBp,
@@ -4513,7 +4464,7 @@
       passed_flag: passed,
       current_result_revision_id: revId,
       updated_at_utc: now
-    }).eq('attempt_id', attemptId));
+    });
     if (att.publication_status === 'PUBLISHED') await syncPublishedExamScoreToAssessmentScores(ex, att.student_user_id, admin.userId);
     await recomputeAndPersistExamClassStatsAdmin(att.exam_set_id, token);
     return await handleAdminInspectAttempt({ attemptId: attemptId }, token);
@@ -4561,7 +4512,7 @@
         actor_user_id: admin.userId,
         created_at_utc: now
       }));
-      okPg(await sb().from('exam_attempts').update({ publication_status: nPub, explanation_status: nExp, current_result_revision_id: revId, updated_at_utc: now }).eq('attempt_id', att.attempt_id));
+      await adminAttemptChange(token, att.attempt_id, { publication_status: nPub, explanation_status: nExp, current_result_revision_id: revId, updated_at_utc: now });
       updated += 1;
       affected[att.exam_set_id + '|' + att.student_user_id] = { ex: exMap[att.exam_set_id], stu: att.student_user_id };
     }
@@ -4690,9 +4641,9 @@
       var baseMs = att.effective_deadline_utc ? Math.max(Date.now(), Date.parse(att.effective_deadline_utc)) : Date.now() + 1800000;
       var nextDead = new Date(baseMs + extraM * 60000).toISOString();
       var nextGrace = new Date(Date.parse(nextDead) + ((ex && Number(ex.grace_seconds)) || 15) * 1000).toISOString();
-      okPg(await sb().from('exam_attempts').update({ attempt_status: 'IN_PROGRESS', effective_deadline_utc: nextDead, grace_deadline_utc: nextGrace, updated_at_utc: now }).eq('attempt_id', attemptId));
+      await adminAttemptChange(token, attemptId, { attempt_status: 'IN_PROGRESS', effective_deadline_utc: nextDead, grace_deadline_utc: nextGrace, updated_at_utc: now });
     } else if (op === 'INVALIDATE_ATTEMPT') {
-      okPg(await sb().from('exam_attempts').update({ attempt_status: 'INVALIDATED', publication_status: 'WITHHELD', explanation_status: 'WITHHELD', active_lease_token: '', updated_at_utc: now }).eq('attempt_id', attemptId));
+      await adminAttemptChange(token, attemptId, { attempt_status: 'INVALIDATED', publication_status: 'WITHHELD', explanation_status: 'WITHHELD', active_lease_token: '', updated_at_utc: now });
     } else if (op === 'EXCLUDE_FROM_STATS' || op === 'INCLUDE_IN_STATS' || op === 'EXCLUDE_ATTEMPT' || op === 'INCLUDE_ATTEMPT') {
       var curExcl = getExcludedAttemptIdsFromExam(ex);
       var nextExcl = curExcl.list.filter(function (id) { return id !== attemptId; });
@@ -4712,13 +4663,7 @@
       await saveGlobalExcludedUserIds(admin.userId, nextGlob);
       needsAllExamsRefresh = true;
     } else if (op === 'DELETE_ATTEMPT') {
-      okPg(await sb().from('attempt_responses').delete().eq('attempt_id', attemptId), 'Delete attempt responses');
-      okPg(await sb().from('attempt_items').delete().eq('attempt_id', attemptId), 'Delete attempt items');
-      okPg(await sb().from('result_revisions').delete().eq('attempt_id', attemptId), 'Delete result revisions');
-      try { await sb().from('exam_proctoring_events').delete().eq('attempt_id', attemptId); } catch (_eDelProc) {}
-      try { await sb().from('exam_integrity_reviews').delete().eq('attempt_id', attemptId); } catch (_eDelRev) {}
-      try { await sb().from('exam_integrity_events').delete().eq('attempt_id', attemptId); } catch (_eDelInt) {}
-      okPg(await sb().from('exam_attempts').delete().eq('attempt_id', attemptId), 'Delete exam attempt');
+      await adminAttemptChange(token, attemptId, {}, true);
 
       if (ex) {
         var curExclDel = getExcludedAttemptIdsFromExam(ex);
@@ -6781,17 +6726,13 @@
   }
 
   async function handleAdminRunMaintenance(payload, token) {
-    var admin = await B().requireSession(token, ['ADMIN']);
-    var atts = okPg(await sb().from('exam_attempts').select('*').eq('attempt_status', 'IN_PROGRESS')) || [];
-    var exMap = {}; (okPg(await sb().from('exam_sets').select('*')) || []).forEach(function (e) { exMap[e.exam_set_id] = e; });
-    var finalized = 0;
-    for (var i = 0; i < atts.length; i++) {
-      if (atts[i].grace_deadline_utc && Date.now() > Date.parse(atts[i].grace_deadline_utc) && exMap[atts[i].exam_set_id]) {
-        await finalizeExpiredAttemptIfNeeded(atts[i], exMap[atts[i].exam_set_id], admin.userId);
-        finalized += 1;
-      }
-    }
-    return { ok: true, finalizedExpiredCount: finalized, ranAtUtc: nowIso() };
+    await B().requireSession(token, ['ADMIN']);
+    var scope = clean(payload && payload.examSetId, 64);
+    if (!scope) throw err('ERR_VALIDATION_FAILED', 'Choose a set or All Examination Sets.');
+    var count = okPg(await sb().rpc('pb_finalize_expired_exams', {
+      p_session_token: token, p_set_id: scope
+    }), 'Finalize expired attempts');
+    return { finalizedExpiredCount: Number(count) || 0 };
   }
 
   // ==================== EXAM INTEGRITY & ANTI-COPY TELEMETRY ====================
@@ -6863,10 +6804,9 @@
     var nextStrike = Number(att.off_screen_warning_count || 0);
     if (evtType === 'OFF_SCREEN_BLUR') {
       nextStrike += 1;
-      await sb().from('exam_attempts').update({
-        off_screen_warning_count: nextStrike,
-        updated_at_utc: now
-      }).eq('attempt_id', attemptId);
+      okPg(await sb().rpc('pb_record_attempt_warning', {
+        p_session_token: token, p_id: attemptId, p_kind: 'BLUR', p_previous: nextStrike - 1
+      }), 'Record focus warning');
     }
     var shouldDisqualifySubmit = evtType === 'OFF_SCREEN_BLUR' && nextStrike > maxStrikes;
     var outcome = shouldDisqualifySubmit ? 'AUTO_SUBMITTED_OFFSCREEN' : 'WARNING_ISSUED';
@@ -6910,15 +6850,10 @@
     var outcome = shouldInvalidate ? 'ATTEMPT_INVALIDATED' : 'SUSPENDED_5S';
     var suspUntil = shouldInvalidate ? null : new Date(Date.now() + suspSec * 1000).toISOString();
 
+    okPg(await sb().rpc('pb_record_attempt_warning', {
+      p_session_token: token, p_id: attemptId, p_kind: 'COPY', p_previous: prevWarn
+    }), 'Record copy warning');
     if (shouldInvalidate) {
-      okPg(await sb().from('exam_attempts').update({
-        attempt_status: 'INVALIDATED_COPY_POLICY',
-        copy_warning_count: nextWarn,
-        invalidation_reason_code: 'COPY_POLICY_LIMIT_EXCEEDED',
-        invalidated_at_utc: now,
-        active_lease_token: '',
-        updated_at_utc: now
-      }).eq('attempt_id', attemptId));
       att = Object.assign({}, att, {
         attempt_status: 'INVALIDATED_COPY_POLICY',
         copy_warning_count: nextWarn,
@@ -6928,11 +6863,6 @@
         updated_at_utc: now
       });
     } else {
-      okPg(await sb().from('exam_attempts').update({
-        copy_warning_count: nextWarn,
-        suspension_until_utc: suspUntil,
-        updated_at_utc: now
-      }).eq('attempt_id', attemptId));
       att = Object.assign({}, att, {
         copy_warning_count: nextWarn,
         suspension_until_utc: suspUntil,
@@ -7118,7 +7048,7 @@
     } else if (act === 'OVERTURN_INVALIDATION') {
       var att = okPg(await sb().from('exam_attempts').select('*').eq('attempt_id', attemptId).single());
       stuId = att.student_user_id; examSetId = att.exam_set_id;
-      okPg(await sb().from('exam_attempts').update({ invalidation_overturned: true, invalidation_overturned_at_utc: now, invalidation_overturned_by_user_id: admin.userId, invalidation_review_reason: reason, updated_at_utc: now }).eq('attempt_id', attemptId));
+      await adminAttemptChange(token, attemptId, { invalidation_overturned: true, invalidation_overturned_at_utc: now, invalidation_overturned_by_user_id: admin.userId, invalidation_review_reason: reason, updated_at_utc: now });
       okPg(await sb().from('exam_integrity_events').update({ review_status: 'ERRONEOUS_OVERTURNED', reviewed_by_user_id: admin.userId, reviewed_at_utc: now, review_reason: reason }).eq('attempt_id', attemptId));
       await recomputeStudentIntegrityProfile(stuId, attemptId, att.max_invalidations_lock_snapshot, token);
       if (req.grantReplacementAttempt) {

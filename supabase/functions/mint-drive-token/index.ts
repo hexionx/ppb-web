@@ -195,6 +195,25 @@ async function loadDriveServerConfig(
   };
 }
 
+// Bounded retries only for token requests and downloads. Replaying uploads can duplicate files.
+async function fetchDriveRead(url: string, init: RequestInit, stage: string): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
+      if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 1) return response;
+      await response.body?.cancel().catch(() => {});
+    } catch {
+      if (attempt === 1) {
+        console.error('drive_upstream_unavailable', { stage });
+        throw Object.assign(new Error("Drive is temporarily unavailable. Try again shortly."), {
+          status: 503, code: "ERR_DRIVE_UNAVAILABLE",
+        });
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 450));
+  }
+}
+
 async function getServerDriveOAuthToken(
   supabaseUrl: string,
   serviceRoleKey: string,
@@ -223,7 +242,7 @@ async function getServerDriveOAuthToken(
   }
 
   // Strictly POST JSON body so GAS_SECRET_KEY never travels in URL query strings.
-  const tokenResp = await fetch(cfg.gasTokenUrl, {
+  const tokenResp = await fetchDriveRead(cfg.gasTokenUrl, {
     method: "POST",
     redirect: "follow",
     headers: {
@@ -231,11 +250,12 @@ async function getServerDriveOAuthToken(
       "Cache-Control": "no-store",
     },
     body: JSON.stringify({ secret: cfg.gasSecretKey, action: "mintToken" }),
-  });
+  }, "token");
 
   const tokenJson = await tokenResp.json().catch(() => null);
 
   if (!tokenResp.ok) {
+    console.error("drive_token_http", { status: tokenResp.status });
     throw Object.assign(
       new Error(`Drive token provider responded with HTTP ${tokenResp.status}.`),
       { code: "ERR_DRIVE_TOKEN_HTTP", status: 502 },
@@ -249,7 +269,7 @@ async function getServerDriveOAuthToken(
   ) {
     throw Object.assign(
       new Error(
-        String(tokenJson?.error || "Drive token provider returned no token."),
+        "Drive token provider returned no token. Check its deployment and configuration.",
       ),
       { code: "ERR_DRIVE_TOKEN_INVALID", status: 502 },
     );
@@ -618,14 +638,15 @@ async function handleProxiedDriveDownload(
       serviceRoleKey,
       forceRefresh,
     );
-    return fetch(mediaUrl, {
+    return fetchDriveRead(mediaUrl, {
       method: "GET",
       headers: { Authorization: `Bearer ${tokInfo.token}` },
-    });
+    }, "download");
   };
 
   let mediaResp = await fetchMedia(false);
   if (mediaResp.status === 401 || mediaResp.status === 403) {
+    await mediaResp.body?.cancel().catch(() => {});
     mediaResp = await fetchMedia(true);
   }
 
@@ -663,6 +684,7 @@ async function handleProxiedDriveDownload(
       for (const pubUrl of publicCandidates) {
         try {
           const pubResp = await fetch(pubUrl, {
+            signal: AbortSignal.timeout(10000),
             method: "GET",
             redirect: "follow",
             headers: {
@@ -694,6 +716,7 @@ async function handleProxiedDriveDownload(
     }
 
     if (!finalBody) {
+      console.error("drive_download_failed", { status: driveStatus });
       const detailSuffix = driveErrDetail ? ` — ${driveErrDetail}` : "";
       return jsonResponse(
         {
@@ -848,7 +871,13 @@ Deno.serve(async (req: Request) => {
       ),
     );
   }
-  return withCors(req, await handleMintDriveRequest(req));
+  const result = await handleMintDriveRequest(req);
+  if (result.status >= 500) {
+    const payload = await result.clone().json().catch(() => null);
+    const code = String(payload?.error?.code || "");
+    console.error("drive_request_failed", { status: result.status, code: /^ERR_[A-Z_]{1,64}$/.test(code) ? code : "UNKNOWN" });
+  }
+  return withCors(req, result);
 });
 
 async function handleMintDriveRequest(req: Request): Promise<Response> {

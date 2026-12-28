@@ -163,7 +163,7 @@ $lazyManifestJson = ([ordered]@{
 } | ConvertTo-Json -Compress)
 $index = $index.Replace($tagCore, (@(
   '<!-- Core boot scripts (deferred, exact execution order) + strict-CSP JSON lazy asset manifest -->',
-  "    <script id=`"pb-lazy-assets-manifest`" type=`"application/json`">$lazyManifestJson</script>",
+  "    <div hidden id=`"pb-lazy-assets-manifest`">$([System.Net.WebUtility]::HtmlEncode($lazyManifestJson))</div>",
   '    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>',
   "    <script defer src=`"js/pb-utils.min.js?v=$pbUtilsHash`"></script>",
   "    <script defer src=`"js/icons.min.js?v=$iconsJsHash`"></script>",

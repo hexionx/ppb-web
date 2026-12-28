@@ -3245,7 +3245,7 @@
       var fontRes = await loadPrivateFonts(state.config.template);
       setFontStatusPill(fontRes);
       if (document.fonts && document.fonts.ready) {
-        await document.fonts.ready;
+        await withTimeout(document.fonts.ready, 1500, null);
       }
 
       // 3. Re-measure & re-paginate with final loaded fonts for 100% accurate Slot 4 page counts
@@ -3561,7 +3561,7 @@
       // 1. Ensure private Thai web fonts are loaded
       await loadPrivateFonts(lockedCfg.template);
       if (document.fonts && document.fonts.ready) {
-        await document.fonts.ready;
+        await withTimeout(document.fonts.ready, 1500, null);
       }
 
       // 2. Preload images & paginate using the locked preset
