@@ -5003,7 +5003,7 @@
 
   @media (min-width: 860px) {
     .pb-footer-grid {
-      grid-template-columns: 1.3fr 0.85fr 1.15fr;
+      grid-template-columns: 1.2fr 1fr 1.1fr;
     }
   }
 
@@ -5070,6 +5070,9 @@
     font-family: var(--pb-font-sans);
     font-size: 0.94rem;
     font-weight: 600;
+    line-height: 1.35;
+    text-align: left;
+    max-width: 100%;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -5080,6 +5083,13 @@
 
   .pb-footer-nav-btn svg {
     color: #06B6D4;
+    flex-shrink: 0;
+  }
+
+  @media (min-width: 1024px) {
+    .pb-footer-nav-btn {
+      white-space: nowrap;
+    }
   }
 
   .pb-footer-nav-btn:hover {
