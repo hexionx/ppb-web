@@ -267,12 +267,15 @@ async function getServerDriveOAuthToken(
     typeof tokenJson.token !== "string" ||
     !tokenJson.token.trim()
   ) {
-    throw Object.assign(
-      new Error(
-        "Drive token provider returned no token. Check its deployment and configuration.",
-      ),
-      { code: "ERR_DRIVE_TOKEN_INVALID", status: 502 },
-    );
+    // Record only known response categories. Never log provider bodies or credentials.
+    const problem = tokenJson?.code === "ERR_UNKNOWN_ACTION"
+      ? ["ERR_DRIVE_PROVIDER_VERSION", "Deploy the Drive-only Apps Script with POST token support."]
+      : tokenJson?.code === "ERR_UNAUTHORIZED"
+      ? ["ERR_DRIVE_PROVIDER_CONFIG", "Check the Drive-only Apps Script and Supabase secret configuration."]
+      : !tokenJson
+      ? ["ERR_DRIVE_PROVIDER_RESPONSE", "Check the Apps Script deployment URL and web app access settings."]
+      : ["ERR_DRIVE_TOKEN_INVALID", "Check the Drive-only Apps Script authorization."];
+    throw Object.assign(new Error(problem[1]), { code: problem[0], status: 502 });
   }
 
   cachedToken = tokenJson.token.trim();
