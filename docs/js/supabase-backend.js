@@ -3837,36 +3837,18 @@
         data = await handlePublicGetBootstrap(payload, token);
       } else if (action === 'auth.login') {
         clearSessionValidationCache();
-        var recaptchaSiteKey = String((getCfg() && getCfg().RECAPTCHA_V2_SITE_KEY) || '').trim();
-        if (recaptchaSiteKey) {
-          data = await invokePortalEdgeFunction(
-            'auth-login-recaptcha',
-            {
-              username: payload.username || '',
-              password: payload.password || '',
-              rememberMe: Boolean(payload.rememberMe),
-              deviceLabel: cleanSingleLine(payload.deviceLabel || '', 64),
-              recaptchaToken: String(payload.recaptchaToken || '').trim()
-            },
-            'ERR_LOGIN_FAILED',
-            'Login verification service ("auth-login-recaptcha") is not deployed on Supabase.'
-          );
-        } else {
-          var loginRpcRes = await getSupabase().rpc('pb_auth_login', {
-            p_username: payload.username || '',
-            p_password: payload.password || '',
-            p_remember_me: Boolean(payload.rememberMe),
-            p_device_label: cleanSingleLine(payload.deviceLabel || '', 64)
-          });
-          if (isMissingRpcError(loginRpcRes, 'pb_auth_login')) {
-            loginRpcRes = await getSupabase().rpc('pb_auth_login', {
-              p_username: payload.username || '',
-              p_password: payload.password || '',
-              p_remember_me: Boolean(payload.rememberMe)
-            });
-          }
-          data = unwrapRpcResult(loginRpcRes);
-        }
+        // Keep the deployed endpoint name for compatibility with cached clients.
+        data = await invokePortalEdgeFunction(
+          'auth-login-recaptcha',
+          {
+            username: payload.username || '',
+            password: payload.password || '',
+            rememberMe: Boolean(payload.rememberMe),
+            deviceLabel: cleanSingleLine(payload.deviceLabel || '', 64)
+          },
+          'ERR_LOGIN_FAILED',
+          'The sign-in service is unavailable. Please try again later.'
+        );
         if (data && !data.challengeRequired && (data.sessionToken || data.authToken)) {
           setActiveSessionToken(data.sessionToken || data.authToken);
         }

@@ -21,12 +21,6 @@ window.PB_CONFIG = {
   SUPABASE_ANON_KEY: 'sb_publishable_R8Ths6aIYSEwk-qFvTm03w_F7WmJfLI',
 
   /**
-   * 2b. RECAPTCHA_V2_SITE_KEY
-   * Public Google reCAPTCHA v2 ("I'm not a robot" Checkbox) site key for #form-login.
-   */
-  RECAPTCHA_V2_SITE_KEY: '6LfmO1MuAAAAALYpHWLk-l7Ads22J5WJe3fWxw0y',
-
-  /**
    * 3. DRIVE_TOKEN_EDGE_FUNCTION
    * Session-verified Supabase Edge Function slug that mints short-lived Google Drive
    * OAuth tokens using server-side secrets stored in Supabase.

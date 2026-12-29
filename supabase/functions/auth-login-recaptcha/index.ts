@@ -2,11 +2,6 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const ALLOWED_ORIGIN_EXACT = new Set<string>(["https://hexionx.github.io"]);
-const ALLOWED_RECAPTCHA_HOSTNAMES = new Set<string>([
-  "hexionx.github.io",
-  "localhost",
-  "127.0.0.1",
-]);
 
 function isAllowedOrigin(origin: string, allowEmpty = false): boolean {
   const o = String(origin || "").trim();
@@ -55,22 +50,6 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
-function recaptchaFailedResponse(): Response {
-  const msg = "Please complete the reCAPTCHA verification and try again.";
-  return jsonResponse(
-    {
-      ok: false,
-      code: "ERR_RECAPTCHA_FAILED",
-      message: msg,
-      error: {
-        code: "ERR_RECAPTCHA_FAILED",
-        message: msg,
-      },
-    },
-    400,
-  );
-}
-
 function isMissingRpcError(err: { code?: string; message?: string } | null): boolean {
   if (!err) return false;
   const code = String(err.code || "").toUpperCase();
@@ -107,10 +86,10 @@ Deno.serve(async (req: Request) => {
       ),
     );
   }
-  return withCors(req, await handleRecaptchaLogin(req));
+  return withCors(req, await handleLogin(req));
 });
 
-async function handleRecaptchaLogin(req: Request): Promise<Response> {
+async function handleLogin(req: Request): Promise<Response> {
   if (req.method !== "POST") {
     return jsonResponse(
       {
@@ -124,11 +103,10 @@ async function handleRecaptchaLogin(req: Request): Promise<Response> {
   }
 
   try {
-    const recaptchaSecret = (Deno.env.get("RECAPTCHA_SECRET_KEY") || "").trim();
     const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").trim();
     const serviceRoleKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
 
-    if (!recaptchaSecret || !supabaseUrl || !serviceRoleKey) {
+    if (!supabaseUrl || !serviceRoleKey) {
       const msg = "Login verification service environment variables are not configured.";
       return jsonResponse(
         {
@@ -148,46 +126,6 @@ async function handleRecaptchaLogin(req: Request): Promise<Response> {
     const deviceLabel = typeof body?.deviceLabel === "string"
       ? body.deviceLabel.replace(/[\r\n\t]+/g, " ").trim().slice(0, 64)
       : "";
-    const recaptchaToken = typeof body?.recaptchaToken === "string"
-      ? body.recaptchaToken.trim()
-      : "";
-
-    if (!recaptchaToken) {
-      return recaptchaFailedResponse();
-    }
-
-    const formBody = new URLSearchParams();
-    formBody.set("secret", recaptchaSecret);
-    formBody.set("response", recaptchaToken);
-    const xff = (req.headers.get("x-forwarded-for") || "").trim();
-    if (xff) {
-      const clientIp = xff.split(",")[0].trim();
-      if (clientIp) formBody.set("remoteip", clientIp);
-    }
-
-    let verifyResp: Response;
-    try {
-      verifyResp = await fetch("https://www.google.com/recaptcha/api/siteverify", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: formBody.toString(),
-      });
-    } catch (_netErr) {
-      return recaptchaFailedResponse();
-    }
-
-    const verifyJson = await verifyResp.json().catch(() => null);
-    const verifiedHostname = String(verifyJson?.hostname || "").trim().toLowerCase();
-    if (
-      !verifyResp.ok ||
-      !verifyJson ||
-      verifyJson.success !== true ||
-      !ALLOWED_RECAPTCHA_HOSTNAMES.has(verifiedHostname)
-    ) {
-      return recaptchaFailedResponse();
-    }
 
     const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
       auth: {
