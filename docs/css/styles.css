@@ -15360,7 +15360,8 @@
     position: absolute;
     top: 50%;
     left: 50%;
-    transform: translate(-50%, -50%);
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.88);
     width: 54px;
     height: 54px;
     border-radius: 999px;
@@ -15371,13 +15372,30 @@
     justify-content: center;
     box-shadow: 0 10px 26px rgba(2, 6, 23, 0.45);
     border: 2px solid rgba(255, 255, 255, 0.85);
-    transition: transform 0.18s ease, background 0.18s ease;
     pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
   }
 
-  .pb-yt-card:hover .pb-yt-play-overlay {
-    transform: translate(-50%, -50%) scale(1.08);
+  .pb-yt-card:hover .pb-yt-play-overlay,
+  .pb-yt-card:focus-visible .pb-yt-play-overlay,
+  .pb-yt-card:focus-within .pb-yt-play-overlay {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.04);
     background: #E11D48;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pb-yt-play-overlay {
+      transition: none;
+      transform: translate(-50%, -50%);
+    }
+    .pb-yt-card:hover .pb-yt-play-overlay,
+    .pb-yt-card:focus-visible .pb-yt-play-overlay,
+    .pb-yt-card:focus-within .pb-yt-play-overlay {
+      opacity: 1;
+      transform: translate(-50%, -50%);
+      background: #E11D48;
+    }
   }
 
   .pb-yt-source-chip {
