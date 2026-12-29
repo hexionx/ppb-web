@@ -204,11 +204,15 @@
         }
       }
       var anyOpen = Boolean(activeTop);
+      var receiptModalEl = document.getElementById('modal-exam-submission-receipt');
+      var receiptOpen = Boolean(receiptModalEl && !receiptModalEl.classList.contains('hidden'));
       if (document.body && document.body.classList) {
         document.body.classList.toggle('pb-modal-open', anyOpen);
+        document.body.classList.toggle('pb-exam-receipt-open', receiptOpen);
       }
       if (document.documentElement && document.documentElement.classList) {
         document.documentElement.classList.toggle('pb-modal-open', anyOpen);
+        document.documentElement.classList.toggle('pb-exam-receipt-open', receiptOpen);
       }
       syncBackgroundInertForModal(activeTop || document.querySelector('.pb-admin-modal-target.is-modal-open'));
     }
@@ -10895,6 +10899,36 @@
       }
     }
 
+    function scrollSubnavButtonIntoSafeZone(bar, tab) {
+      if (!bar || !tab || !bar.clientWidth) return;
+      var maxScroll = Math.max(0, bar.scrollWidth - bar.clientWidth);
+      if (maxScroll <= 0) {
+        bar.scrollLeft = 0;
+        return;
+      }
+      var barRect = bar.getBoundingClientRect();
+      var tabRect = tab.getBoundingClientRect();
+      var tabLeft = (tabRect.left - barRect.left) + bar.scrollLeft;
+      var tabRight = tabLeft + tabRect.width;
+      // Account for left (28px) and right (34px) mobile scroll-fade masks
+      var fadeLeft = 36;
+      var fadeRight = 42;
+      var curLeft = bar.scrollLeft;
+      var safeLeft = curLeft + (curLeft > 4 ? fadeLeft : 4);
+      var safeRight = curLeft + bar.clientWidth - ((maxScroll - curLeft) > 6 ? fadeRight : 4);
+      if (tabLeft < safeLeft || tabRight > safeRight) {
+        var centered = Math.round(tabLeft - (bar.clientWidth - tabRect.width) / 2);
+        var targetScroll = Math.max(0, Math.min(maxScroll, centered));
+        if ((maxScroll - targetScroll) > 6 && tabRight > targetScroll + bar.clientWidth - fadeRight) {
+          targetScroll = Math.min(maxScroll, Math.ceil(tabRight - bar.clientWidth + fadeRight));
+        }
+        if (targetScroll > 4 && tabLeft < targetScroll + fadeLeft) {
+          targetScroll = Math.max(0, Math.floor(tabLeft - fadeLeft));
+        }
+        bar.scrollLeft = targetScroll;
+      }
+    }
+
     function initSubnavEdgeFadeObservers() {
       var bars = document.querySelectorAll('.admin-subnav');
       function updateEdges(el) {
@@ -10912,8 +10946,14 @@
           bar.addEventListener('click', function (ev) {
             if (window.innerWidth > 767) return;
             var btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
-            if (btn && bar.contains(btn) && typeof btn.scrollIntoView === 'function') {
-              try { btn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }); } catch (_eSv) {}
+            if (btn && bar.contains(btn)) {
+              requestAnimationFrame(function () {
+                scrollSubnavButtonIntoSafeZone(bar, btn);
+                updateEdges(bar);
+                if (typeof PBHorizontalScrollCues === 'object' && PBHorizontalScrollCues && typeof PBHorizontalScrollCues.syncAll === 'function') {
+                  PBHorizontalScrollCues.syncAll();
+                }
+              });
             }
           });
           if (typeof ResizeObserver === 'function') {
@@ -32243,6 +32283,8 @@ var qrcode = (function() {
         MANUAL_REVIEW_PENDING: 'Pending Review',
         UNGRADED: 'Ungraded',
         PUBLISHED: 'Published',
+        UNPUBLISHED: 'Unpublished',
+        RELEASED: 'Released',
         DRAFT: 'Draft',
         WITHHELD: 'Withheld',
         ARCHIVED: 'Archived',
@@ -35934,6 +35976,22 @@ var qrcode = (function() {
       setText('admin-exams-total-badge', String(summary.totalExams || exams.length) + ' Exam Sets');
       setText('admin-exams-published-badge', String(bySt.PUBLISHED || 0) + ' Published');
       setText('admin-exams-draft-badge', String(bySt.DRAFT || 0) + ' Draft');
+      var unpubRevCount = summary.unpublishedRevisionsCount !== undefined
+        ? Number(summary.unpublishedRevisionsCount) || 0
+        : rawExams.filter(function (ex) {
+            return Boolean(
+              ex &&
+              ex.status !== 'DRAFT' &&
+              ex.draftExamVersionId &&
+              ex.draftExamVersionId !== ex.activeExamVersionId
+            );
+          }).length;
+      var unpubRevBadge = document.getElementById('admin-exams-unpublished-revisions-badge');
+      if (unpubRevBadge) {
+        unpubRevBadge.textContent =
+          String(unpubRevCount) + ' Unpublished ' + (unpubRevCount === 1 ? 'Revision' : 'Revisions');
+        unpubRevBadge.classList.toggle('hidden', unpubRevCount <= 0);
+      }
 
       var tbody = document.getElementById('admin-exams-table-tbody');
       if (!tbody) return;
@@ -35946,7 +36004,7 @@ var qrcode = (function() {
         tdE.style.textAlign = 'center';
         tdE.style.color = 'var(--color-text-muted)';
         tdE.textContent =
-          'No examination sets match the current filter. Click "Seed 3 Sample Biology Exam Sets" or "+ Create Examination Set".';
+          'No examination sets match the current filter. Click "New Exam / Quiz" to create an examination set.';
         trE.appendChild(tdE);
         tbody.appendChild(trE);
         return;
@@ -39424,9 +39482,10 @@ var qrcode = (function() {
         var revealSelected = function () {
           var tab = studioNav.querySelector('[aria-selected="true"]');
           if (!tab || !studioNav.clientWidth) return;
-          var box = studioNav.getBoundingClientRect();
-          var item = tab.getBoundingClientRect();
-          studioNav.scrollLeft += Math.min(0, item.left - box.left - 4) || Math.max(0, item.right - box.right + 4);
+          scrollSubnavButtonIntoSafeZone(studioNav, tab);
+          if (typeof PBHorizontalScrollCues === 'object' && PBHorizontalScrollCues && typeof PBHorizontalScrollCues.syncAll === 'function') {
+            PBHorizontalScrollCues.syncAll();
+          }
         };
         if (window.ResizeObserver && !studioNav.pbTabObserver) {
           studioNav.pbTabObserver = new ResizeObserver(revealSelected);
@@ -46561,20 +46620,7 @@ var qrcode = (function() {
       }
 
       // Per-item save indicator
-      var saveIndEl = document.getElementById('exam-ws-item-save-indicator');
-      if (locResp.isSavedOnServer && locResp.isAnsweredLocal) {
-        setElementVectorIconLabel(
-          saveIndEl,
-          'check',
-          'Saved on server' +
-            (locResp.savedAtBangkok ? ' at ' + locResp.savedAtBangkok.split(' ').pop() : ''),
-          'pb-icon-xs'
-        );
-      } else if (locResp.isAnsweredLocal) {
-        setElementVectorIconLabel(saveIndEl, 'circle-dot', 'Answered in browser (saving...)', 'pb-icon-xs');
-      } else {
-        setText('exam-ws-item-save-indicator', 'Status: Unanswered');
-      }
+      updateActiveExamItemSaveIndicatorPhase5();
 
       // Practice-only feedback button visibility
       var checkPracBtn = document.getElementById('btn-exam-ws-check-practice-answer');
@@ -46604,6 +46650,37 @@ var qrcode = (function() {
         var nextBtnLabel = isLastQuestion ? 'Review & Submit Exam' : 'Next Question';
         nextBtn.textContent = nextBtnLabel;
         nextBtn.setAttribute('aria-label', nextBtnLabel);
+      }
+    }
+
+    function updateActiveExamItemSaveIndicatorPhase5() {
+      var saveIndEl = document.getElementById('exam-ws-item-save-indicator');
+      if (!saveIndEl || !window.PBExamAutosaveEngine) return;
+      var snap = window.PBExamAutosaveEngine.getSnapshot();
+      if (!snap || !snap.items || !snap.items[currentExamWorkspaceQuestionIndexPhase5]) return;
+      var activeItem = snap.items[currentExamWorkspaceQuestionIndexPhase5];
+      var locResp = (snap.localResponsesByItemId && snap.localResponsesByItemId[activeItem.attemptItemId]) || {};
+      if (locResp.isSavedOnServer && locResp.isAnsweredLocal) {
+        var timeTail = '';
+        if (locResp.savedAtBangkok) {
+          var tmM = String(locResp.savedAtBangkok).match(/\b(\d{2}:\d{2}(?::\d{2})?)\b/);
+          if (tmM && tmM[1]) {
+            timeTail = ' at ' + tmM[1];
+          }
+        }
+        setElementVectorIconLabel(
+          saveIndEl,
+          'check',
+          'Saved on server' + timeTail,
+          'pb-icon-xs'
+        );
+      } else if (locResp.isAnsweredLocal) {
+        var savingText = snap.saveState === 'SAVE_FAILED'
+          ? 'Answered in browser (save failed — retry)'
+          : 'Answered in browser (saving...)';
+        setElementVectorIconLabel(saveIndEl, 'circle-dot', savingText, 'pb-icon-xs');
+      } else {
+        setText('exam-ws-item-save-indicator', 'Status: Unanswered');
       }
     }
 
@@ -46842,6 +46919,7 @@ var qrcode = (function() {
 
       window.PBExamAutosaveEngine.setOnStateChange(function () {
         updateExamWorkspaceHeaderAndTimerPhase5();
+        updateActiveExamItemSaveIndicatorPhase5();
         renderExamAnswerSheetNavigatorPhase5();
       });
 
@@ -47085,6 +47163,7 @@ var qrcode = (function() {
             { numericText: numInp.value },
             false
           );
+          updateActiveExamItemSaveIndicatorPhase5();
           renderExamAnswerSheetNavigatorPhase5();
           updateExamWorkspaceHeaderAndTimerPhase5();
         });
@@ -47103,6 +47182,7 @@ var qrcode = (function() {
             { textResponse: saInp.value },
             false
           );
+          updateActiveExamItemSaveIndicatorPhase5();
           renderExamAnswerSheetNavigatorPhase5();
           updateExamWorkspaceHeaderAndTimerPhase5();
         });
@@ -47121,6 +47201,7 @@ var qrcode = (function() {
             { textResponse: wrInp.value },
             false
           );
+          updateActiveExamItemSaveIndicatorPhase5();
           renderExamAnswerSheetNavigatorPhase5();
           updateExamWorkspaceHeaderAndTimerPhase5();
         });
@@ -47416,13 +47497,18 @@ var qrcode = (function() {
         'exam-receipt-answered-summary',
         (receiptDto.answeredCount || 0) + (receiptDto.totalQuestionsCount ? ' of ' + receiptDto.totalQuestionsCount : '') + ' Answered'
       );
-      setText(
-        'exam-receipt-grading-status',
-        'Grading: ' +
-          formatFriendlyEnumStatus(receiptDto.gradingStatus) +
-          ' | Score: ' +
-          formatFriendlyEnumStatus(receiptDto.publicationStatus)
-      );
+      var gradStatusEl = document.getElementById('exam-receipt-grading-status');
+      if (gradStatusEl) {
+        gradStatusEl.textContent = '';
+        var gradLine = document.createElement('span');
+        gradLine.className = 'pb-receipt-status-line';
+        gradLine.textContent = 'Grading: ' + formatFriendlyEnumStatus(receiptDto.gradingStatus);
+        var pubLine = document.createElement('span');
+        pubLine.className = 'pb-receipt-status-line';
+        pubLine.textContent = 'Score: ' + formatFriendlyEnumStatus(receiptDto.publicationStatus);
+        gradStatusEl.appendChild(gradLine);
+        gradStatusEl.appendChild(pubLine);
+      }
       setText('exam-receipt-release-text', receiptDto.releasePolicyExplanation || '');
 
       var scoreBox = document.getElementById('exam-receipt-score-box');
@@ -49550,12 +49636,14 @@ var qrcode = (function() {
           explanationAction: expAct,
           reason: 'Batch release update from Admin Analytics & Regrade modal'
         }).then(function (env) {
-          renderAdminAttemptsQueueTablePhase6(env.data);
-          setText(
-            'regrade-modal-status-text',
-            'Updated ' + (env.data.updatedCount || 0) + ' attempt(s).'
-          );
-          PBNotify.toast('success', 'Release State Updated', 'Updated ' + (env.data.updatedCount || 0) + ' attempt(s).');
+          var resData = (env && env.data) || {};
+          renderAdminAttemptsQueueTablePhase6(resData);
+          var updCount = Number(resData.updatedCount) || 0;
+          var skipCount = Number(resData.skippedPendingCount !== undefined ? resData.skippedPendingCount : resData.skippedCount) || 0;
+          var msg = 'Updated ' + updCount + ' attempt(s).' +
+            (skipCount > 0 ? ' Skipped ' + skipCount + ' pending manual review.' : '');
+          setText('regrade-modal-status-text', msg);
+          PBNotify.toast(skipCount > 0 ? 'warning' : 'success', 'Release State Updated', msg);
         });
       }
 

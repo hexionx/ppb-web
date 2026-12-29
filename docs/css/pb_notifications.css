@@ -255,6 +255,9 @@
   width: min(368px, calc(100vw - 32px));
   pointer-events: none;
 }
+body.pb-exam-receipt-open #pbToastStack {
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
 @media (min-width: 1024px) {
   body.pb-cma-cbt-active #pbToastStack {
     right: 296px;
@@ -399,6 +402,11 @@
   body.pb-cma-cbt-active #pbToastStack {
     top: auto;
     bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+  body.pb-modal-open #pbToastStack,
+  body.pb-exam-receipt-open #pbToastStack {
+    top: auto;
+    bottom: calc(104px + env(safe-area-inset-bottom, 0px));
   }
   .pb-toast {
     top: auto;

@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="123068ec" />
+    <meta name="pb-build-version" content="50f3ee1f" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -57,14 +57,14 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=620714ee" />
+    <link rel="stylesheet" href="css/styles.min.css?v=d102b7a2" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=d7a470c8" />
-    <link rel="preload" as="style" href="css/pb_notifications.min.css?v=22f4ee37" />
-    <link rel="stylesheet" href="css/pb_notifications.min.css?v=22f4ee37" media="print" data-pb-async-css="1" />
+    <link rel="preload" as="style" href="css/pb_notifications.min.css?v=b54c40f3" />
+    <link rel="stylesheet" href="css/pb_notifications.min.css?v=b54c40f3" media="print" data-pb-async-css="1" />
     <link rel="preload" as="style" href="css/pb_cma_cbt.min.css?v=a6329f2c" />
     <link rel="stylesheet" href="css/pb_cma_cbt.min.css?v=a6329f2c" media="print" data-pb-async-css="1" />
     <noscript>
-      <link rel="stylesheet" href="css/pb_notifications.min.css?v=22f4ee37" />
+      <link rel="stylesheet" href="css/pb_notifications.min.css?v=b54c40f3" />
       <link rel="stylesheet" href="css/pb_cma_cbt.min.css?v=a6329f2c" />
     </noscript>
   </head>
@@ -9975,6 +9975,7 @@
             <span class="badge badge-ok" id="admin-exams-total-badge">Loading...</span>
             <span class="badge badge-ok" id="admin-exams-published-badge">Loading...</span>
             <span class="badge" id="admin-exams-draft-badge">Loading...</span>
+            <span class="badge badge-warning hidden" id="admin-exams-unpublished-revisions-badge" title="Published examination sets with saved unpublished draft revisions">0 Unpublished Revisions</span>
           </div>
           <h2 style="margin: 8px 0 4px 0; font-size: 1.2rem; color: var(--color-brand-deep);">
             Native Examination Sets, Section Builder &amp; Student Assignments
@@ -15227,7 +15228,7 @@
     </footer>
 
     <!-- Core boot scripts (deferred, exact execution order) + strict-CSP JSON lazy asset manifest -->
-    <div hidden id="pb-lazy-assets-manifest">{&quot;pdfExport&quot;:&quot;js/exam-pdf-export.min.js?v=29df37dd&quot;,&quot;cmaModule&quot;:&quot;js/cma-exam-module.min.js?v=7b8571dc&quot;,&quot;tuitionInvoice&quot;:&quot;js/tuition-invoice.min.js?v=3e4e523f&quot;,&quot;examAnalyticsJs&quot;:&quot;js/exam-analytics-studio.min.js?v=131075cc&quot;,&quot;examAnalyticsCss&quot;:&quot;css/pb_exam_analytics.min.css?v=1abb74fa&quot;,&quot;supabaseExamsJs&quot;:&quot;js/supabase-exams.min.js?v=8c59944e&quot;,&quot;qrCode&quot;:&quot;https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js&quot;,&quot;qrCodeIntegrity&quot;:&quot;sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k&quot;}</div>
+    <div hidden id="pb-lazy-assets-manifest">{&quot;pdfExport&quot;:&quot;js/exam-pdf-export.min.js?v=29df37dd&quot;,&quot;cmaModule&quot;:&quot;js/cma-exam-module.min.js?v=7b8571dc&quot;,&quot;tuitionInvoice&quot;:&quot;js/tuition-invoice.min.js?v=3e4e523f&quot;,&quot;examAnalyticsJs&quot;:&quot;js/exam-analytics-studio.min.js?v=131075cc&quot;,&quot;examAnalyticsCss&quot;:&quot;css/pb_exam_analytics.min.css?v=1abb74fa&quot;,&quot;supabaseExamsJs&quot;:&quot;js/supabase-exams.min.js?v=0ff99449&quot;,&quot;qrCode&quot;:&quot;https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js&quot;,&quot;qrCodeIntegrity&quot;:&quot;sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k&quot;}</div>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
     <script defer src="js/pb-utils.min.js?v=5499da66"></script>
     <script defer src="js/icons.min.js?v=b63887f7"></script>
@@ -15236,6 +15237,6 @@
     <script defer src="js/drive-storage.min.js?v=540c3b97"></script>
     <script defer src="js/supabase-backend.min.js?v=b18d12a4"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=06269d58"></script>
+    <script defer src="js/app.min.js?v=937e3fb1"></script>
   </body>
 </html>

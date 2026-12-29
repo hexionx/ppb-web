@@ -6266,7 +6266,7 @@
 
     .admin-subnav-btn {
       flex: 0 0 auto;
-      scroll-snap-align: start;
+      scroll-snap-align: center;
       white-space: nowrap;
     }
   }
@@ -28622,10 +28622,12 @@
     }
     .pb-exam-result-footer-actions > .btn,
     .pb-exam-result-footer-actions > .btn.btn-sm {
-      flex: 1 1 calc(50% - 4px);
-      min-width: 0;
+      flex: 1 1 auto;
+      min-width: max-content;
+      max-width: 100%;
       justify-content: center;
-      padding: 8px 10px !important;
+      padding: 8px 12px !important;
+      box-sizing: border-box;
     }
     .pb-exam-result-footer-actions > #exam-result-pdf-restricted-badge {
       flex: 1 1 100%;
@@ -28637,6 +28639,31 @@
       width: 100%;
       justify-content: center;
       padding: 9px 14px !important;
+    }
+  }
+  @media (max-width: 440px) {
+    .pb-exam-result-footer-actions > .btn,
+    .pb-exam-result-footer-actions > .btn.btn-sm {
+      flex: 1 1 100%;
+      width: 100%;
+      min-width: 0;
+      white-space: normal;
+      padding: 9px 14px !important;
+    }
+  }
+
+  .pb-receipt-status-line {
+    display: block;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  @media (max-width: 420px) {
+    #modal-exam-submission-receipt .pb-exam-summary-kpi-grid .status-value {
+      font-size: 0.86rem;
+      overflow-wrap: normal;
+      word-break: normal;
     }
   }
 
@@ -29001,12 +29028,13 @@
       padding: 8px 10px;
       border-radius: 16px;
       scroll-snap-type: x proximity;
+      scroll-padding-inline: 36px 42px;
     }
     .admin-subnav > .admin-subnav-btn:not(.hidden) {
       min-height: 36px;
       padding: 6px 11px;
       font-size: 0.78rem;
-      scroll-snap-align: start;
+      scroll-snap-align: center;
     }
   }
 
