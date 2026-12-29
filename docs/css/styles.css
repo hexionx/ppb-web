@@ -31842,7 +31842,11 @@
   #student-course-exams-grid .pb-student-exam-card .pb-exam-set-card-header {
     display: flex;
     flex-direction: column;
-    flex: 1 1 auto;
+    flex: 0 0 auto;
+  }
+  #student-course-exams-grid .pb-student-exam-card > .pb-exam-set-footer {
+    margin-top: auto;
+    padding-top: 12px;
   }
 
   /* B2: Equal-width 2x2 grid for Admin Users ACTIONS column */
