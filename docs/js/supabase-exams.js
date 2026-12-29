@@ -3382,6 +3382,20 @@
     };
   }
 
+  // After submission, item rows may be hidden until scores are released.
+  // Use the version the student actually took, even if a newer version is live.
+  async function receiptQuestionCount(att) {
+    try {
+      var version = okPg(await sb().from('exam_versions').select('total_questions_count')
+        .eq('exam_version_id', att.exam_version_id).maybeSingle());
+      var count = Number(version && version.total_questions_count);
+      if (count > 0 && count >= Number(att.answered_count || 0)) return count;
+    } catch (_) {
+      // A metadata lookup failure must not turn a successful submission into an error.
+    }
+    return null;
+  }
+
   function buildReceiptBundle(att, exRow, totalQ) {
     var rel = resolveEffectiveReleaseState(att, exRow, Date.now());
     var gSt = att.grading_status, pSt = rel.effectivePublicationStatus, eSt = rel.effectiveExplanationStatus;
@@ -3429,7 +3443,7 @@
       timeUsedFormatted: fmtDurationSec(att.time_used_seconds),
       totalQuestionsCount: totalQ,
       answeredCount: Number(att.answered_count) || 0,
-      unansweredCount: Math.max(0, totalQ - (Number(att.answered_count) || 0)),
+      unansweredCount: totalQ == null ? null : Math.max(0, totalQ - (Number(att.answered_count) || 0)),
       flaggedCount: Number(att.flagged_count) || 0,
       releasePolicyExplanation: notice,
       publishedScoreResult: pubScore
@@ -3507,8 +3521,7 @@
     var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId, token);
     var att = await finalizeExpiredAttemptIfNeeded(res.att, res.ex, ses.userId, token);
     if (att.attempt_status !== 'IN_PROGRESS') {
-      var cnt = okPg(await sb().from('attempt_items').select('attempt_item_id').eq('attempt_id', attemptId)) || [];
-      return { attemptFinalized: true, receipt: buildReceiptBundle(att, res.ex, cnt.length) };
+      return { attemptFinalized: true, receipt: buildReceiptBundle(att, res.ex, await receiptQuestionCount(att)) };
     }
     var ver = okPg(await sb().from('exam_versions').select('*').eq('exam_version_id', att.exam_version_id).single());
     var atiQvRows = okPg(await sb().from('attempt_items').select('question_version_id').eq('attempt_id', attemptId)) || [];
@@ -3680,8 +3693,7 @@
     if (att.attempt_status === 'IN_PROGRESS') {
       att = await gradeSubmittedAttempt(att, ex, 'SUBMIT_ATTEMPT', ses.userId, token);
     }
-    var cnt = (okPg(await sb().from('attempt_items').select('attempt_item_id').eq('attempt_id', attemptId)) || []).length;
-    return { submitted: true, receipt: buildReceiptBundle(att, ex, cnt) };
+    return { submitted: true, receipt: buildReceiptBundle(att, ex, await receiptQuestionCount(att)) };
   }
 
   // ==================== ADMIN GRADING, RESULTS, REGRADE, ANALYTICS ====================
@@ -4370,28 +4382,59 @@
     var admin = await B().requireSession(token, ['ADMIN']);
     var req = payload || {};
     var attemptId = clean(req.attemptId, 64);
-    var grades = Array.isArray(req.grades) ? req.grades : (req.attemptItemId ? [req] : []);
+    var grades = Array.isArray(req.grades) ? req.grades :
+      (Array.isArray(req.itemGrades) ? req.itemGrades : (req.attemptItemId ? [req] : []));
+    if (!grades.length) throw err('ERR_VALIDATION_FAILED', 'Enter at least one grade.');
     var att = okPg(await sb().from('exam_attempts').select('*').eq('attempt_id', attemptId).single());
+    if (att.attempt_status !== 'SUBMITTED' && att.attempt_status !== 'EXPIRED_SUBMITTED') {
+      throw err('ERR_VALIDATION_FAILED', 'Only submitted attempts can be graded.');
+    }
+    if (req.expectedAttemptVersion != null && Number(req.expectedAttemptVersion) !== Number(att.version)) {
+      throw err('ERR_CONFLICT_VERSION', 'The attempt changed. Reopen it before grading.');
+    }
     var ex = okPg(await sb().from('exam_sets').select('*').eq('exam_set_id', att.exam_set_id).single());
     var resps = okPg(await sb().from('attempt_responses').select('*').eq('attempt_id', attemptId)) || [];
     var atis = okPg(await sb().from('attempt_items').select('*').eq('attempt_id', attemptId)) || [];
     var respMap = {}; resps.forEach(function (r) { respMap[r.attempt_item_id] = r; });
-    var atiMap = {}; atis.forEach(function (i) { atiMap[i.attempt_item_id] = i; });
+    var atiMap = Object.create(null); atis.forEach(function (i) { atiMap[i.attempt_item_id] = i; });
     var now = nowIso();
 
-    for (var i = 0; i < grades.length; i++) {
-      var g = grades[i] || {}, aid = clean(g.attemptItemId, 64), ati = atiMap[aid];
-      if (!ati) continue;
+    // Validate the entire form before changing any response. Leave untouched
+    // automatic grades (including negative marks) with their original source.
+    var seen = new Set();
+    var updates = grades.map(function (grade) {
+      var g = grade || {}, id = clean(g.attemptItemId, 64), item = atiMap[id];
+      if (!item || seen.has(id)) throw err('ERR_VALIDATION_FAILED', 'Unknown or duplicate question.');
+      seen.add(id);
+      var raw = g.awardedPoints !== undefined ? g.awardedPoints : g.awardedPointsBp;
+      var points = Number(raw) * (g.awardedPoints !== undefined ? 100 : 1);
+      var bp = Math.round(points), old = respMap[id];
+      var feedback = clean(g.instructorFeedback, 2000);
+      if (raw == null || !String(raw).trim() || !Number.isFinite(points) || Math.abs(points - bp) > 0.000001) {
+        throw err('ERR_VALIDATION_FAILED', 'Enter a grade with at most two decimal places.');
+      }
+      if (old && old.correctness_state !== 'MANUAL_REVIEW_PENDING' &&
+          bp === Number(old.awarded_points_bp) && feedback === (old.instructor_feedback || '')) return null;
+      if (bp < 0 || bp > resolvePointsBp(item.points_bp, 100)) {
+        throw err('ERR_VALIDATION_FAILED', 'Grade is outside the allowed range.');
+      }
+      return { id: id, bp: bp, feedback: feedback };
+    }).filter(Boolean);
+    if ((req.publishNow || req.releaseExplanationsNow) && resps.some(function (r) {
+      return r.correctness_state === 'MANUAL_REVIEW_PENDING' && !seen.has(r.attempt_item_id);
+    })) throw err('ERR_VALIDATION_FAILED', 'Finish all manual grades before releasing results.');
+
+    for (var i = 0; i < updates.length; i++) {
+      var change = updates[i], aid = change.id, ati = atiMap[aid];
       var iMax = resolvePointsBp(ati.points_bp, 100);
-      var r = respMap[aid];
-      var awBp = Math.max(0, Math.min(iMax, Math.round((Number(g.awardedPoints !== undefined ? g.awardedPoints : g.awardedPointsBp / 100) || 0) * 100)));
+      var r = respMap[aid], awBp = change.bp;
       var corrState = iMax === 0 ? (r && r.is_answered ? 'CORRECT' : 'UNANSWERED') : (awBp >= iMax ? 'CORRECT' : (awBp > 0 ? 'PARTIAL' : 'INCORRECT'));
       if (r) {
         okPg(await sb().from('attempt_responses').update({
           grading_source: 'MANUAL_INSTRUCTOR',
           awarded_points_bp: awBp,
           correctness_state: corrState,
-          instructor_feedback: clean(g.instructorFeedback, 2000),
+          instructor_feedback: change.feedback,
           graded_by_user_id: admin.userId,
           graded_at_utc: now,
           updated_at_utc: now
@@ -4409,7 +4452,7 @@
           awarded_points_bp: awBp,
           max_points_bp: iMax,
           correctness_state: corrState,
-          instructor_feedback: clean(g.instructorFeedback, 2000),
+          instructor_feedback: change.feedback,
           graded_by_user_id: admin.userId,
           graded_at_utc: now,
           created_at_utc: now,
@@ -4420,6 +4463,14 @@
     }
 
     var allResps = okPg(await sb().from('attempt_responses').select('*').eq('attempt_id', attemptId)) || [];
+    var stored = new Map(allResps.map(function (row) { return [row.attempt_item_id, row]; }));
+    updates.forEach(function (change) {
+      var row = stored.get(change.id);
+      if (!row || row.grading_source !== 'MANUAL_INSTRUCTOR' || Number(row.awarded_points_bp) !== change.bp ||
+          (row.instructor_feedback || '') !== change.feedback) {
+        throw err('ERR_CONFLICT_VERSION', 'Could not verify the saved grade. Reopen the attempt and check your changes.');
+      }
+    });
     var qvs = await fetchRowsByInChunks('question_versions', 'question_version_id,grading_mode', 'question_version_id', atis.map(function (i) { return i.question_version_id; }));
     var qvMode = {}; qvs.forEach(function (q) { qvMode[q.question_version_id] = q.grading_mode; });
     var autoBp = 0, manualBp = 0, pending = false;
@@ -4432,6 +4483,8 @@
     var pctBp = maxBp > 0 ? Math.round((totBp / maxBp) * 10000) : 0;
     var passed = (pctBp / 100) >= (Number(ex.pass_threshold_pct) || 60);
     var gradStatus = pending ? 'AUTO_GRADED_PENDING_MANUAL' : 'GRADED';
+    var publication = !pending && req.publishNow === true ? 'PUBLISHED' : att.publication_status;
+    var explanation = !pending && req.releaseExplanationsNow === true ? 'RELEASED' : att.explanation_status;
     var revs = okPg(await sb().from('result_revisions').select('revision_no').eq('attempt_id', attemptId)) || [];
     var revId = genId('rrv_');
     okPg(await sb().from('result_revisions').insert({
@@ -4449,8 +4502,8 @@
       percentage_bp: pctBp,
       passed_flag: passed,
       grading_status: gradStatus,
-      publication_status: att.publication_status,
-      explanation_status: att.explanation_status,
+      publication_status: publication,
+      explanation_status: explanation,
       reason: 'Instructor manual grading saved',
       actor_user_id: admin.userId,
       created_at_utc: now
@@ -4462,12 +4515,19 @@
       total_score_bp: totBp,
       percentage_bp: pctBp,
       passed_flag: passed,
+      publication_status: publication,
+      explanation_status: explanation,
       current_result_revision_id: revId,
       updated_at_utc: now
     });
-    if (att.publication_status === 'PUBLISHED') await syncPublishedExamScoreToAssessmentScores(ex, att.student_user_id, admin.userId);
+    if (publication === 'PUBLISHED') await syncPublishedExamScoreToAssessmentScores(ex, att.student_user_id, admin.userId);
     await recomputeAndPersistExamClassStatsAdmin(att.exam_set_id, token);
-    return await handleAdminInspectAttempt({ attemptId: attemptId }, token);
+    var result = await handleAdminInspectAttempt({ attemptId: attemptId }, token);
+    if (result.attempt.gradingStatus !== gradStatus || result.attempt.publicationStatus !== publication ||
+        result.attempt.explanationStatus !== explanation) {
+      throw err('ERR_CONFLICT_VERSION', 'Could not verify the result status. Reload the attempt.');
+    }
+    return result;
   }
 
   async function handleAdminPublishResults(payload, token) {
@@ -4859,7 +4919,7 @@
       return { examSectionId: s.examSectionId, title: s.title, questionCount: s.questionCount, earnedDisplay: formatPointsBp(s.earnedBp), maxDisplay: formatPointsBp(s.maxBp), scoreDisplay: formatPointsBp(s.earnedBp) + ' / ' + formatPointsBp(s.maxBp), percentageFormatted: p.toFixed(1) + '%' };
     });
 
-    var receiptDto = buildReceiptBundle(att, ex, atiRows.length);
+    var receiptDto = buildReceiptBundle(att, ex, atiRows.length || await receiptQuestionCount(att));
     var revNote = isScorePublished ? revs.filter(function (r) { return r.revision_type === 'ADMIN_REGRADE'; }).pop() : null;
     var exPdfCfgFull = asJsonObj(ex.pdf_config, {});
     var sanitizedPdfCfg = Object.assign({}, exPdfCfgFull);

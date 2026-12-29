@@ -47414,7 +47414,7 @@ var qrcode = (function() {
       );
       setText(
         'exam-receipt-answered-summary',
-        (receiptDto.answeredCount || 0) + ' of ' + (receiptDto.totalQuestionsCount || 0) + ' Answered'
+        (receiptDto.answeredCount || 0) + (receiptDto.totalQuestionsCount ? ' of ' + receiptDto.totalQuestionsCount : '') + ' Answered'
       );
       setText(
         'exam-receipt-grading-status',
@@ -48289,6 +48289,12 @@ var qrcode = (function() {
     }
 
     function openAdminManualGradingModalPhase6(attemptId) {
+      var saveButton = document.getElementById('btn-manual-grading-save');
+      var currentId = document.getElementById('input-manual-grading-attempt-id');
+      currentId.value = attemptId;
+      saveButton.disabled = true;
+      document.getElementById('chk-manual-grading-publish-now').checked = false;
+      document.getElementById('chk-manual-grading-release-explanations').checked = false;
       setText('manual-grading-status-text', 'Loading attempt items and student responses...');
       renderModalSkeletonBlock('admin-manual-grading-items-container', 3);
       if (typeof PBAdminActionModal === 'object' && PBAdminActionModal) {
@@ -48304,9 +48310,9 @@ var qrcode = (function() {
           }
           var items = Array.isArray(d.items) ? d.items : [];
 
-          var idInp = document.getElementById('input-manual-grading-attempt-id');
+          if (currentId.value !== attemptId || att.attemptId !== attemptId) return;
           var verInp = document.getElementById('input-manual-grading-expected-version');
-          if (idInp) idInp.value = att.attemptId || '';
+          saveButton.disabled = !items.length || ['SUBMITTED', 'EXPIRED_SUBMITTED'].indexOf(att.attemptStatus) === -1;
           if (verInp) verInp.value = String(att.version || 1);
 
           setText(
@@ -48438,12 +48444,15 @@ var qrcode = (function() {
             ptsGrp.appendChild(ptsLbl);
             var ptsInp = document.createElement('input');
             ptsInp.type = 'number';
-            ptsInp.step = '0.25';
+            ptsInp.step = '0.01';
+            ptsInp.required = true;
+            ptsInp.id = 'manual-points-' + it.attemptItemId;
+            ptsLbl.htmlFor = ptsInp.id;
             ptsInp.min = '0';
             ptsInp.max = String(it.maxPoints);
             ptsInp.className = 'form-input';
             ptsInp.setAttribute('data-manual-grade-item-id', it.attemptItemId);
-            ptsInp.value = String(it.awardedPoints || 0);
+            ptsInp.value = it.correctnessState === 'MANUAL_REVIEW_PENDING' ? '' : String(it.awardedPoints || 0);
             ptsGrp.appendChild(ptsInp);
             ctrlGrid.appendChild(ptsGrp);
 
@@ -48458,6 +48467,9 @@ var qrcode = (function() {
             fbInp.type = 'text';
             fbInp.className = 'form-input';
             fbInp.setAttribute('data-manual-feedback-item-id', it.attemptItemId);
+            fbInp.id = 'manual-feedback-' + it.attemptItemId;
+            fbLbl.htmlFor = fbInp.id;
+            fbInp.maxLength = 2000;
             fbInp.value = it.instructorFeedback || '';
             fbInp.placeholder = 'Optional feedback on this response...';
             fbGrp.appendChild(fbInp);
@@ -48591,7 +48603,10 @@ var qrcode = (function() {
       if (manualForm) {
         manualForm.addEventListener('submit', function (evt) {
           evt.preventDefault();
-          var attId = (document.getElementById('input-manual-grading-attempt-id') || {}).value || '';
+          var saveButton = document.getElementById('btn-manual-grading-save');
+          if (saveButton.disabled) return;
+          var currentId = document.getElementById('input-manual-grading-attempt-id');
+          var attId = currentId.value;
           var expVer = (document.getElementById('input-manual-grading-expected-version') || {}).value || '';
           var host = document.getElementById('admin-manual-grading-items-container');
           var itemGrades = [];
@@ -48607,22 +48622,29 @@ var qrcode = (function() {
               });
             }
           }
+          saveButton.disabled = true;
           setText('manual-grading-status-text', 'Saving manual rubric scores and recalculating attempt total...');
           rpcCallEnvelope('admin.grading.save', {
             attemptId: attId,
             expectedAttemptVersion: expVer ? Number(expVer) : undefined,
             publishNow: Boolean((document.getElementById('chk-manual-grading-publish-now') || {}).checked),
             releaseExplanationsNow: Boolean((document.getElementById('chk-manual-grading-release-explanations') || {}).checked),
-            itemGrades: itemGrades
+            grades: itemGrades
           })
             .then(function (env) {
-              renderAdminAttemptsQueueTablePhase6(env.data);
-              if (typeof PBAdminActionModal === 'object' && PBAdminActionModal) {
+              var saved = env.data && env.data.attempt;
+              if (!saved || saved.attemptId !== attId) throw new Error('Could not verify the saved attempt.');
+              if (currentId.value === attId && PBAdminActionModal.getActiveId() === 'admin-manual-grading-modal-card') {
                 PBAdminActionModal.close();
               }
-              PBNotify.toast('success', 'Manual Grading Saved', 'Attempt total score and grading status updated.');
+              PBNotify.toast('success', 'Manual Grading Saved',
+                saved.totalScoreDisplay + ' · ' + formatFriendlyEnumStatus(saved.publicationStatus) +
+                ' · Explanations ' + formatFriendlyEnumStatus(saved.explanationStatus));
+              return loadAdminAttemptsQueuePhase6();
             })
             .catch(function (err) {
+              if (currentId.value !== attId) return;
+              saveButton.disabled = false;
               setText('manual-grading-status-text', 'Error: ' + ((err && err.message) || 'Failed to save manual grades'));
             });
         });
