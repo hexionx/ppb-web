@@ -27527,7 +27527,8 @@
     top: 0;
     left: 0;
     right: 0;
-    height: 3px;
+    height: 1px;
+    opacity: 0.6;
     background: linear-gradient(90deg, #065F46 0%, #10B981 24%, #F59E0B 50%, #DC2626 76%, #065F46 100%);
     pointer-events: none;
     z-index: 6;
@@ -27538,7 +27539,8 @@
     top: 0;
     left: 0;
     right: 0;
-    height: 3px;
+    height: 1px;
+    opacity: 0.6;
     background: linear-gradient(90deg, #065F46 0%, #F59E0B 34%, #FDE68A 50%, #0EA5E9 70%, #065F46 100%);
     pointer-events: none;
     z-index: 6;
@@ -32946,17 +32948,17 @@ textarea.form-input:focus-visible,
 }
 .admin-subnav.pb-can-scroll-right,
 #student-exam-mode-quick-tabs.pb-can-scroll-right {
-  box-shadow: inset -22px 0 16px -14px rgba(15, 23, 42, 0.24) !important;
+  box-shadow: inset -22px 0 16px -14px rgba(15, 23, 42, 0.11) !important;
 }
 .admin-subnav.pb-can-scroll-left,
 #student-exam-mode-quick-tabs.pb-can-scroll-left {
-  box-shadow: inset 22px 0 16px -14px rgba(15, 23, 42, 0.24) !important;
+  box-shadow: inset 22px 0 16px -14px rgba(15, 23, 42, 0.11) !important;
 }
 .admin-subnav.pb-can-scroll-left.pb-can-scroll-right,
 #student-exam-mode-quick-tabs.pb-can-scroll-left.pb-can-scroll-right {
   box-shadow:
-    inset 22px 0 16px -14px rgba(15, 23, 42, 0.24),
-    inset -22px 0 16px -14px rgba(15, 23, 42, 0.24) !important;
+    inset 22px 0 16px -14px rgba(15, 23, 42, 0.11),
+    inset -22px 0 16px -14px rgba(15, 23, 42, 0.11) !important;
 }
 .table-responsive.pb-can-scroll-right,
 .pb-scores-table-wrap.pb-can-scroll-right {
@@ -33727,32 +33729,33 @@ textarea.form-input:focus-visible,
     .site-header, .site-header.is-scrolled, #mobile-nav-drawer {
       background: linear-gradient(115deg, #ffffffbf, #ffffff70 55%, #ffffffb8);
       border-color: #ffffffdc;
-      box-shadow: inset 0 -1px 1px #ffffffed, 0 4px 20px -8px #0f766e38;
+      box-shadow: 0 1px 0 #0f172a0d, 0 3px 12px #0f172a06;
       -webkit-backdrop-filter: blur(16px) saturate(180%);
       backdrop-filter: blur(16px) saturate(180%);
     }
   }
 
-  .pb-nav-pill-track, .admin-subnav, .pb-pay-subview-tabs, #student-exam-mode-quick-tabs, .site-header .mobile-controls {
-    background:
-      radial-gradient(ellipse at 25% 0%, #fff, transparent 47%),
-      radial-gradient(ellipse at 80% 100%, #fff, transparent 44%),
-      linear-gradient(110deg, #ffffff92, #e2e8f059 38%, #ffffff70);
-    border-color: #ffffffdf;
-    box-shadow:
-      inset 0 2px 3px #fff, inset 0 -2px 3px #ffffffef,
-      inset 0 0 8px #64748b24, 0 0 0 1px #64748b30,
-      0 5px 14px -6px #0f172a42;
+  :root {
+    --nav-glass-edge: rgb(100 116 139 / 18%);
+    --nav-glass-fill: linear-gradient(180deg, #ffffffa6, #f1f5f966);
+    --nav-glass-shadow: inset 0 1px 0 #ffffffdc, 0 2px 6px #0f172a0a;
+    --nav-pill-shadow: inset 0 1px 0 #fff, 0 1px 3px #0f172a12;
   }
 
-  .pb-nav-sliding-pill, .mobile-nav-link.is-active {
-    background:
-      radial-gradient(ellipse 65% 42% at 45% 6%, white 6%, #ffffffbd 55%, transparent 65%),
-      radial-gradient(ellipse 57% 40% at 55% 103%, white 18%, transparent 76%),
-      linear-gradient(165deg, #ffffffcc, #ecfdf594 46%, #34d39966 75%, #a7f3d0b3);
-    border-color: #059669a6;
-    box-shadow: inset 0 0 0 1px #ffffffde, inset 2px 2px 4px white,
-      inset -2px -3px 5px #04785752, 0 3px 6px #04785747;
+  .pb-nav-pill-track, .pb-subnav-glass, .site-header .mobile-controls {
+    background: var(--nav-glass-fill);
+    border: 1px solid var(--nav-glass-edge);
+    box-shadow: var(--nav-glass-shadow);
+  }
+
+  .pb-nav-sliding-pill, .mobile-nav-link.is-active, .pb-subnav-lens {
+    --nav-pill-edge: color-mix(in srgb, var(--section-ink, #047857) 21%, transparent);
+    --nav-pill-fill: linear-gradient(180deg, #ffffffd9,
+      color-mix(in srgb, var(--section-rim, #34d399) 14%, #ffffff70));
+    background: var(--nav-pill-fill);
+    border: 1px solid var(--nav-pill-edge);
+    border-radius: 999px;
+    box-shadow: var(--nav-pill-shadow);
   }
 
   :is(.pb-nav-sliding-pill, .pb-subnav-lens)::after, .pb-nav-pill-track .nav-link::before {
@@ -33769,7 +33772,7 @@ textarea.form-input:focus-visible,
 
   :is(.pb-nav-sliding-pill, .pb-subnav-lens):is(.is-stretching, .is-dragging)::after,
   .pb-nav-pill-track .nav-link:hover::before {
-    opacity: .65;
+    opacity: .35;
     background-position: 0 0;
     z-index: -1;
   }
@@ -33777,8 +33780,7 @@ textarea.form-input:focus-visible,
   @media (prefers-reduced-motion: no-preference) {
     .pb-nav-pill-track .pb-nav-sliding-pill.is-dragging {
       scale: 1.025 1.09;
-      box-shadow: inset 0 1px 3px #fff, inset 0 -2px 4px #04785745,
-        0 3px 9px #04785755;
+      box-shadow: inset 0 1px 0 white, 0 3px 8px #0f172a1f;
     }
 
     :is(.pb-nav-sliding-pill, .pb-subnav-lens)::after, .pb-nav-pill-track .nav-link::before {
@@ -33818,7 +33820,7 @@ textarea.form-input:focus-visible,
   }
 
   .pb-nav-pill-track.pb-refractive::after {
-    background: linear-gradient(180deg, #ffffff82, #ffffff38 48%, #e2e8f04d);
+    background: var(--nav-glass-fill);
     backdrop-filter: url("#pb-track-lens") blur(.5px) saturate(145%);
   }
 
@@ -33857,12 +33859,10 @@ textarea.form-input:focus-visible,
   }
 
   #btn-header-open-login, #btn-header-logout, #btn-header-announcements {
-    box-shadow: inset 0 1px 2px #ffffffa6, inset 0 -2px 4px #0f172a20,
-      0 3px 10px -3px #04785755;
+    box-shadow: var(--nav-glass-shadow);
   }
 
   .pb-nav-sliding-pill.pb-refractive {
-    background: linear-gradient(170deg, #ffffffbf, #ecfdf533 48%, #34d39955 85%, #fff9);
     backdrop-filter: url("#pb-pill-lens") saturate(155%);
   }
 }
@@ -33870,14 +33870,27 @@ textarea.form-input:focus-visible,
 /* Override the legacy mobile button fills in their original cascade layer. */
 @layer legacy {
   @media screen and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+    .admin-subnav.pb-subnav-glass[data-pb-pill-track="1"],
+    .pb-pay-subview-tabs.pb-subnav-glass[data-pb-pill-track="1"] {
+      padding: 5px 6px;
+      gap: 4px;
+    }
+
     #student-exam-mode-quick-tabs.pb-exam-mode-QuickTabs {
-      background: linear-gradient(165deg, #ffffffbf, #e2e8f059) !important;
+      background: var(--nav-glass-fill) !important;
+      border-color: var(--nav-glass-edge) !important;
     }
 
     #mobile-nav-drawer:not(.hidden) {
-      background: linear-gradient(135deg, #fffffff2, #f8fafcce) !important;
+      background: linear-gradient(160deg, #fffffff2, #f8fafcd9) !important;
+      border: 1px solid var(--nav-glass-edge) !important;
+      box-shadow: inset 0 1px 0 white, 0 12px 32px -10px #0f172a30 !important;
       -webkit-backdrop-filter: blur(24px) saturate(155%);
       backdrop-filter: blur(24px) saturate(155%);
+    }
+
+    #mobile-nav-drawer .mobile-nav-link:not(.hidden) {
+      border-radius: 999px !important;
     }
 
     #mobile-nav-drawer .mobile-nav-link:not(.hidden, .is-active, :hover, :focus-visible),
@@ -33888,7 +33901,9 @@ textarea.form-input:focus-visible,
     }
 
     #mobile-nav-drawer .mobile-nav-link:is(.is-active, :hover, :focus-visible) {
-      background: linear-gradient(165deg, #ffffffef, #d1fae5b3) !important;
+      background: var(--nav-pill-fill, #ecfdf5) !important;
+      border-color: var(--nav-pill-edge, #04785730) !important;
+      box-shadow: var(--nav-pill-shadow) !important;
       color: #047857 !important;
     }
   }
@@ -34011,23 +34026,23 @@ textarea.form-input:focus-visible,
     mask-image: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    background: linear-gradient(165deg, #ffffff87, #e2e8f04d);
+    background: var(--nav-glass-fill);
     border-radius: 999px;
-    box-shadow: inset 0 1px 2px white, inset 0 0 8px #64748b24, 0 1px 5px #0f172a14;
+    box-shadow: var(--nav-glass-shadow);
   }
 
   .pb-subnav-glass > .pb-subnav-lens {
     border-radius: 999px;
-    border: 1px solid var(--section-rim);
+    border: 1px solid var(--nav-pill-edge);
   }
 
   .pb-subnav-glass > button {
     border-radius: 999px;
-    text-shadow: 0 1px 2px #ffffffa6;
+    text-shadow: none;
   }
 
   .admin-subnav.pb-subnav-glass > button:not(.is-active, .is-drag-target, :hover) {
-    background: #ffffff5c;
+    background: transparent;
     border-color: transparent;
   }
 
@@ -34046,10 +34061,9 @@ textarea.form-input:focus-visible,
 
   @layer legacy {
     .pb-subnav-glass[data-pb-pill-track="1"] > .pb-subnav-lens {
-      background: linear-gradient(170deg, #ffffffde, #ffffff44 45%, color-mix(in srgb, var(--section-rim) 30%, transparent) 85%, #fffd) !important;
+      background: var(--nav-pill-fill) !important;
       backdrop-filter: var(--pb-slider-filter, blur(8px)) saturate(155%);
-      box-shadow: inset 0 0 0 1px #ffffffde, inset 2px 2px 4px white,
-        inset -2px -3px 5px #04785730, 0 3px 6px #04785738 !important;
+      box-shadow: var(--nav-pill-shadow) !important;
     }
   }
 
