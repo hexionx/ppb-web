@@ -21348,7 +21348,7 @@
     color: #CBD5E1;
   }
 
-  .site-header .desktop-nav .nav-link::before,
+  .site-header .desktop-nav .nav-link:not(.pb-nav-pill-track .nav-link)::before,
   .site-header .desktop-nav .nav-link::after {
     content: none !important;
     display: none !important;
@@ -33721,34 +33721,67 @@ textarea.form-input:focus-visible,
   }
 }
 
-/* Navigation glass. The sliding pill keeps its existing geometry and motion. */
+/* A single blur samples the page. The rail and lens transmit that color. */
 @media screen and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
-  .site-header, .site-header.is-scrolled, #mobile-nav-drawer {
-    background: linear-gradient(115deg, #ffffffed, #ffffffad 55%, #ffffffde);
-    border-color: #ffffffdc;
-    box-shadow: inset 0 -1px 1px #ffffffed, 0 4px 20px -8px #0f766e38;
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
-    backdrop-filter: blur(24px) saturate(160%);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .site-header, .site-header.is-scrolled, #mobile-nav-drawer {
+      background: linear-gradient(115deg, #ffffffbf, #ffffff70 55%, #ffffffb8);
+      border-color: #ffffffdc;
+      box-shadow: inset 0 -1px 1px #ffffffed, 0 4px 20px -8px #0f766e38;
+      -webkit-backdrop-filter: blur(16px) saturate(180%);
+      backdrop-filter: blur(16px) saturate(180%);
+    }
   }
 
   .pb-nav-pill-track, .admin-subnav, .mobile-nav-link {
     background:
-      linear-gradient(118deg, #ffffffa6, transparent 29%, #ffffff70 52%, transparent 77%),
-      linear-gradient(175deg, #f1f5f9cc, #cbd5e173 65%, #f8fafcd9);
-    border-color: #ffffffdb;
+      radial-gradient(ellipse at 25% 0%, #fff, transparent 47%),
+      radial-gradient(ellipse at 80% 100%, #fff, transparent 44%),
+      linear-gradient(110deg, #0ea5e933, #e2e8f07a 38%, #10b98136 82%, #0ea5e929);
+    border-color: #ffffffdf;
     box-shadow:
-      inset 0 2px 2px #fff, inset 0 -2px 3px #64748b24,
-      0 0 0 1px #64748b30, 0 5px 14px -6px #0f172a40;
-    -webkit-backdrop-filter: blur(16px) saturate(155%);
-    backdrop-filter: blur(16px) saturate(155%);
+      inset 0 2px 3px #fff, inset 0 -2px 3px #ffffffef,
+      inset 0 0 9px #0369a152, 0 0 0 1px #0f766e38,
+      0 5px 10px -4px #0f766e4d;
   }
 
   .pb-nav-sliding-pill, .mobile-nav-link.is-active {
     background:
-      linear-gradient(155deg, #ffffffed, transparent 52%),
-      linear-gradient(#ecfdf5, #a7f3d0b3 68%, #ecfdf5);
-    border-color: #34d399;
-    box-shadow: inset 0 2px 2px white, inset 0 -2px 3px #05966926,
-      0 2px 6px #04785738;
+      radial-gradient(ellipse 65% 42% at 45% 6%, white 6%, #ffffffbd 55%, transparent 65%),
+      radial-gradient(ellipse 57% 40% at 55% 103%, white 18%, transparent 76%),
+      linear-gradient(165deg, #ffffffcc, #ecfdf594 46%, #34d39966 75%, #a7f3d0b3);
+    border-color: #059669a6;
+    box-shadow: inset 0 0 0 1px #ffffffde, inset 2px 2px 4px white,
+      inset -2px -3px 5px #04785752, 0 3px 6px #04785747;
+  }
+
+  .pb-nav-sliding-pill::after, .pb-nav-pill-track .nav-link::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    border-radius: 999px;
+    pointer-events: none;
+    background: linear-gradient(112deg, transparent 28%, #ffffffcf 48%, transparent 64%);
+    background-size: 220% 100%;
+    background-position: 100% 0;
+    opacity: 0;
+  }
+
+  .pb-nav-sliding-pill:is(.is-stretching, .is-dragging)::after,
+  .pb-nav-pill-track .nav-link:hover::before {
+    opacity: .65;
+    background-position: 0 0;
+    z-index: -1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pb-nav-sliding-pill::after, .pb-nav-pill-track .nav-link::before {
+      transition: background-position 420ms ease, opacity 180ms ease;
+    }
+
+    .pb-nav-pill-track .pb-nav-sliding-pill:not(.is-dragging, .is-stretching) {
+      transition: transform 240ms cubic-bezier(.2,.85,.3,1), width 240ms cubic-bezier(.2,.85,.3,1),
+        height 160ms ease, opacity 160ms ease;
+    }
   }
 }
