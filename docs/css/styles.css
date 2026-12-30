@@ -30133,7 +30133,7 @@
   @media (min-width: 768px) {
     .pb-pay-subview-tabs {
       display: flex !important;
-      flex-wrap: wrap !important;
+      flex-wrap: nowrap !important;
       gap: 8px !important;
     }
   }
@@ -33733,7 +33733,7 @@ textarea.form-input:focus-visible,
     }
   }
 
-  .pb-nav-pill-track, .admin-subnav, .site-header .mobile-controls {
+  .pb-nav-pill-track, .admin-subnav, .pb-pay-subview-tabs, #student-exam-mode-quick-tabs, .site-header .mobile-controls {
     background:
       radial-gradient(ellipse at 25% 0%, #fff, transparent 47%),
       radial-gradient(ellipse at 80% 100%, #fff, transparent 44%),
@@ -33836,7 +33836,27 @@ textarea.form-input:focus-visible,
     border-radius: 999px;
   }
 
-  #btn-header-open-login, #btn-header-logout {
+  :is(.admin-subnav, .pb-pay-subview-tabs, #student-exam-mode-quick-tabs) {
+    border-radius: 999px;
+    -webkit-backdrop-filter: blur(16px) saturate(145%);
+    backdrop-filter: blur(16px) saturate(145%);
+  }
+
+  .pb-pay-subview-tabs {
+    flex-flow: row nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    box-sizing: border-box;
+  }
+
+  .pb-pay-subview-tabs .pb-pay-subview-tab {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 36px;
+  }
+
+  #btn-header-open-login, #btn-header-logout, #btn-header-announcements {
     box-shadow: inset 0 1px 2px #ffffffa6, inset 0 -2px 4px #0f172a20,
       0 3px 10px -3px #04785755;
   }
@@ -33850,6 +33870,10 @@ textarea.form-input:focus-visible,
 /* Override the legacy mobile button fills in their original cascade layer. */
 @layer legacy {
   @media screen and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+    #student-exam-mode-quick-tabs.pb-exam-mode-QuickTabs {
+      background: linear-gradient(165deg, #ffffffbf, #e2e8f059) !important;
+    }
+
     #mobile-nav-drawer:not(.hidden) {
       background: linear-gradient(135deg, #fffffff2, #f8fafcce) !important;
       -webkit-backdrop-filter: blur(24px) saturate(155%);
@@ -33869,6 +33893,7 @@ textarea.form-input:focus-visible,
     }
   }
 
+  .admin-subnav-btn:focus-visible, .pb-pay-subview-tab:focus-visible, .pb-exam-mode-tab:focus-visible,
   .site-header .pb-nav-pill-track .nav-link:focus-visible,
   #mobile-nav-drawer .mobile-nav-link:focus-visible {
     outline: 2px solid #047857 !important;
@@ -33876,7 +33901,7 @@ textarea.form-input:focus-visible,
   }
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    .site-header, .site-header.is-scrolled, #mobile-nav-drawer, .pb-nav-pill-track, .admin-subnav {
+    .site-header, .site-header.is-scrolled, #mobile-nav-drawer, .pb-nav-pill-track, .admin-subnav, .pb-pay-subview-tabs, #student-exam-mode-quick-tabs.pb-exam-mode-QuickTabs {
       background: white !important;
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
@@ -33888,6 +33913,21 @@ textarea.form-input:focus-visible,
     }
 
     .pb-refractive::after {
+      display: none !important;
+    }
+  }
+}
+
+/* The admin rail has six destinations plus separate notices and logout controls. */
+@layer legacy {
+  @media (min-width: 901px) and (max-width: 1279px) {
+    #desktop-nav-pill-track:has(#nav-desktop-admin:not(.hidden)) .nav-link {
+      padding-inline: 6px !important;
+    }
+  }
+
+  @media (min-width: 901px) and (max-width: 1023.98px) {
+    #desktop-nav-pill-track:has(#nav-desktop-admin:not(.hidden)) .nav-link svg.pb-icon {
       display: none !important;
     }
   }
