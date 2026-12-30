@@ -63493,9 +63493,91 @@ var qrcode = (function() {
       }
     }
 
+    function installNavigationLens() {
+      const header = document.getElementById('site-header-navbar');
+      const track = document.getElementById('desktop-nav-pill-track');
+      const pill = document.getElementById('desktop-nav-sliding-pill');
+      // Chromium supports SVG displacement on live backdrops. Other engines use CSS glass.
+      if (!header || !track || !pill || !window.chrome || !window.ResizeObserver ||
+          !CSS.supports('backdrop-filter', 'url("#pb-glass")')) return;
+
+      const ns = 'http://www.w3.org/2000/svg';
+      function svgNode(name, attributes) {
+        const node = document.createElementNS(ns, name);
+        Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, value));
+        return node;
+      }
+
+      const defs = svgNode('svg', { width: 0, height: 0, 'aria-hidden': 'true' });
+      defs.style.position = 'absolute';
+      document.body.appendChild(defs);
+
+      function addLens(element, id, rounded, strength) {
+        const filter = svgNode('filter', {
+          id, x: 0, y: 0, width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB'
+        });
+        const map = svgNode('feImage', {
+          x: 0, y: 0, preserveAspectRatio: 'none', result: 'lens'
+        });
+        filter.append(map, svgNode('feDisplacementMap', {
+          in: 'SourceGraphic', in2: 'lens', xChannelSelector: 'R', yChannelSelector: 'G',
+          scale: strength * 2
+        }));
+        defs.appendChild(filter);
+
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        function updateLens() {
+          const width = element.offsetWidth;
+          const height = element.offsetHeight;
+          if (!width || !height) return;
+          // Backdrop filters need explicit pixel dimensions for the image primitive.
+          map.setAttribute('width', width);
+          map.setAttribute('height', height);
+          // The flat section repeats horizontally. A half-resolution map keeps resize work small.
+          const w = rounded ? Math.ceil(width / 2) : 1;
+          const h = Math.ceil(height / 2);
+          if (canvas.width === w && canvas.height === h) return;
+          canvas.width = w;
+          canvas.height = h;
+          const pixels = context.createImageData(w, h);
+          const radius = h / 2;
+          const halfLine = Math.max(0, w / 2 - radius);
+          for (let y = 0; y < h; y++) {
+            const dy = y + 0.5 - radius;
+            for (let x = 0; x < w; x++) {
+              // Vector from the nearest point on the capsule axis. Bend light inward
+              // at the rim and leave the center nearly flat for label contrast.
+              const dx = x + 0.5 - w / 2;
+              const edgeX = dx - Math.max(-halfLine, Math.min(halfLine, dx));
+              const distance = Math.min(1, Math.hypot(edgeX, dy) / radius);
+              const bend = 127 * distance * distance / radius;
+              const i = (y * w + x) * 4;
+              // Tilt the long edges slightly so vertical details also curve.
+              const tilt = rounded ? 0.46 * distance * distance * (1 - Math.abs(edgeX) / radius) : 0;
+              pixels.data[i] = 128 - edgeX * bend + 127 * tilt;
+              pixels.data[i + 1] = 128 - dy * bend;
+              pixels.data[i + 3] = 255;
+            }
+          }
+          context.putImageData(pixels, 0, 0);
+          map.setAttribute('href', canvas.toDataURL());
+          element.classList.add('pb-refractive');
+        }
+        new ResizeObserver(updateLens).observe(element);
+      }
+
+      addLens(header, 'pb-header-lens', false, 6);
+      addLens(track, 'pb-track-lens', true, 13);
+      addLens(pill, 'pb-pill-lens', true, 9);
+    }
+
     if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', installNavigationLens);
       document.addEventListener('DOMContentLoaded', safeStartApplicationShell);
     } else {
       safeStartApplicationShell();
+      installNavigationLens();
     }
   })();

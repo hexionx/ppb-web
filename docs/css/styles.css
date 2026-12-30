@@ -33784,4 +33784,40 @@ textarea.form-input:focus-visible,
         height 160ms ease, opacity 160ms ease;
     }
   }
+
+  /* Sibling layers let each lens sample the page through the previous one.
+     A filter on the parent itself would isolate its children from the page. */
+  .site-header.pb-refractive, .pb-nav-pill-track.pb-refractive {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .site-header.pb-refractive::after, .pb-nav-pill-track.pb-refractive::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .site-header.pb-refractive::after {
+    background: linear-gradient(110deg, #ffffffd9, #ffffff70 55%, #ffffff94);
+    backdrop-filter: url("#pb-header-lens") blur(1px) saturate(155%);
+  }
+
+  .pb-nav-pill-track.pb-refractive {
+    z-index: 0;
+  }
+
+  .pb-nav-pill-track.pb-refractive::after {
+    background: linear-gradient(165deg, #ffffff87, #e2e8f04d 55%, #a7f3d052);
+    backdrop-filter: url("#pb-track-lens") blur(.5px) saturate(145%);
+  }
+
+  .pb-nav-sliding-pill.pb-refractive {
+    background: linear-gradient(170deg, #ffffffbf, #ecfdf533 48%, #34d39955 85%, #fff9);
+    backdrop-filter: url("#pb-pill-lens") saturate(155%);
+  }
 }
