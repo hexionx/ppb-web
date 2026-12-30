@@ -62043,8 +62043,8 @@ var qrcode = (function() {
         var cfg = opts && typeof opts === 'object' ? opts : {};
         var itemSelector = cfg.itemSelector || 'button:not(.hidden)';
         var isActiveFn = typeof cfg.isActiveFn === 'function' ? cfg.isActiveFn : defaultIsPillItemActive;
-        var mode = cfg.mode === 'underline' ? 'underline' : 'pill';
-        var scrollIntoView = Boolean(cfg.scrollIntoView);
+        var subnav = Boolean(cfg.subnav);
+        var scrollIntoView = subnav || Boolean(cfg.scrollIntoView);
         var onTargetChange = typeof cfg.onTargetChange === 'function' ? cfg.onTargetChange : null;
 
         var pill = cfg.pillEl || (cfg.pillSelector ? trackEl.querySelector(cfg.pillSelector) : null);
@@ -62059,6 +62059,11 @@ var qrcode = (function() {
         }
         if (!pill) return null;
 
+        if (subnav) {
+          trackEl.classList.add('pb-subnav-glass');
+          pill.classList.add('pb-subnav-lens');
+          if (addSubnavLens) addSubnavLens(trackEl, pill);
+        }
         trackEl.setAttribute('data-pb-pill-track', '1');
         if (trackEl.dataset) trackEl.dataset.boundPillDrag = '1';
 
@@ -62074,6 +62079,7 @@ var qrcode = (function() {
         var isDragging = false;
         var dragPointerId = null;
         var startClientX = 0;
+        var panStart = null;
         var startPillX = 0;
         var startPillW = 0;
         var currentDragX = 0;
@@ -62152,14 +62158,10 @@ var qrcode = (function() {
         function applyPillTransform(x, y, w, h, scaleY) {
           pill.style.left = '0px';
           pill.style.width = String(Math.round(w)) + 'px';
-          if (mode === 'underline') {
-            pill.style.transform = 'translate3d(' + String(Math.round(x)) + 'px, 0, 0)';
-          } else {
-            pill.style.top = '0px';
-            pill.style.height = String(Math.round(h)) + 'px';
-            var sy = typeof scaleY === 'number' && scaleY !== 1 ? ' scaleY(' + String(scaleY) + ')' : ' scaleY(1)';
-            pill.style.transform = 'translate3d(' + String(Math.round(x)) + 'px, ' + String(Math.round(y)) + 'px, 0)' + sy;
-          }
+          pill.style.top = '0px';
+          pill.style.height = Math.round(h) + 'px';
+          var sy = typeof scaleY === 'number' ? scaleY : 1;
+          pill.style.transform = 'translate3d(' + Math.round(x) + 'px, ' + Math.round(y) + 'px, 0) scaleY(' + sy + ')';
           pill.style.opacity = '1';
         }
 
@@ -62240,7 +62242,8 @@ var qrcode = (function() {
           }
 
           var nextKey = String(x) + ':' + String(y) + ':' + String(w) + ':' + String(h);
-          if (nextKey !== lastGeomKey || sOpts.force) {
+          var geometryChanged = nextKey !== lastGeomKey || sOpts.force;
+          if (geometryChanged) {
             var dx = x - prevX;
             var shouldStretch =
               hasPrev &&
@@ -62286,7 +62289,7 @@ var qrcode = (function() {
             hasPrev = true;
           }
 
-          if (scrollIntoView && measured.scrollWidth > measured.clientWidth + 4 && typeof trackEl.scrollTo === 'function') {
+          if (scrollIntoView && (!subnav || geometryChanged) && measured.scrollWidth > measured.clientWidth + 4 && typeof trackEl.scrollTo === 'function') {
             var targetScrollLeft = Math.max(0, x - (measured.clientWidth - w) / 2);
             trackEl.scrollTo({ left: targetScrollLeft, behavior: prefersReducedMotionNow() ? 'auto' : 'smooth' });
           }
@@ -62322,7 +62325,7 @@ var qrcode = (function() {
         );
 
         trackEl.addEventListener('pointerdown', function (evt) {
-          if (evt.pointerType === 'mouse' && evt.button !== 0) return;
+          if (dragPointerId !== null || evt.button !== 0) return;
           if (trackEl.getAttribute('data-has-measured-pill') !== '1') return;
           var items = getVisibleItems();
           if (items.length < 2) return;
@@ -62333,6 +62336,9 @@ var qrcode = (function() {
             if (Math.abs(measured.tabs[i].top - baseTop) > 10) return;
           }
 
+          // On overflowing rails a swipe outside the selected pill scrolls the tabs.
+          panStart = subnav && measured.scrollWidth > measured.clientWidth + 4 &&
+            !evt.target.closest('button.is-active, button[aria-selected="true"]') ? trackEl.scrollLeft : null;
           cachedTabs = measured.tabs;
           dragPointerId = evt.pointerId;
           startClientX = evt.clientX;
@@ -62352,12 +62358,17 @@ var qrcode = (function() {
             isDragging = true;
             clearStretchTimer();
             trackEl.classList.add('is-dragging');
-            pill.classList.add('is-dragging');
+            if (panStart === null) pill.classList.add('is-dragging');
             try {
               if (typeof trackEl.setPointerCapture === 'function') {
                 trackEl.setPointerCapture(evt.pointerId);
               }
             } catch (_capErr) {}
+          }
+
+          if (panStart !== null) {
+            trackEl.scrollLeft = panStart - deltaX;
+            return;
           }
 
           var firstTab = cachedTabs[0];
@@ -62414,6 +62425,11 @@ var qrcode = (function() {
           setDragTarget(null);
           suppressNextClickUntil = Date.now() + 180;
 
+          if (panStart !== null) {
+            cachedTabs = [];
+            panStart = null;
+            return;
+          }
           var targetTab = cachedTabs[0] || null;
           if (!isCancel && cachedTabs.length > 0) {
             var pillCenter = currentDragX + currentDragW / 2;
@@ -62509,6 +62525,7 @@ var qrcode = (function() {
         var calSeg = document.getElementById('pb-mcal-seg-track');
         if (calSeg) {
           attachElasticDraggablePillTrack(calSeg, {
+            subnav: true,
             pillEl: document.getElementById('pb-mcal-seg-slider'),
             itemSelector: '.pb-mcal-seg-btn:not(.hidden)',
             minItems: 2
@@ -62517,44 +62534,34 @@ var qrcode = (function() {
 
         var examModeTrack = document.getElementById('student-exam-mode-quick-tabs');
         if (examModeTrack) {
-          var EXAM_MODE_PILL_THEMES = {
-            ALL: {
-              bg: 'linear-gradient(135deg, #047857 0%, #059669 100%)',
-              shadow: '0 6px 14px -6px rgba(4, 120, 87, 0.42)'
-            },
-            PRACTICE: {
-              bg: '#059669',
-              shadow: '0 6px 14px -6px rgba(5, 150, 105, 0.4)'
-            },
-            MOCK_EXAM: {
-              bg: '#4F46E5',
-              shadow: '0 6px 14px -6px rgba(79, 70, 229, 0.4)'
-            },
-            ASSIGNED_ASSESSMENT: {
-              bg: '#D97706',
-              shadow: '0 6px 14px -6px rgba(217, 119, 6, 0.4)'
-            }
-          };
           attachElasticDraggablePillTrack(examModeTrack, {
+            subnav: true,
             pillEl: document.getElementById('student-exam-hub-slider'),
             itemSelector: '.pb-exam-mode-tab:not(.hidden)',
             minItems: 2,
-            scrollIntoView: true,
             onTargetChange: function (targetTab, sliderEl) {
               if (!targetTab || !sliderEl) return;
               var modeKey = String(targetTab.getAttribute('data-exam-quick-mode') || 'ALL').toUpperCase();
-              var theme = EXAM_MODE_PILL_THEMES[modeKey] || EXAM_MODE_PILL_THEMES.ALL;
               examModeTrack.setAttribute('data-active-mode', modeKey);
               sliderEl.setAttribute('data-active-mode', modeKey);
-              sliderEl.style.background = theme.bg;
-              sliderEl.style.boxShadow = theme.shadow;
             }
           });
         }
 
+        var sectionTracks = document.querySelectorAll('.admin-subnav, #student-exam-todo-filter-bar');
+        sectionTracks.forEach(function (bar) {
+          attachElasticDraggablePillTrack(bar, {
+            subnav: true,
+            autoInjectPill: true,
+            itemSelector: 'button[role="tab"]:not(.hidden)',
+            minItems: 2
+          });
+        });
+
         var payTracks = document.querySelectorAll('.pb-pay-subview-tabs');
         for (var p = 0; p < payTracks.length; p++) {
           attachElasticDraggablePillTrack(payTracks[p], {
+            subnav: true,
             autoInjectPill: true,
             itemSelector: '.pb-pay-subview-tab:not(.hidden)',
             minItems: 2
@@ -62564,6 +62571,7 @@ var qrcode = (function() {
         var formsMode = document.getElementById('pb-forms-mode-switcher');
         if (formsMode) {
           attachElasticDraggablePillTrack(formsMode, {
+            subnav: true,
             pillEl: document.getElementById('pb-forms-mode-thumb'),
             itemSelector: '.pb-fb-seg-btn:not(.hidden)',
             minItems: 2
@@ -62573,9 +62581,9 @@ var qrcode = (function() {
         var formsTabbar = document.getElementById('pb-forms-tabbar');
         if (formsTabbar) {
           attachElasticDraggablePillTrack(formsTabbar, {
+            subnav: true,
             pillEl: document.getElementById('pb-forms-tab-indicator'),
             itemSelector: '.pb-fb-tab:not(.hidden)',
-            mode: 'underline',
             minItems: 2
           });
         }
@@ -63493,6 +63501,7 @@ var qrcode = (function() {
       }
     }
 
+    var addSubnavLens;
     function installNavigationLens() {
       const header = document.getElementById('site-header-navbar');
       const track = document.getElementById('desktop-nav-pill-track');
@@ -63571,13 +63580,26 @@ var qrcode = (function() {
       addLens(header, 'pb-header-lens', false, 6);
       addLens(track, 'pb-track-lens', true, 13);
       addLens(pill, 'pb-pill-lens', true, 9);
+
+      let nextId = 0;
+      addSubnavLens = function (bar, slider) {
+        const id = 'pb-section-' + ++nextId;
+        addLens(bar, id, true, 13);
+        addLens(slider, id + '-pill', true, 9);
+        bar.style.setProperty('--pb-rail-filter', 'url("#' + id + '")');
+        slider.style.setProperty('--pb-slider-filter', 'url("#' + id + '-pill")');
+        // Anchor the optical layer to the visible portion of a scrollable rail.
+        bar.addEventListener('scroll', function () {
+          bar.style.setProperty('--pb-rail-offset', bar.scrollLeft + 'px');
+        }, { passive: true });
+      };
     }
 
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', installNavigationLens);
       document.addEventListener('DOMContentLoaded', safeStartApplicationShell);
     } else {
-      safeStartApplicationShell();
       installNavigationLens();
+      safeStartApplicationShell();
     }
   })();

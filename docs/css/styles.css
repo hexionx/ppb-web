@@ -33755,7 +33755,7 @@ textarea.form-input:focus-visible,
       inset -2px -3px 5px #04785752, 0 3px 6px #04785747;
   }
 
-  .pb-nav-sliding-pill::after, .pb-nav-pill-track .nav-link::before {
+  :is(.pb-nav-sliding-pill, .pb-subnav-lens)::after, .pb-nav-pill-track .nav-link::before {
     content: "";
     position: absolute;
     inset: 1px;
@@ -33767,7 +33767,7 @@ textarea.form-input:focus-visible,
     opacity: 0;
   }
 
-  .pb-nav-sliding-pill:is(.is-stretching, .is-dragging)::after,
+  :is(.pb-nav-sliding-pill, .pb-subnav-lens):is(.is-stretching, .is-dragging)::after,
   .pb-nav-pill-track .nav-link:hover::before {
     opacity: .65;
     background-position: 0 0;
@@ -33781,7 +33781,7 @@ textarea.form-input:focus-visible,
         0 3px 9px #04785755;
     }
 
-    .pb-nav-sliding-pill::after, .pb-nav-pill-track .nav-link::before {
+    :is(.pb-nav-sliding-pill, .pb-subnav-lens)::after, .pb-nav-pill-track .nav-link::before {
       transition: background-position 420ms ease, opacity 180ms ease;
     }
 
@@ -33929,6 +33929,133 @@ textarea.form-input:focus-visible,
   @media (min-width: 901px) and (max-width: 1023.98px) {
     #desktop-nav-pill-track:has(#nav-desktop-admin:not(.hidden)) .nav-link svg.pb-icon {
       display: none !important;
+    }
+  }
+}
+
+/* Section rails share the header's capsule optics. The moving layer owns the fill. */
+@layer legacy {
+  #pb-forms-builder-workspace #pb-forms-tabbar.pb-subnav-glass {
+    padding: 5px;
+    justify-content: safe center;
+  }
+
+  #admin-assessments-subnav.pb-subnav-glass .admin-subnav-btn.is-active .pb-cat-dot {
+    background: var(--section-ink) !important;
+  }
+
+  body .pb-subnav-glass[data-pb-pill-track="1"] {
+    position: relative;
+    z-index: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    touch-action: pan-y;
+    user-select: none;
+    border-radius: 999px;
+    --section-ink: #047857;
+    --section-rim: #34d399;
+  }
+
+  .pb-subnav-glass:is(.pb-pay-subview-tabs, #pb-mcal-seg-track) {
+    --section-ink: #0369a1;
+    --section-rim: #0ea5e9;
+  }
+
+  .pb-subnav-glass:has(:is([data-assessments-subtab="attempts"], [data-exam-quick-mode="ASSIGNED_ASSESSMENT"]):is(.is-active, .is-drag-target)) {
+    --section-ink: #92400e;
+    --section-rim: #f59e0b;
+  }
+
+  .pb-subnav-glass:has(:is([data-assessments-subtab="library"], [data-exam-quick-mode="MOCK_EXAM"]):is(.is-active, .is-drag-target)) {
+    --section-ink: #4338ca;
+    --section-rim: #6366f1;
+  }
+
+  .pb-subnav-glass[data-pb-pill-track="1"] > button {
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-height: 36px;
+  }
+
+  :is(#admin-assessments-subnav, #pb-forms-builder-workspace .pb-subnav-glass, .pb-subnav-glass)[data-pb-pill-track="1"][data-has-measured-pill="1"] > button:is(.is-active, .is-drag-target, [aria-selected="true"]) {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--section-ink) !important;
+  }
+
+  .pb-subnav-glass[data-pb-pill-track="1"] > .pb-subnav-lens {
+    position: absolute;
+    bottom: auto;
+    z-index: 0;
+    box-sizing: border-box;
+    border-radius: 999px;
+    border: 1px solid var(--section-rim);
+    background: #fff !important;
+    box-shadow: inset 0 1px 2px #fff, 0 2px 6px #04785733 !important;
+    pointer-events: none;
+  }
+}
+
+@media screen and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) and (not (prefers-contrast: more)) {
+  /* A mask or filter on the parent isolates the page from its two lenses.
+     Retain the existing inset scroll hints instead of fading the entire rail. */
+  :is(#student-exam-mode-quick-tabs, .pb-subnav-glass).pb-refractive[data-pb-pill-track="1"] {
+    -webkit-mask-image: none;
+    mask-image: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: linear-gradient(165deg, #ffffff87, #e2e8f04d);
+    border-radius: 999px;
+    box-shadow: inset 0 1px 2px white, inset 0 0 8px #64748b24, 0 1px 5px #0f172a14;
+  }
+
+  .pb-subnav-glass > .pb-subnav-lens {
+    border-radius: 999px;
+    border: 1px solid var(--section-rim);
+  }
+
+  .pb-subnav-glass > button {
+    border-radius: 999px;
+    text-shadow: 0 1px 2px #ffffffa6;
+  }
+
+  .admin-subnav.pb-subnav-glass > button:not(.is-active, .is-drag-target, :hover) {
+    background: #ffffff5c;
+    border-color: transparent;
+  }
+
+  .pb-subnav-glass::before {
+    background: linear-gradient(#ffffff12, #ffffff70 38% 62%, #ffffff12);
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    z-index: -1;
+    pointer-events: none;
+    transform: translateX(var(--pb-rail-offset, 0px));
+    -webkit-backdrop-filter: blur(12px) saturate(145%);
+    backdrop-filter: var(--pb-rail-filter, blur(12px)) blur(.5px) saturate(145%);
+  }
+
+  @layer legacy {
+    .pb-subnav-glass[data-pb-pill-track="1"] > .pb-subnav-lens {
+      background: linear-gradient(170deg, #ffffffde, #ffffff44 45%, color-mix(in srgb, var(--section-rim) 30%, transparent) 85%, #fffd) !important;
+      backdrop-filter: var(--pb-slider-filter, blur(8px)) saturate(155%);
+      box-shadow: inset 0 0 0 1px #ffffffde, inset 2px 2px 4px white,
+        inset -2px -3px 5px #04785730, 0 3px 6px #04785738 !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pb-subnav-lens.is-dragging {
+      scale: 1.025 1.09;
     }
   }
 }
