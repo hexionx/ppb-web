@@ -33941,7 +33941,7 @@ textarea.form-input:focus-visible,
     }
   }
 
-  @media (min-width: 901px) and (max-width: 1023.98px) {
+  @media (min-width: 901px) and (max-width: 1040px) {
     #desktop-nav-pill-track:has(#nav-desktop-admin:not(.hidden)) .nav-link svg.pb-icon {
       display: none !important;
     }
@@ -34071,5 +34071,92 @@ textarea.form-input:focus-visible,
     .pb-subnav-lens.is-dragging {
       scale: 1.025 1.09;
     }
+  }
+}
+
+/* Reserve a separate close target even when the export actions wrap. */
+.pb-pdf-modal-header {
+  padding-right: 68px;
+}
+
+#btn-pdf-export-cancel {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+}
+
+#btn-pdf-export-cancel:hover {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+#btn-pdf-export-cancel:focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .pb-pdf-modal-header {
+    padding-right: 14px;
+  }
+  .pb-pdf-modal-header > div:first-child {
+    padding-right: 46px;
+    box-sizing: border-box;
+  }
+}
+
+#pb-forms-builder-workspace #pb-forms-tabbar {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 9px;
+  align-self: center;
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid var(--nav-glass-edge, #e2e8f0);
+}
+
+#pb-forms-builder-workspace #pb-forms-tabbar .pb-fb-tab {
+  min-height: 36px;
+  padding: 6px 14px;
+}
+
+@layer legacy {
+  :root {
+    --nav-label-size: .875rem;
+    --subnav-label-size: .875rem;
+  }
+
+  @media (max-width: 1180px) {
+    :root { --subnav-label-size: .8125rem; }
+  }
+
+  @media (min-width: 901px) and (max-width: 1340px) {
+    :root { --nav-label-size: .8125rem; }
+  }
+
+  @media (min-width: 901px) and (max-width: 1120px) {
+    #desktop-nav-pill-track:has(#nav-desktop-admin:not(.hidden)) {
+      --nav-label-size: .75rem;
+    }
+  }
+
+  #site-header-navbar .desktop-nav #desktop-nav-pill-track .nav-link,
+  #mobile-nav-drawer .mobile-nav-link:not(.hidden),
+  body :is(#student-exam-mode-quick-tabs, #pb-forms-builder-workspace .pb-subnav-glass, .pb-subnav-glass)[data-pb-pill-track="1"] > button {
+    font-family: var(--pb-font-sans) !important;
+    font-size: var(--nav-label-size) !important;
+    font-weight: 600 !important;
+    line-height: 1.35 !important;
+    letter-spacing: normal !important;
+  }
+
+  .pb-subnav-glass {
+    --nav-label-size: var(--subnav-label-size);
   }
 }

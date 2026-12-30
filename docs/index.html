@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="fa9ba1c1" />
+    <meta name="pb-build-version" content="b45eb5a7" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -57,7 +57,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=360005f6" />
+    <link rel="stylesheet" href="css/styles.min.css?v=13042a3f" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=d7a470c8" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=b54c40f3" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=b54c40f3" media="print" data-pb-async-css="1" />
@@ -14595,6 +14595,10 @@
           <span>Print / Save as PDF</span>
         </button>
       </div>
+      <button type="button" class="modal-close-btn pb-icon-only-btn" id="btn-pdf-export-cancel"
+        aria-label="Close PDF exporter" title="Close">
+        <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
     </div>
 
     <div class="pb-pdf-modal-body">
@@ -14853,7 +14857,6 @@
           </label>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button type="button" class="btn btn-outline btn-sm" id="btn-pdf-export-reset-defaults">Reset Defaults</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-pdf-export-cancel">Close</button>
           </div>
         </div>
       </form>
