@@ -33852,6 +33852,7 @@ textarea.form-input:focus-visible,
   }
 
   .pb-pay-subview-tabs .pb-pay-subview-tab {
+    transition-property: color, background-color, border-color, box-shadow;
     width: auto;
     flex: 0 0 auto;
     white-space: nowrap;
@@ -33935,13 +33936,7 @@ textarea.form-input:focus-visible,
 
 /* The admin rail has six destinations plus separate notices and logout controls. */
 @layer legacy {
-  @media (min-width: 901px) and (max-width: 1279px) {
-    #desktop-nav-pill-track:has(#nav-desktop-admin:not(.hidden)) .nav-link {
-      padding-inline: 6px !important;
-    }
-  }
-
-  @media (min-width: 901px) and (max-width: 1040px) {
+  @media (min-width: 901px) and (max-width: 1120px) {
     #desktop-nav-pill-track:has(#nav-desktop-admin:not(.hidden)) .nav-link svg.pb-icon {
       display: none !important;
     }
@@ -34129,34 +34124,51 @@ textarea.form-input:focus-visible,
 @layer legacy {
   :root {
     --nav-label-size: .875rem;
-    --subnav-label-size: .875rem;
+    --nav-tab-padding: 12px;
   }
 
-  @media (max-width: 1180px) {
-    :root { --subnav-label-size: .8125rem; }
+  @media (max-width: 1340px) {
+    :root {
+      --nav-label-size: .8125rem;
+      --nav-tab-padding: 10px;
+    }
   }
 
-  @media (min-width: 901px) and (max-width: 1340px) {
-    :root { --nav-label-size: .8125rem; }
+  @media (min-width: 901px) and (max-width: 980px) {
+    :root { --nav-label-size: .75rem; }
   }
 
-  @media (min-width: 901px) and (max-width: 1120px) {
+  /* Keep the longer admin labels on one line at compact desktop widths. */
+  @media (min-width: 901px) and (max-width: 1279px) {
     #desktop-nav-pill-track:has(#nav-desktop-admin:not(.hidden)) {
-      --nav-label-size: .75rem;
+      --nav-tab-padding: clamp(4px, calc(10vw - 90px), 6px);
     }
   }
 
   #site-header-navbar .desktop-nav #desktop-nav-pill-track .nav-link,
   #mobile-nav-drawer .mobile-nav-link:not(.hidden),
+  #site-header-navbar :is(#btn-header-logout, #btn-mobile-contact),
+  #mobile-nav-drawer #btn-mobile-logout,
   body :is(#student-exam-mode-quick-tabs, #pb-forms-builder-workspace .pb-subnav-glass, .pb-subnav-glass)[data-pb-pill-track="1"] > button {
     font-family: var(--pb-font-sans) !important;
     font-size: var(--nav-label-size) !important;
     font-weight: 600 !important;
+    font-style: normal;
     line-height: 1.35 !important;
     letter-spacing: normal !important;
   }
 
-  .pb-subnav-glass {
-    --nav-label-size: var(--subnav-label-size);
+  #site-header-navbar .desktop-nav #desktop-nav-pill-track,
+  body :is(#student-exam-mode-quick-tabs, #pb-forms-builder-workspace .pb-subnav-glass, .pb-subnav-glass)[data-pb-pill-track="1"] {
+    gap: 4px !important;
+    padding: 4px 6px !important;
+  }
+
+  #site-header-navbar .desktop-nav #desktop-nav-pill-track .nav-link,
+  body :is(#student-exam-mode-quick-tabs, #pb-forms-builder-workspace .pb-subnav-glass, .pb-subnav-glass)[data-pb-pill-track="1"] > button {
+    min-height: 36px !important;
+    padding: 6px var(--nav-tab-padding) !important;
+    gap: 6px !important;
+    box-sizing: border-box;
   }
 }
