@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="0301e65f" />
+    <meta name="pb-build-version" content="5ed09020" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -57,7 +57,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=eb3aeb71" />
+    <link rel="stylesheet" href="css/styles.min.css?v=911f7862" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=d7a470c8" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=b54c40f3" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=b54c40f3" media="print" data-pb-async-css="1" />
@@ -6600,157 +6600,188 @@
 
     <!-- Database Factory Reset Card (Mandatory 2-Step Email OTP + Password + Confirmation Phrase) -->
     <div class="card pb-factory-reset-card pb-admin-factory-reset-card pb-admin-modal-target" id="admin-factory-reset-card" style="margin-top: 22px;">
-      <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+      <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
         <div>
-          <span class="badge badge-danger" id="admin-factory-reset-status-badge">Mandatory 2-Step Email OTP Verification</span>
+          <div class="pb-otp-step-header">
+            <span class="badge badge-danger" id="admin-factory-reset-status-badge">Mandatory 2-Step Email OTP Verification</span>
+            <span class="pb-otp-step-indicator is-danger" id="pb-factory-reset-step-header">Step 1 of 2 · Scope &amp; Request OTP</span>
+          </div>
           <h2 style="margin: 8px 0 4px 0; font-size: 1.3rem; color: #991B1B;">
             System Reset — Full Reset or Selective Data Deletion
           </h2>
           <p style="margin: 0; font-size: 0.92rem; color: #7F1D1D;">
-            Clears selected or all portal records while keeping system configuration intact. Requires a 6-digit email OTP, your Administrator Password, and typing <code>FACTORY RESET</code> to confirm.
+            Clears selected or all portal records while keeping system configuration intact. Requires an 8-character verification code, your Administrator Password, and typing <code>FACTORY RESET</code> to confirm.
           </p>
         </div>
       </div>
 
-      <!-- Scope Selector: Full System Reset vs Selective Data Categories -->
-      <div class="pb-factory-reset-step-box" id="pb-factory-reset-scope-box">
-        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
-          <h3 style="margin: 0; font-size: 1.04rem; color: #991B1B;">
-            1. Choose Reset Scope &amp; Specific Data to Delete
-          </h3>
-          <button type="button" class="btn btn-outline btn-sm" id="btn-factory-reset-refresh-preview">
-            Refresh Row Counts
-          </button>
-        </div>
-
-        <div class="pb-reset-mode-tabs" role="radiogroup" aria-label="System reset mode">
-          <label class="pb-reset-mode-option is-active" id="lbl-reset-mode-full">
-            <input type="radio" name="factoryResetMode" id="radio-reset-mode-full" value="FULL" checked />
-            <div>
-              <strong>Full System Reset</strong>
-              <span>Erase all portal data across every category and reset Settings to defaults</span>
-            </div>
-          </label>
-          <label class="pb-reset-mode-option" id="lbl-reset-mode-selective">
-            <input type="radio" name="factoryResetMode" id="radio-reset-mode-selective" value="SELECTIVE" />
-            <div>
-              <strong>Selective Data Deletion</strong>
-              <span>Choose only the specific modules or records you want to clear</span>
-            </div>
-          </label>
-        </div>
-
-        <div id="pb-factory-reset-selective-controls" class="hidden" style="margin-top: 10px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
-            <span style="font-size: 0.84rem; font-weight: 700; color: #7F1D1D;">Select Specific Data Categories to Delete:</span>
-            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-              <button type="button" class="btn btn-outline btn-sm" id="btn-factory-reset-select-all">Select All</button>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-factory-reset-clear-all">Clear All</button>
-            </div>
-          </div>
-          <div id="pb-factory-reset-categories-grid" class="pb-reset-categories-grid"></div>
-        </div>
-
-        <div id="pb-factory-reset-scope-summary" class="pb-reset-scope-summary">
-          Full System Reset selected — all portal data categories will be cleared. Your active administrator account remains safe when Keep Admin is checked below.
-        </div>
-      </div>
-
-      <!-- Step 1: Request 6-Digit Email OTP -->
-      <div class="pb-factory-reset-step-box">
-        <h3 style="margin: 0 0 8px 0; font-size: 1.04rem; color: #991B1B;">
-          2. Send 6-Digit Verification OTP to Designated Email
-        </h3>
-        <div class="form-grid-2col" style="align-items: flex-end;">
-          <div class="form-group" style="margin-bottom: 0;">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
-              <label class="form-label" for="input-admin-factory-reset-email" style="margin: 0;">
-                OTP Recipient Email
-              </label>
-              <span class="badge badge-ok" id="admin-factory-reset-email-lock-badge">Locked</span>
-            </div>
-            <input
-              type="email"
-              class="form-input pb-locked-admin-email-input"
-              id="input-admin-factory-reset-email"
-              placeholder="Admin email loaded automatically"
-              maxlength="254"
-              readonly
-              disabled
-              aria-readonly="true"
-            />
-          </div>
-          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <button
-              type="button"
-              class="btn btn-secondary"
-              id="btn-admin-request-factory-reset-otp"
-            >
-              <span>1. Send 6-Digit OTP to Email</span>
+      <!-- Page 1: Scope Selector & Request 8-Character OTP -->
+      <div id="pb-factory-reset-page-1" class="pb-otp-step-panel">
+        <!-- Scope Selector: Full System Reset vs Selective Data Categories -->
+        <div class="pb-factory-reset-step-box" id="pb-factory-reset-scope-box">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+            <h3 style="margin: 0; font-size: 1.04rem; color: #991B1B;">
+              1. Choose Reset Scope &amp; Specific Data to Delete
+            </h3>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-factory-reset-refresh-preview">
+              Refresh Row Counts
             </button>
-            <span
-              id="admin-factory-reset-otp-status"
-              style="font-size: 0.85rem; font-weight: 700; color: #0F172A;"
-            >
-              No OTP requested yet.
-            </span>
+          </div>
+
+          <div class="pb-reset-mode-tabs" role="radiogroup" aria-label="System reset mode">
+            <label class="pb-reset-mode-option is-active" id="lbl-reset-mode-full">
+              <input type="radio" name="factoryResetMode" id="radio-reset-mode-full" value="FULL" checked />
+              <div>
+                <strong>Full System Reset</strong>
+                <span>Erase all portal data across every category and reset Settings to defaults</span>
+              </div>
+            </label>
+            <label class="pb-reset-mode-option" id="lbl-reset-mode-selective">
+              <input type="radio" name="factoryResetMode" id="radio-reset-mode-selective" value="SELECTIVE" />
+              <div>
+                <strong>Selective Data Deletion</strong>
+                <span>Choose only the specific modules or records you want to clear</span>
+              </div>
+            </label>
+          </div>
+
+          <div id="pb-factory-reset-selective-controls" class="hidden" style="margin-top: 10px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+              <span style="font-size: 0.84rem; font-weight: 700; color: #7F1D1D;">Select Specific Data Categories to Delete:</span>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-factory-reset-select-all">Select All</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-factory-reset-clear-all">Clear All</button>
+              </div>
+            </div>
+            <div id="pb-factory-reset-categories-grid" class="pb-reset-categories-grid"></div>
+          </div>
+
+          <div id="pb-factory-reset-scope-summary" class="pb-reset-scope-summary">
+            Full System Reset selected — all portal data categories will be cleared. Your active administrator account remains safe when Keep Admin is checked on the next step.
+          </div>
+        </div>
+
+        <!-- Request 8-Character Verification OTP -->
+        <div class="pb-factory-reset-step-box" style="margin-bottom: 0;">
+          <h3 style="margin: 0 0 8px 0; font-size: 1.04rem; color: #991B1B;">
+            2. Request 8-Character Verification Code
+          </h3>
+          <div class="form-grid-2col" style="align-items: flex-end;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
+                <label class="form-label" for="input-admin-factory-reset-email" style="margin: 0;">
+                  OTP Recipient Email
+                </label>
+                <span class="badge badge-ok" id="admin-factory-reset-email-lock-badge">Locked</span>
+              </div>
+              <input
+                type="email"
+                class="form-input pb-locked-admin-email-input"
+                id="input-admin-factory-reset-email"
+                placeholder="Admin email loaded automatically"
+                maxlength="254"
+                readonly
+                disabled
+                aria-readonly="true"
+              />
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                id="btn-admin-request-factory-reset-otp"
+              >
+                <span>Request 8-Character OTP</span>
+              </button>
+              <span
+                id="admin-factory-reset-otp-status"
+                style="font-size: 0.85rem; font-weight: 700; color: #0F172A;"
+              >
+                No OTP requested yet.
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Step 2: Confirm OTP, Admin Password & Phrase to Execute Factory Reset -->
-      <form id="form-admin-factory-reset" class="pb-factory-reset-step-box" style="margin-bottom: 0;" novalidate>
-        <h3 style="margin: 0 0 10px 0; font-size: 1.04rem; color: #991B1B;">
-          3. Verify 6-Digit OTP &amp; Execute System Reset
-        </h3>
+      <!-- Page 2: Verify 8-Character OTP, Admin Password & Phrase to Execute Factory Reset -->
+      <div id="pb-factory-reset-page-2" class="pb-otp-step-panel hidden">
+        <div class="pb-otp-page2-topbar is-danger">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-factory-reset-back-to-step1">
+            &larr; Back
+          </button>
+          <span class="pb-otp-summary-pill is-danger" id="pb-factory-reset-page2-summary">
+            Full System Reset
+          </span>
+        </div>
 
-        <div class="form-grid-2col">
-          <div class="form-group">
-            <label class="form-label" for="input-admin-factory-reset-otp">
-              6-Digit OTP Code *
-            </label>
-            <input
-              type="text"
-              class="form-input"
-              id="input-admin-factory-reset-otp"
-              placeholder="e.g. 482910"
-              maxlength="6"
-              inputmode="numeric"
-              autocomplete="one-time-code"
-              required
-            />
+        <form id="form-admin-factory-reset" class="pb-factory-reset-step-box" style="margin-bottom: 0;" novalidate>
+          <h3 style="margin: 0 0 12px 0; font-size: 1.04rem; color: #991B1B;">
+            Verify 8-Character OTP &amp; Execute System Reset
+          </h3>
+
+          <div class="form-group" id="pb-factory-reset-otp-field-wrap" style="margin-bottom: 14px;">
+            <div class="pb-otp-field-header">
+              <label class="form-label" for="input-admin-factory-reset-otp" style="margin: 0;">
+                8-Character Verification OTP *
+              </label>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-factory-reset-resend-otp">
+                Resend OTP
+              </button>
+            </div>
+            <div class="pb-otp-boxes-host">
+              <input
+                type="text"
+                class="form-input sr-only"
+                id="input-admin-factory-reset-otp"
+                placeholder="AB482910"
+                maxlength="8"
+                autocomplete="one-time-code"
+                tabindex="-1"
+                aria-hidden="true"
+              />
+              <div
+                id="pb-factory-reset-otp-boxes"
+                class="pb-otp-boxes"
+                role="group"
+                aria-label="8-character system reset verification code"
+              ></div>
+            </div>
+            <div class="pb-otp-hint">2 letters + 6 digits, e.g. AB-482910</div>
           </div>
 
-          <div class="form-group">
-            <label class="form-label" for="input-admin-factory-reset-password">
-              Current Administrator Password *
-            </label>
-            <input
-              type="password"
-              class="form-input"
-              id="input-admin-factory-reset-password"
-              placeholder="Enter your administrator password"
-              maxlength="128"
-              autocomplete="current-password"
-              required
-            />
+          <div class="form-grid-2col">
+            <div class="form-group">
+              <label class="form-label" for="input-admin-factory-reset-password">
+                Current Administrator Password *
+              </label>
+              <input
+                type="password"
+                class="form-input"
+                id="input-admin-factory-reset-password"
+                placeholder="Enter your administrator password"
+                maxlength="128"
+                autocomplete="current-password"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="input-admin-factory-reset-phrase">
+                Type <code>FACTORY RESET</code> to Confirm *
+              </label>
+              <input
+                type="text"
+                class="form-input"
+                id="input-admin-factory-reset-phrase"
+                placeholder="FACTORY RESET"
+                maxlength="32"
+                required
+              />
+            </div>
           </div>
 
-          <div class="form-group">
-            <label class="form-label" for="input-admin-factory-reset-phrase">
-              Type <code>FACTORY RESET</code> to Confirm *
-            </label>
-            <input
-              type="text"
-              class="form-input"
-              id="input-admin-factory-reset-phrase"
-              placeholder="FACTORY RESET"
-              maxlength="32"
-              required
-            />
-          </div>
-
-          <div class="form-group" style="display: flex; align-items: center; padding-top: 18px;">
+          <div class="form-group" style="display: flex; align-items: center; margin-top: 4px;">
             <label class="checkbox-label" for="input-admin-factory-reset-keep-admin">
               <input
                 type="checkbox"
@@ -6762,22 +6793,22 @@
               </span>
             </label>
           </div>
-        </div>
 
-        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 8px;">
-          <button
-            type="submit"
-            class="btn btn-danger"
-            id="btn-admin-execute-factory-reset"
-          >
-            <span>Verify OTP &amp; Execute System Reset</span>
-          </button>
-          <span
-            id="admin-factory-reset-result-status"
-            style="font-size: 0.86rem; font-weight: 700; color: #991B1B;"
-          ></span>
-        </div>
-      </form>
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 8px;">
+            <button
+              type="submit"
+              class="btn btn-danger"
+              id="btn-admin-execute-factory-reset"
+            >
+              <span>Verify OTP &amp; Execute System Reset</span>
+            </button>
+            <span
+              id="admin-factory-reset-result-status"
+              style="font-size: 0.86rem; font-weight: 700; color: #991B1B;"
+            ></span>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -7049,34 +7080,63 @@
               required
             />
             <div id="admin-email-otp-verification-box" class="pb-admin-email-otp-box hidden" aria-live="polite">
-              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
                 <span class="badge badge-incomplete">Identity Verification Required</span>
-                <span style="font-size: 0.78rem; font-weight: 700; color: #92400E;">6-Digit Email OTP</span>
+                <span style="font-size: 0.78rem; font-weight: 700; color: #92400E;">8-Character Email OTP</span>
               </div>
-              <p style="margin: 0 0 8px 0; font-size: 0.82rem; color: #78350F; line-height: 1.45;">
-                Changing an administrator's email requires sending and entering a 6-digit verification code from the new inbox.
-              </p>
-              <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px;">
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-user-editor-send-email-otp">
-                  Send Verification OTP
-                </button>
-                <span id="user-editor-email-otp-status" style="font-size: 0.8rem; font-weight: 700; color: #0F172A;">
-                  Click "Send Verification OTP" to verify the new email.
-                </span>
+
+              <!-- Step 1: Request 8-Character Verification OTP -->
+              <div id="user-editor-email-otp-step-1" class="pb-otp-step-panel">
+                <p style="margin: 0 0 10px 0; font-size: 0.82rem; color: #78350F; line-height: 1.45;">
+                  Changing an administrator's email requires sending and entering an 8-character verification code (e.g. AB-482910) from the new inbox.
+                </p>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-user-editor-send-email-otp">
+                    Send Verification OTP
+                  </button>
+                  <span id="user-editor-email-otp-status" style="font-size: 0.8rem; font-weight: 700; color: #0F172A;">
+                    Click "Send Verification OTP" to verify the new email.
+                  </span>
+                </div>
               </div>
-              <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label" for="input-user-editor-email-otp" style="font-size: 0.8rem;">
-                  6-Digit Verification OTP Code
-                </label>
-                <input
-                  type="text"
-                  class="form-input"
-                  id="input-user-editor-email-otp"
-                  placeholder="Enter 6-digit code sent to the new email"
-                  maxlength="6"
-                  inputmode="numeric"
-                  autocomplete="one-time-code"
-                />
+
+              <!-- Step 2: Enter 8-Character Segmented OTP -->
+              <div id="user-editor-email-otp-step-2" class="pb-otp-step-panel hidden">
+                <div class="pb-otp-page2-topbar is-amber">
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-user-editor-email-otp-back">
+                    &larr; Back
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-user-editor-resend-email-otp">
+                    Resend OTP
+                  </button>
+                </div>
+                <p id="user-editor-email-otp-sent-summary" style="margin: 0 0 10px 0; font-size: 0.82rem; font-weight: 700; color: #065F46; line-height: 1.45;">
+                  OTP sent to new email · expires in 10 min
+                </p>
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label class="form-label" for="input-user-editor-email-otp" style="font-size: 0.8rem;">
+                    8-Character Verification OTP Code *
+                  </label>
+                  <div class="pb-otp-boxes-host">
+                    <input
+                      type="text"
+                      class="form-input sr-only"
+                      id="input-user-editor-email-otp"
+                      placeholder="AB482910"
+                      maxlength="8"
+                      autocomplete="one-time-code"
+                      tabindex="-1"
+                      aria-hidden="true"
+                    />
+                    <div
+                      id="pb-user-editor-email-otp-boxes"
+                      class="pb-otp-boxes"
+                      role="group"
+                      aria-label="8-character administrator email verification code"
+                    ></div>
+                  </div>
+                  <div class="pb-otp-hint">2 letters + 6 digits, e.g. AB-482910</div>
+                </div>
               </div>
             </div>
           </div>
@@ -15237,6 +15297,6 @@
     <script defer src="js/drive-storage.min.js?v=540c3b97"></script>
     <script defer src="js/supabase-backend.min.js?v=b18d12a4"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=937e3fb1"></script>
+    <script defer src="js/app.min.js?v=02e9e8a3"></script>
   </body>
 </html>

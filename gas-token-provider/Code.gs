@@ -6,7 +6,7 @@
  *   1. `doGet(e)`: Validate caller `secret` query param and return a short-lived
  *      OAuth 2.0 access token (`ScriptApp.getOAuthToken()`) for direct Google Drive v3 uploads.
  *   2. `doPost(e)`: Validate caller `secret` JSON field (server-to-server from Supabase Edge
- *      Function `send-admin-email-otp`) and send 6-digit verification OTP emails via Gmail
+ *      Function `send-admin-email-otp`) and send 8-character verification OTP emails via Gmail
  *      from `pattanabhumi.biology@gmail.com` (either directly if deployed under that account,
  *      or via its verified Gmail "Send mail as" alias).
  *
@@ -271,7 +271,7 @@ function pbSendOtpEmailViaGmail_(payload) {
 
   var subject = String((payload && payload.subject) || 'Pattanabhumi Biology — Verification Code').trim();
   var htmlBody = String((payload && payload.htmlBody) || '').trim();
-  var textBody = String((payload && payload.textBody) || 'Use the 6-digit verification code in the portal.').trim();
+  var textBody = String((payload && payload.textBody) || 'Use the 8-character verification code in the portal.').trim();
   var senderName = String((payload && payload.senderName) || DEFAULT_SENDER_NAME_).trim() || DEFAULT_SENDER_NAME_;
   var preferredFrom = String((payload && payload.fromEmail) || DEFAULT_FROM_GMAIL_).trim().toLowerCase();
 

@@ -3280,7 +3280,8 @@
             hostParent.parentNode &&
             (hostParent.classList.contains('pb-input-icon-wrap') ||
               hostParent.classList.contains('pb-password-input-wrap') ||
-              hostParent.classList.contains('pb-auth-ref-input-wrap'))
+              hostParent.classList.contains('pb-auth-ref-input-wrap') ||
+              hostParent.classList.contains('pb-otp-boxes-host'))
           ) {
             anchorEl = hostParent;
             hostParent = hostParent.parentNode;
@@ -3297,6 +3298,9 @@
           var textSpan = PBUI.el('span', { textContent: String(errorMessage) });
           existing.appendChild(textSpan);
         }
+        if (inp.id && typeof window.__pbSetSegmentedOtpErrorState === 'function') {
+          window.__pbSetSegmentedOtpErrorState(inp.id, true);
+        }
         if (!inp.getAttribute('data-pb-error-listener')) {
           inp.setAttribute('data-pb-error-listener', '1');
           inp.addEventListener('input', function () {
@@ -3312,6 +3316,9 @@
             : inputIdOrEl;
         if (!inp) return;
         inp.removeAttribute('aria-invalid');
+        if (inp.id && typeof window.__pbSetSegmentedOtpErrorState === 'function') {
+          window.__pbSetSegmentedOtpErrorState(inp.id, false);
+        }
         var errId = (inp.id || 'field') + '-inline-error';
         if (inp.getAttribute('aria-describedby') === errId) {
           inp.removeAttribute('aria-describedby');
@@ -12461,8 +12468,12 @@
         if (otpBoxNew) {
           otpBoxNew.classList.add('hidden');
         }
-        setInputValue('input-user-editor-email-otp', '');
-        setText('user-editor-email-otp-status', 'Click "Send Verification OTP" to verify the new email.');
+        if (typeof resetUserEditorEmailOtpState === 'function') {
+          resetUserEditorEmailOtpState();
+        } else {
+          setInputValue('input-user-editor-email-otp', '');
+          setText('user-editor-email-otp-status', 'Click "Send Verification OTP" to verify the new email.');
+        }
         renderUserEditorCourseCheckboxes([]);
 
         setInputValue('input-pw-reset-user-id', '');
@@ -12488,8 +12499,12 @@
       setInputValue('select-user-editor-role', userObj.role || 'STUDENT');
       setInputValue('select-user-editor-status', userObj.status || 'ACTIVE');
       setInputValue('input-user-editor-password', '');
-      setInputValue('input-user-editor-email-otp', '');
-      setText('user-editor-email-otp-status', 'Click "Send Verification OTP" to verify the new email.');
+      if (typeof resetUserEditorEmailOtpState === 'function') {
+        resetUserEditorEmailOtpState();
+      } else {
+        setInputValue('input-user-editor-email-otp', '');
+        setText('user-editor-email-otp-status', 'Click "Send Verification OTP" to verify the new email.');
+      }
 
       var minorCb = document.getElementById('input-user-editor-minor-flag');
       if (minorCb) {
@@ -12789,6 +12804,338 @@
       }
     }
 
+    var PB_OTP_CANONICAL_RE = /^[A-Z]{2}[0-9]{6}$/;
+    var segmentedOtpRegistry = {};
+    var userEditorEmailOtpCooldownCancel = null;
+
+    function normalizeAlphanumericOtpCode(raw) {
+      return String(raw || '').replace(/[\s-]+/g, '').toUpperCase();
+    }
+
+    function isValidAlphanumericOtpCode(raw) {
+      return PB_OTP_CANONICAL_RE.test(normalizeAlphanumericOtpCode(raw));
+    }
+
+    function startOtpResendCooldown(btnEl, baseLabel, opt_seconds) {
+      var secs = Number(opt_seconds) > 0 ? Math.floor(Number(opt_seconds)) : 30;
+      if (!btnEl) return function () {};
+      var label = baseLabel || 'Resend OTP';
+      var remaining = secs;
+      var active = true;
+      var timerId = null;
+
+      function renderBtn() {
+        if (!btnEl) return;
+        if (remaining > 0 && active) {
+          btnEl.disabled = true;
+          btnEl.textContent = label + ' (' + String(remaining) + 's)';
+        } else {
+          btnEl.disabled = false;
+          btnEl.textContent = label;
+        }
+      }
+
+      renderBtn();
+      timerId = window.setInterval(function () {
+        if (!active) return;
+        remaining -= 1;
+        if (remaining <= 0) {
+          active = false;
+          if (timerId) {
+            window.clearInterval(timerId);
+            timerId = null;
+          }
+        }
+        renderBtn();
+      }, 1000);
+
+      return function cancelCooldown() {
+        active = false;
+        if (timerId) {
+          window.clearInterval(timerId);
+          timerId = null;
+        }
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = label;
+        }
+      };
+    }
+
+    function setSegmentedOtpErrorState(backingInputId, hasError) {
+      var entry = segmentedOtpRegistry[backingInputId];
+      if (!entry || !entry.containerEl) return;
+      entry.containerEl.classList.toggle('is-error', Boolean(hasError));
+    }
+    window.__pbSetSegmentedOtpErrorState = setSegmentedOtpErrorState;
+
+    function syncSegmentedOtpFromBacking(backingInputId) {
+      var entry = segmentedOtpRegistry[backingInputId];
+      if (!entry || !entry.backingEl || !Array.isArray(entry.boxes)) return;
+      var clean = normalizeAlphanumericOtpCode(entry.backingEl.value);
+      var out = [];
+      for (var i = 0; i < 8; i++) {
+        var ch = i < clean.length ? clean.charAt(i) : '';
+        var valid = i < 2 ? /^[A-Z]$/.test(ch) : /^[0-9]$/.test(ch);
+        var val = valid ? ch : '';
+        entry.boxes[i].value = val;
+        entry.boxes[i].classList.toggle('is-filled', Boolean(val));
+        out.push(val);
+      }
+      entry.backingEl.value = out.join('');
+    }
+
+    function focusSegmentedOtpBox(backingInputId, opt_index) {
+      var entry = segmentedOtpRegistry[backingInputId];
+      if (!entry || !Array.isArray(entry.boxes) || entry.boxes.length === 0) return;
+      var idx = typeof opt_index === 'number' ? Math.max(0, Math.min(7, opt_index)) : 0;
+      try {
+        entry.boxes[idx].focus();
+        entry.boxes[idx].select();
+      } catch (_eFocusOtp) {}
+    }
+
+    function initSegmentedOtpGroup(backingInputId, containerId) {
+      var backingEl = document.getElementById(backingInputId);
+      var containerEl = document.getElementById(containerId);
+      if (!backingEl || !containerEl) return null;
+      if (segmentedOtpRegistry[backingInputId] && segmentedOtpRegistry[backingInputId].containerEl === containerEl) {
+        return segmentedOtpRegistry[backingInputId];
+      }
+
+      while (containerEl.firstChild) {
+        containerEl.removeChild(containerEl.firstChild);
+      }
+
+      var boxes = [];
+      var entry = {
+        backingInputId: backingInputId,
+        backingEl: backingEl,
+        containerEl: containerEl,
+        boxes: boxes
+      };
+
+      function writeBoxesToBacking(shouldEmitInput) {
+        var joined = '';
+        for (var j = 0; j < boxes.length; j++) {
+          var v = boxes[j].value || '';
+          boxes[j].classList.toggle('is-filled', Boolean(v));
+          joined += v;
+        }
+        backingEl.value = joined;
+        if (shouldEmitInput) {
+          PBNotify.clearFieldError(backingEl);
+          setSegmentedOtpErrorState(backingInputId, false);
+          try {
+            backingEl.dispatchEvent(new Event('input', { bubbles: true }));
+          } catch (_eDisp) {}
+        }
+      }
+
+      function applySmartPaste(rawText, startIdx) {
+        var clean = normalizeAlphanumericOtpCode(rawText);
+        if (!clean) return;
+        var lastFilled = -1;
+        // If user pastes pure digits while focused in digit slots (boxes 3-8), fill digits from startIdx
+        if (startIdx >= 2 && /^[0-9]+$/.test(clean) && clean.length <= 6) {
+          for (var d = 0; d < clean.length && (startIdx + d) < 8; d++) {
+            boxes[startIdx + d].value = clean.charAt(d);
+            lastFilled = startIdx + d;
+          }
+        } else {
+          // Canonical AA-000000 mapping: chars 0-1 letters only -> boxes 0-1, chars 2-7 digits only -> boxes 2-7
+          var c0 = clean.charAt(0) || '';
+          var c1 = clean.charAt(1) || '';
+          boxes[0].value = /^[A-Z]$/.test(c0) ? c0 : '';
+          if (boxes[0].value) lastFilled = 0;
+          boxes[1].value = /^[A-Z]$/.test(c1) ? c1 : '';
+          if (boxes[1].value) lastFilled = 1;
+          for (var k = 2; k < 8; k++) {
+            var ck = clean.charAt(k) || '';
+            boxes[k].value = /^[0-9]$/.test(ck) ? ck : '';
+            if (boxes[k].value) lastFilled = k;
+          }
+        }
+        writeBoxesToBacking(true);
+        if (lastFilled >= 0) {
+          try {
+            boxes[lastFilled].focus();
+            boxes[lastFilled].select();
+          } catch (_ePasteFocus) {}
+        }
+      }
+
+      for (var i = 0; i < 8; i++) {
+        if (i === 2) {
+          var sep = document.createElement('span');
+          sep.className = 'pb-otp-sep';
+          sep.setAttribute('aria-hidden', 'true');
+          sep.textContent = '\u2013';
+          containerEl.appendChild(sep);
+        }
+
+        (function (idx) {
+          var isLetter = idx < 2;
+          var box = document.createElement('input');
+          box.type = 'text';
+          box.maxLength = 1;
+          box.autocomplete = 'off';
+          box.spellcheck = false;
+          box.className = isLetter ? 'pb-otp-box pb-otp-box-letter' : 'pb-otp-box pb-otp-box-digit';
+          box.setAttribute('data-otp-index', String(idx));
+          if (isLetter) {
+            box.setAttribute('inputmode', 'text');
+            box.setAttribute('autocapitalize', 'characters');
+            box.setAttribute('aria-label', 'OTP letter ' + String(idx + 1));
+          } else {
+            box.setAttribute('inputmode', 'numeric');
+            box.setAttribute('pattern', '[0-9]*');
+            box.setAttribute('aria-label', 'OTP digit ' + String(idx - 1));
+          }
+
+          box.addEventListener('focus', function () {
+            try { box.select(); } catch (_eSel) {}
+          });
+
+          box.addEventListener('paste', function (ev) {
+            ev.preventDefault();
+            var clip = (ev.clipboardData || window.clipboardData);
+            var pasted = clip && typeof clip.getData === 'function' ? clip.getData('text') : '';
+            applySmartPaste(pasted, idx);
+          });
+
+          box.addEventListener('input', function () {
+            var rawVal = String(box.value || '');
+            if (rawVal.length > 1) {
+              applySmartPaste(rawVal, idx);
+              return;
+            }
+            var ch = rawVal.toUpperCase();
+            var ok = isLetter ? /^[A-Z]$/.test(ch) : /^[0-9]$/.test(ch);
+            box.value = ok ? ch : '';
+            writeBoxesToBacking(true);
+            if (ok && idx < 7) {
+              try {
+                boxes[idx + 1].focus();
+                boxes[idx + 1].select();
+              } catch (_eNext) {}
+            }
+          });
+
+          box.addEventListener('keydown', function (ev) {
+            var key = ev.key;
+            if (key === 'Backspace') {
+              if (box.value) {
+                box.value = '';
+                writeBoxesToBacking(true);
+                ev.preventDefault();
+              } else if (idx > 0) {
+                ev.preventDefault();
+                boxes[idx - 1].value = '';
+                writeBoxesToBacking(true);
+                try {
+                  boxes[idx - 1].focus();
+                } catch (_ePrev) {}
+              }
+              return;
+            }
+            if (key === 'ArrowLeft') {
+              ev.preventDefault();
+              if (idx > 0) {
+                try { boxes[idx - 1].focus(); boxes[idx - 1].select(); } catch (_eL) {}
+              }
+              return;
+            }
+            if (key === 'ArrowRight') {
+              ev.preventDefault();
+              if (idx < 7) {
+                try { boxes[idx + 1].focus(); boxes[idx + 1].select(); } catch (_eR) {}
+              }
+              return;
+            }
+            if (key === 'Home') {
+              ev.preventDefault();
+              try { boxes[0].focus(); boxes[0].select(); } catch (_eH) {}
+              return;
+            }
+            if (key === 'End') {
+              ev.preventDefault();
+              try { boxes[7].focus(); boxes[7].select(); } catch (_eE) {}
+              return;
+            }
+            if (ev.ctrlKey || ev.metaKey || ev.altKey || key === 'Tab' || key === 'Enter' || key === 'Delete') {
+              return;
+            }
+            if (key && key.length === 1) {
+              var up = key.toUpperCase();
+              var allowed = isLetter ? /^[A-Z]$/.test(up) : /^[0-9]$/.test(up);
+              if (!allowed) {
+                ev.preventDefault();
+              } else {
+                ev.preventDefault();
+                box.value = up;
+                writeBoxesToBacking(true);
+                if (idx < 7) {
+                  try { boxes[idx + 1].focus(); boxes[idx + 1].select(); } catch (_eAdv) {}
+                }
+              }
+            }
+          });
+
+          boxes.push(box);
+          containerEl.appendChild(box);
+        })(i);
+      }
+
+      segmentedOtpRegistry[backingInputId] = entry;
+      syncSegmentedOtpFromBacking(backingInputId);
+      return entry;
+    }
+
+    window.PBSegmentedOtp = {
+      init: initSegmentedOtpGroup,
+      syncFromBacking: syncSegmentedOtpFromBacking,
+      focusBox: focusSegmentedOtpBox,
+      normalize: normalizeAlphanumericOtpCode,
+      isValid: isValidAlphanumericOtpCode,
+      setErrorState: setSegmentedOtpErrorState
+    };
+
+    function setUserEditorEmailOtpStep(stepNum, opt_opts) {
+      var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
+      var step1El = document.getElementById('user-editor-email-otp-step-1');
+      var step2El = document.getElementById('user-editor-email-otp-step-2');
+      var isStep2 = Number(stepNum) === 2;
+      if (step1El) step1El.classList.toggle('hidden', isStep2);
+      if (step2El) step2El.classList.toggle('hidden', !isStep2);
+      if (isStep2) {
+        initSegmentedOtpGroup('input-user-editor-email-otp', 'pb-user-editor-email-otp-boxes');
+        if (opts.sentTo) {
+          setText(
+            'user-editor-email-otp-sent-summary',
+            'OTP sent to ' + opts.sentTo + ' \u00b7 expires in ' + String(opts.expiresInMinutes || 10) + ' min'
+          );
+        }
+        if (opts.focusFirst !== false) {
+          requestAnimationFrame(function () {
+            focusSegmentedOtpBox('input-user-editor-email-otp', 0);
+          });
+        }
+      }
+    }
+
+    function resetUserEditorEmailOtpState() {
+      if (typeof userEditorEmailOtpCooldownCancel === 'function') {
+        userEditorEmailOtpCooldownCancel();
+        userEditorEmailOtpCooldownCancel = null;
+      }
+      setInputValue('input-user-editor-email-otp', '');
+      PBNotify.clearFieldError('input-user-editor-email-otp');
+      syncSegmentedOtpFromBacking('input-user-editor-email-otp');
+      setText('user-editor-email-otp-status', 'Click "Send Verification OTP" to verify the new email.');
+      setUserEditorEmailOtpStep(1, { focusFirst: false });
+    }
+
     function syncUserEditorAdminEmailOtpVisibility() {
       var otpBox = document.getElementById('admin-email-otp-verification-box');
       if (!otpBox) return false;
@@ -12800,6 +13147,11 @@
       var isAdminTarget = Boolean(meta && meta.role === 'ADMIN') || roleVal === 'ADMIN';
       var needsOtp = Boolean(idVal && meta && isAdminTarget && emailVal && emailVal !== origEmail);
       otpBox.classList.toggle('hidden', !needsOtp);
+      if (needsOtp) {
+        initSegmentedOtpGroup('input-user-editor-email-otp', 'pb-user-editor-email-otp-boxes');
+      } else {
+        resetUserEditorEmailOtpState();
+      }
       return needsOtp;
     }
 
@@ -13263,14 +13615,24 @@
             : Number(verInp ? verInp.value : 1);
         if (typeof syncUserEditorAdminEmailOtpVisibility === 'function' && syncUserEditorAdminEmailOtpVisibility()) {
           var otpCodeEl = document.getElementById('input-user-editor-email-otp');
-          var otpCodeVal = otpCodeEl ? otpCodeEl.value.trim() : '';
-          if (!otpCodeVal) {
-            setText(
-              'admin-user-editor-status',
-              'Enter the 6-digit verification OTP sent to ' + payload.email + ' before saving the email change.'
-            );
-            setText('user-editor-email-otp-status', '6-digit verification OTP is required.');
-            if (otpCodeEl) otpCodeEl.focus();
+          var otpCodeVal = normalizeAlphanumericOtpCode(otpCodeEl ? otpCodeEl.value : '');
+          if (otpCodeEl) otpCodeEl.value = otpCodeVal;
+          PBNotify.clearFieldError('input-user-editor-email-otp');
+          if (!isValidAlphanumericOtpCode(otpCodeVal)) {
+            var errCopy = otpCodeVal
+              ? 'Enter a valid 8-character verification code (2 letters + 6 digits, e.g. AB-482910).'
+              : 'Send and enter the 8-character verification code sent to ' + payload.email + ' before saving the email change.';
+            setText('admin-user-editor-status', errCopy);
+            setText('user-editor-email-otp-status', errCopy);
+            var step2Visible = document.getElementById('user-editor-email-otp-step-2') &&
+              !document.getElementById('user-editor-email-otp-step-2').classList.contains('hidden');
+            if (step2Visible) {
+              PBNotify.setFieldError('input-user-editor-email-otp', errCopy);
+              focusSegmentedOtpBox('input-user-editor-email-otp', 0);
+            } else {
+              var sendOtpBtnFocus = document.getElementById('btn-user-editor-send-email-otp');
+              if (sendOtpBtnFocus) sendOtpBtnFocus.focus();
+            }
             return Promise.resolve();
           }
           payload.emailChangeOtpCode = otpCodeVal;
@@ -52856,6 +53218,9 @@ var qrcode = (function() {
       var openFactoryResetModalBtn = document.getElementById('btn-admin-open-factory-reset-modal');
       if (openFactoryResetModalBtn) {
         openFactoryResetModalBtn.addEventListener('click', function () {
+          if (typeof resetFactoryResetWizardToStep1 === 'function') {
+            resetFactoryResetWizardToStep1();
+          }
           PBAdminActionModal.open('admin-factory-reset-card', 'Database Factory Reset (2-Step OTP)');
           loadFactoryResetPreviewCounts();
         });
@@ -52875,52 +53240,105 @@ var qrcode = (function() {
         });
       }
 
-      ['input-user-editor-email', 'select-user-editor-role'].forEach(function (elId) {
-        var el = document.getElementById(elId);
-        if (el) {
-          el.addEventListener('input', function () {
-            if (typeof syncUserEditorAdminEmailOtpVisibility === 'function') {
-              syncUserEditorAdminEmailOtpVisibility();
-            }
-          });
-          el.addEventListener('change', function () {
-            if (typeof syncUserEditorAdminEmailOtpVisibility === 'function') {
-              syncUserEditorAdminEmailOtpVisibility();
-            }
-          });
+      initSegmentedOtpGroup('input-user-editor-email-otp', 'pb-user-editor-email-otp-boxes');
+
+      var userEditorEmailEl = document.getElementById('input-user-editor-email');
+      if (userEditorEmailEl) {
+        userEditorEmailEl.addEventListener('input', function () {
+          resetUserEditorEmailOtpState();
+          if (typeof syncUserEditorAdminEmailOtpVisibility === 'function') {
+            syncUserEditorAdminEmailOtpVisibility();
+          }
+        });
+        userEditorEmailEl.addEventListener('change', function () {
+          resetUserEditorEmailOtpState();
+          if (typeof syncUserEditorAdminEmailOtpVisibility === 'function') {
+            syncUserEditorAdminEmailOtpVisibility();
+          }
+        });
+      }
+      var userEditorRoleEl = document.getElementById('select-user-editor-role');
+      if (userEditorRoleEl) {
+        userEditorRoleEl.addEventListener('change', function () {
+          if (typeof syncUserEditorAdminEmailOtpVisibility === 'function') {
+            syncUserEditorAdminEmailOtpVisibility();
+          }
+        });
+      }
+
+      function requestUserEditorAdminEmailOtp(triggerBtn) {
+        var newEmailVal = String((document.getElementById('input-user-editor-email') || {}).value || '').trim();
+        var targetUidVal = String((document.getElementById('input-user-editor-id') || {}).value || '').trim();
+        if (!newEmailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmailVal)) {
+          setText('user-editor-email-otp-status', 'Enter a valid new email address first.');
+          PBNotify.toast('warning', 'Valid Email Required', 'Enter a valid new email address before requesting a verification code.');
+          return Promise.resolve();
         }
-      });
+        var sentPayload = null;
+        return runButtonWithLoadingState(triggerBtn, 'Sending OTP...', function () {
+          setText('user-editor-email-otp-status', 'Sending 8-character verification code to ' + newEmailVal + '...');
+          return rpcCallEnvelope('admin.requestEmailChangeOtp', {
+            newEmail: newEmailVal,
+            targetUserId: targetUidVal
+          })
+            .then(function (env) {
+              var d = (env && env.data) || {};
+              sentPayload = {
+                sentTo: d.sentTo || newEmailVal,
+                expiresInMinutes: d.expiresInMinutes || 10
+              };
+            })
+            .catch(function (err) {
+              setText('user-editor-email-otp-status', (err && err.message) || 'Failed to send verification code.');
+              PBNotify.toast('danger', 'OTP Request Blocked', (err && err.message) || 'Could not send email verification code.');
+            });
+        }).then(function () {
+          if (!sentPayload) return;
+          var sentTo = sentPayload.sentTo;
+          var expMin = sentPayload.expiresInMinutes;
+          setInputValue('input-user-editor-email-otp', '');
+          PBNotify.clearFieldError('input-user-editor-email-otp');
+          syncSegmentedOtpFromBacking('input-user-editor-email-otp');
+          setText(
+            'user-editor-email-otp-status',
+            'OTP sent to ' + sentTo + ' (expires in ' + String(expMin) + ' min).'
+          );
+          setUserEditorEmailOtpStep(2, {
+            sentTo: sentTo,
+            expiresInMinutes: expMin,
+            focusFirst: true
+          });
+          var resendEmailBtn = document.getElementById('btn-user-editor-resend-email-otp');
+          if (typeof userEditorEmailOtpCooldownCancel === 'function') {
+            userEditorEmailOtpCooldownCancel();
+          }
+          userEditorEmailOtpCooldownCancel = startOtpResendCooldown(resendEmailBtn, 'Resend OTP', 30);
+          PBNotify.toast(
+            'success',
+            'Verification Code Sent',
+            'Check ' + sentTo + ' for the 8-character verification code (e.g. AB-482910).'
+          );
+        });
+      }
 
       var sendUserEmailOtpBtn = document.getElementById('btn-user-editor-send-email-otp');
       if (sendUserEmailOtpBtn) {
         sendUserEmailOtpBtn.addEventListener('click', function () {
-          var newEmailVal = String((document.getElementById('input-user-editor-email') || {}).value || '').trim();
-          var targetUidVal = String((document.getElementById('input-user-editor-id') || {}).value || '').trim();
-          if (!newEmailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmailVal)) {
-            setText('user-editor-email-otp-status', 'Enter a valid new email address first.');
-            return;
-          }
-          runButtonWithLoadingState(sendUserEmailOtpBtn, 'Sending OTP...', function () {
-            setText('user-editor-email-otp-status', 'Sending 6-digit OTP to ' + newEmailVal + '...');
-            return rpcCallEnvelope('admin.requestEmailChangeOtp', {
-              newEmail: newEmailVal,
-              targetUserId: targetUidVal
-            })
-              .then(function (env) {
-                var d = (env && env.data) || {};
-                setText(
-                  'user-editor-email-otp-status',
-                  'OTP sent to ' + (d.sentTo || newEmailVal) + ' (expires in ' + String(d.expiresInMinutes || 10) + ' min).'
-                );
-                PBNotify.toast('success', 'Verification OTP Sent', 'Check ' + (d.sentTo || newEmailVal) + ' for the 6-digit verification code.');
-                var otpFocus = document.getElementById('input-user-editor-email-otp');
-                if (otpFocus) otpFocus.focus();
-              })
-              .catch(function (err) {
-                setText('user-editor-email-otp-status', (err && err.message) || 'Failed to send verification OTP.');
-                PBNotify.toast('danger', 'OTP Request Blocked', (err && err.message) || 'Could not send email verification OTP.');
-              });
-          });
+          requestUserEditorAdminEmailOtp(sendUserEmailOtpBtn);
+        });
+      }
+
+      var resendUserEmailOtpBtn = document.getElementById('btn-user-editor-resend-email-otp');
+      if (resendUserEmailOtpBtn) {
+        resendUserEmailOtpBtn.addEventListener('click', function () {
+          requestUserEditorAdminEmailOtp(resendUserEmailOtpBtn);
+        });
+      }
+
+      var backUserEmailOtpBtn = document.getElementById('btn-user-editor-email-otp-back');
+      if (backUserEmailOtpBtn) {
+        backUserEmailOtpBtn.addEventListener('click', function () {
+          setUserEditorEmailOtpStep(1, { focusFirst: false });
         });
       }
 
@@ -57253,6 +57671,73 @@ var qrcode = (function() {
       }
 
       var factoryResetRequiresEmailOtp = true;
+      var factoryResetResendCooldownCancel = null;
+
+      initSegmentedOtpGroup('input-admin-factory-reset-otp', 'pb-factory-reset-otp-boxes');
+
+      function updateFactoryResetPage2Summary() {
+        var sumPill = document.getElementById('pb-factory-reset-page2-summary');
+        if (!sumPill) return;
+        var mode = getCurrentFactoryResetMode();
+        var selIds = getSelectedFactoryResetCategoryIds();
+        var emailInp = document.getElementById('input-admin-factory-reset-email');
+        var emailVal = emailInp ? emailInp.value.trim() : '';
+        var scopeLabel =
+          mode === 'FULL'
+            ? 'Full System Reset (' + String(factoryResetCategoriesCache.length) + ' categories)'
+            : 'Selective Reset (' + String(selIds.length) + ' categor' + (selIds.length === 1 ? 'y' : 'ies') + ')';
+        sumPill.textContent = emailVal ? scopeLabel + ' \u00b7 ' + emailVal : scopeLabel;
+      }
+
+      function setFactoryResetWizardPage(pageNum, opt_opts) {
+        var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
+        var p1 = document.getElementById('pb-factory-reset-page-1');
+        var p2 = document.getElementById('pb-factory-reset-page-2');
+        var stepHdr = document.getElementById('pb-factory-reset-step-header');
+        var otpWrap = document.getElementById('pb-factory-reset-otp-field-wrap');
+        var isPage2 = Number(pageNum) === 2;
+
+        if (p1) p1.classList.toggle('hidden', isPage2);
+        if (p2) p2.classList.toggle('hidden', !isPage2);
+        if (stepHdr) {
+          stepHdr.textContent = isPage2
+            ? 'Step 2 of 2 \u00b7 Verify OTP & Execute'
+            : 'Step 1 of 2 \u00b7 Scope & Request OTP';
+        }
+        if (otpWrap) {
+          otpWrap.classList.toggle('hidden', !factoryResetRequiresEmailOtp);
+        }
+        if (isPage2) {
+          initSegmentedOtpGroup('input-admin-factory-reset-otp', 'pb-factory-reset-otp-boxes');
+          updateFactoryResetPage2Summary();
+          if (opts.focusTarget !== false) {
+            requestAnimationFrame(function () {
+              if (factoryResetRequiresEmailOtp) {
+                focusSegmentedOtpBox('input-admin-factory-reset-otp', 0);
+              } else {
+                var pwEl = document.getElementById('input-admin-factory-reset-password');
+                if (pwEl) pwEl.focus();
+              }
+            });
+          }
+        }
+      }
+
+      function resetFactoryResetWizardToStep1() {
+        if (typeof factoryResetResendCooldownCancel === 'function') {
+          factoryResetResendCooldownCancel();
+          factoryResetResendCooldownCancel = null;
+        }
+        var otpInp = document.getElementById('input-admin-factory-reset-otp');
+        if (otpInp) otpInp.value = '';
+        syncSegmentedOtpFromBacking('input-admin-factory-reset-otp');
+        PBNotify.clearFieldError('input-admin-factory-reset-otp');
+        PBNotify.clearFieldError('input-admin-factory-reset-password');
+        PBNotify.clearFieldError('input-admin-factory-reset-phrase');
+        setText('admin-factory-reset-result-status', '');
+        setFactoryResetWizardPage(1, { focusTarget: false });
+      }
+
       function loadFactoryResetPreviewCounts() {
         renderFactoryResetScopeUi();
         return rpcCallEnvelope('admin.getFactoryResetPreview', {})
@@ -57260,13 +57745,15 @@ var qrcode = (function() {
             var d = env && env.data ? env.data : {};
             if (d.requiresEmailOtp === false) {
               factoryResetRequiresEmailOtp = false;
-              var otpInpPre = document.getElementById('input-admin-factory-reset-otp');
-              if (otpInpPre && !otpInpPre.value.trim()) otpInpPre.value = '000000';
               setText(
                 'admin-factory-reset-otp-status',
-                'Supabase direct verification active — email OTP not required. Enter admin password and phrase FACTORY RESET.'
+                'Supabase direct verification active — email OTP not required. Continue to Step 2 to confirm.'
               );
+            } else {
+              factoryResetRequiresEmailOtp = true;
             }
+            var otpWrap = document.getElementById('pb-factory-reset-otp-field-wrap');
+            if (otpWrap) otpWrap.classList.toggle('hidden', !factoryResetRequiresEmailOtp);
             if (Array.isArray(d.categories) && d.categories.length > 0) {
               factoryResetCategoriesCache = d.categories;
             }
@@ -57282,6 +57769,7 @@ var qrcode = (function() {
               emailInp.setAttribute('aria-readonly', 'true');
             }
             renderFactoryResetScopeUi();
+            updateFactoryResetPage2Summary();
           })
           .catch(function () {
             renderFactoryResetScopeUi();
@@ -57293,6 +57781,7 @@ var qrcode = (function() {
         if (el) {
           el.addEventListener('change', function () {
             renderFactoryResetScopeUi();
+            updateFactoryResetPage2Summary();
           });
         }
       });
@@ -57326,12 +57815,29 @@ var qrcode = (function() {
         });
       }
 
+      var btnFactoryResetBack = document.getElementById('btn-factory-reset-back-to-step1');
+      if (btnFactoryResetBack) {
+        btnFactoryResetBack.addEventListener('click', function () {
+          setFactoryResetWizardPage(1, { focusTarget: false });
+        });
+      }
+
       renderFactoryResetScopeUi();
 
-      bindActionButton('btn-admin-request-factory-reset-otp', function () {
+      function handleRequestFactoryResetOtp(opt_isResend) {
+        var resetMode = getCurrentFactoryResetMode();
+        var selectedCategories = getSelectedFactoryResetCategoryIds();
+        if (resetMode === 'SELECTIVE' && selectedCategories.length === 0) {
+          PBNotify.toast(
+            'warning',
+            'No Data Categories Selected',
+            'In Selective Data Deletion mode, please select at least one category before requesting an OTP.'
+          );
+          return Promise.resolve();
+        }
         var emailInp = document.getElementById('input-admin-factory-reset-email');
         var designatedEmail = emailInp ? emailInp.value.trim() : '';
-        setText('admin-factory-reset-otp-status', 'Sending 6-digit OTP to email...');
+        setText('admin-factory-reset-otp-status', 'Sending 8-character OTP to email...');
         return rpcCallEnvelope('admin.requestFactoryResetOtp', {
           designatedEmail: designatedEmail
         })
@@ -57339,20 +57845,25 @@ var qrcode = (function() {
             var d = env.data || {};
             if (d.requiresEmailOtp === false) {
               factoryResetRequiresEmailOtp = false;
-              var otpInp = document.getElementById('input-admin-factory-reset-otp');
-              if (otpInp && !otpInp.value.trim()) otpInp.value = '000000';
               setText('admin-factory-reset-otp-status', 'Supabase direct verification active — email OTP not required.');
               var badge = document.getElementById('admin-factory-reset-status-badge');
               if (badge) {
                 badge.className = 'badge badge-ok';
                 badge.textContent = 'Ready — Enter Admin Password & Confirmation Phrase';
               }
+              setFactoryResetWizardPage(2, { focusTarget: true });
               PBNotify.toast('info', 'Email OTP Not Required', 'Enter your admin password and type FACTORY RESET to confirm.');
               return;
             }
+            factoryResetRequiresEmailOtp = true;
+            var otpInp = document.getElementById('input-admin-factory-reset-otp');
+            if (otpInp) otpInp.value = '';
+            syncSegmentedOtpFromBacking('input-admin-factory-reset-otp');
+            PBNotify.clearFieldError('input-admin-factory-reset-otp');
+
             var statusMsg =
               'OTP sent to ' +
-              (d.recipientEmail || 'designated email') +
+              (d.recipientEmail || designatedEmail || 'designated email') +
               ' (Expires: ' +
               formatFriendlyBkkTimestamp(d.expiresAtBangkok || '', { fallback: '10 mins' }).text +
               ')';
@@ -57360,15 +57871,15 @@ var qrcode = (function() {
             var badge = document.getElementById('admin-factory-reset-status-badge');
             if (badge) {
               badge.className = 'badge badge-ok';
-              badge.textContent = 'OTP Active — Check ' + (d.recipientEmail || 'Email');
+              badge.textContent = 'OTP Active — Check ' + (d.recipientEmail || designatedEmail || 'Email');
             }
+            setFactoryResetWizardPage(2, { focusTarget: true });
             PBNotify.toast(
               'info',
-              '6-Digit System Reset OTP Sent',
+              opt_isResend ? 'System Reset OTP Resent' : '8-Character System Reset OTP Sent',
               d.message || statusMsg
             );
-            var otpInp = document.getElementById('input-admin-factory-reset-otp');
-            if (otpInp) otpInp.focus();
+            return { sentOtp: true };
           })
           .catch(function (err) {
             setText(
@@ -57380,8 +57891,37 @@ var qrcode = (function() {
               'Could Not Send System Reset OTP',
               (err && err.message) || 'Failed to request OTP.'
             );
+            return { sentOtp: false };
           });
+      }
+
+      function applyFactoryResetResendCooldown() {
+        var resendBtn = document.getElementById('btn-factory-reset-resend-otp');
+        if (typeof factoryResetResendCooldownCancel === 'function') {
+          factoryResetResendCooldownCancel();
+        }
+        factoryResetResendCooldownCancel = startOtpResendCooldown(resendBtn, 'Resend OTP', 30);
+      }
+
+      bindActionButton('btn-admin-request-factory-reset-otp', function () {
+        return handleRequestFactoryResetOtp(false).then(function (res) {
+          if (res && res.sentOtp) applyFactoryResetResendCooldown();
+        });
       });
+
+      var btnFactoryResetResend = document.getElementById('btn-factory-reset-resend-otp');
+      if (btnFactoryResetResend) {
+        btnFactoryResetResend.addEventListener('click', function () {
+          var didSend = false;
+          runButtonWithLoadingState(btnFactoryResetResend, 'Resending...', function () {
+            return handleRequestFactoryResetOtp(true).then(function (res) {
+              didSend = Boolean(res && res.sentOtp);
+            });
+          }).then(function () {
+            if (didSend) applyFactoryResetResendCooldown();
+          });
+        });
+      }
 
       var factoryResetForm = document.getElementById('form-admin-factory-reset');
       if (factoryResetForm) {
@@ -57394,7 +57934,8 @@ var qrcode = (function() {
 
           var resetMode = getCurrentFactoryResetMode();
           var selectedCategories = getSelectedFactoryResetCategoryIds();
-          var otpCode = otpInp ? otpInp.value.trim() : '';
+          var otpCode = normalizeAlphanumericOtpCode(otpInp ? otpInp.value : '');
+          if (otpInp && factoryResetRequiresEmailOtp) otpInp.value = otpCode;
           var adminPassword = pwInp ? pwInp.value : '';
           var confirmationPhrase = phraseInp ? phraseInp.value.trim() : '';
           var keepCurrentAdmin = keepAdminChk ? Boolean(keepAdminChk.checked) : true;
@@ -57412,11 +57953,12 @@ var qrcode = (function() {
             );
             return;
           }
-          if (factoryResetRequiresEmailOtp && !/^[0-9]{6}$/.test(otpCode)) {
+          if (factoryResetRequiresEmailOtp && !isValidAlphanumericOtpCode(otpCode)) {
             PBNotify.setFieldError(
               'input-admin-factory-reset-otp',
-              'Enter the 6-digit OTP code sent to your email.'
+              'Enter the 8-character OTP code (2 letters + 6 digits, e.g. AB-482910).'
             );
+            focusSegmentedOtpBox('input-admin-factory-reset-otp', 0);
             hasErr = true;
           }
           if (!adminPassword || adminPassword.length < 8) {
@@ -57437,7 +57979,9 @@ var qrcode = (function() {
             PBNotify.toast(
               'warning',
               'System Reset Confirmation Incomplete',
-              'Please enter the 6-digit email OTP, your administrator password, and the phrase FACTORY RESET.'
+              factoryResetRequiresEmailOtp
+                ? 'Please enter the 8-character email OTP, your administrator password, and the phrase FACTORY RESET.'
+                : 'Please enter your administrator password and the phrase FACTORY RESET.'
             );
             return;
           }
@@ -57445,8 +57989,8 @@ var qrcode = (function() {
           setText(
             'admin-factory-reset-result-status',
             resetMode === 'FULL'
-              ? 'Verifying 6-digit OTP and performing full system reset...'
-              : 'Verifying 6-digit OTP and deleting ' + selectedCategories.length + ' selected data category(ies)...'
+              ? 'Verifying credentials and performing full system reset...'
+              : 'Verifying credentials and deleting ' + selectedCategories.length + ' selected data category(ies)...'
           );
 
           rpcCallEnvelope('admin.executeFactoryReset', {
@@ -57459,10 +58003,10 @@ var qrcode = (function() {
           })
             .then(function (env) {
               var d = env.data || {};
-              setText('admin-factory-reset-result-status', d.message || 'System reset completed.');
-              if (otpInp) otpInp.value = '';
               if (pwInp) pwInp.value = '';
               if (phraseInp) phraseInp.value = '';
+              resetFactoryResetWizardToStep1();
+              setText('admin-factory-reset-result-status', d.message || 'System reset completed.');
               PBNotify.toast(
                 'success',
                 resetMode === 'FULL' ? 'Full System Reset Completed' : 'Selective Data Deletion Completed',

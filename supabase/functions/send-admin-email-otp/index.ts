@@ -213,10 +213,14 @@ async function handleAdminOtpRequest(req: Request): Promise<Response> {
       }
     }
 
-    // Cryptographically random 6-digit OTP
-    const randBuf = new Uint32Array(1);
+    // Cryptographically random 8-character alphanumeric OTP (2 uppercase letters + 6 digits)
+    const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const randBuf = new Uint32Array(3);
     crypto.getRandomValues(randBuf);
-    const otpCode = String(100000 + (randBuf[0] % 900000));
+    const prefix = LETTERS[randBuf[0] % 26] + LETTERS[randBuf[1] % 26];
+    const digits = String(randBuf[2] % 1000000).padStart(6, "0");
+    const otpCode = `${prefix}${digits}`; // Canonical 8-char code stored/hashed: e.g. "AB482910"
+    const otpDisplay = `${prefix}-${digits}`; // Readable email display: e.g. "AB-482910"
     const otpHashHex = await sha256Hex(otpCode);
     const otpId = `otp_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
     const expiresAtUtc = new Date(Date.now() + 10 * 60 * 1000).toISOString();
@@ -258,7 +262,7 @@ async function handleAdminOtpRequest(req: Request): Promise<Response> {
     };
 
     const emailSubject = "Pattanabhumi Biology — Administrator Email Verification Code";
-    const emailText = `Pattanabhumi Biology\n\nVerify your administrator email change\n\nWe received a request from ${actorUsername} to verify ${newEmail}. Please enter the code below in the browser window where you started this update:\n\n${otpCode}\n\nIf you did not request this verification code, please disregard it. The code will remain active for 10 minutes.\n\n© 2026 Pattanabhumi Biology. All rights reserved.`;
+    const emailText = `Pattanabhumi Biology\n\nVerify your administrator email change\n\nWe received a request from ${actorUsername} to verify ${newEmail}. Please enter the 8-character verification code below in the browser window where you started this update:\n\n${otpDisplay}\n\nIf you did not request this verification code, please disregard it. The code will remain active for 10 minutes.\n\n© 2026 Pattanabhumi Biology. All rights reserved.`;
     const emailHtml = `
       <!DOCTYPE html>
       <html>
@@ -304,11 +308,11 @@ async function handleAdminOtpRequest(req: Request): Promise<Response> {
                     </h1>
 
                     <p style="margin: 0 0 22px 0; font-size: 14.5px; line-height: 1.6; color: #355243; text-align: center;">
-                      We have received a request from <strong style="color: #0F2419;">${escapeHtml(actorUsername)}</strong> to verify <strong style="color: #0F2419;">${escapeHtml(newEmail)}</strong> with the following code. Please enter it in the browser window where you started editing the administrator account.
+                      We have received a request from <strong style="color: #0F2419;">${escapeHtml(actorUsername)}</strong> to verify <strong style="color: #0F2419;">${escapeHtml(newEmail)}</strong> with the following 8-character verification code. Please enter it in the browser window where you started editing the administrator account.
                     </p>
 
                     <div style="margin: 0 auto 22px auto; padding: 22px 20px; background-color: #F7FCFA; border: 1.5px solid #B7E4C7; border-radius: 14px; text-align: center;">
-                      <span style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 34px; font-weight: 800; letter-spacing: 6px; color: #0F2419; line-height: 1.2;">${otpCode}</span>
+                      <span style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 30px; font-weight: 800; letter-spacing: 4px; color: #0F2419; line-height: 1.2; white-space: nowrap;">${otpDisplay}</span>
                     </div>
 
                     <p style="margin: 0; font-size: 13px; line-height: 1.55; color: #526E5F; text-align: center;">
