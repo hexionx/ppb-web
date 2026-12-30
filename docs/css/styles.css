@@ -33721,7 +33721,7 @@ textarea.form-input:focus-visible,
   }
 }
 
-/* A single blur samples the page. The rail and lens transmit that color. */
+/* Navigation glass and scroll-edge contrast */
 @media screen and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     .site-header, .site-header.is-scrolled, #mobile-nav-drawer {
@@ -33733,16 +33733,16 @@ textarea.form-input:focus-visible,
     }
   }
 
-  .pb-nav-pill-track, .admin-subnav, .mobile-nav-link {
+  .pb-nav-pill-track, .admin-subnav, .site-header .mobile-controls {
     background:
       radial-gradient(ellipse at 25% 0%, #fff, transparent 47%),
       radial-gradient(ellipse at 80% 100%, #fff, transparent 44%),
-      linear-gradient(110deg, #0ea5e933, #e2e8f07a 38%, #10b98136 82%, #0ea5e929);
+      linear-gradient(110deg, #ffffff92, #e2e8f059 38%, #ffffff70);
     border-color: #ffffffdf;
     box-shadow:
       inset 0 2px 3px #fff, inset 0 -2px 3px #ffffffef,
-      inset 0 0 9px #0369a152, 0 0 0 1px #0f766e38,
-      0 5px 10px -4px #0f766e4d;
+      inset 0 0 8px #64748b24, 0 0 0 1px #64748b30,
+      0 5px 14px -6px #0f172a42;
   }
 
   .pb-nav-sliding-pill, .mobile-nav-link.is-active {
@@ -33775,13 +33775,19 @@ textarea.form-input:focus-visible,
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    .pb-nav-pill-track .pb-nav-sliding-pill.is-dragging {
+      scale: 1.025 1.09;
+      box-shadow: inset 0 1px 3px #fff, inset 0 -2px 4px #04785745,
+        0 3px 9px #04785755;
+    }
+
     .pb-nav-sliding-pill::after, .pb-nav-pill-track .nav-link::before {
       transition: background-position 420ms ease, opacity 180ms ease;
     }
 
     .pb-nav-pill-track .pb-nav-sliding-pill:not(.is-dragging, .is-stretching) {
       transition: transform 240ms cubic-bezier(.2,.85,.3,1), width 240ms cubic-bezier(.2,.85,.3,1),
-        height 160ms ease, opacity 160ms ease;
+        height 160ms ease, opacity 160ms ease, scale 230ms cubic-bezier(.2,1.4,.4,1);
     }
   }
 
@@ -33812,12 +33818,77 @@ textarea.form-input:focus-visible,
   }
 
   .pb-nav-pill-track.pb-refractive::after {
-    background: linear-gradient(165deg, #ffffff87, #e2e8f04d 55%, #a7f3d052);
+    background: linear-gradient(180deg, #ffffff82, #ffffff38 48%, #e2e8f04d);
     backdrop-filter: url("#pb-track-lens") blur(.5px) saturate(145%);
+  }
+
+  /* Keep the optical rim clear while softening content directly under type. */
+  .site-header.is-scrolled.pb-refractive::after {
+    background: linear-gradient(90deg, #ffffffe6, #ffffff80 44%, #ffffff70 88%, #ffffffbd);
+    backdrop-filter: url("#pb-header-lens") blur(2.5px) saturate(145%);
+  }
+
+  .is-scrolled .pb-nav-pill-track.pb-refractive::after {
+    background: linear-gradient(#ffffff24, #ffffffa8 36% 64%, #ffffff38);
+  }
+
+  .site-header .mobile-controls {
+    border-radius: 999px;
+  }
+
+  #btn-header-open-login, #btn-header-logout {
+    box-shadow: inset 0 1px 2px #ffffffa6, inset 0 -2px 4px #0f172a20,
+      0 3px 10px -3px #04785755;
   }
 
   .pb-nav-sliding-pill.pb-refractive {
     background: linear-gradient(170deg, #ffffffbf, #ecfdf533 48%, #34d39955 85%, #fff9);
     backdrop-filter: url("#pb-pill-lens") saturate(155%);
+  }
+}
+
+/* Override the legacy mobile button fills in their original cascade layer. */
+@layer legacy {
+  @media screen and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+    #mobile-nav-drawer:not(.hidden) {
+      background: linear-gradient(135deg, #fffffff2, #f8fafcce) !important;
+      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      backdrop-filter: blur(24px) saturate(155%);
+    }
+
+    #mobile-nav-drawer .mobile-nav-link:not(.hidden, .is-active, :hover, :focus-visible),
+    .site-header .mobile-controls :is(.mobile-contact-btn, .hamburger-btn):not(:hover, :focus-visible) {
+      background: transparent !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+    }
+
+    #mobile-nav-drawer .mobile-nav-link:is(.is-active, :hover, :focus-visible) {
+      background: linear-gradient(165deg, #ffffffef, #d1fae5b3) !important;
+      color: #047857 !important;
+    }
+  }
+
+  .site-header .pb-nav-pill-track .nav-link:focus-visible,
+  #mobile-nav-drawer .mobile-nav-link:focus-visible {
+    outline: 2px solid #047857 !important;
+    outline-offset: -3px;
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .site-header, .site-header.is-scrolled, #mobile-nav-drawer, .pb-nav-pill-track, .admin-subnav {
+      background: white !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+
+    .pb-nav-sliding-pill {
+      background: #ecfdf5 !important;
+      backdrop-filter: none !important;
+    }
+
+    .pb-refractive::after {
+      display: none !important;
+    }
   }
 }
