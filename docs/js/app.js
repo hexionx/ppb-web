@@ -8969,8 +8969,63 @@
           requestId: requestId,
           sessionToken: tokenToUse,
           authToken: tokenToUse,
-          payload: payloadToSend
+          payload: payloadToSend,
+          keepalive: Boolean(options.keepalive)
         };
+
+        if (
+          options.keepalive === true &&
+          window.PBSupabaseBackend &&
+          typeof window.PBSupabaseBackend.dispatch === 'function'
+        ) {
+          // Synchronous keepalive dispatch bypasses async transport queue/setTimeout so iPadOS Safari / PWA
+          // pagehide and visibilitychange(hidden) issue fetch(..., { keepalive: true }) before suspension.
+          try {
+            Promise.resolve(window.PBSupabaseBackend.dispatch(envelope)).then(
+              function (response) {
+                releaseTrackedReceiptUpload();
+                delete inFlightLocks[dedupeKey];
+                delete inFlightPromises[dedupeKey];
+                if (!response || typeof response !== 'object' || response.ok !== true) {
+                  var errObj = (response && response.error) || {};
+                  failWith({
+                    code: errObj.code || 'ERR_RPC_REJECTED',
+                    message: errObj.message || 'The server rejected the keepalive request.',
+                    fieldErrors: errObj.fieldErrors || {}
+                  });
+                  return;
+                }
+                resolve({
+                  ok: true,
+                  action: safeAction,
+                  requestId: response.requestId || requestId,
+                  serverTimeUtc: response.serverTimeUtc || null,
+                  data: response.data || {}
+                });
+              },
+              function (err) {
+                releaseTrackedReceiptUpload();
+                delete inFlightLocks[dedupeKey];
+                delete inFlightPromises[dedupeKey];
+                failWith({
+                  code: 'ERR_NETWORK',
+                  message: (err && err.message) || 'Keepalive request failed.',
+                  fieldErrors: {}
+                });
+              }
+            );
+          } catch (syncKeepErr) {
+            releaseTrackedReceiptUpload();
+            delete inFlightLocks[dedupeKey];
+            delete inFlightPromises[dedupeKey];
+            failWith({
+              code: 'ERR_NETWORK',
+              message: (syncKeepErr && syncKeepErr.message) || 'Keepalive dispatch failed.',
+              fieldErrors: {}
+            });
+          }
+          return;
+        }
 
         var TRANSPORT_RETRY_DELAYS_MS = [500, 1200];
 
@@ -30810,7 +30865,7 @@ var qrcode = (function() {
           isYouTubeVideo: true,
           youtubeVideoId: videoId,
           youtubeEmbedUrl:
-            'https://www.youtube-nocookie.com/embed/' + videoId + '?rel=0&enablejsapi=1' + ytOriginParam,
+            'https://www.youtube-nocookie.com/embed/' + videoId + '?rel=0&enablejsapi=1&playsinline=1' + ytOriginParam,
           youtubeWatchUrl: 'https://www.youtube.com/watch?v=' + videoId,
           youtubeThumbnailUrl: 'https://i.ytimg.com/vi/' + videoId + '/hqdefault.jpg',
           normalizedUrl: 'https://www.youtube.com/watch?v=' + videoId
@@ -30913,7 +30968,7 @@ var qrcode = (function() {
           }
           if (!dur && Number(local.durationSec) > 0) dur = Number(local.durationSec);
         }
-        if (pos >= 3 && (dur <= 0 || pos < dur - 3)) {
+        if (pos > 5 && (dur <= 0 || pos < dur - 10)) {
           return Math.floor(pos);
         }
         return 0;
@@ -31139,6 +31194,11 @@ var qrcode = (function() {
               session.prevTime = 0;
               session.currentPosSec = 0;
               session.initialResumeSec = 0;
+              session.pendingServerSeekSec = 0;
+              session.queuedPlaySeekSec = 0;
+              session.serverSeekAppliedOnPlay = true;
+              session.lastLocalWritePosSec = 0;
+              session.lastLocalWriteAtMs = Date.now();
               session.lastTickMs = Date.now();
               session.resumeStatusText = '';
               writeLocalSavedPosition(session.cardId, session.videoKey, {
@@ -31147,7 +31207,7 @@ var qrcode = (function() {
                 durationSec: session.durationSec
               });
               renderProgressBarUi(session);
-              flushSessionProgress(session, false, true);
+              flushSessionProgress(session, false, true, false);
             });
             posRow.appendChild(restartBtn);
           }
@@ -31205,8 +31265,9 @@ var qrcode = (function() {
         });
       }
 
-      function flushSessionProgress(session, forceEnded, forcePosSync) {
+      function flushSessionProgress(session, forceEnded, forcePosSync, opt_useKeepalive) {
         if (!session || session.mode !== 'EMBED' || !session.cardId) return Promise.resolve(null);
+        var useKeepalive = Boolean(opt_useKeepalive);
         var hasSegments = Array.isArray(session.pendingSegments) && session.pendingSegments.length > 0;
         var hasEnded = Boolean(forceEnded || session.endedSeen) && !session.flushedEnded;
         var durToSend = Math.max(0, Number(session.durationSec) || 0);
@@ -31216,15 +31277,19 @@ var qrcode = (function() {
           ? 0
           : Math.round(rawPos * 100) / 100;
         var posChanged = Boolean(forcePosSync) && (
-          session.lastFlushedPosSec === null ||
-          Math.abs(posToSend - session.lastFlushedPosSec) >= 1
+          session.lastFlushedPosSec === null
+            ? posToSend > 0
+            : Math.floor(posToSend) !== Math.floor(session.lastFlushedPosSec)
         );
 
+        // Always persist synchronously to localStorage before firing network/keepalive requests
         writeLocalSavedPosition(session.cardId, session.videoKey, {
           lastPositionSec: posToSend,
           coveredPct: session.coveredPct,
           durationSec: durToSend
         });
+        session.lastLocalWritePosSec = posToSend;
+        session.lastLocalWriteAtMs = Date.now();
 
         if (!hasSegments && !hasEnded && !posChanged) return Promise.resolve(null);
         if (!hasActiveSessionToken()) return Promise.resolve(null);
@@ -31236,6 +31301,11 @@ var qrcode = (function() {
         session.pendingSegments = [];
         session.pendingWallSec = 0;
         if (endedToSend) session.flushedEnded = true;
+        var prevFlushedPosSec = session.lastFlushedPosSec;
+        if (useKeepalive) {
+          // Optimistically record position so back-to-back visibilitychange + pagehide events do not double-POST
+          session.lastFlushedPosSec = posToSend;
+        }
 
         return rpcCallEnvelope('video.progress.upsert', {
           cardId: session.cardId,
@@ -31248,7 +31318,11 @@ var qrcode = (function() {
           playbackRate: rateToSend,
           ended: endedToSend,
           lastPositionSec: posToSend
-        }, { suppressErrorBanner: true })
+        }, {
+          suppressErrorBanner: true,
+          allowConcurrent: useKeepalive,
+          keepalive: useKeepalive
+        })
           .then(function (env) {
             var res = (env && env.data) || null;
             if (res) {
@@ -31292,14 +31366,53 @@ var qrcode = (function() {
             }
             session.pendingWallSec += wallToSend;
             if (endedToSend) session.flushedEnded = false;
+            if (useKeepalive) session.lastFlushedPosSec = prevFlushedPosSec;
             return null;
           });
       }
 
-      function applyPendingServerSeek(session) {
-        if (!session || !session.pendingServerSeekSec || !session.iframeEl) return;
-        var targetSec = Math.floor(session.pendingServerSeekSec);
+      function cleanupHandshakeListeners(session) {
+        if (!session) return;
+        if (session.handshakeInitTimer) {
+          clearTimeout(session.handshakeInitTimer);
+          session.handshakeInitTimer = null;
+        }
+        if (session.handshakeTimer) {
+          clearInterval(session.handshakeTimer);
+          session.handshakeTimer = null;
+        }
+        if (Array.isArray(session.handshakeCleanupFns) && session.handshakeCleanupFns.length > 0) {
+          for (var i = 0; i < session.handshakeCleanupFns.length; i++) {
+            try { session.handshakeCleanupFns[i](); } catch (_eCleanHs) {}
+          }
+          session.handshakeCleanupFns = [];
+        }
+      }
+
+      function applyPendingServerSeek(session, opt_isOnPlay) {
+        if (!session || !session.iframeEl) return;
+        var isOnPlay = Boolean(opt_isOnPlay);
+        var rawTarget = isOnPlay
+          ? (Number(session.queuedPlaySeekSec) || Number(session.pendingServerSeekSec) || 0)
+          : (Number(session.pendingServerSeekSec) || 0);
+        var targetSec = Math.floor(rawTarget);
+        if (targetSec <= 5) {
+          session.pendingServerSeekSec = 0;
+          if (isOnPlay) {
+            session.queuedPlaySeekSec = 0;
+            session.serverSeekAppliedOnPlay = true;
+          }
+          return;
+        }
         session.pendingServerSeekSec = 0;
+        if (isOnPlay || session.playerState === 1) {
+          // One-shot guard: once applied during active playback, never override later manual user scrubbing
+          session.queuedPlaySeekSec = 0;
+          session.serverSeekAppliedOnPlay = true;
+        } else {
+          // Pre-play on iPadOS WebKit may silently drop seekTo; keep queuedPlaySeekSec for first PLAYING event
+          session.queuedPlaySeekSec = targetSec;
+        }
         postToYouTube(session.iframeEl, {
           event: 'command',
           func: 'seekTo',
@@ -31333,13 +31446,12 @@ var qrcode = (function() {
           }
         }
         if (!msg || typeof msg !== 'object') return;
-        session.handshakeReceived = true;
-        if (session.handshakeTimer) {
-          clearInterval(session.handshakeTimer);
-          session.handshakeTimer = null;
+        if (!session.handshakeReceived) {
+          session.handshakeReceived = true;
+          cleanupHandshakeListeners(session);
         }
-        if (session.pendingServerSeekSec > 0 && (Number(session.currentPosSec) || 0) < 2) {
-          applyPendingServerSeek(session);
+        if (session.pendingServerSeekSec > 0 && !session.serverSeekAppliedOnPlay && (Number(session.currentPosSec) || 0) < 3) {
+          applyPendingServerSeek(session, session.playerState === 1);
         }
 
         var info = (msg.info && typeof msg.info === 'object') ? msg.info : null;
@@ -31350,10 +31462,11 @@ var qrcode = (function() {
           if (typeof info.playbackRate === 'number' && isFinite(info.playbackRate) && info.playbackRate > 0) {
             session.playbackRate = info.playbackRate;
           }
+          var didApplyPlayResumeSeek = false;
           if (typeof info.playerState === 'number' && isFinite(info.playerState)) {
-            handleStateTransition(session, info.playerState, info.currentTime);
+            didApplyPlayResumeSeek = Boolean(handleStateTransition(session, info.playerState, info.currentTime));
           }
-          if (typeof info.currentTime === 'number' && isFinite(info.currentTime)) {
+          if (!didApplyPlayResumeSeek && typeof info.currentTime === 'number' && isFinite(info.currentTime)) {
             handleTimeUpdate(session, info.currentTime);
           }
         } else if (msg.event === 'onStateChange' && typeof msg.info === 'number') {
@@ -31367,6 +31480,37 @@ var qrcode = (function() {
         var prevState = session.playerState;
         session.playerState = nextState;
         if (nextState === 1) {
+          // One-shot iPadOS resume seek re-apply on first PLAYING transition when WebKit dropped pre-play seekTo
+          if (!session.serverSeekAppliedOnPlay) {
+            var playSeekTarget = Math.floor(Number(session.queuedPlaySeekSec) || Number(session.pendingServerSeekSec) || 0);
+            if (playSeekTarget > 5) {
+              session.serverSeekAppliedOnPlay = true;
+              session.queuedPlaySeekSec = 0;
+              session.pendingServerSeekSec = 0;
+              var curAtPlay = (typeof maybeTime === 'number' && isFinite(maybeTime))
+                ? maybeTime
+                : (Number(session.currentPosSec) || 0);
+              if (
+                (session.durationSec <= 0 || playSeekTarget < session.durationSec - 10) &&
+                Math.abs(curAtPlay - playSeekTarget) > 3
+              ) {
+                postToYouTube(session.iframeEl, {
+                  event: 'command',
+                  func: 'seekTo',
+                  args: [playSeekTarget, true],
+                  id: session.trackerId,
+                  channel: 'widget'
+                });
+                session.prevTime = playSeekTarget;
+                session.currentPosSec = playSeekTarget;
+                session.initialResumeSec = playSeekTarget;
+                session.lastTickMs = Date.now();
+                session.resumeStatusText = 'Resumed from ' + formatSecondsMMSS(playSeekTarget);
+                renderProgressBarUi(session);
+                return true;
+              }
+            }
+          }
           if (typeof maybeTime === 'number' && isFinite(maybeTime)) {
             session.prevTime = maybeTime;
             session.currentPosSec = maybeTime;
@@ -31375,6 +31519,16 @@ var qrcode = (function() {
         } else if (nextState === 2) {
           session.lastTickMs = null;
           if (typeof maybeTime === 'number' && isFinite(maybeTime)) {
+            var queuedTargetOnPause = Number(session.queuedPlaySeekSec) || Number(session.pendingServerSeekSec) || 0;
+            var isManualPausedScrub =
+              (prevState === 1 || prevState === 2)
+                ? Math.abs(maybeTime - (Number(session.lastLocalWritePosSec) || 0)) >= 3
+                : (maybeTime >= 3 && queuedTargetOnPause > 0 && Math.abs(maybeTime - queuedTargetOnPause) > 3);
+            if (isManualPausedScrub) {
+              session.pendingServerSeekSec = 0;
+              session.queuedPlaySeekSec = 0;
+              session.serverSeekAppliedOnPlay = true;
+            }
             session.prevTime = maybeTime;
             session.currentPosSec = maybeTime;
           }
@@ -31384,7 +31538,7 @@ var qrcode = (function() {
             renderProgressBarUi(session);
           }
           if (prevState === 1 || pausedPos >= 1) {
-            flushSessionProgress(session, false, true);
+            flushSessionProgress(session, false, true, false);
           }
         } else if (nextState === 0) {
           if (
@@ -31405,10 +31559,13 @@ var qrcode = (function() {
           session.prevTime = null;
           session.currentPosSec = 0;
           session.initialResumeSec = 0;
+          session.pendingServerSeekSec = 0;
+          session.queuedPlaySeekSec = 0;
+          session.serverSeekAppliedOnPlay = true;
           session.resumeStatusText = '';
           session.lastTickMs = null;
           renderProgressBarUi(session);
-          flushSessionProgress(session, true, true);
+          flushSessionProgress(session, true, true, false);
         } else {
           session.lastTickMs = null;
         }
@@ -31416,26 +31573,53 @@ var qrcode = (function() {
 
       function handleTimeUpdate(session, currTime) {
         var nowMs = Date.now();
-        session.currentPosSec = Math.max(0, Number(currTime) || 0);
+        var cleanCurr = Math.max(0, Number(currTime) || 0);
+        var prevRecordedPos = session.currentPosSec;
+        session.currentPosSec = cleanCurr;
         var isVisible = !document.visibilityState || document.visibilityState === 'visible';
+        // Only treat non-playing time jumps as manual paused scrubs when PAUSED (2) or mid-stream BUFFERING (3);
+        // never let initial UNSTARTED (-1) or CUED (5) currentTime: 0 clobber saved resume positions.
+        var didSeekWhilePaused =
+          (session.playerState === 2 || (session.playerState === 3 && cleanCurr > 0)) &&
+          Math.abs(cleanCurr - (Number(session.lastLocalWritePosSec) || 0)) >= 3;
         if (session.playerState !== 1 || !isVisible) {
-          session.prevTime = currTime;
+          if (didSeekWhilePaused) {
+            session.pendingServerSeekSec = 0;
+            session.queuedPlaySeekSec = 0;
+            session.serverSeekAppliedOnPlay = true;
+            var durPaused = Math.max(0, Number(session.durationSec) || 0);
+            var posPaused = (durPaused > 0 && cleanCurr >= durPaused - 2) ? 0 : Math.round(cleanCurr * 100) / 100;
+            writeLocalSavedPosition(session.cardId, session.videoKey, {
+              lastPositionSec: posPaused,
+              coveredPct: session.coveredPct,
+              durationSec: durPaused
+            });
+            session.lastLocalWritePosSec = posPaused;
+            session.lastLocalWriteAtMs = nowMs;
+          }
+          session.prevTime = cleanCurr;
           session.lastTickMs = null;
           return;
         }
         if (session.prevTime === null || session.lastTickMs === null) {
-          session.prevTime = currTime;
+          session.prevTime = cleanCurr;
           session.lastTickMs = nowMs;
           return;
         }
         var deltaWallSec = Math.max(0, (nowMs - session.lastTickMs) / 1000);
-        var deltaVideoSec = currTime - session.prevTime;
+        var deltaVideoSec = cleanCurr - session.prevTime;
         var effRate = Math.max(1, Math.min(2, Number(session.playbackRate) || 1));
         var maxAllowedDelta = (deltaWallSec * effRate) + 1.5;
+        var isSeekJump = (deltaVideoSec > maxAllowedDelta) || (deltaVideoSec < -1.5);
+        if (isSeekJump) {
+          session.pendingServerSeekSec = 0;
+          session.queuedPlaySeekSec = 0;
+          session.serverSeekAppliedOnPlay = true;
+        }
 
         if (deltaVideoSec > 0 && deltaVideoSec <= maxAllowedDelta) {
           var segStart = session.prevTime;
-          var segEnd = currTime;
+          var segEnd = cleanCurr;
           session.pendingSegments.push([segStart, segEnd]);
           session.pendingWallSec += deltaWallSec;
           if (session.durationSec > 0) {
@@ -31448,13 +31632,34 @@ var qrcode = (function() {
             }
             renderProgressBarUi(session);
             if (!wasDone && session.isCompleted) {
-              flushSessionProgress(session, false, true);
+              flushSessionProgress(session, false, true, false);
             }
           }
         } else if (deltaVideoSec > maxAllowedDelta) {
           showSkipHint(session);
         }
-        session.prevTime = currTime;
+
+        // Throttle-write local saved position every >= 3s of playback change (or immediately after a seek)
+        // so abrupt iPadOS tab suspension preserves playback position even between 10s server flushes.
+        var lastLocalPos = Number(session.lastLocalWritePosSec) || 0;
+        var msSinceLocalWrite = nowMs - (Number(session.lastLocalWriteAtMs) || 0);
+        if (
+          isSeekJump ||
+          Math.abs(cleanCurr - lastLocalPos) >= 3 ||
+          (msSinceLocalWrite >= 4000 && Math.abs(cleanCurr - prevRecordedPos) >= 0.5)
+        ) {
+          var durNow = Math.max(0, Number(session.durationSec) || 0);
+          var posLocal = (durNow > 0 && cleanCurr >= durNow - 2) ? 0 : Math.round(cleanCurr * 100) / 100;
+          writeLocalSavedPosition(session.cardId, session.videoKey, {
+            lastPositionSec: posLocal,
+            coveredPct: session.coveredPct,
+            durationSec: durNow
+          });
+          session.lastLocalWritePosSec = posLocal;
+          session.lastLocalWriteAtMs = nowMs;
+        }
+
+        session.prevTime = cleanCurr;
         session.lastTickMs = nowMs;
       }
 
@@ -31464,17 +31669,24 @@ var qrcode = (function() {
         window.addEventListener('message', handleYouTubePostMessage);
         window.addEventListener('pagehide', function () {
           if (activeSession && activeSession.mode === 'EMBED') {
-            flushSessionProgress(activeSession, false, true);
+            flushSessionProgress(activeSession, false, true, true);
+          }
+        });
+        window.addEventListener('beforeunload', function () {
+          if (activeSession && activeSession.mode === 'EMBED') {
+            flushSessionProgress(activeSession, false, true, true);
           }
         });
         document.addEventListener('visibilitychange', function () {
           if (!activeSession || activeSession.mode !== 'EMBED') return;
           if (document.visibilityState === 'hidden') {
             activeSession.lastTickMs = null;
-            flushSessionProgress(activeSession, false, true);
+            flushSessionProgress(activeSession, false, true, true);
           } else if (activeSession.playerState === 1) {
             activeSession.prevTime = null;
             activeSession.lastTickMs = Date.now();
+          } else if (!activeSession.handshakeReceived) {
+            sendHandshake(activeSession);
           }
         });
       }
@@ -31512,11 +31724,19 @@ var qrcode = (function() {
           currentPosSec: initResume,
           initialResumeSec: initResume,
           lastFlushedPosSec: initResume > 0 ? initResume : null,
+          lastLocalWritePosSec: initResume,
+          lastLocalWriteAtMs: Date.now(),
           pendingServerSeekSec: 0,
-          resumeStatusText: initResume >= 3 ? ('Resumed from ' + formatSecondsMMSS(initResume)) : '',
+          queuedPlaySeekSec: 0,
+          serverSeekAppliedOnPlay: false,
+          resumeStatusText: initResume > 5 ? ('Resumed from ' + formatSecondsMMSS(initResume)) : '',
           lastTickMs: null,
           handshakeReceived: false,
+          handshakeInitTimer: null,
           handshakeTimer: null,
+          handshakeSlowMode: false,
+          handshakeCleanupFns: [],
+          startHandshakePolling: null,
           flushTimer: null,
           skipHintVisible: false,
           skipNoticeTimer: null
@@ -31547,20 +31767,22 @@ var qrcode = (function() {
                 var srvPos = Math.max(0, Number(matched.lastPositionSec) || 0);
                 var srvUpdatedMs = matched.updatedAt ? (Date.parse(matched.updatedAt) || 0) : 0;
                 var localUpdatedMs = localPos ? (Number(localPos.updatedAt) || 0) : 0;
-                if (srvPos >= 3 && (session.durationSec <= 0 || srvPos < session.durationSec - 3)) {
+                if (srvPos > 5 && (session.durationSec <= 0 || srvPos < session.durationSec - 10)) {
                   writeLocalSavedPosition(cardId, videoKey, {
                     lastPositionSec: srvPos,
                     coveredPct: session.coveredPct,
                     durationSec: session.durationSec
                   });
                   var shouldCrossDeviceSeek =
-                    (Number(session.currentPosSec) || 0) < 2 &&
+                    !session.serverSeekAppliedOnPlay &&
+                    (Number(session.currentPosSec) || 0) < 3 &&
                     Math.abs(srvPos - (Number(session.initialResumeSec) || 0)) >= 3 &&
-                    (srvUpdatedMs >= localUpdatedMs || session.initialResumeSec < 3);
+                    (srvUpdatedMs >= localUpdatedMs || session.initialResumeSec <= 5);
                   if (shouldCrossDeviceSeek) {
-                    session.pendingServerSeekSec = srvPos;
+                    session.pendingServerSeekSec = Math.floor(srvPos);
+                    session.queuedPlaySeekSec = Math.floor(srvPos);
                     if (session.handshakeReceived) {
-                      applyPendingServerSeek(session);
+                      applyPendingServerSeek(session, session.playerState === 1);
                     }
                   }
                 }
@@ -31573,28 +31795,84 @@ var qrcode = (function() {
         var handshakeAttempts = 0;
         var triggerHandshake = function () {
           if (activeSession !== session || session.handshakeReceived) {
-            if (session.handshakeTimer) {
-              clearInterval(session.handshakeTimer);
-              session.handshakeTimer = null;
-            }
+            cleanupHandshakeListeners(session);
+            return;
+          }
+          if (document.visibilityState && document.visibilityState !== 'visible') {
             return;
           }
           handshakeAttempts += 1;
           sendHandshake(session);
-          if (handshakeAttempts >= 18 && session.handshakeTimer) {
-            clearInterval(session.handshakeTimer);
-            session.handshakeTimer = null;
+          // After 18 fast attempts (~14.4s), transition to a lightweight 2.5s poll instead of stopping
+          // permanently so iPadOS users who tap Play later still establish the JS API handshake.
+          if (handshakeAttempts >= 18 && !session.handshakeSlowMode) {
+            session.handshakeSlowMode = true;
+            if (session.handshakeTimer) {
+              clearInterval(session.handshakeTimer);
+              session.handshakeTimer = setInterval(triggerHandshake, 2500);
+            }
           }
         };
-        iframeEl.addEventListener('load', function () {
+
+        var startHandshakePolling = function () {
+          if (activeSession !== session || session.handshakeReceived) return;
+          if (session.handshakeInitTimer) {
+            clearTimeout(session.handshakeInitTimer);
+            session.handshakeInitTimer = null;
+          }
           triggerHandshake();
           if (!session.handshakeTimer && !session.handshakeReceived) {
-            session.handshakeTimer = setInterval(triggerHandshake, 800);
+            session.handshakeTimer = setInterval(triggerHandshake, session.handshakeSlowMode ? 2500 : 800);
           }
+        };
+        session.startHandshakePolling = startHandshakePolling;
+
+        var onIframeLoad = function () {
+          startHandshakePolling();
+        };
+        if (iframeEl) {
+          iframeEl.addEventListener('load', onIframeLoad);
+          session.handshakeCleanupFns.push(function () {
+            iframeEl.removeEventListener('load', onIframeLoad);
+          });
+        }
+
+        // Re-trigger handshake on pointer/touch/focus interaction near the player wrapper until connected
+        var onInteractionRetry = function () {
+          if (activeSession !== session || session.handshakeReceived) return;
+          startHandshakePolling();
+        };
+        var wrapEl = document.getElementById('recording-modal-video-player-wrap') || (iframeEl && iframeEl.parentNode);
+        if (wrapEl && typeof wrapEl.addEventListener === 'function') {
+          wrapEl.addEventListener('pointerdown', onInteractionRetry, { passive: true });
+          wrapEl.addEventListener('touchstart', onInteractionRetry, { passive: true });
+          wrapEl.addEventListener('focus', onInteractionRetry, true);
+          session.handshakeCleanupFns.push(function () {
+            wrapEl.removeEventListener('pointerdown', onInteractionRetry);
+            wrapEl.removeEventListener('touchstart', onInteractionRetry);
+            wrapEl.removeEventListener('focus', onInteractionRetry, true);
+          });
+        }
+        window.addEventListener('blur', onInteractionRetry);
+        session.handshakeCleanupFns.push(function () {
+          window.removeEventListener('blur', onInteractionRetry);
         });
+
+        // Kick off an immediate handshake once mounted in case the iframe is already ready or cached
+        if (iframeEl && iframeEl.isConnected && iframeEl.getAttribute('src')) {
+          startHandshakePolling();
+        } else {
+          session.handshakeInitTimer = setTimeout(function () {
+            session.handshakeInitTimer = null;
+            if (activeSession === session && !session.handshakeReceived && iframeEl && iframeEl.isConnected && iframeEl.getAttribute('src')) {
+              startHandshakePolling();
+            }
+          }, 0);
+        }
+
         session.flushTimer = setInterval(function () {
           if (activeSession === session) {
-            flushSessionProgress(session, false);
+            flushSessionProgress(session, false, true, false);
           }
         }, 10000);
       }
@@ -31642,10 +31920,10 @@ var qrcode = (function() {
           return;
         }
         activeSession = null;
-        if (session.handshakeTimer) clearInterval(session.handshakeTimer);
+        cleanupHandshakeListeners(session);
         if (session.flushTimer) clearInterval(session.flushTimer);
         if (session.skipNoticeTimer) clearTimeout(session.skipNoticeTimer);
-        var flushP = session.mode === 'EMBED' ? flushSessionProgress(session, false, true) : Promise.resolve(null);
+        var flushP = session.mode === 'EMBED' ? flushSessionProgress(session, false, true, false) : Promise.resolve(null);
         renderProgressBarUi(null);
         if (typeof closeCb === 'function') {
           flushP.then(function () { closeCb(); }, function () { closeCb(); });
@@ -31711,8 +31989,15 @@ var qrcode = (function() {
         onModalCloseRefreshFn = typeof fn === 'function' ? fn : null;
       }
 
+      function kickHandshake() {
+        if (activeSession && activeSession.mode === 'EMBED' && !activeSession.handshakeReceived && typeof activeSession.startHandshakePolling === 'function') {
+          activeSession.startHandshakePolling();
+        }
+      }
+
       return {
         startEmbedSession: startEmbedSession,
+        kickHandshake: kickHandshake,
         startExternalSession: startExternalSession,
         stopAndFlushActiveSession: stopAndFlushActiveSession,
         recordExternalClick: recordExternalClick,
@@ -31757,17 +32042,19 @@ var qrcode = (function() {
       var embedUrl = ytMeta.youtubeEmbedUrl || (cardObj && cardObj.youtubeEmbedUrl) || '';
 
       if (ytMeta.isYouTubeVideo && embedUrl) {
+        if (!/[?&]playsinline=1\b/i.test(embedUrl)) {
+          embedUrl += (embedUrl.indexOf('?') !== -1 ? '&' : '?') + 'playsinline=1';
+        }
         var resumeStartSec = (cardObj && cardObj.cardId && typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker && typeof PBVideoProgressTracker.getResumeStartSec === 'function')
           ? PBVideoProgressTracker.getResumeStartSec(cardObj.cardId, 'yt:' + ytMeta.youtubeVideoId)
           : 0;
-        var finalEmbedUrl = resumeStartSec >= 3
+        var finalEmbedUrl = resumeStartSec > 5
           ? (embedUrl + (embedUrl.indexOf('?') !== -1 ? '&' : '?') + 'start=' + Math.floor(resumeStartSec))
           : embedUrl;
         var frameTagName = 'ifr' + 'ame';
         var playerEl = document.createElement(frameTagName);
         playerEl.id = 'recording-modal-youtube-player';
         playerEl.className = 'pb-youtube-embed-iframe';
-        playerEl.setAttribute('src', finalEmbedUrl);
         playerEl.setAttribute(
           'title',
           ((cardObj && cardObj.title) || 'Class Recording') +
@@ -31775,13 +32062,20 @@ var qrcode = (function() {
         );
         playerEl.setAttribute(
           'allow',
-          'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
+          'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen'
         );
         playerEl.setAttribute('allowfullscreen', 'true');
+        playerEl.setAttribute('playsinline', '1');
+        playerEl.setAttribute('webkit-playsinline', '1');
         playerEl.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-        wrap.appendChild(playerEl);
+        // Register tracker & load listener BEFORE setting src / appending to DOM to eliminate fast-load races
         if (typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker) {
           PBVideoProgressTracker.startEmbedSession(cardObj, playerEl, ytMeta.youtubeVideoId, resumeStartSec);
+        }
+        playerEl.setAttribute('src', finalEmbedUrl);
+        wrap.appendChild(playerEl);
+        if (typeof PBVideoProgressTracker === 'object' && PBVideoProgressTracker && typeof PBVideoProgressTracker.kickHandshake === 'function') {
+          PBVideoProgressTracker.kickHandshake();
         }
         return playerEl;
       }
@@ -31854,9 +32148,11 @@ var qrcode = (function() {
       playerEl.setAttribute('title', 'YouTube Card Editor Live Preview');
       playerEl.setAttribute(
         'allow',
-        'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
+        'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen'
       );
       playerEl.setAttribute('allowfullscreen', 'true');
+      playerEl.setAttribute('playsinline', '1');
+      playerEl.setAttribute('webkit-playsinline', '1');
       playerEl.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
       host.appendChild(playerEl);
       box.classList.remove('hidden');

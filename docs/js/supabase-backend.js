@@ -146,6 +146,81 @@
     return cachedSupabaseClient;
   }
 
+  function invokeRpcKeepalive(rpcName, rpcParams, sessionToken) {
+    var cfg = getCfg();
+    var sbBase = String(cfg.SUPABASE_URL || '')
+      .trim()
+      .replace(/\/rest\/v1\/?$/i, '')
+      .replace(/\/+$/, '');
+    var anonKey = String(cfg.SUPABASE_ANON_KEY || '').trim();
+    if (!isConfiguredStr(sbBase) || !isConfiguredStr(anonKey)) {
+      return Promise.resolve({
+        data: null,
+        error: pbError('ERR_CONFIG_MISSING', 'Supabase URL / Anon Key are not configured.')
+      });
+    }
+    var tok = String(sessionToken || getActiveSessionToken() || '').trim();
+    if (!tok || !/^[0-9a-f]{64}$/i.test(tok)) {
+      return Promise.resolve({
+        data: null,
+        error: pbError('ERR_UNAUTHORIZED', 'Session token missing or expired.')
+      });
+    }
+    var headers = {
+      'Content-Type': 'application/json',
+      'apikey': anonKey,
+      'Authorization': 'Bearer ' + anonKey,
+      'x-pb-session': tok
+    };
+    var paramsToSend = Object.assign({}, rpcParams || {});
+    var bodyStr = JSON.stringify(paramsToSend);
+    // Keep keepalive payload strictly well below the 64 KB browser keepalive cap
+    if (bodyStr.length > 52000 && Array.isArray(paramsToSend.p_new_segments)) {
+      var trimmedSegs = paramsToSend.p_new_segments.slice();
+      while (bodyStr.length > 52000 && trimmedSegs.length > 0) {
+        trimmedSegs = trimmedSegs.slice(Math.ceil(trimmedSegs.length / 2));
+        paramsToSend.p_new_segments = trimmedSegs;
+        bodyStr = JSON.stringify(paramsToSend);
+      }
+      if (bodyStr.length > 52000) {
+        paramsToSend.p_new_segments = [];
+        bodyStr = JSON.stringify(paramsToSend);
+      }
+    }
+    // Fire fetch(..., { keepalive: true }) synchronously before returning a Promise so iPadOS Safari /
+    // Home Screen PWA pagehide & visibilitychange(hidden) deliver the payload reliably before suspension.
+    var fetchPromise;
+    try {
+      fetchPromise = fetch(sbBase + '/rest/v1/rpc/' + encodeURIComponent(rpcName), {
+        method: 'POST',
+        headers: headers,
+        body: bodyStr,
+        keepalive: true
+      });
+    } catch (syncFetchErr) {
+      return Promise.resolve({ data: null, error: syncFetchErr });
+    }
+    return fetchPromise.then(
+      function (resp) {
+        return resp.json().catch(function () { return null; }).then(function (parsed) {
+          if (!resp.ok) {
+            var msg =
+              (parsed && (parsed.message || parsed.error_description || parsed.hint)) ||
+              ('RPC failed (HTTP ' + resp.status + ')');
+            return {
+              data: null,
+              error: { code: (parsed && parsed.code) || String(resp.status), message: msg }
+            };
+          }
+          return { data: parsed, error: null };
+        });
+      },
+      function (netErr) {
+        return { data: null, error: netErr };
+      }
+    );
+  }
+
   function pbError(code, message, opt_fieldErrors) {
     var err = new Error(message || 'Request failed.');
     err.pbCode = code || 'ERR_INTERNAL';
@@ -4404,23 +4479,40 @@
       } else if (action === 'admin.spreadsheet.parseGsheet') {
         data = await handleParseGsheetUrl(payload, token);
       } else if (action === 'video.progress.upsert') {
-        await requireSession(token, ['STUDENT', 'ADMIN']);
+        var useKeepalive = Boolean(
+          (envelope && envelope.keepalive) ||
+          (envelope && envelope.options && envelope.options.keepalive) ||
+          (payload && payload._keepalive)
+        );
         var vpReq = payload || {};
-        var vpRes = await getSupabase().rpc('pb_student_upsert_video_progress', {
+        var vpSegs = Array.isArray(vpReq.newSegments) ? vpReq.newSegments : [];
+        if (useKeepalive && vpSegs.length > 200) {
+          vpSegs = vpSegs.slice(vpSegs.length - 200);
+        }
+        var vpRpcParams = {
           p_session_token: token,
           p_card_id: cleanSingleLine(vpReq.cardId, 64),
           p_course_id: cleanSingleLine(vpReq.courseId, 64),
           p_video_key: cleanSingleLine(vpReq.videoKey, 128),
           p_completion_mode: cleanSingleLine(vpReq.completionMode || 'EMBED_SEGMENTS', 32).toUpperCase(),
           p_duration_sec: Math.max(0, Number(vpReq.durationSec) || 0),
-          p_new_segments: Array.isArray(vpReq.newSegments) ? vpReq.newSegments : [],
+          p_new_segments: vpSegs,
           p_wall_delta_sec: Math.max(0, Number(vpReq.wallDeltaSec) || 0),
           p_playback_rate: Math.max(0.25, Math.min(4, Number(vpReq.playbackRate) || 1)),
           p_ended: Boolean(vpReq.ended),
           p_last_position_sec: (vpReq.lastPositionSec !== undefined && vpReq.lastPositionSec !== null && isFinite(Number(vpReq.lastPositionSec)))
             ? Math.max(0, Number(vpReq.lastPositionSec))
             : null
-        });
+        };
+        var vpRes;
+        if (useKeepalive) {
+          // pb_student_upsert_video_progress validates p_session_token server-side; skip async requireSession
+          // so fetch(..., { keepalive: true }) fires synchronously on pagehide / visibilitychange.
+          vpRes = await invokeRpcKeepalive('pb_student_upsert_video_progress', vpRpcParams, token);
+        } else {
+          await requireSession(token, ['STUDENT', 'ADMIN']);
+          vpRes = await getSupabase().rpc('pb_student_upsert_video_progress', vpRpcParams);
+        }
         if (vpRes && vpRes.error && (vpRes.error.code === 'PGRST202' || String(vpRes.error.message || '').indexOf('pb_student_upsert_video_progress') !== -1)) {
           throw pbError('ERR_RPC_NOT_DEPLOYED', 'Video progress tracking requires running supabase/migrations/20261224_video_prerequisites.sql in Supabase SQL Editor.');
         }
