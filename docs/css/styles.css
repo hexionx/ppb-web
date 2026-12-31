@@ -34281,6 +34281,416 @@ textarea.form-input:focus-visible,
   }
 }
 
+/* ==========================================================================
+ * SITE-WIDE GLASS SUBNAV FIT-CONTENT & CAPSULE PILL CONTROL UNIFICATION
+ * ========================================================================== */
+@layer legacy {
+  /* 1. Glass subnav rails hug their tab content cleanly (zero trailing dead space) */
+  body :is(
+    .pb-pay-subview-tabs,
+    .admin-subnav,
+    #student-exam-mode-quick-tabs,
+    #student-exam-todo-filter-bar,
+    #pb-mcal-seg-track,
+    #pb-forms-mode-switcher,
+    #pb-forms-tabbar,
+    .pb-subnav-glass[data-pb-pill-track="1"]
+  ):not(.hidden) {
+    display: inline-flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    width: fit-content !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+  }
+
+  body :is(.pb-pay-subview-tabs, .pb-subnav-glass[data-pb-pill-track="1"]) > button:not(.hidden) {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+
+  /* Preserve centered alignment on Exam Builder tabbar while hugging content */
+  #pb-forms-builder-workspace #pb-forms-tabbar:not(.hidden) {
+    margin-left: auto !important;
+    margin-right: auto !important;
+    align-self: center !important;
+  }
+
+  /* 2. Global single-line inputs, custom selects, & date/time picker triggers (Standard Scale: 40px) */
+  .pb-select-wrap,
+  .pb-dtp-trigger-wrap {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  input.form-input:not(.pb-select-native):not(.pb-dtp-hidden-input):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not(.pb-otp-box):not(.pb-forms-title-input):not(.pb-forms-desc-input),
+  select.form-input:not(.pb-select-native),
+  .pb-select-trigger,
+  [aria-haspopup="listbox"]:not(.pb-icon-only-btn):not(.modal-close-btn):not(.pb-word-btn):not(.pb-bio-sym-btn),
+  .pb-dtp-trigger,
+  .pb-eas-q-search-input,
+  .pb-eas-q-sort-select,
+  .pb-es-trigger,
+  .pb-eas-growth-select,
+  .pb-eas-growth-course-select {
+    border-radius: 999px !important;
+    border-width: 1.5px !important;
+    min-height: 40px;
+    box-sizing: border-box;
+  }
+
+  input.form-input:not(.pb-select-native):not(.pb-dtp-hidden-input):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not(.pb-otp-box):not(.pb-forms-title-input):not(.pb-forms-desc-input):not(.pb-auth-ref-input) {
+    height: 40px;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+
+  /* Keep icon-wrapped & password-toggle inputs padded cleanly for their icons/buttons */
+  .pb-input-icon-wrap input.form-input,
+  .pb-password-input-wrap.has-left-icon input.form-input {
+    padding-left: 42px !important;
+  }
+
+  .pb-password-input-wrap input.form-input:not(.pb-auth-ref-input) {
+    padding-right: 92px;
+  }
+
+  .pb-select-trigger,
+  [aria-haspopup="listbox"]:not(.pb-icon-only-btn):not(.modal-close-btn):not(.pb-word-btn):not(.pb-bio-sym-btn) {
+    min-height: 40px;
+    height: 40px;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: 15px;
+    padding-right: 12px;
+  }
+
+  .pb-dtp-trigger {
+    min-height: 40px;
+    height: 40px;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: 15px;
+    padding-right: 36px;
+  }
+
+  .pb-dtp-trigger-wrap:has(.pb-dtp-clear-btn.hidden) .pb-dtp-trigger {
+    padding-right: 14px;
+  }
+
+  input.form-input:not(.pb-select-native):not(.pb-dtp-hidden-input):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not(.pb-otp-box):not(.pb-forms-title-input):not(.pb-forms-desc-input):not([aria-invalid="true"]):focus,
+  select.form-input:not(.pb-select-native):focus,
+  .pb-select-trigger:focus-visible,
+  .pb-select-trigger[aria-expanded="true"],
+  .pb-dtp-trigger.is-open,
+  .pb-dtp-trigger:focus-visible,
+  textarea.form-input:not(.pb-forms-desc-input):focus {
+    border-color: var(--color-brand, #059669);
+    box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
+    outline: none;
+  }
+
+  /* 3. Global multi-line textareas & file inputs (rounded-rectangle exception — never 999px) */
+  textarea.form-input:not(.pb-forms-desc-input) {
+    border-radius: 14px !important;
+    border-width: 1.5px !important;
+    padding: 10px 14px;
+    box-sizing: border-box;
+  }
+
+  input[type="file"].form-input {
+    border-radius: 12px !important;
+    border-width: 1.5px !important;
+    min-height: 40px;
+    box-sizing: border-box;
+  }
+
+  /* 4. Global buttons & unified compact table row action capsules (28px) */
+  .btn:not(.hidden):not(.pb-icon-only-btn):not(.modal-close-btn):not(.pb-word-btn):not(.pb-bio-sym-btn),
+  .btn-sm:not(.hidden):not(.pb-icon-only-btn):not(.modal-close-btn):not(.pb-word-btn):not(.pb-bio-sym-btn) {
+    border-radius: 999px !important;
+    box-sizing: border-box;
+  }
+
+  .btn-outline:not(.hidden):not(.pb-icon-only-btn):not(.modal-close-btn):not(.pb-word-btn):not(.pb-bio-sym-btn) {
+    border-width: 1.5px;
+  }
+
+  #admin-panel-users .pb-admin-users-actions-grid > .btn:not(.pb-icon-only-btn),
+  .pb-table-actions-grid .btn:not(.pb-icon-only-btn),
+  .pb-table-actions-grid .btn-sm:not(.pb-icon-only-btn),
+  table[aria-label="Native examination sets"] .pb-table-actions-grid .btn:not(.pb-icon-only-btn),
+  table[aria-label="Native examination sets"] .pb-table-actions-grid .btn-sm:not(.pb-icon-only-btn),
+  .pb-row-act-bar .btn:not(.pb-icon-only-btn),
+  .pb-row-act-bar .btn-sm:not(.pb-icon-only-btn),
+  .pb-lb-actions .btn:not(.pb-icon-only-btn),
+  .pb-lb-actions .btn-sm:not(.pb-icon-only-btn) {
+    border-radius: 999px !important;
+    min-height: 28px !important;
+    height: 28px !important;
+    padding: 0 11px !important;
+    font-size: 0.73rem !important;
+    gap: 4px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+  }
+
+  :is(
+    #admin-panel-users .pb-admin-users-actions-grid > .btn,
+    .pb-table-actions-grid .btn,
+    .pb-table-actions-grid .btn-sm,
+    .pb-row-act-bar .btn,
+    .pb-row-act-bar .btn-sm,
+    .pb-lb-actions .btn,
+    .pb-lb-actions .btn-sm
+  ) svg.pb-icon {
+    width: 13px !important;
+    height: 13px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    flex: none !important;
+  }
+
+  /* 5. Global compact filter & toolbar bars (Compact Scale: 34px — matching #form-admin-users-filter) */
+  :is(
+    #form-admin-users-filter,
+    #admin-panel-courses > .card > div:has(#input-admin-courses-search),
+    #form-admin-attempts-filter,
+    .pb-lb-filter-bar,
+    #form-admin-exams-filter,
+    #form-admin-qbank-filter,
+    #form-admin-unavail-filter,
+    .pb-ann-rec-toolbar,
+    #admin-panel-invoices div:has(> #select-admin-payments-filter-status),
+    #admin-panel-invoices div:has(> #select-admin-invoices-filter-student),
+    .pb-pay-bulk-toolbar,
+    .pb-analytics-page-bar,
+    .pb-eas-q-controls-row,
+    .pb-eas-growth-toolbar,
+    #form-student-exam-catalog-filter,
+    .pb-exam-catalog-filter-bar,
+    #form-calendar-month-selector,
+    .pb-mcal-jump-form,
+    .pb-mcal-filter-strip,
+    #pb-forms-sticky-toolbar,
+    .pb-pdf-modal-header-actions,
+    #exam-result-review-filter-bar,
+    #exam-result-attempt-switcher-bar
+  ) :is(> div:has(> .form-label), > .form-group:has(> .form-label)) {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-end !important;
+  }
+
+  :is(
+    #form-admin-users-filter,
+    #admin-panel-courses > .card > div:has(#input-admin-courses-search),
+    #form-admin-attempts-filter,
+    .pb-lb-filter-bar,
+    #form-admin-exams-filter,
+    #form-admin-qbank-filter,
+    #form-admin-unavail-filter,
+    .pb-ann-rec-toolbar,
+    .pb-analytics-page-bar,
+    .pb-eas-growth-toolbar,
+    #form-student-exam-catalog-filter,
+    .pb-exam-catalog-filter-bar,
+    #exam-result-review-filter-bar,
+    #exam-result-attempt-switcher-bar
+  ) .form-label {
+    font-size: 0.74rem !important;
+    line-height: 1.2 !important;
+    margin-bottom: 5px !important;
+    white-space: nowrap !important;
+    display: block !important;
+  }
+
+  :is(
+    #form-admin-users-filter,
+    #admin-panel-courses > .card > div:has(#input-admin-courses-search),
+    #form-admin-attempts-filter,
+    .pb-lb-filter-bar,
+    #form-admin-exams-filter,
+    #form-admin-qbank-filter,
+    #form-admin-unavail-filter,
+    .pb-ann-rec-toolbar,
+    #admin-panel-invoices div:has(> #select-admin-payments-filter-status),
+    #admin-panel-invoices div:has(> #select-admin-invoices-filter-student),
+    .pb-pay-bulk-toolbar,
+    .pb-analytics-page-bar,
+    .pb-eas-q-controls-row,
+    .pb-eas-growth-toolbar,
+    #form-student-exam-catalog-filter,
+    .pb-exam-catalog-filter-bar,
+    #form-calendar-month-selector,
+    .pb-mcal-jump-form,
+    .pb-mcal-filter-strip,
+    #pb-forms-sticky-toolbar,
+    .pb-pdf-modal-header-actions,
+    #exam-result-review-filter-bar,
+    #exam-result-attempt-switcher-bar
+  ) :is(.pb-select-wrap, .pb-dtp-trigger-wrap) {
+    display: flex !important;
+    align-items: center !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+  }
+
+  :is(
+    #form-admin-users-filter,
+    #admin-panel-courses > .card > div:has(#input-admin-courses-search),
+    #form-admin-attempts-filter,
+    .pb-lb-filter-bar,
+    #form-admin-exams-filter,
+    #form-admin-qbank-filter,
+    #form-admin-unavail-filter,
+    .pb-ann-rec-toolbar,
+    #admin-panel-invoices div:has(> #select-admin-payments-filter-status),
+    #admin-panel-invoices div:has(> #select-admin-invoices-filter-student),
+    .pb-pay-bulk-toolbar,
+    .pb-analytics-page-bar,
+    .pb-eas-q-controls-row,
+    .pb-eas-growth-toolbar,
+    #form-student-exam-catalog-filter,
+    .pb-exam-catalog-filter-bar,
+    #form-calendar-month-selector,
+    .pb-mcal-jump-form,
+    .pb-mcal-filter-strip,
+    #pb-forms-sticky-toolbar,
+    .pb-pdf-modal-header-actions,
+    #exam-result-review-filter-bar,
+    #exam-result-attempt-switcher-bar
+  ) :is(
+    input.form-input:not(.pb-select-native):not(.pb-dtp-hidden-input):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not(.pb-otp-box),
+    select.form-input:not(.pb-select-native),
+    .pb-select-trigger,
+    [aria-haspopup="listbox"]:not(.pb-icon-only-btn):not(.modal-close-btn),
+    .pb-dtp-trigger,
+    .pb-eas-q-search-input,
+    .pb-eas-q-sort-select,
+    .pb-es-trigger,
+    .pb-eas-growth-select,
+    .pb-eas-growth-course-select
+  ) {
+    height: 34px !important;
+    min-height: 34px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    padding-left: 13px !important;
+    padding-right: 13px !important;
+    font-size: 0.8rem !important;
+    line-height: 1.25 !important;
+    border-radius: 999px !important;
+    border-width: 1.5px !important;
+    box-sizing: border-box !important;
+  }
+
+  :is(
+    #form-admin-users-filter,
+    #admin-panel-courses > .card > div:has(#input-admin-courses-search),
+    #form-admin-attempts-filter,
+    .pb-lb-filter-bar,
+    #form-admin-exams-filter,
+    #form-admin-qbank-filter,
+    #form-admin-unavail-filter,
+    .pb-ann-rec-toolbar,
+    #admin-panel-invoices div:has(> #select-admin-payments-filter-status),
+    #admin-panel-invoices div:has(> #select-admin-invoices-filter-student),
+    .pb-analytics-page-bar,
+    .pb-eas-q-controls-row,
+    .pb-eas-growth-toolbar,
+    #form-student-exam-catalog-filter,
+    .pb-exam-catalog-filter-bar,
+    #form-calendar-month-selector,
+    .pb-mcal-jump-form,
+    #exam-result-review-filter-bar,
+    #exam-result-attempt-switcher-bar
+  ) :is(.pb-select-trigger, [aria-haspopup="listbox"]:not(.pb-icon-only-btn), .pb-es-trigger) {
+    padding-right: 10px !important;
+    gap: 6px !important;
+  }
+
+  :is(
+    #form-admin-unavail-filter,
+    #form-admin-users-filter,
+    #form-admin-exams-filter,
+    #form-admin-qbank-filter,
+    #form-student-exam-catalog-filter
+  ) .pb-dtp-trigger {
+    padding-right: 34px !important;
+    gap: 7px !important;
+  }
+
+  :is(
+    #form-admin-unavail-filter,
+    #form-admin-users-filter,
+    #form-admin-exams-filter,
+    #form-admin-qbank-filter,
+    #form-student-exam-catalog-filter
+  ) .pb-dtp-trigger-wrap:has(.pb-dtp-clear-btn.hidden) .pb-dtp-trigger {
+    padding-right: 12px !important;
+  }
+
+  :is(
+    #form-admin-users-filter,
+    #admin-panel-courses > .card > div:has(#input-admin-courses-search),
+    #form-admin-attempts-filter,
+    .pb-lb-filter-bar,
+    #form-admin-exams-filter,
+    #form-admin-qbank-filter,
+    #form-admin-unavail-filter,
+    .pb-ann-rec-toolbar,
+    #admin-panel-invoices div:has(> #select-admin-payments-filter-status),
+    #admin-panel-invoices div:has(> #select-admin-invoices-filter-student),
+    .pb-pay-bulk-toolbar,
+    .pb-analytics-page-bar,
+    .pb-eas-q-controls-row,
+    .pb-eas-growth-toolbar,
+    #form-student-exam-catalog-filter,
+    .pb-exam-catalog-filter-bar,
+    #form-calendar-month-selector,
+    .pb-mcal-jump-form,
+    .pb-mcal-filter-strip,
+    #pb-forms-sticky-toolbar,
+    .pb-pdf-modal-header-actions,
+    #exam-result-review-filter-bar,
+    #exam-result-attempt-switcher-bar
+  ) :is(.btn, .btn-sm, .pb-eas-btn):not(.hidden):not(.pb-icon-only-btn):not(.modal-close-btn):not(.pb-eas-privacy-eye-btn) {
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 13px !important;
+    font-size: 0.78rem !important;
+    line-height: 1.2 !important;
+    gap: 5px !important;
+    border-radius: 999px !important;
+    box-sizing: border-box !important;
+  }
+
+  .pb-eas-growth-toolbar :is(.pb-eas-privacy-eye-btn, .pb-eas-seg) {
+    height: 34px !important;
+    min-height: 34px !important;
+    border-radius: 999px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Keep narrow mobile sticky Exam Builder toolbar buttons compact without overflow */
+  @media (max-width: 640px) {
+    #pb-forms-sticky-toolbar :is(.btn, .btn-sm):not(.hidden):not(.pb-icon-only-btn) {
+      padding: 0 8px !important;
+      font-size: 0.73rem !important;
+      gap: 3px !important;
+    }
+  }
+}
+
 /* Opt out explicitly so engines without a transparency preference still get glass. */
 @layer legacy {
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
