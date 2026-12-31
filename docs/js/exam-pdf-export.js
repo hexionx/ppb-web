@@ -3660,6 +3660,7 @@
     openModal: openModal,
     directStudentExport: directStudentExport,
     closeModal: closeModal,
+    syncPreviewScale: applyPreviewZoom,
     loadPrivateFonts: loadPrivateFonts,
     renderLivePreview: renderLivePreview,
     triggerPrintExport: triggerPrintExport,

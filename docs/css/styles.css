@@ -114,6 +114,20 @@
     --pb-shadow-card-luminous: 0 20px 45px -15px rgba(15, 23, 42, 0.07), 0 4px 14px -4px rgba(6, 182, 212, 0.06);
     --pb-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     --pb-ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    --pb-safe-top: env(safe-area-inset-top, 0px);
+    --pb-safe-right: env(safe-area-inset-right, 0px);
+    --pb-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --pb-safe-left: env(safe-area-inset-left, 0px);
+    --pb-edge-x-left: max(14px, var(--pb-safe-left));
+    --pb-edge-x-right: max(14px, var(--pb-safe-right));
+    --pb-edge-y-top: max(10px, var(--pb-safe-top));
+    --pb-edge-y-bottom: max(12px, var(--pb-safe-bottom));
+    --pb-header-min-h: 60px;
+    --pb-header-pad-y: 8px;
+    --pb-modal-fixed-left: calc(50% + (var(--pb-safe-left) - var(--pb-safe-right)) / 2);
+    --pb-modal-fixed-top: calc(50% + (var(--pb-safe-top) - var(--pb-safe-bottom)) / 2);
+    --pb-modal-fixed-max-w: calc(100vw - max(24px, var(--pb-safe-left) + var(--pb-safe-right) + 20px));
+    --pb-modal-fixed-max-h: calc(100dvh - max(12px, var(--pb-safe-top)) - max(12px, var(--pb-safe-bottom)));
   }
 }
 
@@ -586,7 +600,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    padding-top: max(12px, var(--pb-safe-top));
+    padding-right: max(12px, var(--pb-safe-right));
+    padding-bottom: max(12px, var(--pb-safe-bottom));
+    padding-left: max(12px, var(--pb-safe-left));
+    box-sizing: border-box;
     overflow-y: auto;
   }
 
@@ -596,9 +614,11 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-modal);
     width: 100%;
-    max-width: 540px;
-    max-height: 92vh;
+    max-width: min(540px, calc(100vw - max(12px, var(--pb-safe-left)) - max(12px, var(--pb-safe-right))));
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - max(12px, var(--pb-safe-top)) - max(12px, var(--pb-safe-bottom)));
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     padding: 24px;
     position: relative;
   }
@@ -1959,9 +1979,10 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-height: 260px;
-    max-height: 68vh;
+    min-height: 220px;
+    max-height: min(68vh, calc(100dvh - 180px - var(--pb-safe-top) - var(--pb-safe-bottom)));
     overflow: auto;
+    -webkit-overflow-scrolling: touch;
     padding: 16px;
     background: #1B2621;
     border: 2px solid var(--color-brand-border);
@@ -1971,7 +1992,7 @@
 
   .admin-receipt-modal-viewport img {
     max-width: 100%;
-    max-height: 60vh;
+    max-height: min(60vh, calc(100dvh - 210px - var(--pb-safe-top) - var(--pb-safe-bottom)));
     width: auto;
     height: auto;
     border-radius: var(--radius-sm);
@@ -5722,7 +5743,7 @@
 
   @media (min-width: 860px) {
     .contact-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 
@@ -6848,13 +6869,13 @@
   /* Desktop & iPad (768px+): Balanced 3x2 Grid for My Profile (6 items) & Responsive Auto-Fit for Admin Summary (5 items) */
   @media (min-width: 768px) {
     #profile-overview-card .status-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px !important;
     }
 
     /* Responsive auto-fit so 5 KPI cards never overflow or clip the 5th card against the container right border */
     #admin-header-overview-card .status-grid {
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)) !important;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
       gap: 12px !important;
       width: 100%;
       box-sizing: border-box;
@@ -7153,14 +7174,16 @@
 
     .mobile-nav-drawer:not(.hidden) {
       position: fixed !important;
-      top: calc(64px + env(safe-area-inset-top, 0px)) !important;
-      left: 12px !important;
-      right: 12px !important;
+      top: calc(64px + var(--pb-safe-top)) !important;
+      left: max(12px, var(--pb-safe-left)) !important;
+      right: max(12px, var(--pb-safe-right)) !important;
       width: auto !important;
-      max-height: calc(100dvh - 76px - env(safe-area-inset-top, 0px)) !important;
+      max-height: calc(100vh - 76px);
+      max-height: calc(100dvh - 76px - var(--pb-safe-top) - var(--pb-safe-bottom)) !important;
       overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch !important;
       border-radius: 22px !important;
-      padding: 14px 12px 12px !important;
+      padding: 14px 12px max(12px, var(--pb-safe-bottom)) !important;
       background: rgba(255, 255, 255, 0.98) !important;
       backdrop-filter: blur(22px) saturate(180%) !important;
       -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
@@ -9792,6 +9815,11 @@
     position: fixed;
     inset: 0;
     z-index: 1240;
+    padding-top: max(12px, var(--pb-safe-top));
+    padding-right: max(12px, var(--pb-safe-right));
+    padding-bottom: max(12px, var(--pb-safe-bottom));
+    padding-left: max(12px, var(--pb-safe-left));
+    box-sizing: border-box;
     background: rgba(4, 34, 46, 0.52);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
@@ -9820,13 +9848,16 @@
   body > .pb-admin-modal-target.is-modal-open {
     display: block !important;
     position: fixed !important;
-    top: 50% !important;
-    left: 50% !important;
+    top: var(--pb-modal-fixed-top) !important;
+    left: var(--pb-modal-fixed-left) !important;
     transform: translate(-50%, -50%) !important;
     z-index: 1250 !important;
-    width: min(94vw, 780px) !important;
-    max-height: 88vh;
+    width: min(var(--pb-modal-fixed-max-w), 780px) !important;
+    max-width: var(--pb-modal-fixed-max-w) !important;
+    max-height: calc(100vh - 24px);
+    max-height: var(--pb-modal-fixed-max-h) !important;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     margin: 0 !important;
     padding: 0 24px 24px 24px !important;
     background: #FFFFFF !important;
@@ -9987,8 +10018,9 @@
     #view-payments .pb-admin-modal-target.is-modal-open,
     body > .pb-admin-modal-target.is-modal-open,
     body > .pb-admin-modal-card.is-modal-open {
-      width: calc(100vw - 16px) !important;
-      max-height: 88dvh;
+      width: var(--pb-modal-fixed-max-w) !important;
+      max-width: var(--pb-modal-fixed-max-w) !important;
+      max-height: var(--pb-modal-fixed-max-h) !important;
       padding: 0 16px 20px 16px !important;
       border-radius: 20px !important;
     }
@@ -10456,7 +10488,7 @@
 
   /* Class Calendar Revamped Header, Legend & Agenda Cards */
   #view-calendar #calendar-controls-overview-card .status-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px !important;
   }
 
@@ -10555,11 +10587,14 @@
     border: 1px solid #E2E8F0;
   }
 
-  @media (max-width: 767px) {
+  @media (max-width: 599px) {
     #view-calendar #calendar-controls-overview-card .status-grid {
       grid-template-columns: 1fr !important;
       gap: 8px !important;
     }
+  }
+
+  @media (max-width: 767px) {
 
     #view-calendar .calendar-month-grid-wrapper {
       overflow-x: auto;
@@ -10610,13 +10645,16 @@
   body > #admin-factory-reset-card.is-modal-open {
     display: block !important;
     position: fixed !important;
-    top: 50% !important;
-    left: 50% !important;
+    top: var(--pb-modal-fixed-top) !important;
+    left: var(--pb-modal-fixed-left) !important;
     transform: translate(-50%, -50%) !important;
     z-index: 1255 !important;
-    width: min(94vw, 760px) !important;
-    max-height: 88vh;
+    width: min(var(--pb-modal-fixed-max-w), 760px) !important;
+    max-width: var(--pb-modal-fixed-max-w) !important;
+    max-height: calc(100vh - 24px);
+    max-height: var(--pb-modal-fixed-max-h) !important;
     overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
     margin: 0 !important;
     padding: 0 24px 24px 24px !important;
     background: #FFFFFF !important;
@@ -10644,7 +10682,7 @@
 
   #profile-overview-card .status-grid {
     display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px !important;
   }
 
@@ -11171,12 +11209,14 @@
     }
   }
 
-  @media (max-width: 767px) {
+  @media (max-width: 599px) {
     #profile-overview-card .status-grid,
     .pb-admin-profile-hub-grid {
       grid-template-columns: 1fr !important;
     }
+  }
 
+  @media (max-width: 767px) {
     .pb-gcal-appbar {
       padding: 10px 12px;
     }
@@ -12267,13 +12307,16 @@
   body > .pb-admin-modal-card.is-modal-open {
     display: block !important;
     position: fixed !important;
-    top: 50% !important;
-    left: 50% !important;
+    top: var(--pb-modal-fixed-top) !important;
+    left: var(--pb-modal-fixed-left) !important;
     transform: translate(-50%, -50%) !important;
     z-index: 1250 !important;
-    width: min(94vw, 820px) !important;
-    max-height: 88vh !important;
+    width: min(var(--pb-modal-fixed-max-w), 820px) !important;
+    max-width: var(--pb-modal-fixed-max-w) !important;
+    max-height: calc(100vh - 24px);
+    max-height: var(--pb-modal-fixed-max-h) !important;
     overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
     margin: 0 !important;
     padding: 0 24px 24px 24px !important;
     background: #FFFFFF !important;
@@ -16686,14 +16729,16 @@
 
     .mobile-nav-drawer:not(.hidden) {
       position: fixed !important;
-      top: calc(64px + env(safe-area-inset-top, 0px)) !important;
-      left: 12px !important;
-      right: 12px !important;
+      top: calc(64px + var(--pb-safe-top)) !important;
+      left: max(12px, var(--pb-safe-left)) !important;
+      right: max(12px, var(--pb-safe-right)) !important;
       width: auto !important;
-      max-height: calc(100dvh - 76px - env(safe-area-inset-top, 0px)) !important;
+      max-height: calc(100vh - 76px);
+      max-height: calc(100dvh - 76px - var(--pb-safe-top) - var(--pb-safe-bottom)) !important;
       overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch !important;
       border-radius: 22px !important;
-      padding: 14px 12px 12px !important;
+      padding: 14px 12px max(12px, var(--pb-safe-bottom)) !important;
       background: rgba(255, 255, 255, 0.98) !important;
       backdrop-filter: blur(22px) saturate(180%) !important;
       -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
@@ -19653,14 +19698,20 @@
   }
 
   .pb-pdf-modal-backdrop {
-    padding: 12px;
+    padding-top: max(12px, var(--pb-safe-top));
+    padding-right: max(12px, var(--pb-safe-right));
+    padding-bottom: max(12px, var(--pb-safe-bottom));
+    padding-left: max(12px, var(--pb-safe-left));
+    box-sizing: border-box;
     z-index: 10800 !important;
   }
   .pb-pdf-modal-dialog {
-    width: min(1380px, calc(100vw - 24px));
-    max-width: 1380px;
+    width: min(1380px, calc(100vw - max(12px, var(--pb-safe-left)) - max(12px, var(--pb-safe-right))));
+    max-width: min(1380px, calc(100vw - max(12px, var(--pb-safe-left)) - max(12px, var(--pb-safe-right))));
     height: calc(100vh - 28px);
+    height: calc(100dvh - max(12px, var(--pb-safe-top)) - max(12px, var(--pb-safe-bottom)));
     max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - max(12px, var(--pb-safe-top)) - max(12px, var(--pb-safe-bottom)));
     padding: 0;
     display: flex;
     flex-direction: column;
@@ -28843,6 +28894,7 @@
     top: 0;
     z-index: 200;
     overflow: visible;
+    padding-top: var(--pb-safe-top);
     color: #0F172A;
     background: rgba(255, 255, 255, 0.92);
     border-bottom: 1px solid rgba(226, 232, 240, 0.9);
@@ -28855,7 +28907,7 @@
     width: 100%;
     max-width: min(100%, 1440px);
     margin: 0 auto;
-    padding: 10px 20px;
+    padding: 10px max(20px, var(--pb-safe-right)) 10px max(20px, var(--pb-safe-left));
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -32892,8 +32944,9 @@ textarea.form-input:focus-visible,
 }
 @container pb-header (max-width: 900px) {
   .header-inner {
-    min-height: 60px;
-    padding: 8px 14px;
+    min-height: var(--pb-header-min-h);
+    padding: var(--pb-header-pad-y) var(--pb-edge-x-right) var(--pb-header-pad-y) var(--pb-edge-x-left);
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -32936,13 +32989,13 @@ textarea.form-input:focus-visible,
 }
 @media (max-width: 420px), (max-height: 640px) {
   #modal-login.modal-backdrop {
-    padding: 10px !important;
+    padding: max(10px, var(--pb-safe-top)) max(10px, var(--pb-safe-right)) max(10px, var(--pb-safe-bottom)) max(10px, var(--pb-safe-left)) !important;
     align-items: center !important;
   }
   #modal-login-dialog.pb-auth-ref-dialog {
     padding: 14px 16px 14px 16px !important;
     border-radius: 22px !important;
-    max-height: calc(100dvh - 16px) !important;
+    max-height: calc(100dvh - max(10px, var(--pb-safe-top)) - max(10px, var(--pb-safe-bottom))) !important;
   }
   #modal-login .pb-auth-ref-header {
     margin-bottom: 10px !important;
@@ -35018,15 +35071,15 @@ textarea.form-input:focus-visible,
   @media (max-width: 640px) {
     .modal-backdrop,
     .pb-modal-backdrop {
-      padding: 10px !important;
+      padding: max(10px, var(--pb-safe-top)) max(10px, var(--pb-safe-right)) max(10px, var(--pb-safe-bottom)) max(10px, var(--pb-safe-left)) !important;
       box-sizing: border-box !important;
     }
 
     .modal-dialog,
     .pb-modal-dialog {
       width: 100% !important;
-      max-width: calc(100vw - 20px) !important;
-      max-height: 90dvh !important;
+      max-width: calc(100vw - max(10px, var(--pb-safe-left)) - max(10px, var(--pb-safe-right))) !important;
+      max-height: calc(100dvh - max(10px, var(--pb-safe-top)) - max(10px, var(--pb-safe-bottom))) !important;
       box-sizing: border-box !important;
     }
 
@@ -35036,9 +35089,9 @@ textarea.form-input:focus-visible,
     body > .pb-admin-modal-card.is-modal-open,
     #view-admin #admin-factory-reset-card.is-modal-open,
     body > #admin-factory-reset-card.is-modal-open {
-      width: calc(100vw - 20px) !important;
-      max-width: calc(100vw - 20px) !important;
-      max-height: 90dvh !important;
+      width: var(--pb-modal-fixed-max-w) !important;
+      max-width: var(--pb-modal-fixed-max-w) !important;
+      max-height: var(--pb-modal-fixed-max-h) !important;
       overflow-y: auto !important;
       -webkit-overflow-scrolling: touch !important;
       box-sizing: border-box !important;
@@ -35088,5 +35141,481 @@ textarea.form-input:focus-visible,
       -webkit-backdrop-filter: none !important;
       backdrop-filter: none !important;
     }
+  }
+}
+
+/* ==========================================================================
+ * LAYER 6 (UTILITIES): iPhone Duo, Safari 27.1–27.3 Asymmetric Safe Areas,
+ * Short-Height Envelope (368px–640px), Even Inner-Display Grids (600px–960px),
+ * & Progressive Foldable Viewport Segments (Book & Tabletop Poses)
+ * ========================================================================== */
+@layer utilities {
+  /* 1. Asymmetric Safe-Area Padding Across Header Tiers & Primary Layout Containers */
+  @media (min-width: 1261px) and (max-width: 1320px) {
+    .site-header .header-inner {
+      padding-left: max(16px, var(--pb-safe-left));
+      padding-right: max(16px, var(--pb-safe-right));
+    }
+  }
+
+  @media (min-width: 1141px) and (max-width: 1260px) {
+    .site-header .header-inner {
+      padding-left: var(--pb-edge-x-left);
+      padding-right: var(--pb-edge-x-right);
+    }
+  }
+
+  @media (min-width: 901px) and (max-width: 1140px) {
+    .site-header .header-inner {
+      padding-left: max(10px, var(--pb-safe-left));
+      padding-right: max(10px, var(--pb-safe-right));
+    }
+  }
+
+  @media (max-width: 900px) {
+    .site-header .header-inner {
+      padding-left: var(--pb-edge-x-left);
+      padding-right: var(--pb-edge-x-right);
+    }
+
+    #mobile-nav-drawer:not(.hidden) {
+      height: auto;
+      max-height: calc(100vh - 76px);
+      max-height: calc(100dvh - 76px - var(--pb-safe-top) - var(--pb-safe-bottom));
+    }
+  }
+
+  @media (min-width: 640px) and (max-width: 1024px) {
+    main#main-content.main-container,
+    .app-main {
+      padding-left: max(16px, var(--pb-safe-left));
+      padding-right: max(16px, var(--pb-safe-right));
+      padding-bottom: max(92px, calc(72px + var(--pb-safe-bottom)));
+      box-sizing: border-box;
+    }
+
+    .container {
+      padding-left: max(16px, var(--pb-safe-left));
+      padding-right: max(16px, var(--pb-safe-right));
+      box-sizing: border-box;
+    }
+  }
+
+  @media (max-width: 639px) {
+    main#main-content.main-container,
+    .app-main {
+      padding-left: max(10px, var(--pb-safe-left));
+      padding-right: max(10px, var(--pb-safe-right));
+      padding-bottom: max(44px, calc(24px + var(--pb-safe-bottom)));
+      box-sizing: border-box;
+    }
+  }
+
+  /* Ensure modal dialogs use dvh + safe-area vertical bounds and clean flex scroll */
+  .modal-dialog.pb-yt-theater-dialog {
+    max-width: min(calc(100vw - max(12px, var(--pb-safe-left)) - max(12px, var(--pb-safe-right))), 1080px);
+    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - max(12px, var(--pb-safe-top)) - max(12px, var(--pb-safe-bottom)));
+  }
+
+  #admin-exam-publish-confirm-modal .modal-dialog,
+  #modal-admin-receipt-viewer .modal-dialog {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - max(12px, var(--pb-safe-top)) - max(12px, var(--pb-safe-bottom)));
+    overflow: hidden;
+  }
+
+  #admin-exam-publish-confirm-modal .modal-body,
+  #modal-admin-receipt-viewer .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 2. Short-Height Viewport Adaptation (Safari 27.1 Envelope: 368px–640px) */
+  @media (max-height: 640px) {
+    :root {
+      --pb-header-min-h: 48px;
+      --pb-header-pad-y: 4px;
+    }
+
+    .site-header .header-inner {
+      min-height: var(--pb-header-min-h);
+      padding-top: var(--pb-header-pad-y);
+      padding-bottom: var(--pb-header-pad-y);
+    }
+
+    .site-header .hamburger-btn,
+    .site-header .mobile-contact-btn:not(.hidden) {
+      min-height: 38px;
+      height: 38px;
+    }
+
+    .site-header .hamburger-btn {
+      width: 38px;
+      min-width: 38px;
+    }
+
+    .site-header .brand-subtitle {
+      display: none;
+    }
+
+    .site-header .brand-logo-img {
+      max-height: 34px;
+    }
+
+    .modal-header,
+    .pb-modal-header,
+    .pb-modal-footer,
+    .pb-yt-modal-header,
+    .pb-pdf-modal-header {
+      padding: 10px 16px;
+    }
+
+    .pb-admin-modal-sticky-bar {
+      padding: 10px 16px;
+      margin-bottom: 12px;
+    }
+
+    .pb-pdf-modal-dialog {
+      height: calc(100vh - 16px);
+      height: calc(100dvh - max(10px, var(--pb-safe-top)) - max(10px, var(--pb-safe-bottom)));
+      max-height: calc(100dvh - max(10px, var(--pb-safe-top)) - max(10px, var(--pb-safe-bottom)));
+    }
+
+    .pb-pdf-modal-body {
+      min-height: 0;
+    }
+
+    .pb-pdf-preview-pane {
+      min-height: 280px;
+    }
+
+    #recording-modal-video-section {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #0F172A;
+    }
+
+    #recording-modal-video-player-wrap {
+      width: 100%;
+      max-width: min(100%, calc((100dvh - 150px) * 16 / 9));
+      max-height: calc(100dvh - 150px);
+      aspect-ratio: 16 / 9;
+      margin: 0 auto;
+    }
+
+    .pb-yt-watch-body {
+      padding: 12px 16px 16px;
+    }
+
+    .admin-receipt-modal-viewport {
+      min-height: 150px;
+      max-height: calc(100dvh - 160px - var(--pb-safe-top) - var(--pb-safe-bottom));
+    }
+
+    .admin-receipt-modal-viewport img {
+      max-height: calc(100dvh - 184px - var(--pb-safe-top) - var(--pb-safe-bottom));
+    }
+
+    #mobile-nav-drawer:not(.hidden) {
+      top: calc(54px + var(--pb-safe-top));
+      max-height: calc(100dvh - 64px - var(--pb-safe-top) - var(--pb-safe-bottom));
+    }
+  }
+
+  @media (max-height: 480px) {
+    :root {
+      --pb-header-min-h: 44px;
+      --pb-header-pad-y: 3px;
+    }
+
+    .site-header .header-inner {
+      min-height: var(--pb-header-min-h);
+      padding-top: var(--pb-header-pad-y);
+      padding-bottom: var(--pb-header-pad-y);
+    }
+
+    .site-header .brand-logo-img {
+      max-height: 30px;
+    }
+
+    .modal-header,
+    .pb-modal-header,
+    .pb-modal-footer,
+    .pb-yt-modal-header,
+    .pb-pdf-modal-header {
+      padding: 8px 14px;
+      gap: 8px;
+    }
+
+    .modal-dialog {
+      padding: 14px 16px;
+    }
+
+    .pb-admin-modal-sticky-bar {
+      padding: 8px 14px;
+      margin-bottom: 10px;
+    }
+
+    .pb-pdf-modal-header-actions {
+      gap: 6px;
+    }
+
+    .pb-pdf-preview-pane {
+      min-height: 220px;
+    }
+
+    #recording-modal-video-player-wrap {
+      max-width: min(100%, calc((100dvh - 108px) * 16 / 9));
+      max-height: calc(100dvh - 108px);
+    }
+
+    .pb-yt-modal-title {
+      font-size: 1rem;
+    }
+
+    .pb-yt-modal-subtitle {
+      display: none;
+    }
+  }
+
+  /* 3. Even-Column Grids on Unfolded Inner Display (600px–960px — avoids 3-col crease straddle) */
+  @media (min-width: 600px) and (max-width: 960px) {
+    #profile-overview-card .status-grid,
+    .pb-admin-profile-hub-grid,
+    #view-calendar #calendar-controls-overview-card .status-grid,
+    .pb-pillars-grid,
+    .contact-grid,
+    #view-contact .contact-grid.pb-contact-grid-v2,
+    .pb-admin-hero-cards-preview-grid,
+    .pb-inst-kpi-grid,
+    .pb-skel-content-grid,
+    .pb-skel-course-stats-row,
+    .pb-skel-yt-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #admin-header-overview-card .status-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 760px) and (max-width: 960px) {
+    #admin-header-overview-card .status-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* 4. Gentle Posture Transition Polish */
+  @media (device-posture: folded) {
+    main#main-content.main-container {
+      transition: padding 0.18s var(--pb-ease-smooth);
+    }
+  }
+
+  /* 5. Book Pose — Vertical Hinge (Native Safari / WebKit Viewport Segments API) */
+  @media (horizontal-viewport-segments: 2) {
+    :root {
+      --pb-hinge-gap-x: max(16px, calc(env(viewport-segment-left 1 0) - env(viewport-segment-width 0 0)));
+      --pb-modal-fixed-left: calc(env(viewport-segment-left 1 0) + (env(viewport-segment-width 1 0) - var(--pb-safe-right)) / 2);
+      --pb-modal-fixed-max-w: calc(env(viewport-segment-width 1 0) - 24px - var(--pb-safe-right));
+    }
+
+    /* A4 PDF Exporter: config left segment (0 0), live preview right segment (1 0) */
+    #modal-exam-pdf-export-dialog .pb-pdf-modal-body {
+      display: grid;
+      grid-template-columns:
+        minmax(0, calc(env(viewport-segment-width 0 0) - max(12px, var(--pb-safe-left))))
+        minmax(0, 1fr);
+      column-gap: var(--pb-hinge-gap-x);
+      overflow: hidden;
+    }
+
+    #modal-exam-pdf-export-dialog .pb-pdf-config-pane {
+      grid-column: 1;
+      min-height: 0;
+      overflow-y: auto;
+      border-right: none;
+    }
+
+    #modal-exam-pdf-export-dialog .pb-pdf-preview-pane {
+      grid-column: 2;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Recording Modal: player left segment (0 0), playlist & metadata right segment (1 0) */
+    #modal-recording-detail .pb-yt-watch-grid {
+      display: grid;
+      grid-template-columns:
+        minmax(0, calc(env(viewport-segment-width 0 0) - max(16px, var(--pb-safe-left)) - 16px))
+        minmax(0, 1fr);
+      column-gap: var(--pb-hinge-gap-x);
+      align-items: start;
+    }
+
+    #modal-recording-detail .pb-yt-primary-col {
+      grid-column: 1;
+    }
+
+    #modal-recording-detail .pb-yt-secondary-col {
+      grid-column: 2;
+    }
+
+    /* Confirmation & Form Dialogs: align inside right segment (1 0), never straddle hinge */
+    .modal-backdrop:not(.pb-pdf-modal-backdrop):not(#modal-recording-detail),
+    #admin-exam-publish-confirm-modal {
+      justify-content: flex-end;
+      padding-left: calc(env(viewport-segment-left 1 0) + 12px);
+    }
+
+    .modal-backdrop:not(.pb-pdf-modal-backdrop):not(#modal-recording-detail) > .modal-dialog,
+    #admin-exam-publish-confirm-modal > .modal-dialog {
+      max-width: calc(env(viewport-segment-width 1 0) - 24px - var(--pb-safe-right));
+      margin-left: auto;
+      margin-right: 0;
+    }
+  }
+
+  /* Book Pose JS-populated Viewport Segments Fallback / Automated Verification Mirror */
+  html[data-pb-posture="folded"][data-pb-fold-axis="vertical"] {
+    --pb-hinge-gap-x: max(16px, calc(var(--pb-seg1-left, 50vw) - var(--pb-seg0-w, 50vw)));
+    --pb-modal-fixed-left: calc(var(--pb-seg1-left, 50vw) + (var(--pb-seg1-w, 50vw) - var(--pb-safe-right)) / 2);
+    --pb-modal-fixed-max-w: calc(var(--pb-seg1-w, 50vw) - 24px - var(--pb-safe-right));
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="vertical"] #modal-exam-pdf-export-dialog .pb-pdf-modal-body {
+    display: grid;
+    grid-template-columns:
+      minmax(0, calc(var(--pb-seg0-w, 50vw) - max(12px, var(--pb-safe-left))))
+      minmax(0, 1fr);
+    column-gap: var(--pb-hinge-gap-x);
+    overflow: hidden;
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="vertical"] #modal-exam-pdf-export-dialog .pb-pdf-config-pane {
+    grid-column: 1;
+    min-height: 0;
+    overflow-y: auto;
+    border-right: none;
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="vertical"] #modal-exam-pdf-export-dialog .pb-pdf-preview-pane {
+    grid-column: 2;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="vertical"] #modal-recording-detail .pb-yt-watch-grid {
+    display: grid;
+    grid-template-columns:
+      minmax(0, calc(var(--pb-seg0-w, 50vw) - max(16px, var(--pb-safe-left)) - 16px))
+      minmax(0, 1fr);
+    column-gap: var(--pb-hinge-gap-x);
+    align-items: start;
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="vertical"] #modal-recording-detail .pb-yt-primary-col {
+    grid-column: 1;
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="vertical"] #modal-recording-detail .pb-yt-secondary-col {
+    grid-column: 2;
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="vertical"] .modal-backdrop:not(.pb-pdf-modal-backdrop):not(#modal-recording-detail),
+  html[data-pb-posture="folded"][data-pb-fold-axis="vertical"] #admin-exam-publish-confirm-modal {
+    justify-content: flex-end;
+    padding-left: calc(var(--pb-seg1-left, 50vw) + 12px);
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="vertical"] .modal-backdrop:not(.pb-pdf-modal-backdrop):not(#modal-recording-detail) > .modal-dialog,
+  html[data-pb-posture="folded"][data-pb-fold-axis="vertical"] #admin-exam-publish-confirm-modal > .modal-dialog {
+    max-width: calc(var(--pb-seg1-w, 50vw) - 24px - var(--pb-safe-right));
+    margin-left: auto;
+    margin-right: 0;
+  }
+
+  /* 6. Laptop / Tabletop Pose — Horizontal Hinge (Native Viewport Segments API) */
+  @media (vertical-viewport-segments: 2) {
+    :root {
+      --pb-hinge-gap-y: max(16px, calc(env(viewport-segment-top 1 0) - env(viewport-segment-height 0 0)));
+      --pb-modal-fixed-top: calc(env(viewport-segment-top 1 0) + (env(viewport-segment-height 1 0) - var(--pb-safe-bottom)) / 2);
+      --pb-modal-fixed-max-h: calc(env(viewport-segment-height 1 0) - 24px - var(--pb-safe-bottom));
+    }
+
+    /* Recording Modal: video fills upper half (0 0), notes & playlist sit in lower half (1 0) */
+    #modal-recording-detail .pb-yt-watch-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      row-gap: var(--pb-hinge-gap-y);
+    }
+
+    #modal-recording-detail #recording-modal-video-player-wrap {
+      height: calc(env(viewport-segment-height 0 0) - 84px);
+      max-height: calc(env(viewport-segment-height 0 0) - 72px);
+      width: auto;
+      max-width: 100%;
+      aspect-ratio: 16 / 9;
+      margin: 0 auto;
+    }
+
+    #modal-recording-detail .pb-yt-watch-info-card {
+      margin-top: var(--pb-hinge-gap-y);
+    }
+
+    /* Confirmation & Form Dialogs: thumb-reachable lower segment (1 0) */
+    .modal-backdrop:not(.pb-pdf-modal-backdrop):not(#modal-recording-detail),
+    #admin-exam-publish-confirm-modal {
+      align-items: flex-end;
+      padding-top: calc(env(viewport-segment-top 1 0) + 12px);
+    }
+
+    .modal-backdrop:not(.pb-pdf-modal-backdrop):not(#modal-recording-detail) > .modal-dialog,
+    #admin-exam-publish-confirm-modal > .modal-dialog {
+      max-height: calc(env(viewport-segment-height 1 0) - 24px - var(--pb-safe-bottom));
+    }
+  }
+
+  /* Laptop / Tabletop Pose JS-populated Mirror */
+  html[data-pb-posture="folded"][data-pb-fold-axis="horizontal"] {
+    --pb-hinge-gap-y: max(16px, calc(var(--pb-seg1-top, 50dvh) - var(--pb-seg0-h, 50dvh)));
+    --pb-modal-fixed-top: calc(var(--pb-seg1-top, 50dvh) + (var(--pb-seg1-h, 50dvh) - var(--pb-safe-bottom)) / 2);
+    --pb-modal-fixed-max-h: calc(var(--pb-seg1-h, 50dvh) - 24px - var(--pb-safe-bottom));
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="horizontal"] #modal-recording-detail .pb-yt-watch-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    row-gap: var(--pb-hinge-gap-y);
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="horizontal"] #modal-recording-detail #recording-modal-video-player-wrap {
+    height: calc(var(--pb-seg0-h, 50dvh) - 84px);
+    max-height: calc(var(--pb-seg0-h, 50dvh) - 72px);
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 16 / 9;
+    margin: 0 auto;
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="horizontal"] #modal-recording-detail .pb-yt-watch-info-card {
+    margin-top: var(--pb-hinge-gap-y);
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="horizontal"] .modal-backdrop:not(.pb-pdf-modal-backdrop):not(#modal-recording-detail),
+  html[data-pb-posture="folded"][data-pb-fold-axis="horizontal"] #admin-exam-publish-confirm-modal {
+    align-items: flex-end;
+    padding-top: calc(var(--pb-seg1-top, 50dvh) + 12px);
+  }
+
+  html[data-pb-posture="folded"][data-pb-fold-axis="horizontal"] .modal-backdrop:not(.pb-pdf-modal-backdrop):not(#modal-recording-detail) > .modal-dialog,
+  html[data-pb-posture="folded"][data-pb-fold-axis="horizontal"] #admin-exam-publish-confirm-modal > .modal-dialog {
+    max-height: calc(var(--pb-seg1-h, 50dvh) - 24px - var(--pb-safe-bottom));
   }
 }

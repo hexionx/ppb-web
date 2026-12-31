@@ -64001,11 +64001,238 @@ var qrcode = (function() {
       };
     }
 
+    function initIPhoneDuoPostureSupport() {
+      if (typeof window === 'undefined' || typeof document === 'undefined') return;
+      var rootEl = document.documentElement;
+      if (!rootEl) return;
+
+      var rafId = 0;
+      var lastPosture = '';
+      var lastFoldAxis = '';
+      var lastSegCount = '';
+      var lastSegSig = '';
+      var SEG_VARS = [
+        '--pb-seg0-w',
+        '--pb-seg1-left',
+        '--pb-seg1-w',
+        '--pb-seg0-h',
+        '--pb-seg1-top',
+        '--pb-seg1-h'
+      ];
+
+      function clearSegmentVars(skipSet) {
+        for (var i = 0; i < SEG_VARS.length; i++) {
+          var vName = SEG_VARS[i];
+          if (skipSet && skipSet[vName]) continue;
+          if (rootEl.style.getPropertyValue(vName)) {
+            rootEl.style.removeProperty(vName);
+          }
+        }
+      }
+
+      function readDeviceState() {
+        var posture = 'continuous';
+        try {
+          if (
+            typeof navigator !== 'undefined' &&
+            navigator.devicePosture &&
+            typeof navigator.devicePosture.type === 'string' &&
+            navigator.devicePosture.type === 'folded'
+          ) {
+            posture = 'folded';
+          }
+        } catch (_ePosture) {}
+
+        var segments = null;
+        try {
+          if (window.viewport && Array.isArray(window.viewport.segments)) {
+            segments = window.viewport.segments;
+          }
+        } catch (_eSeg) {}
+
+        var segCount = segments && segments.length > 0 ? segments.length : 1;
+        var foldAxis = 'none';
+        var segProps = null;
+        var segSig = '';
+
+        if (segments && segments.length === 2 && segments[0] && segments[1]) {
+          var s0 = segments[0];
+          var s1 = segments[1];
+          if (
+            typeof s0.left === 'number' &&
+            typeof s1.left === 'number' &&
+            s0.left !== s1.left &&
+            typeof s0.width === 'number' &&
+            typeof s1.width === 'number'
+          ) {
+            foldAxis = 'vertical';
+            segProps = {
+              '--pb-seg0-w': Math.round(s0.width) + 'px',
+              '--pb-seg1-left': Math.round(s1.left) + 'px',
+              '--pb-seg1-w': Math.round(s1.width) + 'px'
+            };
+            segSig = 'v:' + segProps['--pb-seg0-w'] + ',' + segProps['--pb-seg1-left'] + ',' + segProps['--pb-seg1-w'];
+          } else if (
+            typeof s0.top === 'number' &&
+            typeof s1.top === 'number' &&
+            s0.top !== s1.top &&
+            typeof s0.height === 'number' &&
+            typeof s1.height === 'number'
+          ) {
+            foldAxis = 'horizontal';
+            segProps = {
+              '--pb-seg0-h': Math.round(s0.height) + 'px',
+              '--pb-seg1-top': Math.round(s1.top) + 'px',
+              '--pb-seg1-h': Math.round(s1.height) + 'px'
+            };
+            segSig = 'h:' + segProps['--pb-seg0-h'] + ',' + segProps['--pb-seg1-top'] + ',' + segProps['--pb-seg1-h'];
+          }
+        }
+
+        return {
+          posture: posture,
+          foldAxis: foldAxis,
+          segCount: String(segCount),
+          segProps: segProps,
+          segSig: segSig
+        };
+      }
+
+      function syncAllActivePillTracksForce() {
+        try {
+          var tracks = document.querySelectorAll('[data-pb-pill-track="1"]');
+          for (var i = 0; i < tracks.length; i++) {
+            var ctrl = tracks[i] && tracks[i]._pbPillController;
+            if (!ctrl) continue;
+            if (typeof ctrl.scheduleSync === 'function') {
+              ctrl.scheduleSync({ force: true });
+            } else if (typeof ctrl.sync === 'function') {
+              ctrl.sync();
+            }
+          }
+        } catch (_ePills) {}
+      }
+
+      function syncPdfPreviewIfOpen() {
+        try {
+          var pdfModal = document.getElementById('modal-exam-pdf-export');
+          if (pdfModal && !pdfModal.classList.contains('hidden')) {
+            if (window.PBExamPdfExport && typeof window.PBExamPdfExport.syncPreviewScale === 'function') {
+              window.PBExamPdfExport.syncPreviewScale();
+            }
+          }
+        } catch (_ePdfScale) {}
+      }
+
+      function closeMobileDrawerOnDesktopUnfold() {
+        try {
+          var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+          if (vw < 901) return;
+          var drawer = document.getElementById('mobile-nav-drawer');
+          var menuBtn = document.getElementById('btn-mobile-menu');
+          var isDrawerOpen =
+            (drawer && !drawer.classList.contains('hidden')) ||
+            (menuBtn && menuBtn.getAttribute('aria-expanded') === 'true');
+          if (isDrawerOpen && typeof setMobileMenuOpen === 'function') {
+            setMobileMenuOpen(false, false);
+          }
+        } catch (_eDrawer) {}
+      }
+
+      function applyPostureAndRemeasure(opt_forceDom) {
+        rafId = 0;
+        var st = readDeviceState();
+        var stateChanged =
+          Boolean(opt_forceDom) ||
+          st.posture !== lastPosture ||
+          st.foldAxis !== lastFoldAxis ||
+          st.segCount !== lastSegCount ||
+          st.segSig !== lastSegSig;
+
+        if (stateChanged) {
+          if (rootEl.getAttribute('data-pb-posture') !== st.posture) {
+            rootEl.setAttribute('data-pb-posture', st.posture);
+          }
+          if (rootEl.getAttribute('data-pb-fold-axis') !== st.foldAxis) {
+            rootEl.setAttribute('data-pb-fold-axis', st.foldAxis);
+          }
+          if (rootEl.getAttribute('data-pb-viewport-segments') !== st.segCount) {
+            rootEl.setAttribute('data-pb-viewport-segments', st.segCount);
+          }
+          if (st.segProps) {
+            clearSegmentVars(st.segProps);
+            for (var k in st.segProps) {
+              if (Object.prototype.hasOwnProperty.call(st.segProps, k)) {
+                rootEl.style.setProperty(k, st.segProps[k]);
+              }
+            }
+          } else {
+            clearSegmentVars(null);
+          }
+          lastPosture = st.posture;
+          lastFoldAxis = st.foldAxis;
+          lastSegCount = st.segCount;
+          lastSegSig = st.segSig;
+        }
+
+        closeMobileDrawerOnDesktopUnfold();
+        syncAllActivePillTracksForce();
+        syncPdfPreviewIfOpen();
+      }
+
+      function scheduleSync() {
+        if (rafId) return;
+        if (typeof window.requestAnimationFrame === 'function') {
+          rafId = window.requestAnimationFrame(function () {
+            applyPostureAndRemeasure(false);
+          });
+        } else {
+          applyPostureAndRemeasure(false);
+        }
+      }
+
+      applyPostureAndRemeasure(true);
+
+      try {
+        if (
+          typeof navigator !== 'undefined' &&
+          navigator.devicePosture &&
+          typeof navigator.devicePosture.addEventListener === 'function'
+        ) {
+          navigator.devicePosture.addEventListener('change', scheduleSync);
+        }
+      } catch (_ePostureBind) {}
+
+      window.addEventListener('resize', scheduleSync, { passive: true });
+      window.addEventListener('orientationchange', scheduleSync, { passive: true });
+
+      try {
+        if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+          window.visualViewport.addEventListener('resize', scheduleSync, { passive: true });
+        }
+      } catch (_eVvBind) {}
+
+      window.PBPostureManager = {
+        sync: function () {
+          applyPostureAndRemeasure(true);
+        },
+        scheduleSync: scheduleSync
+      };
+    }
+
+    function safeStartDuoPostureSupport() {
+      try {
+        initIPhoneDuoPostureSupport();
+      } catch (_eDuoBoot) {}
+    }
+
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', installNavigationLens);
+      document.addEventListener('DOMContentLoaded', safeStartDuoPostureSupport);
       document.addEventListener('DOMContentLoaded', safeStartApplicationShell);
     } else {
       installNavigationLens();
+      safeStartDuoPostureSupport();
       safeStartApplicationShell();
     }
   })();
