@@ -58501,7 +58501,7 @@ var qrcode = (function() {
     })();
 
     var PBReleaseNotesManager = (function () {
-      var LOCAL_KEY_PREFIX = 'pb_release_seen_v7_';
+      var LOCAL_KEY_PREFIX = 'pb_release_seen_v8_';
       var CELEBRATION_EDITION_KEY = 'pb_release_seen_v3_gala_';
       var IS_CELEBRATION_EDITION = LOCAL_KEY_PREFIX === CELEBRATION_EDITION_KEY;
       var manifestMeta = null;
@@ -59006,47 +59006,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'student-overview',
             title: "What's New in Pattanabhumi Biology",
-            subtitle: 'Automatic pause-and-resume for class recordings, reliable watch-progress tracking for lesson prerequisites, and a cleaner student portal experience.',
+            subtitle: 'Liquid Glass navigation across desktop, iPad, and iPhone, rock-solid iPad video resume, cleaner exam cards, and upgraded 8-character security verification.',
             rows: [
               {
-                icon: 'play',
+                icon: 'study-anywhere',
                 tone: 'emerald',
-                title: 'Pause & Resume Class Recordings',
-                desc: 'Pick up right where you left off\u2014your playback position is saved automatically when you pause or return to a lesson recording.'
+                title: 'Liquid Glass Navigation & Draggable Pills',
+                desc: 'Translucent frosted-glass navigation and sub-navigation bars with smooth draggable pill highlights across desktop, iPad, and iPhone.'
+              },
+              {
+                icon: 'play',
+                tone: 'teal',
+                title: 'Reliable iPad & Mobile Video Resume',
+                desc: 'Class recordings now play inline on iPadOS and iOS and save your exact timestamp automatically\u2014even when switching apps, locking your screen, or scrubbing.'
               },
               {
                 icon: 'check',
-                tone: 'teal',
-                title: 'Smart Watch Progress & Prerequisites',
-                desc: 'Watch progress updates reliably inside the portal player to unlock prerequisite exams, with a helpful reminder before leaving to YouTube.'
-              },
-              {
-                icon: 'study-anywhere',
                 tone: 'amber',
-                title: 'Polished Student Portal & Course Cards',
-                desc: 'Cleaner course sections, balanced card layouts, and smoother navigation across desktop, iPad, and mobile.'
+                title: 'Cleaner Exam Cards & 8-Character OTP',
+                desc: 'Streamlined exam cards and recording thumbnails without clutter, plus upgraded 8-character segmented verification codes (AA-000000) for stronger account security.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'student-exam',
-            eyebrow: 'VIDEO LEARNING',
+            eyebrow: 'LIQUID GLASS UI',
             eyebrowTone: 'emerald',
-            title: 'Pause, Resume & Track Progress Automatically',
-            desc: 'Every minute you watch inside the portal player is tracked toward lesson completion and exam prerequisites, and your exact timestamp is remembered when you come back later.',
-            howToIcon: 'play',
-            howTo: 'Open any class recording in **My Courses** and watch inside the portal player so your progress and resume point save automatically.'
+            title: 'Liquid Glass Navigation on Every Device',
+            desc: 'Navigate courses, exams, calendar, and payments with translucent glass tabs and draggable pill highlights tuned for desktop, iPad, and iPhone.',
+            howToIcon: 'open-course',
+            howTo: 'Tap or drag across the glass pill bar in **My Courses**, **Exams & Quizzes**, **Class Calendar**, or **Payments**.'
           },
           {
             kind: 'spotlight',
             heroType: 'student-pdf-scores',
-            eyebrow: 'PORTAL EXPERIENCE',
+            eyebrow: 'IPAD & MOBILE VIDEO',
             eyebrowTone: 'sky',
-            title: 'Cleaner Course Workspace on Every Device',
-            desc: 'Enjoy tidier lesson cards, clearer prerequisite indicators, and faster navigation between recordings, reading materials, and assessments without clutter.',
-            howToIcon: 'open-course',
-            howTo: 'Visit **My Courses** or **Exams & Quizzes** to see your updated cards and completion progress.'
+            title: 'Seamless Class Recording Resume on iPad & Phone',
+            desc: 'Recorded lessons now play inline on iPadOS and iOS without losing your place. Your watch time and timestamp persist automatically during playback, after scrubbing, and when locking your screen.',
+            howToIcon: 'play',
+            howTo: 'Open any class recording in **My Courses**\u2014your saved position resumes automatically right where you left off.'
           }
         ],
         ADMIN: [
@@ -59054,47 +59054,47 @@ var qrcode = (function() {
             kind: 'overview',
             heroType: 'admin-overview',
             title: "What's New for Administrators",
-            subtitle: 'Class Projection Privacy Mode with smart per-view defaults, systematic Google Drive file organization, video lesson prerequisites, and refined Admin Studio layouts.',
+            subtitle: 'Unified Liquid Glass navigation, a compact redesigned Users panel, atomic version-locked exam grading and publishing, and 8-character segmented OTP security.',
             rows: [
               {
-                icon: 'eye-off',
+                icon: 'admin-courses',
                 tone: 'emerald',
-                title: 'Class Projection Privacy Mode',
-                desc: 'One-click Eye toggle hides student names in Exam Analytics by default for safe classroom projection, while keeping names visible by default in Student Growth.'
+                title: 'Liquid Glass Tabs & Compact Users Panel',
+                desc: 'Shared draggable glass pills across all Admin tabs, plus an aligned capsule filter bar, denser Users table rows, and compact pill action buttons.'
               },
               {
                 icon: 'scan-files',
                 tone: 'teal',
-                title: 'Systematic Google Drive Naming & Legacy Organizer',
-                desc: 'New uploads auto-route into structured Courses, Exam_Bank, and Site_Assets subfolders with standardized filenames, plus a batch Legacy Organizer tool.'
+                title: 'Atomic Grading, Publishing & PDF Export',
+                desc: 'Manual grading and result publishing now run atomically with version locking and verified rubric saves, alongside an always-accessible top-right close button in the A4 PDF Exporter.'
               },
               {
-                icon: 'admin-courses',
+                icon: 'check',
                 tone: 'amber',
-                title: 'Video Prerequisites & Refined Admin Workspaces',
-                desc: 'Assign prerequisite recording cards to exam sets, enjoy a sleek single-row Student Growth toolbar, categorized Exam Set cards, and cleaner User/Course panels.'
+                title: '8-Character OTP & Hardened Security',
+                desc: 'Upgraded 2-step alphanumeric OTP (AA-000000) for sensitive admin actions, private Supabase RPC isolation, upgraded unavailability date pickers, and reliable iPad student video tracking.'
               }
             ]
           },
           {
             kind: 'spotlight',
             heroType: 'admin-tools',
-            eyebrow: 'PROJECTION & ANALYTICS',
+            eyebrow: 'ADMIN WORKSPACE',
             eyebrowTone: 'emerald',
-            title: 'Project Exam Analytics Safely in Class',
-            desc: 'Student names stay masked automatically when you open Exam Analytics Studio so reconnecting a projector never exposes names. Switch to Student Growth and real names appear by default alongside the redesigned single-row toolbar.',
-            howToIcon: 'eye-off',
-            howTo: 'Open **Exams & Quizzes** \u2192 **Analytics** or **Student Growth** and click the **Eye** button anytime to toggle student name visibility.'
+            title: 'Liquid Glass Tabs & Compact User Management',
+            desc: 'Move across Admin sections with unified draggable glass pills on desktop, iPad, and mobile. The Users panel now features an aligned capsule filter bar, tighter table density, and compact pill action buttons so you can scan more accounts at a glance.',
+            howToIcon: 'admin-courses',
+            howTo: 'Open **Admin** \u2192 **Users** to use the aligned filter bar and compact table, or drag across any sub-navigation glass rail.'
           },
           {
             kind: 'spotlight',
             heroType: 'admin-results',
-            eyebrow: 'DRIVE & COURSE WORKFLOWS',
+            eyebrow: 'EXAMS & SECURITY',
             eyebrowTone: 'sky',
-            title: 'Automated Drive Subfolders & Video Prerequisites',
-            desc: 'Keep Google Drive tidy automatically with structured folders and clean prefixes, batch-organize legacy files without breaking links, and link prerequisite class recordings directly to your exam sets.',
+            title: 'Atomic Grading, 8-Char OTP & iPad Video Sync',
+            desc: 'Manual grading and result publishing execute atomically with version locking to prevent overwrite conflicts. Sensitive admin actions now use 8-character segmented OTP codes (AA-000000), and student iPad video progress persists reliably via keepalive sync.',
             howToIcon: 'scan-files',
-            howTo: 'Use **Organize Existing Files** in Admin Settings or configure **Video Prerequisites** inside **Exam Set Settings**.'
+            howTo: 'Grade and publish from **Exams & Quizzes**, export A4 papers using the top-right close control, and verify sensitive actions with the 2-step OTP flow.'
           }
         ]
       };
@@ -59134,12 +59134,12 @@ var qrcode = (function() {
           var stuCelebCls = IS_CELEBRATION_EDITION ? ' is-celebration-entrance' : '';
           return (
             '<div class="pb-wn-illus-cluster' + stuCelebCls + '">' +
-              '<span class="pb-wn-glass-tile is-teal">' + ic('play', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-teal">' + ic('study-anywhere', 24) + '</span>' +
               '<span class="pb-wn-glass-tile is-main">' +
                 '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
               '</span>' +
-              '<span class="pb-wn-glass-tile is-sky">' + ic('check', 24) + '</span>' +
-              '<span class="pb-wn-glass-tile is-amber">' + ic('study-anywhere', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-sky">' + ic('play', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-amber">' + ic('check', 24) + '</span>' +
             '</div>'
           );
         }
@@ -59147,12 +59147,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('play', 15) + '<span>Auto Pause &amp; Resume</span></span>' +
-                '<span class="pb-wn-chip is-teal">' + ic('check', 15) + '<span>Watch Progress Sync</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('study-anywhere', 15) + '<span>Liquid Glass Tabs</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('open-course', 15) + '<span>Draggable Pill Rail</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-bar">' +
-                '<span class="pb-wn-chip is-sky">' + ic('security', 15) + '<span>Portal Player Guard</span></span>' +
-                '<span class="pb-wn-chip">' + ic('open-examination', 15) + '<span>Prerequisite Ready</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('timer-sweep', 15) + '<span>Desktop, iPad &amp; iPhone</span></span>' +
+                '<span class="pb-wn-chip">' + ic('check', 15) + '<span>Unified Portal Styling</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -59161,12 +59161,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('open-course', 15) + '<span>Cleaner Lesson Cards</span></span>' +
-                '<span class="pb-wn-chip is-teal">' + ic('check', 15) + '<span>Clear Prerequisites</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('play', 15) + '<span>Inline iPadOS Player</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('check', 15) + '<span>Auto Timestamp Resume</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-sky">' + ic('study-anywhere', 15) + '<span>Responsive Fit</span></span>' +
-                '<span class="pb-wn-chip is-amber">' + ic('timer-sweep', 15) + '<span>Smooth Navigation</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('timer-sweep', 15) + '<span>Scrub &amp; Lock Sync</span></span>' +
+                '<span class="pb-wn-chip is-amber">' + ic('security', 15) + '<span>Keepalive Save Guard</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -59175,12 +59175,12 @@ var qrcode = (function() {
           var celebCls = IS_CELEBRATION_EDITION ? ' is-celebration-entrance' : '';
           return (
             '<div class="pb-wn-illus-cluster' + celebCls + '">' +
-              '<span class="pb-wn-glass-tile is-teal">' + ic('eye-off', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-teal">' + ic('admin-courses', 24) + '</span>' +
               '<span class="pb-wn-glass-tile is-main">' +
                 '<img src="assets/logo.webp" alt="" class="pb-wn-glass-logo" />' +
               '</span>' +
               '<span class="pb-wn-glass-tile is-sky">' + ic('scan-files', 24) + '</span>' +
-              '<span class="pb-wn-glass-tile is-amber">' + ic('admin-courses', 24) + '</span>' +
+              '<span class="pb-wn-glass-tile is-amber">' + ic('check', 24) + '</span>' +
             '</div>'
           );
         }
@@ -59188,12 +59188,12 @@ var qrcode = (function() {
           return (
             '<div class="pb-wn-mock-stack">' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-emerald-solid">' + ic('scan-files', 15) + '<span>Structured Drive Folders</span></span>' +
-                '<span class="pb-wn-chip is-teal">' + ic('check', 15) + '<span>Legacy File Organizer</span></span>' +
+                '<span class="pb-wn-chip is-emerald-solid">' + ic('scan-files', 15) + '<span>Atomic Grading &amp; Publish</span></span>' +
+                '<span class="pb-wn-chip is-teal">' + ic('security', 15) + '<span>8-Char OTP (AA-000000)</span></span>' +
               '</div>' +
               '<div class="pb-wn-mock-row">' +
-                '<span class="pb-wn-chip is-sky">' + ic('play', 15) + '<span>Video Prerequisites</span></span>' +
-                '<span class="pb-wn-chip is-amber">' + ic('admin-courses', 15) + '<span>Polished Admin Studio</span></span>' +
+                '<span class="pb-wn-chip is-sky">' + ic('open-examination', 15) + '<span>A4 PDF Quick Close</span></span>' +
+                '<span class="pb-wn-chip is-amber">' + ic('play', 15) + '<span>iPad Video Keepalive</span></span>' +
               '</div>' +
             '</div>'
           );
@@ -59201,12 +59201,12 @@ var qrcode = (function() {
         return (
           '<div class="pb-wn-mock-stack">' +
             '<div class="pb-wn-mock-row">' +
-              '<span class="pb-wn-chip is-emerald-solid">' + ic('eye-off', 15) + '<span>Analytics: Hidden Default</span></span>' +
-              '<span class="pb-wn-chip is-teal">' + ic('student-growth', 15) + '<span>Growth: Visible Default</span></span>' +
+              '<span class="pb-wn-chip is-emerald-solid">' + ic('admin-courses', 15) + '<span>Liquid Glass Sub-Tabs</span></span>' +
+              '<span class="pb-wn-chip is-teal">' + ic('filter', 15) + '<span>Aligned Capsule Filters</span></span>' +
             '</div>' +
             '<div class="pb-wn-mock-row">' +
-              '<span class="pb-wn-chip is-sky">' + ic('filter', 15) + '<span>Single-Row Toolbar</span></span>' +
-              '<span class="pb-wn-chip is-amber">' + ic('analytics', 15) + '<span>Safe Class Projection</span></span>' +
+              '<span class="pb-wn-chip is-sky">' + ic('study-anywhere', 15) + '<span>Compact Users Table</span></span>' +
+              '<span class="pb-wn-chip is-amber">' + ic('check', 15) + '<span>Unified Pill Actions</span></span>' +
             '</div>' +
           '</div>'
         );
@@ -59238,7 +59238,7 @@ var qrcode = (function() {
             if (IS_CELEBRATION_EDITION && activeSlideIndex === 0) {
               var launchPill = document.createElement('span');
               launchPill.className = 'pb-wn-launch-pill';
-              launchPill.textContent = activeRole === 'ADMIN' ? 'PRIVACY & STUDIO \u2022 V7' : 'SMARTER LEARNING \u2022 V7';
+              launchPill.textContent = activeRole === 'ADMIN' ? 'LIQUID GLASS & SECURITY \u2022 V8' : 'LIQUID GLASS & VIDEO \u2022 V8';
               wrap.appendChild(launchPill);
             }
             var h2 = document.createElement('h2');
