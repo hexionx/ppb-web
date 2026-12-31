@@ -4202,6 +4202,7 @@
         await requireSession(token, ['ADMIN']);
         data = await invokePortalEdgeFunction('send-admin-email-otp', {
           sessionToken: token,
+          purpose: 'EMAIL_CHANGE',
           newEmail: cleanSingleLine(payload && payload.newEmail, 160),
           targetUserId: cleanSingleLine(payload && payload.targetUserId, 64)
         }, 'ERR_EMAIL_OTP_FAILED', 'SendGrid / Apps Script mailer is not deployed on Supabase yet.');
@@ -4364,8 +4365,20 @@
           publishedScores: profScoreRows.map(function (r) { return mapAssessmentScoreRowDto(r, profCrsMap, profAsmMap); }),
           emptyStateMessage: 'No published biology courses are currently assigned to your account.'
         });
-      } else if (action === 'admin.getFactoryResetPreview' || action === 'admin.requestFactoryResetOtp') {
+      } else if (action === 'admin.getFactoryResetPreview') {
         data = unwrapRpcResult(await getSupabase().rpc('pb_admin_factory_reset_preview', { p_session_token: token }));
+      } else if (action === 'admin.requestFactoryResetOtp') {
+        await requireSession(token, ['ADMIN']);
+        data = await invokePortalEdgeFunction(
+          'send-admin-email-otp',
+          {
+            sessionToken: token,
+            purpose: 'FACTORY_RESET',
+            designatedEmail: cleanSingleLine(payload && payload.designatedEmail, 160)
+          },
+          'ERR_EMAIL_OTP_FAILED',
+          'Admin OTP email service is not deployed on Supabase yet.'
+        );
       } else if (action === 'admin.executeFactoryReset') {
         var resetRpcRes = await getSupabase().rpc('pb_admin_execute_factory_reset', {
           p_session_token: token,
@@ -4373,7 +4386,8 @@
           p_categories: Array.isArray(payload.selectedCategories) ? payload.selectedCategories : [],
           p_admin_password: payload.adminPassword || '',
           p_phrase: payload.confirmationPhrase || '',
-          p_keep_current_admin: payload.keepCurrentAdmin !== false
+          p_keep_current_admin: payload.keepCurrentAdmin !== false,
+          p_otp_code: cleanSingleLine(payload && payload.otpCode, 16)
         });
         if (resetRpcRes && resetRpcRes.error && (resetRpcRes.error.code === 'PGRST202' || String(resetRpcRes.error.message || '').indexOf('pb_admin_execute_factory_reset') !== -1)) {
           throw pbError('ERR_RPC_NOT_DEPLOYED', 'Please run supabase/manual_sql_patches.sql in Supabase Dashboard -> SQL Editor once to enable pb_admin_execute_factory_reset.');

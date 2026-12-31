@@ -33807,6 +33807,23 @@ textarea.form-input:focus-visible,
   color: #64748B;
 }
 
+#admin-factory-reset-card code {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #FFF1F2;
+  border: 1px solid #FECDD3;
+  color: #9F1239;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.86em;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  word-spacing: -0.08em;
+  white-space: nowrap;
+  word-break: normal !important;
+  vertical-align: baseline;
+}
+
 @media (max-width: 480px) {
   .pb-otp-boxes {
     gap: 4px;

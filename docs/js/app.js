@@ -57967,9 +57967,101 @@ var qrcode = (function() {
       }
 
       var factoryResetRequiresEmailOtp = true;
+      var factoryResetCurrentPage = 1;
       var factoryResetResendCooldownCancel = null;
 
       initSegmentedOtpGroup('input-admin-factory-reset-otp', 'pb-factory-reset-otp-boxes');
+
+      function renderFactoryResetSubtitleCopy(requiresOtp) {
+        var subEl = document.getElementById('admin-factory-reset-subtitle');
+        if (!subEl) return;
+        while (subEl.firstChild) subEl.removeChild(subEl.firstChild);
+        subEl.appendChild(
+          document.createTextNode(
+            requiresOtp
+              ? 'Clears selected or all portal records while keeping system configuration intact. Requires an 8-character verification code, your Administrator Password, and typing '
+              : 'Clears selected or all portal records while keeping system configuration intact. Requires your Administrator Password and typing '
+          )
+        );
+        var codeEl = document.createElement('code');
+        codeEl.textContent = 'FACTORY RESET';
+        subEl.appendChild(codeEl);
+        subEl.appendChild(document.createTextNode(' to confirm.'));
+      }
+
+      function syncFactoryResetOtpModeCopy(opt_pageNum) {
+        var pageNum = typeof opt_pageNum === 'number' ? opt_pageNum : factoryResetCurrentPage;
+        var isPage2 = Number(pageNum) === 2;
+        var reqOtp = Boolean(factoryResetRequiresEmailOtp);
+
+        var cardEl = document.getElementById('admin-factory-reset-card');
+        if (cardEl) {
+          var stickyTitle = cardEl.querySelector('.pb-admin-modal-sticky-title');
+          if (stickyTitle) {
+            stickyTitle.textContent = reqOtp
+              ? 'Database Factory Reset (2-Step OTP)'
+              : 'Database Factory Reset (Direct Verification)';
+          }
+        }
+
+        var stepHdr = document.getElementById('pb-factory-reset-step-header');
+        if (stepHdr) {
+          if (reqOtp) {
+            stepHdr.textContent = isPage2
+              ? 'Step 2 of 2 \u00b7 Verify OTP & Execute'
+              : 'Step 1 of 2 \u00b7 Scope & Request OTP';
+          } else {
+            stepHdr.textContent = isPage2
+              ? 'Step 2 of 2 \u00b7 Confirm & Execute'
+              : 'Step 1 of 2 \u00b7 Choose Scope';
+          }
+        }
+
+        renderFactoryResetSubtitleCopy(reqOtp);
+
+        var step2CardTitle = document.getElementById('pb-factory-reset-step2-card-title');
+        if (step2CardTitle) {
+          step2CardTitle.textContent = reqOtp
+            ? '2. Request 8-Character Verification Code'
+            : '2. Continue to Reset Confirmation';
+        }
+
+        var reqBtn = document.getElementById('btn-admin-request-factory-reset-otp');
+        if (reqBtn && !reqBtn.disabled) {
+          var reqSpan = reqBtn.querySelector('span');
+          var reqLabel = reqOtp ? 'Request 8-Character OTP' : 'Continue to Confirmation';
+          if (reqSpan) {
+            reqSpan.textContent = reqLabel;
+          } else {
+            reqBtn.textContent = reqLabel;
+          }
+        }
+
+        var page2Heading = document.getElementById('pb-factory-reset-page2-heading');
+        if (page2Heading) {
+          page2Heading.textContent = reqOtp
+            ? 'Verify 8-Character OTP & Execute System Reset'
+            : 'Confirm Administrator Password & Execute System Reset';
+        }
+
+        var execBtn = document.getElementById('btn-admin-execute-factory-reset');
+        if (execBtn && !execBtn.disabled) {
+          var execSpan = execBtn.querySelector('span');
+          var execLabel = reqOtp
+            ? 'Verify OTP & Execute System Reset'
+            : 'Confirm & Execute System Reset';
+          if (execSpan) {
+            execSpan.textContent = execLabel;
+          } else {
+            execBtn.textContent = execLabel;
+          }
+        }
+
+        var otpWrap = document.getElementById('pb-factory-reset-otp-field-wrap');
+        if (otpWrap) {
+          otpWrap.classList.toggle('hidden', !reqOtp);
+        }
+      }
 
       function updateFactoryResetPage2Summary() {
         var sumPill = document.getElementById('pb-factory-reset-page2-summary');
@@ -57989,20 +58081,13 @@ var qrcode = (function() {
         var opts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
         var p1 = document.getElementById('pb-factory-reset-page-1');
         var p2 = document.getElementById('pb-factory-reset-page-2');
-        var stepHdr = document.getElementById('pb-factory-reset-step-header');
-        var otpWrap = document.getElementById('pb-factory-reset-otp-field-wrap');
         var isPage2 = Number(pageNum) === 2;
+        factoryResetCurrentPage = isPage2 ? 2 : 1;
 
         if (p1) p1.classList.toggle('hidden', isPage2);
         if (p2) p2.classList.toggle('hidden', !isPage2);
-        if (stepHdr) {
-          stepHdr.textContent = isPage2
-            ? 'Step 2 of 2 \u00b7 Verify OTP & Execute'
-            : 'Step 1 of 2 \u00b7 Scope & Request OTP';
-        }
-        if (otpWrap) {
-          otpWrap.classList.toggle('hidden', !factoryResetRequiresEmailOtp);
-        }
+        syncFactoryResetOtpModeCopy(factoryResetCurrentPage);
+
         if (isPage2) {
           initSegmentedOtpGroup('input-admin-factory-reset-otp', 'pb-factory-reset-otp-boxes');
           updateFactoryResetPage2Summary();
@@ -58024,12 +58109,19 @@ var qrcode = (function() {
           factoryResetResendCooldownCancel();
           factoryResetResendCooldownCancel = null;
         }
+        factoryResetRequiresEmailOtp = true;
         var otpInp = document.getElementById('input-admin-factory-reset-otp');
         if (otpInp) otpInp.value = '';
         syncSegmentedOtpFromBacking('input-admin-factory-reset-otp');
         PBNotify.clearFieldError('input-admin-factory-reset-otp');
         PBNotify.clearFieldError('input-admin-factory-reset-password');
         PBNotify.clearFieldError('input-admin-factory-reset-phrase');
+        var badge = document.getElementById('admin-factory-reset-status-badge');
+        if (badge) {
+          badge.className = 'badge badge-danger';
+          badge.textContent = 'Mandatory 2-Step Email OTP Verification';
+        }
+        setText('admin-factory-reset-otp-status', 'No OTP requested yet.');
         setText('admin-factory-reset-result-status', '');
         setFactoryResetWizardPage(1, { focusTarget: false });
       }
@@ -58039,17 +58131,25 @@ var qrcode = (function() {
         return rpcCallEnvelope('admin.getFactoryResetPreview', {})
           .then(function (env) {
             var d = env && env.data ? env.data : {};
+            var badge = document.getElementById('admin-factory-reset-status-badge');
             if (d.requiresEmailOtp === false) {
               factoryResetRequiresEmailOtp = false;
+              if (badge) {
+                badge.className = 'badge badge-ok';
+                badge.textContent = 'Direct Verification Mode (Password + Phrase)';
+              }
               setText(
                 'admin-factory-reset-otp-status',
-                'Supabase direct verification active — email OTP not required. Continue to Step 2 to confirm.'
+                'Direct verification active — email OTP not required. Continue to Step 2 to confirm.'
               );
             } else {
               factoryResetRequiresEmailOtp = true;
+              if (badge && factoryResetCurrentPage === 1) {
+                badge.className = 'badge badge-danger';
+                badge.textContent = 'Mandatory 2-Step Email OTP Verification';
+              }
             }
-            var otpWrap = document.getElementById('pb-factory-reset-otp-field-wrap');
-            if (otpWrap) otpWrap.classList.toggle('hidden', !factoryResetRequiresEmailOtp);
+            syncFactoryResetOtpModeCopy(factoryResetCurrentPage);
             if (Array.isArray(d.categories) && d.categories.length > 0) {
               factoryResetCategoriesCache = d.categories;
             }
@@ -58152,6 +58252,10 @@ var qrcode = (function() {
               return;
             }
             factoryResetRequiresEmailOtp = true;
+            var resolvedSentEmail = d.recipientEmail || d.sentTo || designatedEmail || '';
+            if (emailInp && resolvedSentEmail) {
+              emailInp.value = resolvedSentEmail;
+            }
             var otpInp = document.getElementById('input-admin-factory-reset-otp');
             if (otpInp) otpInp.value = '';
             syncSegmentedOtpFromBacking('input-admin-factory-reset-otp');
@@ -58159,7 +58263,7 @@ var qrcode = (function() {
 
             var statusMsg =
               'OTP sent to ' +
-              (d.recipientEmail || designatedEmail || 'designated email') +
+              (resolvedSentEmail || 'designated email') +
               ' (Expires: ' +
               formatFriendlyBkkTimestamp(d.expiresAtBangkok || '', { fallback: '10 mins' }).text +
               ')';
@@ -58167,7 +58271,7 @@ var qrcode = (function() {
             var badge = document.getElementById('admin-factory-reset-status-badge');
             if (badge) {
               badge.className = 'badge badge-ok';
-              badge.textContent = 'OTP Active — Check ' + (d.recipientEmail || designatedEmail || 'Email');
+              badge.textContent = 'OTP Active — Check ' + (resolvedSentEmail || 'Email');
             }
             setFactoryResetWizardPage(2, { focusTarget: true });
             PBNotify.toast(
@@ -58317,14 +58421,20 @@ var qrcode = (function() {
               }
             })
             .catch(function (err) {
+              var errCode = (err && err.code) || 'ERR';
+              var errMsg = (err && err.message) || 'Could not complete system reset.';
+              if (errCode === 'ERR_INVALID_OTP' || errCode === 'ERR_OTP_EXPIRED' || errCode === 'ERR_OTP_LOCKED') {
+                PBNotify.setFieldError('input-admin-factory-reset-otp', errMsg);
+                focusSegmentedOtpBox('input-admin-factory-reset-otp', 0);
+              }
               setText(
                 'admin-factory-reset-result-status',
-                'System reset rejected (' + ((err && err.code) || 'ERR') + '): ' + ((err && err.message) || '')
+                'System reset rejected (' + errCode + '): ' + errMsg
               );
               PBNotify.toast(
                 'danger',
-                'System Reset Rejected (' + ((err && err.code) || 'ERR') + ')',
-                (err && err.message) || 'Could not complete system reset.'
+                'System Reset Rejected (' + errCode + ')',
+                errMsg
               );
             });
         });
