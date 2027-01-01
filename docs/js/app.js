@@ -40279,7 +40279,84 @@ var qrcode = (function() {
       }
     }
 
+    var q0Tab = 0, q0Books = [{}, {}];
+    function q0El(id) { return document.getElementById(id); }
+    function q0DualPdf() {
+      return q0El('select-forms-content-source').value === 'pdf' && q0El('chk-forms-enable-q0').checked &&
+        q0El('select-forms-expected-set-code').value === 'DUAL';
+    }
+    function q0Spec(c, i) {
+      var opts = c.options || [], truths = opts.map(function(o){ return !!o.isCorrect; });
+      return {
+        display_number:i+1, questionType:c.questionType, optionCount:opts.length,
+        pointsBp:c.isFreeQuestion ? 0 : Math.round(Number(c.points)*100),
+        negativePointsBp:Math.round(Number(c.negativePoints || 0)*100),
+        correctOptionIndex:truths.indexOf(true),
+        correctOptionIndices:truths.flatMap(function(v,j){ return v ? [j] : []; }),
+        statementTruths:truths, scoringRule:c.questionType === 'MULTIPLE_SELECT' ? c.multiSelectRule : c.complexScoringRule,
+        minCorrectToPass:c.complexMinCorrectToPass, minCorrectForPartial:c.complexMinCorrectForPartial,
+        acceptedAnswers:String(c.acceptedAnswers || '').split(/[\n|]+/).map(function(a){return a.trim();}).filter(Boolean),
+        numericSpec:{targetValue:c.numericTarget,toleranceType:'ABSOLUTE',toleranceValue:c.numericTolerance || '0'}
+      };
+    }
+    function q0Card(k,i) {
+      var c = buildFormsPdfCardByType(i+1,k.questionType,k.optionCount,String(k.pointsBp/100),null);
+      (c.options || []).forEach(function(o,j){o.isCorrect = !!k.statementTruths[j];});
+      return Object.assign(c,{negativePoints:String(k.negativePointsBp/100),isFreeQuestion:k.pointsBp===0,
+        numericTarget:k.numericSpec.targetValue,numericTolerance:k.numericSpec.toleranceValue,
+        acceptedAnswers:k.acceptedAnswers.join('|'),complexScoringRule:k.scoringRule,multiSelectRule:k.scoringRule,
+        complexMinCorrectToPass:k.minCorrectToPass,complexMinCorrectForPartial:k.minCorrectForPartial});
+    }
+    function q0Reset(cfg) {
+      q0Tab = 0;
+      q0Books = [{}, {cards:(cfg.set2AnswerKey || []).map(q0Card), pdf:cfg.set2PdfAttachment}];
+      setText('q0-validation','');
+    }
+    function q0Keyed(c) {
+      if (c.isFreeQuestion) return true;
+      if (c.questionType==='NUMERIC_RESPONSE') return String(c.numericTarget ?? '').trim() !== '' && Number.isFinite(Number(c.numericTarget));
+      if (c.questionType==='SHORT_ANSWER') return !!q0Spec(c,0).acceptedAnswers.length;
+      if (c.questionType==='COMPLEX_MULTIPLE_CHOICE') return c.options.every(function(o){return typeof o.isCorrect === 'boolean';});
+      return (c.options || []).some(function(o){return o.isCorrect;});
+    }
+    function q0Refresh() {
+      if (!q0El('q0-booklets')) return;
+      var dual = q0El('select-forms-expected-set-code').value === 'DUAL' && q0El('chk-forms-enable-q0').checked;
+      q0El('q0-typed-note').classList.toggle('hidden',!dual || q0DualPdf());
+      q0El('q0-booklets').classList.toggle('hidden',!q0DualPdf());
+      q0El('q0-copy').classList.toggle('hidden',!q0Tab);
+      ['q0-first','q0-second'].forEach(function(id,i){
+        var b=q0El(id), cards=(i===q0Tab ? formsBuilderQuestionCards : q0Books[i].cards) || [];
+        b.classList.toggle('is-active',i===q0Tab);
+        b.setAttribute('aria-pressed',String(i===q0Tab));
+        b.querySelector('small').textContent=cards.filter(q0Keyed).length+'/'+cards.length+' keyed';
+      });
+    }
+    function q0Switch(next) {
+      if (next===q0Tab || (next && formsBuilderSaveInFlightPromise)) return;
+      q0Books[q0Tab]={cards:formsBuilderQuestionCards,pdf:{
+        driveFileId:q0El('input-forms-exam-paper-file-id').value, url:'',
+        fileName:q0El('input-forms-exam-paper-filename').value,
+        questionStartPage:Math.min(99,Math.max(1,Math.round(Number(q0El('input-forms-pdf-question-start-page').value)||1)))
+      }};
+      q0Tab=next;
+      var pdf=q0Books[next].pdf || {};
+      setExamPdfEditorSlotState(FORMS_PAPER_PDF_CFG,pdf.driveFileId || '',pdf.fileName || '');
+      q0El('input-forms-pdf-question-start-page').value=pdf.questionStartPage || 1;
+      syncFormsPdfStartPageQuickPills();
+      formsBuilderQuestionCards=q0Books[next].cards || [];
+      q0Render();
+    }
+    function q0Render() {
+      formsPdfStructureBlocks=derivePdfStructureBlocksFromCards(formsBuilderQuestionCards);
+      q0El('input-forms-pdfkey-count').value=String(formsBuilderQuestionCards.length);
+      renderPdfStructureBlocksEditor();
+      renderFormsBuilderQuestionCards();
+      renderFormsPdfQuickKeyGrid();
+      q0Refresh();
+    }
     function syncFormsContentSourceModeUi() {
+      q0Refresh();
       var srcSel = document.getElementById('select-forms-content-source');
       var isPdfMode = Boolean(srcSel && srcSel.value === 'pdf');
       var pdfKeyCard = document.getElementById('pb-forms-pdf-booklet-key-card');
@@ -40761,6 +40838,7 @@ var qrcode = (function() {
     }
 
     function updateFormsPdfQuickKeySummaryOnly() {
+      q0Refresh();
       var cards = Array.isArray(formsBuilderQuestionCards) ? formsBuilderQuestionCards : [];
       var totalPts = 0;
       var keyedCount = 0;
@@ -40793,6 +40871,7 @@ var qrcode = (function() {
     }
 
     function renderFormsPdfQuickKeyGrid() {
+      q0Refresh();
       var host = document.getElementById('forms-pdfkey-grid-host');
       if (!host) return;
       var cards = Array.isArray(formsBuilderQuestionCards) ? formsBuilderQuestionCards : [];
@@ -40890,7 +40969,7 @@ var qrcode = (function() {
               '<div class="pb-pdfkey-subrow">' +
                 '<span class="pb-pdfkey-sublbl">' + qNum + '.' + (si + 1) + '</span>' +
                 '<button type="button" class="pb-pdfkey-bubble is-yn' + (isYes ? ' is-selected' : '') + '" data-pdfkey-action="pick-complex" data-idx="' + idx + '" data-sub="' + si + '" data-val="1" title="Bubble 1 = Yes">1 (Yes)</button>' +
-                '<button type="button" class="pb-pdfkey-bubble is-yn' + (!isYes ? ' is-selected' : '') + '" data-pdfkey-action="pick-complex" data-idx="' + idx + '" data-sub="' + si + '" data-val="2" title="Bubble 2 = No">2 (No)</button>' +
+                '<button type="button" class="pb-pdfkey-bubble is-yn' + (!isYes && stmts[si] && stmts[si].isCorrect===false ? ' is-selected' : '') + '" data-pdfkey-action="pick-complex" data-idx="' + idx + '" data-sub="' + si + '" data-val="2" title="Bubble 2 = No">2 (No)</button>' +
               '</div>'
             );
           }
@@ -40919,7 +40998,7 @@ var qrcode = (function() {
           bodyHtml =
             '<div class="pb-pdfkey-bubbles">' +
               '<button type="button" class="pb-pdfkey-bubble is-yn' + (isTrueSel ? ' is-selected' : '') + '" data-pdfkey-action="pick-mcq" data-idx="' + idx + '" data-opt="0" title="Correct answer: True">True</button>' +
-              '<button type="button" class="pb-pdfkey-bubble is-yn' + (!isTrueSel ? ' is-selected' : '') + '" data-pdfkey-action="pick-mcq" data-idx="' + idx + '" data-opt="1" title="Correct answer: False">False</button>' +
+              '<button type="button" class="pb-pdfkey-bubble is-yn' + (tfOpts[1] && tfOpts[1].isCorrect ? ' is-selected' : '') + '" data-pdfkey-action="pick-mcq" data-idx="' + idx + '" data-opt="1" title="Correct answer: False">False</button>' +
             '</div>';
         } else if (qt === 'NUMERIC_RESPONSE') {
           bodyHtml =
@@ -41232,6 +41311,7 @@ var qrcode = (function() {
         readVal('input-forms-desktop-offscreen-limit'),
         String(Boolean((document.getElementById('chk-forms-enable-q0') || { checked: false }).checked)),
         readVal('select-forms-expected-set-code'),
+        q0DualPdf() ? JSON.stringify([q0Books[1].pdf,(q0Books[1].cards || []).map(q0Spec)]) : '',
         String(Boolean((document.getElementById('chk-forms-cma-include-lab') || { checked: true }).checked)),
         (typeof PBAdminPrerequisiteEditor === 'object' && PBAdminPrerequisiteEditor ? PBAdminPrerequisiteEditor.getSignature('forms') : '')
       ].join('|');
@@ -41265,7 +41345,7 @@ var qrcode = (function() {
           JSON.stringify({
             savedAtIso: new Date().toISOString(),
             reason: String(reasonLabel || 'incomplete'),
-            signature: computeFormsBuilderStateSignature(),
+            signature: q0DualPdf() ? '' : computeFormsBuilderStateSignature(),
             examTitle: (document.getElementById('input-forms-exam-title') || {}).value || '',
             examCode: (document.getElementById('input-forms-exam-code') || {}).value || '',
             courseId: (document.getElementById('select-forms-exam-course') || {}).value || '',
@@ -41377,6 +41457,7 @@ var qrcode = (function() {
       activeFormsBlueprintSectionId = 'PART_1';
       if (secTitleEl) secTitleEl.value = PB_ALEVEL_66_BIO_BLUEPRINT.sections[0].title;
       if (secModeEl) secModeEl.value = 'FIXED_ITEMS';
+      q0Reset({});
       var fmSrcModeNew = document.getElementById('select-forms-content-source');
       var fmPolicyNew = document.getElementById('select-forms-student-mode-policy');
       var fmUiModeNew = document.getElementById('select-forms-ui-mode');
@@ -41543,6 +41624,7 @@ var qrcode = (function() {
       var fmPaperTplEdit = document.getElementById('select-forms-paper-template');
       var fmTouchLimEdit = document.getElementById('input-forms-touch-offscreen-limit');
       var fmDeskLimEdit = document.getElementById('input-forms-desktop-offscreen-limit');
+      q0Reset(examDto.pdfConfig || {});
       var fmPdfStartEdit = document.getElementById('input-forms-pdf-question-start-page');
       var fmEnableQ0Edit = document.getElementById('chk-forms-enable-q0');
       var fmExpSetEdit = document.getElementById('select-forms-expected-set-code');
@@ -41770,6 +41852,7 @@ var qrcode = (function() {
     }
 
     function saveAllFormsQuestionsAndBuildExamPayload(opt_opts) {
+      q0Switch(0);
       var buildOpts = opt_opts && typeof opt_opts === 'object' ? opt_opts : {};
       var isSilentAutoSave = Boolean(buildOpts.isSilentAutoSave);
       var rejectFormsValidation = function (msg) {
@@ -41777,6 +41860,20 @@ var qrcode = (function() {
         if (isSilentAutoSave) vErr.isAutoSaveIncomplete = true;
         return Promise.reject(vErr);
       };
+      setText('q0-validation','');
+      if (q0DualPdf()) {
+        var second = q0Books[1], cards2 = second.cards || [];
+        if (!q0El('input-forms-exam-paper-file-id').value || !(second.pdf || {}).driveFileId ||
+            !cards2.length || cards2.length !== formsBuilderQuestionCards.length ||
+            !cards2.every(function(c,i){
+              var a=formsBuilderQuestionCards[i];
+              return q0Keyed(c) && q0Keyed(a) && c.questionType===a.questionType && (c.options || []).length===(a.options || []).length;
+            })) {
+          var q0Error='Attach both PDFs and complete both keys with matching row counts, question types and option counts.';
+          setText('q0-validation',q0Error);
+          return rejectFormsValidation(q0Error);
+        }
+      }
       var examTitle = ((document.getElementById('input-forms-exam-title') || {}).value || '').trim();
       if (!examTitle || examTitle.length < 3) {
         return rejectFormsValidation('Please enter an Exam or Quiz Title (at least 3 characters) at the top of the form.');
@@ -42156,6 +42253,8 @@ var qrcode = (function() {
               touchOffScreenLimit: effTouchLim,
               desktopOffScreenLimit: effDeskLim,
               enableSetCodeQ0: Boolean((document.getElementById('chk-forms-enable-q0') || { checked: false }).checked),
+              set2PdfAttachment:q0DualPdf() ? q0Books[1].pdf : null,
+              set2AnswerKey:q0DualPdf() ? q0Books[1].cards.map(q0Spec) : null,
               setCodeChoices: ['1', '2'],
               expectedSetCode: String((document.getElementById('select-forms-expected-set-code') || {}).value || '').trim(),
               cmaIncludeLab: Boolean((document.getElementById('chk-forms-cma-include-lab') || { checked: true }).checked)
@@ -42184,6 +42283,7 @@ var qrcode = (function() {
     }
 
     function handleFormsAutoSaveTick() {
+      if (q0Tab) return Promise.resolve(null);
       if (!isFormsBuilderWorkspaceVisible()) {
         stopFormsBuilderAutoSaveTimer();
         return Promise.resolve(null);
@@ -43963,6 +44063,25 @@ var qrcode = (function() {
       var formsSrcModeSel = document.getElementById('select-forms-content-source');
       if (formsSrcModeSel && !formsSrcModeSel.dataset.boundPdfBookletMode) {
         formsSrcModeSel.dataset.boundPdfBookletMode = '1';
+        q0El('q0-first').addEventListener('click',function(){q0Switch(0);});
+        q0El('q0-second').addEventListener('click',function(){q0Switch(1);});
+        q0El('q0-copy').addEventListener('click',function(){
+          formsBuilderQuestionCards=q0Books[0].cards.map(q0Spec).map(q0Card);
+          formsBuilderQuestionCards.forEach(function(c){
+            (c.options || []).forEach(function(o){o.isCorrect=null;});
+            c.numericTarget=''; c.acceptedAnswers='';
+          });
+          q0Render();
+          markFormsBuilderDirty();
+        });
+        ['select-forms-expected-set-code','chk-forms-enable-q0','select-forms-content-source'].forEach(function(id){
+          q0El(id).addEventListener('change',function(){
+            if (id==='select-forms-expected-set-code' && this.value==='DUAL') q0El('chk-forms-enable-q0').checked=true;
+            if (!q0DualPdf()) q0Switch(0);
+            q0Refresh();
+            markFormsBuilderDirty();
+          });
+        });
         formsSrcModeSel.addEventListener('change', function () {
           if (formsSrcModeSel.value === 'pdf') {
             var uiSel = document.getElementById('select-forms-ui-mode');
@@ -44339,12 +44458,14 @@ var qrcode = (function() {
             updateFormsPdfQuickKeySummaryOnly();
           } else if (inKind === 'numeric-target') {
             card.numericTarget = pbConvertThaiToArabicNumerals(String(inpEl.value || '')).trim();
+            q0Refresh();
             markFormsCardDirty(card);
           } else if (inKind === 'numeric-tol') {
             card.numericTolerance = pbConvertThaiToArabicNumerals(String(inpEl.value || '')).trim() || '0';
             markFormsCardDirty(card);
           } else if (inKind === 'short-answer') {
             card.acceptedAnswers = String(inpEl.value || '');
+            q0Refresh();
             card.shortAnswerMode = card.acceptedAnswers.trim() ? 'AUTO' : 'MANUAL';
             markFormsCardDirty(card);
           }
@@ -45246,6 +45367,7 @@ var qrcode = (function() {
           ? lobbyPrefs.uiMode === 'cma'
           : (savedCmaPrefs ? savedCmaPrefs.uiMode !== 'standard' : examDefaultPrefs.uiMode === 'cma');
       }
+      if (workspaceBundle.attempt && workspaceBundle.attempt.assignedSetCode) shouldOpenCmaCbt = true;
       if (!shouldOpenCmaCbt && snap.attempt.attemptId) {
         try { localStorage.removeItem('pb_cma_mode_attempt_' + snap.attempt.attemptId); } catch (_eRm) {}
       }
@@ -46949,10 +47071,10 @@ var qrcode = (function() {
             }
           }
 
-          if (att.enableSetCodeQ0 || att.setCodeQ0) {
+          if (att.enableSetCodeQ0 || att.setCodeQ0 || att.q0Outcome) {
             var q0Banner = document.createElement('div');
             var hasSet = Boolean(att.setCodeQ0);
-            var isMismatch = Boolean(hasSet && att.expectedSetCode && String(att.setCodeQ0) !== String(att.expectedSetCode));
+            var isMismatch = Boolean(att.q0Outcome && /^(VOIDED|CROSS)/.test(att.q0Outcome.status));
             q0Banner.className = 'status-item';
             q0Banner.style.marginBottom = '10px';
             q0Banner.style.padding = '10px 12px';
@@ -46965,8 +47087,33 @@ var qrcode = (function() {
             q0Banner.textContent =
               'Question 0 (Exam Booklet Set Code): ' +
               (hasSet ? ('Set ' + att.setCodeQ0) : 'Not Bubbled / Blank') +
-              (att.expectedSetCode ? (' (Expected: Set ' + att.expectedSetCode + (isMismatch ? ' — MISMATCH' : ' — Matched') + ')') : '') +
               ' [Non-scored metadata]';
+            var outcome=att.q0Outcome;
+            if (outcome || att.assignedSetCode) {
+              var code=outcome ? outcome.bubbledSetCode : att.setCodeQ0;
+              q0Banner.textContent='Assigned Booklet: Set '+(att.assignedSetCode || outcome.assignedSetCode)+' | Bubbled Q0: '+(code ? 'Set '+code : 'Blank');
+              if (outcome) {
+                var badge=document.createElement('span');
+                var penalized=/^(VOIDED|CROSS)/.test(outcome.status);
+                badge.className='badge '+(penalized ? 'badge-rose' : 'badge-info');
+                badge.textContent=outcome.forgiven ? 'FORGIVEN BY ADMIN' : outcome.status==='MATCHED' ? 'Matched' :
+                  outcome.status==='CROSS_GRADED_WRONG_SET' ? 'CROSS-GRADED WITH SET '+code+' KEY' : 'VOIDED TO 0 PTS';
+                q0Banner.append(' ',badge,' Raw True-Set Score: '+outcome.rawTrueTotalBp/100+' / '+outcome.maxScoreBp/100+' ');
+                if (penalized || outcome.forgiven) {
+                  var restore=document.createElement('button');
+                  restore.type='button';
+                  restore.className='btn btn-secondary';
+                  restore.textContent=outcome.forgiven ? 'Re-enforce Q0 Grading' : 'Forgive Q0 & Restore True Score';
+                  restore.addEventListener('click',function(){
+                    restore.disabled=true;
+                    rpcCallEnvelope('admin.attempts.forgiveQ0',{attemptId:attemptId,forgive:!outcome.forgiven})
+                      .then(function(){if(currentId.value===attemptId) return openAdminManualGradingModalPhase6(attemptId);})
+                      .catch(function(e){restore.disabled=false;setText('manual-grading-status-text',e.message);});
+                  });
+                  q0Banner.appendChild(restore);
+                }
+              }
+            }
             host.appendChild(q0Banner);
           }
 
@@ -47308,6 +47455,18 @@ var qrcode = (function() {
             loadedWrap.classList.add('pb-result-fade-in');
           }
           var d = env.data || {};
+          var priorQ0=loadedWrap && loadedWrap.querySelector('.q0-alert');
+          if (priorQ0) priorQ0.remove();
+          var outcome=d.q0Outcome;
+          if (loadedWrap && outcome && /^(VOIDED|CROSS)/.test(outcome.status)) {
+            var notice=document.createElement('div');
+            notice.className='q0-alert';
+            notice.setAttribute('role','alert');
+            notice.textContent=outcome.status==='CROSS_GRADED_WRONG_SET'
+              ? 'Question 0 mismatch. Your booklet was Set '+outcome.assignedSetCode+', but you bubbled Set '+outcome.bubbledSetCode+'. Your score uses the Set '+outcome.bubbledSetCode+' key. Item details show your original booklet.'
+              : 'OMR answer sheet voided (0 pts). Question 0 was '+(outcome.bubbledSetCode ? 'Set '+outcome.bubbledSetCode : 'blank')+'. Expected Set '+outcome.assignedSetCode+'.';
+            loadedWrap.prepend(notice);
+          }
           setText('exam-result-title', (d.examTitle || 'Examination') + ' — Attempt #' + String(d.attemptNumber || 1));
           setText('exam-result-policy-text', d.releasePolicyNotice || '');
 
@@ -61585,6 +61744,8 @@ var qrcode = (function() {
       }
 
       function attachAllSlidingPillTracks() {
+        var qTrack = document.getElementById('q0-track');
+        if (qTrack) attachElasticDraggablePillTrack(qTrack, {pillEl: document.getElementById('q0-pill'), itemSelector:'button'});
         var navTrack = document.getElementById('desktop-nav-pill-track');
         if (navTrack) {
           attachElasticDraggablePillTrack(navTrack, {

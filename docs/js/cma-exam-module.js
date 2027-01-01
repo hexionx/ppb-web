@@ -151,7 +151,9 @@
     includeLabTable: true,
     enableSetCodeQ0: false,
     setCodeChoices: ['1', '2'],
-    expectedSetCode: '',
+    assignedSetCode: '',
+    q0Mode: 'RECORD_ONLY',
+    q0Thai: false,
     setCodeQ0: '',
     pdfRenderToken: 0,
     pdfQuestionPageMap: {},
@@ -176,6 +178,14 @@
     onExitExam: null,
     autoSubmitted: false
   };
+
+  function q0Hint() {
+    if (!st.assignedSetCode) return tr('q0Hint');
+    if (st.q0Mode === 'DUAL_ONET') return st.q0Thai
+      ? 'ฝนให้ตรงชุดข้อสอบ (ฝนผิดชุดจะตรวจด้วยเฉลยอีกชุด / ไม่ฝน = 0 คะแนน)'
+      : 'Must match Booklet Set (Wrong Set = Graded with Other Set Key; Blank = 0 pts)';
+    return st.q0Thai ? 'ฝนให้ตรงชุดข้อสอบ (ไม่ฝนหรือฝนผิดชุด = 0 คะแนน)' : 'Must match Booklet Set (Blank or Wrong = 0 pts)';
+  }
 
   function normalizeLang() {
     return 'en';
@@ -305,12 +315,13 @@
       '<div class="cma-top-header" id="cma-top-header" role="region" aria-label="' + esc(tr('headerAria')) + '">' +
         '<div class="cma-header-left">' +
           '<div class="cma-brand-group">' +
-            '<img src="' + esc(resolvedSchoolLogo) + '" alt="Pattanabhumi Biology" width="44" height="44" decoding="async" class="cma-brand-logo" draggable="false" onerror="this.src=\'assets/logo.webp\'"/>' +
+            '<img src="' + esc(resolvedSchoolLogo) + '" alt="Pattanabhumi Biology" width="44" height="44" decoding="async" class="cma-brand-logo" draggable="false"/>' +
             '<div style="min-width:0;">' +
               '<div class="cma-brand-org" id="cma-hdr-org-title">' + esc(tr('orgTitle')) + '</div>' +
               '<div class="cma-brand-sub" id="cma-hdr-subject">' + esc(tr('defaultSubject')) + '</div>' +
             '</div>' +
           '</div>' +
+          '<strong id="cma-booklet-set" class="badge badge-info hidden"></strong>' +
           '<div class="cma-examinee-strip">' +
             '<span><span id="cma-lbl-exam-id">' + esc(tr('examIdLabel')) + '</span> <strong id="cma-hdr-exam-id">-</strong></span>' +
             '<span><span id="cma-lbl-student-name">' + esc(tr('fullNameLabel')) + '</span> <strong id="cma-hdr-student-name">-</strong></span>' +
@@ -1544,7 +1555,7 @@
         '<div class="cma-omr-q0-row' + (st.setCodeQ0 ? ' is-filled' : ' is-missing') + '" id="cma-omr-q0-row">' +
           '<div class="cma-omr-q0-head">' +
             '<span class="cma-omr-q0-badge">' + esc(tr('q0RowLabel')) + '</span>' +
-            '<span class="cma-omr-q0-hint">' + esc(tr('q0Hint')) + '</span>' +
+            '<span class="cma-omr-q0-hint">' + esc(q0Hint()) + '</span>' +
           '</div>' +
           '<div class="cma-omr-q0-bubbles">' + q0Bubbles + '</div>' +
         '</div>';
@@ -2338,8 +2349,8 @@
             esc(st.setCodeQ0 ? (tr('q0SetPrefix') + st.setCodeQ0) : tr('q0NotBubbled')) +
           '</strong></div>'
         : '';
-      var q0WarnHtml = (st.enableSetCodeQ0 && !st.setCodeQ0)
-        ? '<p style="margin:0 0 8px 0;padding:8px 10px;border-radius:8px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-weight:700;font-size:0.84rem;">' + esc(tr('q0MissingWarn')) + '</p>'
+      var q0WarnHtml = (st.enableSetCodeQ0 && (!st.setCodeQ0 || st.assignedSetCode && st.assignedSetCode !== st.setCodeQ0))
+        ? '<p style="margin:0 0 8px 0;padding:8px 10px;border-radius:8px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-weight:700;font-size:0.84rem;">' + esc(st.assignedSetCode ? q0Hint() : tr('q0MissingWarn')) + '</p>'
         : '';
 
       var summaryHtml =
@@ -2448,6 +2459,9 @@
     var examObj = (o.workspaceBundle && o.workspaceBundle.exam) || {};
     var examPdfCfg = examObj.pdfConfig || {};
     st.lang = normalizeLang((o.launchPrefs && o.launchPrefs.cmaLanguage) || examPdfCfg.cmaLanguage || 'en');
+    st.q0Thai = ((o.launchPrefs || {}).cmaLanguage || examPdfCfg.cmaLanguage) === 'th';
+    st.q0Mode = examPdfCfg.q0Mode;
+    st.assignedSetCode = ((st.workspaceBundle || {}).attempt || {}).assignedSetCode || '';
     st.paperTemplate = (o.launchPrefs && o.launchPrefs.paperTemplate) || examPdfCfg.template || 'cma';
     st.paperPdfFileId = (o.launchPrefs && o.launchPrefs.paperPdfFileId) || extractPaperPdfFileIdFromExam(examObj) || '';
     var rawSrcMode = (o.launchPrefs && o.launchPrefs.paperSourceMode) || examPdfCfg.paperSourceMode || '';
@@ -2463,7 +2477,7 @@
     st.setCodeChoices = Array.isArray(examPdfCfg.setCodeChoices) && examPdfCfg.setCodeChoices.length >= 2
       ? examPdfCfg.setCodeChoices.map(String)
       : ['1', '2'];
-    st.expectedSetCode = String(examPdfCfg.expectedSetCode || '').trim();
+    if (st.assignedSetCode) st.enableSetCodeQ0 = true;
     st.setCodeQ0 = '';
     st.pdfQuestionPageMap = {};
     var rawPdfStart = Number(
@@ -2471,6 +2485,10 @@
       examPdfCfg.pdfQuestionStartPage ||
       1
     );
+    if (st.assignedSetCode === '2' && st.q0Mode === 'DUAL_ONET' && examPdfCfg.set2PdfAttachment) {
+      st.paperPdfFileId = examPdfCfg.set2PdfAttachment.driveFileId;
+      rawPdfStart = Number(examPdfCfg.set2PdfAttachment.questionStartPage);
+    }
     st.pdfQuestionStartPage = rawPdfStart >= 1 && rawPdfStart <= 99 ? Math.round(rawPdfStart) : 1;
     st.pdfTotalPages = 0;
     st.onSubmitExam = o.onSubmitExam || null;
@@ -2549,6 +2567,9 @@
     }
 
     // Populate Row 1 Examinee & Subject Metadata
+    var setBadge = document.getElementById('cma-booklet-set');
+    setBadge.classList.toggle('hidden', !(st.enableSetCodeQ0 && st.assignedSetCode));
+    setBadge.textContent = (st.q0Thai ? 'ชุดข้อสอบ: ชุดที่ ' : 'Booklet Set ') + st.assignedSetCode;
     var subjEl = document.getElementById('cma-hdr-subject');
     var idEl = document.getElementById('cma-hdr-exam-id');
     var nameEl = document.getElementById('cma-hdr-student-name');
@@ -2664,7 +2685,7 @@
       if (st.isOpen) renderOmrSheet();
     },
     getSelectedSetCodeQ0: function (attemptId) {
-      if (st.setCodeQ0) return st.setCodeQ0;
+      if (st.setCodeQ0 && st.workspaceBundle && st.workspaceBundle.attempt.attemptId === attemptId) return st.setCodeQ0;
       if (attemptId && global.localStorage) {
         try {
           return String(global.localStorage.getItem('pb_cma_setcode_q0_' + attemptId) || '').trim();

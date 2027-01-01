@@ -38329,3 +38329,12 @@ html[data-theme="dark"] .exam-pdf-sheet table {
   align-self: flex-start;
   max-width: calc(100% - 32px);
 }
+
+#q0-track { position:relative; display:flex; background:#f1f5f9; padding:4px; border-radius:20px; touch-action:pan-y; margin-bottom:10px }
+#q0-track button { position:relative; flex:1; min-width:0; min-height:42px; border:0; background:transparent; color:#475569; font:inherit; cursor:pointer }
+#q0-track button.is-active { color:#047857; font-weight:700 }
+#q0-track small { display:block }
+#q0-pill { position:absolute; background:white; border-radius:18px; box-shadow:0 1px 4px #0f172a22; inset:4px auto 4px 4px; width:calc(50% - 4px) }
+#q0-track[data-pb-pill-track="1"] :is(.is-active,.is-drag-target) { background:transparent !important; border-color:transparent !important; box-shadow:none !important }
+#q0-validation,.q0-alert { color:#9f1239; font-weight:600 }
+.q0-alert { background:#fff1f2; padding:12px; border-radius:10px; margin-bottom:12px }

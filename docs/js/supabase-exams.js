@@ -1891,6 +1891,13 @@
     var verId = exRow.draft_exam_version_id || exRow.active_exam_version_id;
     var verRow = okPg(await sb().from('exam_versions').select('*').eq('exam_version_id', verId).single());
     var now = nowIso();
+    var cfgQ0 = exRow.pdf_config || {};
+    if (cfgQ0.enableSetCodeQ0 && cfgQ0.expectedSetCode === 'DUAL' && cfgQ0.paperSourceMode === 'pdf') {
+      var countRes = await sb().from('exam_items').select('exam_item_id', {count:'exact', head:true}).eq('exam_version_id', verId);
+      if (countRes.error || !countRes.count || !cfgQ0.paperPdfFileId || !(cfgQ0.set2PdfAttachment || {}).driveFileId ||
+          !Array.isArray(cfgQ0.set2AnswerKey) || cfgQ0.set2AnswerKey.length !== countRes.count)
+        throw err('ERR_VALIDATION_FAILED', 'Attach both PDFs and complete the same number of keys before publishing.');
+    }
     var asmId = await syncExamSetToAssessmentsTable(exRow, verRow, admin.userId);
 
     var pubPdfCfg = Object.assign({}, asJsonObj(exRow.pdf_config, {}));
@@ -2753,6 +2760,7 @@
         var cfg = Object.assign({}, asJsonObj(ex.pdf_config, {}));
         if (!isAdminPreview) {
           delete cfg.expectedSetCode;
+          delete cfg.set2AnswerKey;
           delete cfg.excludedAttemptIds;
           delete cfg.excludedUserIds;
           if (!pubSummary) {
@@ -3221,20 +3229,10 @@
     return await gradeSubmittedAttempt(att, exRow, 'EXPIRE_FINALIZE', actorUserId, opt_token);
   }
 
-  async function recordAttemptSetCodeQ0(ses, attemptId, rawSetCode) {
-    var cleanCode = clean(rawSetCode, 16);
-    if (!attemptId || !cleanCode) return '';
-    try {
-      await B().writeAuditEvent(
-        ses && ses.userId ? ses.userId : 'STUDENT',
-        ses && ses.role ? ses.role : 'STUDENT',
-        'EXAM_ATTEMPT_SET_CODE_Q0',
-        'ExamAttempt',
-        attemptId,
-        { setCodeQ0: cleanCode }
-      );
-    } catch (_eQ0Rec) {}
-    return cleanCode;
+  async function recordAttemptSetCodeQ0(token, attemptId, code) {
+    B().unwrapRpcResult(await sb().rpc('pb_student_record_q0', {
+      p_session_token: token, p_attempt_id: attemptId, p_code: code
+    }));
   }
 
   async function loadAttemptSetCodeQ0(attemptId) {
@@ -3331,7 +3329,7 @@
     var effDead = att.effective_deadline_utc || '';
     var remSec = effDead ? Math.max(0, Math.round((Date.parse(effDead) - Date.now()) / 1000)) : null;
     var now = nowIso();
-    var savedSetCodeQ0 = await loadAttemptSetCodeQ0(att.attempt_id);
+    var savedSetCodeQ0 = att.q0_selected || await loadAttemptSetCodeQ0(att.attempt_id);
     return {
       attempt: {
         attemptId: att.attempt_id,
@@ -3361,6 +3359,7 @@
         maxScoreBp: Number(att.max_score_bp) || Number(verRow.max_points_bp) || 0,
         maxScoreDisplay: formatPointsBp(Number(att.max_score_bp) || Number(verRow.max_points_bp) || 0),
         offScreenWarningCount: Number(att.off_screen_warning_count) || 0,
+        assignedSetCode: att.assigned_set_code || '',
         setCodeQ0: savedSetCodeQ0,
         integrityState: buildAttemptIntegrityStateDto(att, exRow)
       },
@@ -3378,6 +3377,7 @@
         pdfConfig: (function () {
           var cfg = Object.assign({}, asJsonObj(exRow.pdf_config, {}));
           delete cfg.expectedSetCode;
+          delete cfg.set2AnswerKey;
           delete cfg.excludedAttemptIds;
           delete cfg.excludedUserIds;
           delete cfg.classStatsSnapshot;
@@ -3385,6 +3385,11 @@
           delete cfg.answerKeyPdfFileId;
           delete cfg.solutionFileId;
           delete cfg.solution_pdf_file_id;
+          if (!cfg.q0Mode && cfg.enableSetCodeQ0 && att.assigned_set_code) cfg.q0Mode = 'SINGLE_STRICT';
+          if (att.assigned_set_code === '2' && cfg.q0Mode === 'DUAL_ONET' && cfg.set2PdfAttachment) {
+            cfg.paperPdfFileId = cfg.set2PdfAttachment.driveFileId;
+            cfg.pdfQuestionStartPage = cfg.set2PdfAttachment.questionStartPage;
+          }
           return cfg;
         })()
       },
@@ -3567,6 +3572,10 @@
           ? req.items
           : (req.attemptItemId ? [{ attemptItemId: req.attemptItemId, responsePayload: req.responsePayload, clientRevisionNo: req.clientRevisionNo }] : []));
 
+    if (!itemsInput.length && req.setCodeQ0) {
+      await recordAttemptSetCodeQ0(token, attemptId, req.setCodeQ0);
+      return { itemSaveStatuses: [] };
+    }
     var normalizedItems = itemsInput.map(function (itIn) {
       var x = itIn || {};
       return {
@@ -3586,7 +3595,7 @@
     })) || {};
 
     if (req.setCodeQ0) {
-      await recordAttemptSetCodeQ0(ses, attemptId, req.setCodeQ0);
+      await recordAttemptSetCodeQ0(token, attemptId, req.setCodeQ0);
     }
 
     var now = rpcData.savedAtUtc || nowIso();
@@ -3684,8 +3693,8 @@
     var res = await loadOwnedAttemptOrThrow(attemptId, ses.userId, token);
     var att = res.att, ex = res.ex;
 
-    if (req.setCodeQ0) {
-      await recordAttemptSetCodeQ0(ses, attemptId, req.setCodeQ0);
+    if (req.setCodeQ0 && att.attempt_status === 'IN_PROGRESS' && !(Date.parse(att.grace_deadline_utc) < Date.now())) {
+      await recordAttemptSetCodeQ0(token, attemptId, req.setCodeQ0);
     }
     // High #11: Never swallow final response save errors — propagate failures so student isn't graded on stale answers
     if (att.attempt_status === 'IN_PROGRESS' && Array.isArray(req.finalResponses) && req.finalResponses.length > 0) {
@@ -4343,6 +4352,7 @@
     });
 
     var exPdfCfgInsp = asJsonObj(ex ? ex.pdf_config : {}, {});
+    var outcomeRow = (await loadStudentOwnAttempts(token, null, attemptId))[0] || {};
     var inspSetCodeQ0 = await loadAttemptSetCodeQ0(att.attempt_id);
     return {
       attempt: {
@@ -4367,6 +4377,8 @@
         totalScoreDisplay: formatPointsBp(att.total_score_bp) + ' / ' + formatPointsBp(att.max_score_bp),
         enableSetCodeQ0: Boolean(exPdfCfgInsp.enableSetCodeQ0),
         expectedSetCode: String(exPdfCfgInsp.expectedSetCode || ''),
+        assignedSetCode: att.assigned_set_code || '',
+        q0Outcome: outcomeRow.q0Outcome,
         setCodeQ0: inspSetCodeQ0,
         version: Number(att.version) || 1
       },
@@ -4851,8 +4863,13 @@
     var revNote = isScorePublished ? revs.filter(function (r) { return r.revision_type === 'ADMIN_REGRADE'; }).pop() : null;
     var exPdfCfgFull = asJsonObj(ex.pdf_config, {});
     var sanitizedPdfCfg = Object.assign({}, exPdfCfgFull);
+    if (att.assigned_set_code === '2' && sanitizedPdfCfg.q0Mode === 'DUAL_ONET' && sanitizedPdfCfg.set2PdfAttachment) {
+      sanitizedPdfCfg.paperPdfFileId = sanitizedPdfCfg.set2PdfAttachment.driveFileId;
+      sanitizedPdfCfg.pdfQuestionStartPage = sanitizedPdfCfg.set2PdfAttachment.questionStartPage;
+    }
     if (ses.role !== 'ADMIN') {
       delete sanitizedPdfCfg.expectedSetCode;
+      delete sanitizedPdfCfg.set2AnswerKey;
       delete sanitizedPdfCfg.excludedAttemptIds;
       delete sanitizedPdfCfg.excludedUserIds;
       if (!isScorePublished) {
@@ -5003,6 +5020,7 @@
       examTitle: ex.title,
       instructionsRichText: asRichDoc(ex.instructions_richtext_json || ''),
       pdfConfig: sanitizedPdfCfg,
+      q0Outcome: isScorePublished ? att.q0Outcome : null,
       gradingStatus: att.grading_status,
       publicationStatus: rel.effectivePublicationStatus,
       explanationStatus: rel.effectiveExplanationStatus,
@@ -7175,6 +7193,12 @@
     if (action === 'exams.reportRestrictedCopy') return await handleStudentReportCopy(payload, token);
     if (action === 'exams.reportProctoringEvent') return await handleStudentReportProctoringEvent(payload, token);
     if (action === 'admin.attempts.list') return await handleAdminListAttempts(payload, token);
+    if (action === 'admin.attempts.forgiveQ0') {
+      await B().requireSession(token, ['ADMIN']);
+      return B().unwrapRpcResult(await sb().rpc('pb_admin_forgive_q0_set_code', {
+        p_session_token: token, p_attempt_id: payload.attemptId, p_forgive: payload.forgive === true
+      }));
+    }
     if (action === 'admin.attempts.inspect') return await handleAdminInspectAttempt(payload, token);
     if (action === 'admin.attempts.manage') return await handleAdminManageAttempt(payload, token);
     if (action === 'admin.grading.save') return await handleAdminSaveManualGrading(payload, token);

@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="47af7070" />
+    <meta name="pb-build-version" content="d540ab81" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -57,7 +57,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=45867f0a" />
+    <link rel="stylesheet" href="css/styles.min.css?v=6ae72941" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=c8ddf63a" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=0015eee9" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=0015eee9" media="print" data-pb-async-css="1" />
@@ -9458,6 +9458,15 @@
 
           <!-- PDF Booklet Mode: Quick OMR Answer-Key Studio -->
           <div id="pb-forms-pdf-booklet-key-card" class="card hidden pb-fb-pdfkey-card">
+            <div id="q0-booklets" class="hidden">
+              <div id="q0-track" role="group" aria-label="Edit booklet">
+                <span id="q0-pill"></span>
+                <button type="button" class="is-active" id="q0-first">Booklet Set 1 (PDF + Key) <small></small></button>
+                <button type="button" id="q0-second">Booklet Set 2 (PDF + Key) <small></small></button>
+              </div>
+              <button type="button" class="btn btn-secondary hidden" id="q0-copy">Copy Structure from Set 1</button>
+              <div id="q0-validation" role="alert"></div>
+            </div>
             <div class="pb-fb-pdfkey-dropzone" id="pb-forms-pdfkey-dropzone">
               <div class="pb-fb-pdfkey-drop-left">
                 <div class="pb-fb-pdfkey-drop-icon" aria-hidden="true">
@@ -9733,12 +9742,14 @@
                 <input type="number" id="input-forms-desktop-offscreen-limit" class="form-input" min="1" max="20" value="3" title="Number of genuine tab/window switches allowed on PC/Desktop before auto-submit (default: 3)" />
               </div>
               <div class="form-group" style="margin: 0;">
-                <label for="select-forms-expected-set-code" class="form-label">Q0 Expected Set Code</label>
+                <label for="select-forms-expected-set-code" class="form-label">Q0 Policy</label>
                 <select id="select-forms-expected-set-code" class="form-input">
-                  <option value="" selected>Any (Record Only)</option>
-                  <option value="1">Set 1</option>
-                  <option value="2">Set 2</option>
+                  <option value="" selected>Any (Record Only — Non-scored)</option>
+                  <option value="1">Set 1 Only (Strict — Blank / Wrong Q0 = 0 pts)</option>
+                  <option value="2">Set 2 Only (Strict — Blank / Wrong Q0 = 0 pts)</option>
+                  <option value="DUAL">Dual Set 1 / 2 (O-NET Mode — Wrong Q0 Graded with Other Set Key, Blank = 0 pts)</option>
                 </select>
+                <small id="q0-typed-note" class="hidden">Set 2 is automatically generated from the same questions using a fixed deterministic shuffle — no need to duplicate questions.</small>
               </div>
               <div class="pb-fb-check-stack">
                 <label class="pb-fb-check-row">
@@ -15417,7 +15428,7 @@
     </footer>
 
     <!-- Core boot scripts (deferred, exact execution order) + strict-CSP JSON lazy asset manifest -->
-    <div hidden id="pb-lazy-assets-manifest">{&quot;pdfExport&quot;:&quot;js/exam-pdf-export.min.js?v=428c162c&quot;,&quot;cmaModule&quot;:&quot;js/cma-exam-module.min.js?v=7b8571dc&quot;,&quot;tuitionInvoice&quot;:&quot;js/tuition-invoice.min.js?v=3e4e523f&quot;,&quot;examAnalyticsJs&quot;:&quot;js/exam-analytics-studio.min.js?v=131075cc&quot;,&quot;examAnalyticsCss&quot;:&quot;css/pb_exam_analytics.min.css?v=c3bdcb3c&quot;,&quot;supabaseExamsJs&quot;:&quot;js/supabase-exams.min.js?v=0ff99449&quot;,&quot;qrCode&quot;:&quot;https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js&quot;,&quot;qrCodeIntegrity&quot;:&quot;sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k&quot;}</div>
+    <div hidden id="pb-lazy-assets-manifest">{&quot;pdfExport&quot;:&quot;js/exam-pdf-export.min.js?v=428c162c&quot;,&quot;cmaModule&quot;:&quot;js/cma-exam-module.min.js?v=2b993d01&quot;,&quot;tuitionInvoice&quot;:&quot;js/tuition-invoice.min.js?v=3e4e523f&quot;,&quot;examAnalyticsJs&quot;:&quot;js/exam-analytics-studio.min.js?v=131075cc&quot;,&quot;examAnalyticsCss&quot;:&quot;css/pb_exam_analytics.min.css?v=c3bdcb3c&quot;,&quot;supabaseExamsJs&quot;:&quot;js/supabase-exams.min.js?v=bf9edf93&quot;,&quot;qrCode&quot;:&quot;https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js&quot;,&quot;qrCodeIntegrity&quot;:&quot;sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k&quot;}</div>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
     <script defer src="js/pb-utils.min.js?v=5499da66"></script>
     <script defer src="js/icons.min.js?v=b63887f7"></script>
@@ -15426,6 +15437,6 @@
     <script defer src="js/drive-storage.min.js?v=540c3b97"></script>
     <script defer src="js/supabase-backend.min.js?v=3c85d77e"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=cde18096"></script>
+    <script defer src="js/app.min.js?v=3a358978"></script>
   </body>
 </html>
