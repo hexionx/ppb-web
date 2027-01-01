@@ -42,13 +42,13 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
   });
 }
 
-function formatCategoryBadge(cat: string): { label: string; bg: string; fg: string; border: string } {
+function formatCategoryBadge(cat: string): { label: string; bg: string; fg: string; tone: "emerald" | "sky" | "indigo" | "amber" } {
   const key = String(cat || "GENERAL").toUpperCase();
-  if (key === "GRADES") return { label: "Scores & Grades Update", bg: "#E6F6EC", fg: "#0D6832", border: "#86EFAC" };
-  if (key === "NEW_COURSE") return { label: "New Course & Content", bg: "#ECFEFF", fg: "#0E7490", border: "#A5F3FC" };
-  if (key === "STUDY_LINK") return { label: "Study Resource Link", bg: "#F3E8FF", fg: "#6B21A8", border: "#D8B4FE" };
-  if (key === "BILLING") return { label: "Tuition & Billing Update", bg: "#FEF4E6", fg: "#8A4B08", border: "#FCD34D" };
-  return { label: "School Announcement", bg: "#ECFDF5", fg: "#0F6E43", border: "#A7F3D0" };
+  if (key === "GRADES") return { label: "Scores & Grades Update", bg: "#E6F6EC", fg: "#0D6832", tone: "emerald" };
+  if (key === "NEW_COURSE") return { label: "New Course & Content", bg: "#ECFEFF", fg: "#0E7490", tone: "sky" };
+  if (key === "STUDY_LINK") return { label: "Study Resource Link", bg: "#EEF2FF", fg: "#4338CA", tone: "indigo" };
+  if (key === "BILLING") return { label: "Tuition & Billing Update", bg: "#FEF4E6", fg: "#8A4B08", tone: "amber" };
+  return { label: "School Announcement", bg: "#ECFDF5", fg: "#0F6E43", tone: "sky" };
 }
 
 function resolveAnnouncementActionLink(linkUrl: string, linkLabel: string): { url: string; label: string } {
@@ -73,14 +73,25 @@ function buildAnnouncementEmailHtml(params: {
   fromEmail: string;
   schoolName: string;
 }): string {
-  const summary = Array.from(params.bodyText.trim().replace(/\s+/g, " "));
-  const preheader = summary.length > 110 ? summary.slice(0, 109).join("") + "…" : summary.join("");
-  const message = escapeHtml(params.bodyText).replace(/\r?\n/g, "<br />");
+  const summary = params.bodyText.trim().replace(/\s+/g, " ");
+  let preheader = summary;
+  if (summary.length > 110) {
+    const words = new Intl.Segmenter("th", { granularity: "word" });
+    let end = 0;
+    for (const { segment, index } of words.segment(summary)) {
+      if (index + segment.length > 109) break;
+      end = index + segment.length;
+    }
+    preheader = (end ? summary.slice(0, end).trimEnd() : Array.from(summary).slice(0, 109).join("")) + "…";
+  }
+  const badge = formatCategoryBadge(params.category);
+  const message = escapeHtml(params.bodyText.trim()).replace(/\r?\n(?:[ \t]*\r?\n)+/g, '<div style="height:10px;"></div>').replace(/\r?\n/g, "<br />");
   return renderNotification({
     preheader,
     fromEmail: params.fromEmail,
     logoAlt: params.schoolName,
-    badge: formatCategoryBadge(params.category),
+    badge,
+    tone: badge.tone,
     title: params.title,
     greeting: `Hello ${params.recipientName || "Student"}`,
     contentHtml: `<div class="pb-email-meta" style="margin:0 0 20px;padding:14px 16px;background-color:#F8FAFC;border-radius:12px;line-height:1.65;overflow-wrap:anywhere;">${message}</div>`,

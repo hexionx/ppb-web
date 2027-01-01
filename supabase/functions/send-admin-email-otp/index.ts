@@ -99,8 +99,8 @@ function renderOtpEmail(
     ? "Enter this code only if you intend to permanently delete portal data."
     : "Enter this code in the browser where you started your email change.";
   const target = reset ? "Database Factory Reset / Selective Deletion" : `Verify ${recipientEmail}`;
-  const helper = "Expires in 10 minutes · Do not share this code";
-  const warning = "Confirming with this code, your administrator password and “FACTORY RESET” permanently deletes the selected records. This cannot be undone.";
+  const helper = "Expires in 10 minutes · Never share";
+  const warning = "Confirming with this code, your admin password and “FACTORY RESET” permanently deletes the selected records.";
   const notice = reset
     ? "If you did not request this reset, ignore this email and review your administrator account security."
     : "If you did not request this change, ignore this email.";
@@ -139,10 +139,10 @@ function renderOtpEmail(
             <span class="pb-otp-code" style="display:block;color:${reset ? "#9F1239" : "#0F2419"};font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:32px;font-weight:800;letter-spacing:4px;line-height:1.2;white-space:nowrap;user-select:all;-webkit-user-select:all;">${escapeHtml(otpDisplay)}</span>
             <p class="pb-email-muted" style="margin:8px 0 0;font-size:12px;color:#475569;">${helper}</p>
           </div>
-          <table width="100%" cellpadding="0" cellspacing="0" class="pb-email-meta" style="margin-top:14px;table-layout:fixed;background-color:#F8FAFC;border-radius:12px;padding:12px 16px;font-size:12.5px;line-height:1.5;color:#334155;text-align:left;">
+          <table width="100%" cellpadding="0" cellspacing="0" class="pb-email-meta" style="margin-top:14px;table-layout:fixed;background-color:#F8FAFC;border-radius:12px;padding:12px 16px;font-size:13px;line-height:1.5;color:#334155;text-align:left;">
             ${rows}
           </table>
-          ${reset ? `<div class="pb-email-warning" style="margin-top:12px;padding:12px 16px;border-radius:12px;text-align:left;background-color:#FFF1F2;color:#9F1239;font-size:13px;"><strong>Irreversible deletion.</strong> ${warning}</div>` : ""}
+          ${reset ? `<div class="pb-email-warning" style="margin-top:12px;padding:12px 16px;border-radius:12px;text-align:left;background-color:#FFF1F2;color:#9F1239;font-size:13px;"><strong>Irreversible deletion.</strong><br />${warning}</div>` : ""}
           <p class="pb-email-muted" style="margin:16px 0 0;color:#475569;font-size:13px;">${notice}</p>`,
   });
   return { subject, text, html };

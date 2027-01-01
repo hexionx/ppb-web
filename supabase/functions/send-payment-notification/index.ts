@@ -43,6 +43,8 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
 }
 
 function buildBillingEmailHtml(params: {
+  tone: "amber" | "emerald";
+  difference?: string;
   badgeLabel: string;
   badgeBg: string;
   badgeFg: string;
@@ -59,19 +61,21 @@ function buildBillingEmailHtml(params: {
   const rowsHtml = params.rows.map((row, idx) => {
     const border = idx < params.rows.length - 1 ? "border-bottom:1px solid #CBD5E1;" : "";
     return `<tr>
-      <th scope="row" align="left" valign="top" class="pb-email-muted" style="width:38%;padding:8px 10px;color:#475569;${border}">${escapeHtml(row.label)}</th>
-      <td valign="top" style="padding:8px 10px;font-weight:600;word-break:break-word;overflow-wrap:anywhere;${border}">${escapeHtml(row.value)}</td>
+      <th scope="row" align="left" valign="top" class="pb-email-muted" style="width:38%;padding:6px 8px;color:#475569;${border}">${escapeHtml(row.label)}</th>
+      <td valign="top" style="padding:6px 8px;font-weight:600;word-break:break-word;overflow-wrap:anywhere;${border}">${escapeHtml(row.value)}</td>
     </tr>`;
   }).join("");
   return renderNotification({
     preheader: params.preheader,
     fromEmail: params.fromEmail,
     lang: params.greetingPrefix === "Hello" ? "en" : "th",
+    tone: params.tone,
     badge: { label: params.badgeLabel, bg: params.badgeBg, fg: params.badgeFg },
     title: params.title,
     greeting: `${params.greetingPrefix ?? "สวัสดี"} ${params.greetingName}`,
     contentHtml: `
-      <table width="100%" cellspacing="0" cellpadding="0" class="pb-email-meta" style="table-layout:fixed;background-color:#F8FAFC;border-radius:12px;font-size:13px;text-align:left;">
+      ${params.difference ? `<div class="pb-email-amount" style="margin-bottom:10px;padding:8px 12px;border-radius:10px;background-color:#FEF3C7;color:#92400E;text-align:center;">Overpaid by <strong>${escapeHtml(params.difference)}</strong></div>` : ""}
+      <table width="100%" cellspacing="0" cellpadding="0" class="pb-email-meta" style="table-layout:fixed;background-color:#F8FAFC;border-radius:12px;font-size:14px;text-align:left;">
         ${rowsHtml}
       </table>
       <p style="margin:16px 0 20px;line-height:1.6;">${escapeHtml(params.noteText)}</p>`,
@@ -226,10 +230,12 @@ async function handlePaymentNotification(req: Request): Promise<Response> {
       subject = `[Pattanabhumi Biology — Overpayment Refund Alert] ${studentLabel} (+${fmtThb(overThb)})`;
       textBody = `Overpayment Alert (RDCW Verified)\nStudent: ${studentLabel}\nInvoice: ${invSummary}\nExpected Amount: ${fmtThb(expThb)}\nTotal Paid: ${fmtThb(paidThb)}\nOverpaid Difference: +${fmtThb(overThb)}\nVerified TransRef: ${overTransRef || "-"}\nPayment Ref: ${paymentId}\n\nPlease review and arrange a refund or balance adjustment for the student.`;
       htmlBody = buildBillingEmailHtml({
-        badgeLabel: `Overpayment Alert (+${fmtThb(overThb)})`,
+        tone: "amber",
+        difference: fmtThb(overThb),
+        badgeLabel: "Refund or credit required",
         badgeBg: "#FEF3C7",
         badgeFg: "#92400E",
-        title: "Student Payment Overpaid — Refund / Adjustment Needed",
+        title: "Payment Overpaid",
         fromEmail: gasFromEmail,
         preheader: `Overpayment of +${fmtThb(overThb)} detected for ${studentLabel}. Refund or credit adjustment required.`,
         greetingPrefix: "Hello",
@@ -237,21 +243,21 @@ async function handlePaymentNotification(req: Request): Promise<Response> {
         rows: [
           { label: "Student", value: studentLabel },
           { label: "Invoice", value: invSummary },
-          { label: "Expected Amount", value: fmtThb(expThb) },
-          { label: "Verified Paid Total", value: fmtThb(paidThb) },
-          { label: "Overpaid Difference", value: `+${fmtThb(overThb)}` },
-          { label: "Verified TransRef", value: overTransRef || "-" },
+          { label: "Invoice total", value: fmtThb(expThb) },
+          { label: "Total paid", value: fmtThb(paidThb) },
+          { label: "TransRef", value: overTransRef || "-" },
           { label: "Payment Ref", value: paymentId },
         ],
         ctaUrl: "https://hexionx.github.io/ppb-web/",
         ctaLabel: "Open Admin Billing Queue",
-        noteText: "Cumulative verified slip(s) exceeded the invoice total. The invoice has been marked PAID automatically; please arrange a refund or credit adjustment for the overpaid difference.",
+        noteText: "The invoice was marked PAID automatically. Refund the excess or credit the student’s balance.",
       });
     } else if (eventType === "SLIP_SUBMITTED") {
       toEmail = (setMap.ADMIN_NOTIFICATION_EMAIL || gasFromEmail).trim();
       subject = `[พ.ภ.ช. แจ้งเตือนสลิปค่าเรียน] ${studentLabel} — ${totalThb}`;
       textBody = `แจ้งเตือนการส่งสลิปค่าเรียน\nนักเรียน: ${studentLabel}\nใบแจ้งเก็บค่าเรียน: ${invSummary}\nยอดโอน: ${totalThb}\nPayment ID: ${paymentId}${slipUrl ? `\nลิงก์สลิป Drive: ${slipUrl}` : ""}`;
       htmlBody = buildBillingEmailHtml({
+        tone: "amber",
         badgeLabel: "Payment Slip Submitted",
         badgeBg: "#FEF3C7",
         badgeFg: "#92400E",
@@ -261,9 +267,9 @@ async function handlePaymentNotification(req: Request): Promise<Response> {
         greetingName: "ผู้ดูแลระบบ พ.ภ.ช.",
         rows: [
           { label: "ชื่อ-โรงเรียน", value: studentLabel },
-          { label: "ใบแจ้งเก็บค่าเรียน", value: invSummary },
-          { label: "ยอดเงินที่แจ้งโอน", value: totalThb },
-          { label: "รหัสรายการ (Ref)", value: paymentId },
+          { label: "ใบแจ้งหนี้", value: invSummary },
+          { label: "ยอดแจ้งโอน", value: totalThb },
+          { label: "รหัสรายการ", value: paymentId },
         ],
         ctaUrl: slipUrl || "https://hexionx.github.io/ppb-web/",
         ctaLabel: slipUrl ? "เปิดดูสลิปโอนเงิน" : "เปิดหน้าตรวจสอบการชำระเงิน",
@@ -277,6 +283,7 @@ async function handlePaymentNotification(req: Request): Promise<Response> {
       subject = `[พ.ภ.ช. ยืนยันชำระค่าเรียนแล้ว] ${invSummary} — ${totalThb}`;
       textBody = `ยืนยันการชำระค่าเรียนเรียบร้อยแล้ว (PAID)\nชื่อ-โรงเรียน: ${studentLabel}\nใบแจ้งเก็บค่าเรียน: ${invSummary}\nยอดที่ชำระ: ${totalThb}\nสามารถเปิดพิมพ์ใบแจ้งเก็บค่าเรียนพร้อมตราประทับ PAID ได้ในระบบ`;
       htmlBody = buildBillingEmailHtml({
+        tone: "emerald",
         badgeLabel: "Verified PAID (ชำระเงินแล้ว)",
         badgeBg: "#DCFCE7",
         badgeFg: "#166534",
@@ -286,8 +293,8 @@ async function handlePaymentNotification(req: Request): Promise<Response> {
         greetingName: studentLabel,
         rows: [
           { label: "ชื่อ-โรงเรียน", value: studentLabel },
-          { label: "ใบแจ้งเก็บค่าเรียน", value: invSummary },
-          { label: "ยอดชำระที่ยืนยันแล้ว", value: totalThb },
+          { label: "ใบแจ้งหนี้", value: invSummary },
+          { label: "ยอดชำระ", value: totalThb },
           { label: "สถานะ", value: "ชำระเงินแล้ว (PAID)" },
         ],
         ctaUrl: "https://hexionx.github.io/ppb-web/",
