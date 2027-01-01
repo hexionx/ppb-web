@@ -58246,6 +58246,15 @@ var qrcode = (function() {
         if (secBanner) secBanner.classList.add('hidden');
       }
 
+      function hydrateCache(announcements, isAdmin) {
+        if (!Array.isArray(announcements)) return;
+        if (isAdmin) {
+          if (adminHistoryCache.length === 0) adminHistoryCache = announcements.slice();
+        } else {
+          if (studentFeedCache.length === 0) studentFeedCache = announcements.slice();
+        }
+      }
+
       function getCachedAnnouncements() {
         return {
           studentFeed: studentFeedCache.slice(),
@@ -58259,6 +58268,7 @@ var qrcode = (function() {
         loadAdminTab: loadAdminTab,
         loadAdminNotifications: loadAdminNotifications,
         loadStudentFeed: loadStudentFeed,
+        hydrateCache: hydrateCache,
         getCachedAnnouncements: getCachedAnnouncements
       });
     })();
@@ -60339,6 +60349,11 @@ var qrcode = (function() {
             addExamItem(currentStudentCourseExamsCatalogPhase3[se], false);
           }
         }
+        if (Array.isArray(hydratedStudentExams)) {
+          for (var hse = 0; hse < hydratedStudentExams.length; hse++) {
+            addExamItem(hydratedStudentExams[hse], false);
+          }
+        }
         for (var be = 0; be < bundlesToScan.length; be++) {
           var catExams = bundlesToScan[be] && bundlesToScan[be].nativeExamCatalog && bundlesToScan[be].nativeExamCatalog.exams;
           if (Array.isArray(catExams)) {
@@ -60435,9 +60450,21 @@ var qrcode = (function() {
       }
 
 
-      let directory = [], directoryPending = false, directoryLoaded = false;
-      let owner, aiTimer, directoryTimer, request, disabled = false, cooldown = 0;
-      let enhanced = null;
+      let directory = [], hydratedStudentExams = [];
+      let catalogHydrated = false, catalogHydrating = null, catalogVersion = 0;
+      let owner = null, aiTimer = 0, request = null, disabled = false, cooldown = 0;
+      let enhanced = null, lastEnhancedVersion = -1, searchSeq = 0, aiWaitingForHydration = false;
+      const aiCache = new Map();
+      const GROUP_PRIORITY = {
+        'Continue Learning': 1,
+        'Navigation': 2,
+        'Courses & Lessons': 3,
+        'Exams & Announcements': 4,
+        'Assessments': 5,
+        'Quick Actions': 6,
+        'Users': 7,
+        'Billing': 8
+      };
       const synonyms = [
         'student user นักเรียน ผู้ใช้', 'course คอร์ส วิชา', 'lesson บทเรียน',
         'recording video วิดีโอ', 'exam assessment ข้อสอบ สอบ', 'score grading คะแนน',
@@ -60451,6 +60478,14 @@ var qrcode = (function() {
       function normalize(value) {
         return String(value || '').toLowerCase().normalize('NFD')
           .replace(/[\u0300-\u036f\u0e48-\u0e4b]/g, '').replace(/\s+/g, ' ').trim();
+      }
+      function compareAsciiId(aId, bId) {
+        const a = String(aId || '');
+        const b = String(bId || '');
+        return a < b ? -1 : (a > b ? 1 : 0);
+      }
+      function getGroupPriority(groupName) {
+        return Object.prototype.hasOwnProperty.call(GROUP_PRIORITY, groupName) ? GROUP_PRIORITY[groupName] : 99;
       }
 
       function addAdminRecords(items) {
@@ -60476,7 +60511,7 @@ var qrcode = (function() {
         });
         function billing(rows, kind) {
           (rows || []).forEach((r,i) => items.push({
-            id: kind + ':' + i, group: 'Billing', icon: 'admin-users', badge: kind,
+            id: kind + ':' + (r.invoiceId || r.paymentId || i), group: 'Billing', icon: 'admin-users', badge: kind,
             title: r.studentFullName || r.studentDisplayName || r.studentName || r.studentUsername || kind,
             meta: [r.receiptCode || r.receiptNo || r.invoiceCode || r.invoiceNo || r.paymentId || r.invoiceId,
               r.courseCode || r.courseTitle, r.status || r.paymentStatus].filter(Boolean).join(' · '),
@@ -60489,28 +60524,263 @@ var qrcode = (function() {
         billing(adminCachedPaymentsAllStep11, 'Payment');
       }
 
+      function computeLocalScore(item, q, tokens) {
+        if (!q || !tokens.length) return 0;
+        const title = normalize(item.title);
+        const base = normalize([title, item.meta, item.badge, item.group, item.keywords].join(' '));
+        const hay = base + ' ' + synonyms.filter(line => line.split(' ').some(w => base.includes(w))).map(normalize).join(' ');
+        if (!tokens.every(t => hay.includes(t))) return 0;
+        return title === q ? 10
+          : title.startsWith(q) ? 8
+          : tokens.every(t => title.split(' ').includes(t)) ? 6
+          : title.includes(q) ? 5
+          : base.includes(q) ? 4
+          : 3;
+      }
+
       function filterItems(rawQuery) {
         if (!isAuthenticated() || isExamLocked()) return [];
         const all = buildAllItems();
         const q = normalize(rawQuery);
         if (!q) return all.filter(item => item.defaultVisible);
         const tokens = q.split(' ');
-        const extra = (enhanced?.expandedKeywords || []).map(normalize).filter(Boolean);
-        const ranked = enhanced?.rankedIds || [];
+        const extra = (enhanced && Array.isArray(enhanced.expandedKeywords) ? enhanced.expandedKeywords : []).map(normalize).filter(Boolean);
+        const ranked = (enhanced && Array.isArray(enhanced.rankedIds)) ? enhanced.rankedIds : [];
         const scored = [];
         for (const item of all) {
-          const title = normalize(item.title);
-          const base = normalize([title,item.meta,item.badge,item.group,item.keywords].join(' '));
-          const hay = base + ' ' + synonyms.filter(line => line.split(' ').some(w => base.includes(w))).map(normalize).join(' ');
+          const base = normalize([item.title, item.meta, item.badge, item.group, item.keywords].join(' '));
           const rank = ranked.indexOf(item.id);
-          let score = rank >= 0 ? 200 - rank : 0;
-          if (!score && tokens.every(t => hay.includes(t))) {
-            score = title === q ? 10 : title.startsWith(q) ? 8 :
-              tokens.every(t => title.split(' ').includes(t)) ? 6 : title.includes(q) ? 5 : base.includes(q) ? 4 : 3;
+          let score = rank >= 0 ? 200 - rank : computeLocalScore(item, q, tokens);
+          if (score || extra.some(t => base.includes(t))) {
+            scored.push({
+              item: item,
+              score: score,
+              groupPriority: getGroupPriority(item.group)
+            });
           }
-          if (score || extra.some(t => base.includes(t))) scored.push({item,score});
         }
-        return scored.sort((a,b) => b.score - a.score).slice(0,30).map(x => x.item);
+        scored.sort(function (a, b) {
+          if (b.score !== a.score) return b.score - a.score;
+          if (a.groupPriority !== b.groupPriority) return a.groupPriority - b.groupPriority;
+          return compareAsciiId(a.item.id, b.item.id);
+        });
+        return scored.slice(0, 30).map(x => x.item);
+      }
+
+      function buildDeterministicAiCandidates(rawQuery) {
+        const all = buildAllItems();
+        const q = normalize(rawQuery);
+        const tokens = q ? q.split(' ') : [];
+        const seen = new Map();
+        for (const item of all) {
+          if (!item || !item.id || item.group === 'Users' || item.group === 'Billing') continue;
+          if (seen.has(item.id)) continue;
+          seen.set(item.id, {
+            item: item,
+            score: computeLocalScore(item, q, tokens),
+            groupPriority: getGroupPriority(item.group)
+          });
+        }
+        const sorted = Array.from(seen.values());
+        sorted.sort(function (a, b) {
+          if (b.score !== a.score) return b.score - a.score;
+          if (a.groupPriority !== b.groupPriority) return a.groupPriority - b.groupPriority;
+          return compareAsciiId(a.item.id, b.item.id);
+        });
+        return sorted.slice(0, 120).map(function (entry) {
+          const it = entry.item;
+          return {
+            id: it.id,
+            group: it.group,
+            title: String(it.title || '').slice(0, 120),
+            meta: String(it.meta || '').slice(0, 120),
+            badge: it.badge,
+            score: entry.score
+          };
+        });
+      }
+
+      function shouldTriggerAi(q, currentResults) {
+        if (!q || q.length < 2) return false;
+        if (/@|\d{7,}/.test(q)) return false;
+        if (currentResults.some(item => item.group === 'Users' || item.group === 'Billing')) return false;
+        return currentResults.length <= 3 || (q.length >= 4 && /[\sก-๙]/.test(q));
+      }
+
+      function ensureSessionOwner() {
+        if (owner !== inMemorySessionToken) {
+          owner = inMemorySessionToken;
+          directory = [];
+          hydratedStudentExams = [];
+          catalogHydrated = false;
+          catalogHydrating = null;
+          catalogVersion = 0;
+          lastEnhancedVersion = -1;
+          aiCache.clear();
+          disabled = false;
+          cooldown = 0;
+        }
+      }
+
+      function hydrateCatalog() {
+        if (!isAuthenticated() || isExamLocked()) return Promise.resolve();
+        ensureSessionOwner();
+        if (catalogHydrated) return Promise.resolve();
+        if (catalogHydrating) return catalogHydrating;
+
+        const session = owner;
+        const sessionUserId = (currentSessionMeta && currentSessionMeta.user && currentSessionMeta.user.userId) || '';
+        const isAdmin = isCurrentSessionAdminUser();
+        const isStale = function () {
+          const curUid = (currentSessionMeta && currentSessionMeta.user && currentSessionMeta.user.userId) || '';
+          return session !== owner || session !== inMemorySessionToken || !isAuthenticated() || curUid !== sessionUserId;
+        };
+        const tasks = [];
+        const rpcOpts = { suppressErrorBanner: true, keepSessionOnAuthError: true };
+
+        if (isAdmin) {
+          if (directory.length === 0) {
+            tasks.push(
+              rpcCallEnvelope('admin.listUsers', { roleFilter: 'ALL', statusFilter: 'ALL', limit: 500 }, rpcOpts).then(function (env) {
+                if (isStale() || !isCurrentSessionAdminUser()) return;
+                const d = (env && env.data) || {};
+                const list = Array.isArray(d.items) ? d.items : (Array.isArray(d.users) ? d.users : []);
+                if (list.length > 0) directory = list;
+              })
+            );
+          }
+          if (!Array.isArray(currentAdminCoursesList) || currentAdminCoursesList.length === 0 ||
+              !Array.isArray(currentAdminAssessmentsList) || currentAdminAssessmentsList.length === 0) {
+            tasks.push(
+              rpcCallEnvelope('admin.listCourses', { searchQuery: '', statusFilter: 'ALL' }, rpcOpts).then(function (env) {
+                if (isStale() || !isCurrentSessionAdminUser()) return;
+                const d = (env && env.data) || {};
+                if ((!Array.isArray(currentAdminCoursesList) || currentAdminCoursesList.length === 0) && Array.isArray(d.courses)) {
+                  currentAdminCoursesList = d.courses;
+                  if (!Array.isArray(currentAdminAvailableCourses) || currentAdminAvailableCourses.length === 0) {
+                    currentAdminAvailableCourses = d.courses.filter(function (c) { return c && c.status !== 'ARCHIVED'; });
+                  }
+                }
+                if ((!Array.isArray(currentAdminAssessmentsList) || currentAdminAssessmentsList.length === 0) && Array.isArray(d.assessments)) {
+                  currentAdminAssessmentsList = d.assessments;
+                }
+              })
+            );
+          }
+          if (!Array.isArray(currentAdminExamsListPhase3) || currentAdminExamsListPhase3.length === 0) {
+            tasks.push(
+              rpcCallEnvelope('admin.exams.list', {}, rpcOpts).then(function (env) {
+                if (isStale() || !isCurrentSessionAdminUser()) return;
+                const d = (env && env.data) || {};
+                const exList = Array.isArray(d.exams) ? d.exams : (Array.isArray(d.examSets) ? d.examSets : []);
+                if ((!Array.isArray(currentAdminExamsListPhase3) || currentAdminExamsListPhase3.length === 0) && exList.length > 0) {
+                  currentAdminExamsListPhase3 = exList;
+                }
+              })
+            );
+          }
+          const annAdminSnap = (typeof PBAnnouncementsManager === 'object' && PBAnnouncementsManager && typeof PBAnnouncementsManager.getCachedAnnouncements === 'function')
+            ? PBAnnouncementsManager.getCachedAnnouncements()
+            : { adminHistory: [] };
+          if (!annAdminSnap.adminHistory || annAdminSnap.adminHistory.length === 0) {
+            tasks.push(
+              rpcCallEnvelope('portal.listAnnouncements', { limit: 50 }, rpcOpts).then(function (env) {
+                if (isStale() || !isCurrentSessionAdminUser()) return;
+                const d = (env && env.data) || {};
+                if (Array.isArray(d.announcements) && typeof PBAnnouncementsManager.hydrateCache === 'function') {
+                  PBAnnouncementsManager.hydrateCache(d.announcements, true);
+                }
+              })
+            );
+          }
+          if (!Array.isArray(adminCachedInvoicesAllStep10) || adminCachedInvoicesAllStep10.length === 0) {
+            tasks.push(
+              rpcCallEnvelope('admin.listInvoices', { userId: 'ALL', statusFilter: 'ALL' }, rpcOpts).then(function (env) {
+                if (isStale() || !isCurrentSessionAdminUser()) return;
+                const d = (env && env.data) || {};
+                if ((!Array.isArray(adminCachedInvoicesAllStep10) || adminCachedInvoicesAllStep10.length === 0) && Array.isArray(d.invoices)) {
+                  adminCachedInvoicesAllStep10 = d.invoices;
+                }
+                if ((!Array.isArray(adminCachedInvoicesCoursesStep10) || adminCachedInvoicesCoursesStep10.length === 0) && Array.isArray(d.coursesList)) {
+                  adminCachedInvoicesCoursesStep10 = d.coursesList;
+                }
+              })
+            );
+          }
+          if (!Array.isArray(adminCachedPaymentsAllStep11) || adminCachedPaymentsAllStep11.length === 0) {
+            tasks.push(
+              rpcCallEnvelope('admin.listPendingPayments', { statusFilter: 'ALL' }, rpcOpts).then(function (env) {
+                if (isStale() || !isCurrentSessionAdminUser()) return;
+                const d = (env && env.data) || {};
+                if ((!Array.isArray(adminCachedPaymentsAllStep11) || adminCachedPaymentsAllStep11.length === 0) && Array.isArray(d.payments)) {
+                  adminCachedPaymentsAllStep11 = d.payments;
+                }
+              })
+            );
+          }
+        } else {
+          if (!Array.isArray(currentStudentAssignedCoursesCache) || currentStudentAssignedCoursesCache.length === 0) {
+            tasks.push(
+              rpcCallEnvelope('student.getProfile', {}, rpcOpts).then(function (env) {
+                if (isStale()) return;
+                const d = (env && env.data) || {};
+                if ((!Array.isArray(currentStudentAssignedCoursesCache) || currentStudentAssignedCoursesCache.length === 0) && Array.isArray(d.assignedCourses)) {
+                  currentStudentAssignedCoursesCache = d.assignedCourses.slice();
+                }
+              })
+            );
+          }
+          if (hydratedStudentExams.length === 0) {
+            tasks.push(
+              rpcCallEnvelope('exams.list', {}, rpcOpts).then(function (env) {
+                if (isStale()) return;
+                const d = (env && env.data) || {};
+                const stuExams = Array.isArray(d.exams) ? d.exams : [];
+                hydratedStudentExams = stuExams.slice();
+                if ((!Array.isArray(currentStudentCourseExamsCatalogPhase3) || currentStudentCourseExamsCatalogPhase3.length === 0) && stuExams.length > 0) {
+                  currentStudentCourseExamsCatalogPhase3 = stuExams.slice();
+                }
+              })
+            );
+          }
+          const annStuSnap = (typeof PBAnnouncementsManager === 'object' && PBAnnouncementsManager && typeof PBAnnouncementsManager.getCachedAnnouncements === 'function')
+            ? PBAnnouncementsManager.getCachedAnnouncements()
+            : { studentFeed: [] };
+          if (!annStuSnap.studentFeed || annStuSnap.studentFeed.length === 0) {
+            tasks.push(
+              rpcCallEnvelope('portal.listAnnouncements', { limit: 40 }, rpcOpts).then(function (env) {
+                if (isStale()) return;
+                const d = (env && env.data) || {};
+                if (Array.isArray(d.announcements) && typeof PBAnnouncementsManager.hydrateCache === 'function') {
+                  PBAnnouncementsManager.hydrateCache(d.announcements, false);
+                }
+              })
+            );
+          }
+        }
+
+        const p = Promise.allSettled(tasks).then(function () {
+          if (catalogHydrating === p) catalogHydrating = null;
+          if (isStale()) return;
+          catalogHydrated = true;
+          catalogVersion += 1;
+          if (!permitted()) return;
+
+          const inputEl = document.getElementById('input-pb-quick-search');
+          const curVal = inputEl ? String(inputEl.value || '') : '';
+          const curQ = curVal.trim().slice(0, 160);
+          const wasEnhancedBeforeHydration = Boolean(enhanced && lastEnhancedVersion < catalogVersion);
+          if (wasEnhancedBeforeHydration) {
+            enhanced = null;
+            lastEnhancedVersion = -1;
+          }
+          renderResults(curQ);
+          if (curQ && !aiWaitingForHydration && (wasEnhancedBeforeHydration || request || (!aiTimer && shouldTriggerAi(curQ, filteredItems)))) {
+            search(curVal);
+          }
+        });
+        catalogHydrating = p;
+        return p;
       }
 
       function permitted() {
@@ -60518,61 +60788,113 @@ var qrcode = (function() {
       }
       function status(message) {
         const badge = document.getElementById('pb-ai-status');
+        if (!badge) return;
         badge.textContent = message;
         badge.hidden = !message;
       }
       function cancelSearch() {
         clearTimeout(aiTimer);
-        clearTimeout(directoryTimer);
-        request?.abort();
+        aiTimer = 0;
+        if (request) {
+          request.abort();
+          request = null;
+        }
         enhanced = null;
+        lastEnhancedVersion = -1;
       }
       function search(raw) {
         cancelSearch();
         if (!permitted()) return close();
-        const q = raw.trim().slice(0,160);
+        if (!catalogHydrated && !catalogHydrating) {
+          hydrateCatalog();
+        }
+        const seq = ++searchSeq;
+        const q = String(raw || '').trim().slice(0, 160);
+        const normQ = normalize(q);
         status('');
         renderResults(q);
-        if (isCurrentSessionAdminUser() && !directoryLoaded && !directoryPending &&
-            (!currentAdminUsersCache.length || q.length >= 2)) {
-          const session = owner;
-          directoryTimer = setTimeout(async () => {
-            if (!permitted()) return;
-            directoryPending = true;
-            try {
-              const result = await rpcCallEnvelope('admin.listUsers', {limit:500}, {suppressErrorBanner:true});
-              if (session !== owner || !permitted() || !isCurrentSessionAdminUser()) return;
-              directory = result.data.items;
-              directoryLoaded = true;
-              renderResults(document.getElementById('input-pb-quick-search').value);
-            } catch { /* Keep cached rows available. */ }
-            finally { if (session === owner) directoryPending = false; }
-          },220);
+
+        if (!shouldTriggerAi(q, filteredItems)) return;
+
+        const immediateCacheKey = normQ + '|' + String(catalogVersion);
+        if (catalogHydrated && aiCache.has(immediateCacheKey)) {
+          const cachedImmediate = aiCache.get(immediateCacheKey);
+          enhanced = cachedImmediate;
+          lastEnhancedVersion = catalogVersion;
+          renderResults(q);
+          status(['AI Enhanced', cachedImmediate.summaryHint].filter(Boolean).join(' \u00B7 '));
+          return;
         }
-        if (!q || /@|\d{7,}/.test(q) || filteredItems.some(item => ['Users','Billing'].includes(item.group)) || disabled || Date.now() < cooldown ||
-            !(filteredItems.length <= 2 || (q.length >= 6 && /[\sก-๙]/.test(q)))) return;
+
+        if (disabled || Date.now() < cooldown) return;
+        if (!window.PBBackend || typeof window.PBBackend.smartSearch !== 'function') return;
+
+        const session = owner;
         aiTimer = setTimeout(async () => {
-          if (!permitted()) return;
-          if (filteredItems.some(item => ['Users','Billing'].includes(item.group))) return;
-          const pool = new Map();
-          for (const item of filteredItems.concat(buildAllItems())) {
-            if (['Users','Billing'].includes(item.group)) continue;
-            const {id,group,title,meta,badge} = item;
-            pool.set(id,{id,group,title:String(title || '').slice(0,120),meta:String(meta || '').slice(0,120),badge});
-            if (pool.size === 80) break;
-          }
-          request = new AbortController();
-          const signal = request.signal;
-          status('Enhancing with AI...');
-          const result = await window.PBBackend.smartSearch({query:q,candidates:[...pool.values()],signal}).catch(() => null);
-          if (signal.aborted || !permitted()) return;
-          if (result?.ok && Array.isArray(result.rankedIds) && Array.isArray(result.expandedKeywords)) {
-            enhanced = result;
+          aiTimer = 0;
+          if (seq !== searchSeq || session !== owner || !permitted()) return;
+
+          if (catalogHydrating) {
+            let waitTimer = 0;
+            aiWaitingForHydration = true;
+            try {
+              await Promise.race([
+                catalogHydrating,
+                new Promise(function (resolve) { waitTimer = setTimeout(resolve, 1500); })
+              ]);
+            } finally {
+              clearTimeout(waitTimer);
+              aiWaitingForHydration = false;
+            }
+            if (seq !== searchSeq || session !== owner || !permitted()) return;
             renderResults(q);
-            status(['AI Enhanced',result.summaryHint].filter(Boolean).join(' · '));
+            if (!shouldTriggerAi(q, filteredItems)) {
+              status('');
+              return;
+            }
+          }
+
+          const cacheKey = normQ + '|' + String(catalogVersion);
+          if (aiCache.has(cacheKey)) {
+            const cachedHit = aiCache.get(cacheKey);
+            enhanced = cachedHit;
+            lastEnhancedVersion = catalogVersion;
+            renderResults(q);
+            status(['AI Enhanced', cachedHit.summaryHint].filter(Boolean).join(' \u00B7 '));
+            return;
+          }
+
+          if (disabled || Date.now() < cooldown) return;
+          const candidates = buildDeterministicAiCandidates(q);
+          if (candidates.length === 0) return;
+
+          const activeController = new AbortController();
+          request = activeController;
+          const signal = activeController.signal;
+          const requestCatalogVersion = catalogVersion;
+          status('Enhancing with AI...');
+          const result = await window.PBBackend.smartSearch({
+            query: q,
+            candidates: candidates,
+            signal: signal
+          }).catch(() => null);
+          if (request === activeController) request = null;
+          if (signal.aborted || seq !== searchSeq || session !== owner || !permitted() || requestCatalogVersion !== catalogVersion) return;
+
+          if (result && result.ok && Array.isArray(result.rankedIds) && Array.isArray(result.expandedKeywords)) {
+            const storeKey = normQ + '|' + String(requestCatalogVersion);
+            if (aiCache.size >= 60) {
+              const oldestKey = aiCache.keys().next().value;
+              if (oldestKey !== undefined) aiCache.delete(oldestKey);
+            }
+            aiCache.set(storeKey, result);
+            enhanced = result;
+            lastEnhancedVersion = requestCatalogVersion;
+            renderResults(q);
+            status(['AI Enhanced', result.summaryHint].filter(Boolean).join(' \u00B7 '));
           } else {
-            if (result?.reason === 'ai_unavailable') disabled = true;
-            else cooldown = Date.now() + 60000;
+            if (result && result.reason === 'ai_unavailable') disabled = true;
+            else if (!signal.aborted && !(result && result.aborted)) cooldown = Date.now() + 10000;
             status('');
           }
         }, 550);
@@ -60719,16 +61041,14 @@ var qrcode = (function() {
         if (!isAuthenticated() || isExamLocked()) return false;
         setMobileMenuOpen(false, false);
         var inputEl = document.getElementById('input-pb-quick-search');
-        if (owner !== inMemorySessionToken) {
-          owner = inMemorySessionToken;
-          directory = [];
-          directoryLoaded = directoryPending = disabled = false;
-          cooldown = 0;
+        ensureSessionOwner();
+        hydrateCatalog();
+        if (inputEl) {
+          inputEl.value = '';
+          inputEl.placeholder = isCurrentSessionAdminUser()
+            ? 'Search students, courses, exams, payments, or ask in Thai/English...'
+            : 'Search courses, lessons, exams, announcements, or ask in Thai/English...';
         }
-        inputEl.value = '';
-        inputEl.placeholder = isCurrentSessionAdminUser()
-          ? 'Search students, courses, exams, payments, or ask in Thai/English...'
-          : 'Search courses, lessons, exams, announcements, or ask in Thai/English...';
         openModalDialog('modal-pb-quick-search', 'input-pb-quick-search');
         search('');
         if (inputEl && typeof inputEl.focus === 'function') {
@@ -60841,8 +61161,17 @@ var qrcode = (function() {
           close();
           owner = null;
           directory = [];
+          hydratedStudentExams = [];
+          catalogHydrated = false;
+          catalogHydrating = null;
+          catalogVersion = 0;
+          lastEnhancedVersion = -1;
+          aiCache.clear();
+          disabled = false;
+          cooldown = 0;
           filteredItems = [];
-          document.getElementById('pb-quick-search-results')?.replaceChildren();
+          var resEl = document.getElementById('pb-quick-search-results');
+          if (resEl) while (resEl.firstChild) resEl.removeChild(resEl.firstChild);
         },
         search: filterItems
       });
@@ -60904,7 +61233,7 @@ var qrcode = (function() {
         if (!user || !user.userId) {
           adminLazyBundlesWarmScheduled = false;
           currentStudentAssignedCoursesCache = [];
-          PBQuickSearchManager.close();
+          PBQuickSearchManager.resetSession();
           PBStudentResumeLessonCard.refresh();
           PBAnnouncementsManager.reset();
           PBReleaseNotesManager.resetSessionCheck();

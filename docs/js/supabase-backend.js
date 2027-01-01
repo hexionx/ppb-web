@@ -4628,23 +4628,35 @@
     const cfg = getCfg();
     const token = getActiveSessionToken();
     if (!token) return { fallback: true };
+    if (signal && signal.aborted) return { fallback: true, aborted: true, reason: 'aborted' };
+    const safeCandidates = Array.isArray(candidates) ? candidates.slice(0, 120) : [];
     const controller = new AbortController();
-    const abort = () => controller.abort();
-    signal?.addEventListener('abort', abort, { once: true });
-    const timer = setTimeout(abort, 5000);
+    let timedOut = false;
+    const onCallerAbort = () => controller.abort();
+    if (signal && typeof signal.addEventListener === 'function') {
+      signal.addEventListener('abort', onCallerAbort, { once: true });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 9000);
     try {
       const res = await fetch(cfg.SUPABASE_URL.replace(/\/+$/, '') + '/functions/v1/smart-search', {
         method: 'POST', signal: controller.signal,
         headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY, 'x-pb-session': token },
-        body: JSON.stringify({ query, candidates })
+        body: JSON.stringify({ query, candidates: safeCandidates })
       });
+      if (signal && signal.aborted) return { fallback: true, aborted: true, reason: 'aborted' };
       if (res.status === 404) return { fallback: true, reason: 'ai_unavailable' };
-      return res.ok ? await res.json() : { fallback: true };
-    } catch {
-      return { fallback: true };
+      return res.ok ? await res.json() : { fallback: true, reason: 'http_' + res.status };
+    } catch (_err) {
+      if (signal && signal.aborted) return { fallback: true, aborted: true, reason: 'aborted' };
+      return { fallback: true, reason: timedOut ? 'timeout' : 'network_error' };
     } finally {
       clearTimeout(timer);
-      signal?.removeEventListener('abort', abort);
+      if (signal && typeof signal.removeEventListener === 'function') {
+        signal.removeEventListener('abort', onCallerAbort);
+      }
     }
   }
 
