@@ -54,7 +54,7 @@ window.PB_CONFIG = {
 
 /**
  * PBModuleLoader — Cached on-demand lazy loader for heavy non-landing modules
- * (`supabase-exams.min.js`, `exam-pdf-export.min.js`, `cma-exam-module.min.js`, `tuition-invoice.min.js`, `exam-analytics-studio.min.js`, `qrcode.js`).
+ * (`supabase-exams.min.js`, `exam-pdf-export.min.js`, `cma-exam-module.min.js`, `tuition-invoice.min.js`, `exam-analytics-studio.min.js`, `admin-media-croppers.min.js`, `admin-rich-editors.min.js`, `admin-tools-extra.min.js`, `qrcode.js`).
  */
 (function (global) {
   var inFlightScripts = Object.create(null);
@@ -91,6 +91,9 @@ window.PB_CONFIG = {
       examAnalyticsJs: cfg.examAnalyticsJs || 'js/exam-analytics-studio.min.js',
       examAnalyticsCss: cfg.examAnalyticsCss || 'css/pb_exam_analytics.min.css',
       supabaseExamsJs: cfg.supabaseExamsJs || 'js/supabase-exams.min.js',
+      adminMediaCroppers: cfg.adminMediaCroppers || 'js/admin-media-croppers.min.js',
+      adminRichEditors: cfg.adminRichEditors || 'js/admin-rich-editors.min.js',
+      adminToolsExtra: cfg.adminToolsExtra || 'js/admin-tools-extra.min.js',
       qrCode: cfg.qrCode || 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
       qrCodeIntegrity: cfg.qrCodeIntegrity || 'sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k'
     };
@@ -208,6 +211,66 @@ window.PB_CONFIG = {
     });
   }
 
+  function ensureAdminMediaCroppers() {
+    if (
+      global.PBAdminMediaCroppers &&
+      global.PBAdminMediaCroppers.PBImageCropperModal &&
+      global.PBAdminMediaCroppers.PBCourseBannerCropper
+    ) {
+      return Promise.resolve(global.PBAdminMediaCroppers);
+    }
+    var urls = getLazyUrls();
+    return loadScriptOnce(urls.adminMediaCroppers, function () {
+      return Boolean(
+        global.PBAdminMediaCroppers &&
+        global.PBAdminMediaCroppers.PBImageCropperModal &&
+        global.PBAdminMediaCroppers.PBCourseBannerCropper
+      );
+    }).then(function () {
+      return global.PBAdminMediaCroppers || null;
+    });
+  }
+
+  function ensureAdminRichEditors() {
+    if (
+      global.PBAdminRichEditors &&
+      global.PBAdminRichEditors.PBSpreadsheetTableImporter &&
+      global.PBAdminRichEditors.PBWordRichEditor
+    ) {
+      return Promise.resolve(global.PBAdminRichEditors);
+    }
+    var urls = getLazyUrls();
+    return loadScriptOnce(urls.adminRichEditors, function () {
+      return Boolean(
+        global.PBAdminRichEditors &&
+        global.PBAdminRichEditors.PBSpreadsheetTableImporter &&
+        global.PBAdminRichEditors.PBWordRichEditor
+      );
+    }).then(function () {
+      return global.PBAdminRichEditors || null;
+    });
+  }
+
+  function ensureAdminToolsExtra() {
+    if (
+      global.PBAdminToolsExtra &&
+      global.PBAdminToolsExtra.PBAdminConfigAdvisor &&
+      global.PBAdminToolsExtra.PBAdminPreviewBugCapture
+    ) {
+      return Promise.resolve(global.PBAdminToolsExtra);
+    }
+    var urls = getLazyUrls();
+    return loadScriptOnce(urls.adminToolsExtra, function () {
+      return Boolean(
+        global.PBAdminToolsExtra &&
+        global.PBAdminToolsExtra.PBAdminConfigAdvisor &&
+        global.PBAdminToolsExtra.PBAdminPreviewBugCapture
+      );
+    }).then(function () {
+      return global.PBAdminToolsExtra || null;
+    });
+  }
+
   global.PBModuleLoader = {
     loadScriptOnce: loadScriptOnce,
     loadStyleOnce: loadStyleOnce,
@@ -216,6 +279,9 @@ window.PB_CONFIG = {
     ensureCmaModule: ensureCmaModule,
     ensureTuitionInvoice: ensureTuitionInvoice,
     ensureExamAnalytics: ensureExamAnalytics,
-    ensureSupabaseExams: ensureSupabaseExams
+    ensureSupabaseExams: ensureSupabaseExams,
+    ensureAdminMediaCroppers: ensureAdminMediaCroppers,
+    ensureAdminRichEditors: ensureAdminRichEditors,
+    ensureAdminToolsExtra: ensureAdminToolsExtra
   };
 })(typeof window !== 'undefined' ? window : this);

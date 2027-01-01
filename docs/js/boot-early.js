@@ -3,6 +3,7 @@
  * Hand-maintained (minified to docs/js/boot-early.min.js by tools/minify-assets.mjs).
  *
  * Responsibilities (zero inline scripts or on* HTML handlers required):
+ *   0. Zero-FOUC theme boot (reads pb_theme_preference_v1, sets data-theme & theme-color).
  *   1. Instant unauthenticated landing reveal (zero loading-spinner flash on /#/landing).
  *   2. Async CSS activation for <link media="print" data-pb-async-css="1">.
  *   3. Capture-phase image fallback for <img data-pb-fallback-show="<fallbackId>">.
@@ -10,6 +11,35 @@
  */
 (function () {
   'use strict';
+
+  // 0. Zero-FOUC synchronous pre-paint color theme boot
+  try {
+    var themeKey = 'pb_theme_preference_v1';
+    var rawPref = '';
+    try {
+      if (window.localStorage) {
+        rawPref = String(window.localStorage.getItem(themeKey) || '').trim().toLowerCase();
+      }
+    } catch (_eThemeLs) {
+      rawPref = '';
+    }
+    var pref = (rawPref === 'light' || rawPref === 'dark' || rawPref === 'system') ? rawPref : 'system';
+    var resolved = pref;
+    if (pref === 'system') {
+      resolved = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    var rootEl = document.documentElement;
+    if (rootEl) {
+      rootEl.setAttribute('data-theme', resolved);
+      rootEl.setAttribute('data-theme-preference', pref);
+      rootEl.style.colorScheme = resolved;
+    }
+    var themeColor = resolved === 'dark' ? '#0B1A14' : '#065F46';
+    var metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', themeColor);
+    }
+  } catch (_eBootTheme) {}
 
   // 1. Instant unauthenticated landing reveal + legacy session key migration (Med #29)
   try {

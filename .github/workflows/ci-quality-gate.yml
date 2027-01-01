@@ -1,0 +1,50 @@
+name: CI Quality Gate
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-quality-gate-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality-gate:
+    name: Build Integrity, Static Invariants & Headless Smoke Matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Verify minified assets and content hashes
+        run: node tools/minify-assets.mjs --check
+
+      - name: Cache Playwright Chromium browser binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-node20-${{ hashFiles('.github/workflows/ci-quality-gate.yml') }}
+          restore-keys: |
+            playwright-chromium-${{ runner.os }}-node20-
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run CI smoke check and responsive matrix
+        run: node tools/ci-smoke-check.mjs

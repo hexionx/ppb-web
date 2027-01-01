@@ -947,3 +947,55 @@ summary:hover .pb-a-regrade .pb-rg-chk,
     transition: none !important;
   }
 }
+
+/* ============================================================ */
+/* Dark Mode Palette Overrides (html[data-theme="dark"])        */
+/* ============================================================ */
+html[data-theme="dark"] .pb-icon-only-btn {
+  background: #15261F;
+  border-color: rgba(148, 196, 173, 0.24);
+  color: #B7D5C6;
+}
+html[data-theme="dark"] .pb-icon-only-btn:focus-visible {
+  outline-color: #34D399 !important;
+}
+html[data-theme="dark"] .pb-icon-only-btn.is-copied {
+  background: rgba(16, 185, 129, 0.20) !important;
+  border-color: rgba(52, 211, 153, 0.55) !important;
+  color: #6EE7B7 !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="dark"] .pb-icon-trigger:hover {
+    box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.55);
+  }
+  html[data-theme="dark"] .pb-icon-only-btn:hover {
+    background: #1D352B;
+    border-color: rgba(110, 231, 183, 0.42);
+    color: #ECFDF5;
+    box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.45);
+  }
+  html[data-theme="dark"] .pb-icon-only-btn[data-tip]::after {
+    background: #06100C;
+    color: #ECFDF5;
+    border: 1px solid rgba(110, 231, 183, 0.22);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  }
+}
+html[data-theme="dark"] .site-header .desktop-nav #btn-header-announcements.pb-header-ann-btn,
+html[data-theme="dark"] .site-header .desktop-nav #btn-header-quick-search.pb-header-search-btn {
+  border-color: rgba(110, 231, 183, 0.24) !important;
+  background: rgba(18, 36, 28, 0.86);
+  color: #D1FAE5;
+}
+html[data-theme="dark"] .site-header .desktop-nav #btn-header-announcements.pb-header-ann-btn:hover,
+html[data-theme="dark"] .site-header .desktop-nav #btn-header-quick-search.pb-header-search-btn:hover {
+  border-color: rgba(52, 211, 153, 0.50) !important;
+  background: rgba(34, 160, 107, 0.24);
+  color: #ECFDF5;
+}
+html[data-theme="dark"] .site-header .desktop-nav #btn-header-announcements .pb-header-unread-pill {
+  border-color: #091811;
+}
+html[data-theme="dark"] .mobile-nav-link .pb-icon {
+  color: #34D399;
+}
