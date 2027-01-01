@@ -1,3 +1,4 @@
+import { escapeHtml, renderNotification } from "../_shared/email.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const ALLOWED_ORIGIN_EXACT = new Set<string>(["https://hexionx.github.io"]);
@@ -41,83 +42,41 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
   });
 }
 
-function escapeHtml(value: string): string {
-  return String(value || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function buildBillingEmailHtml(params: {
   badgeLabel: string;
   badgeBg: string;
   badgeFg: string;
   title: string;
+  preheader: string;
+  fromEmail: string;
+  greetingPrefix?: string;
   greetingName: string;
   rows: Array<{ label: string; value: string }>;
   ctaUrl: string;
   ctaLabel: string;
   noteText: string;
 }): string {
-  const logoUrl = "https://hexionx.github.io/ppb-web/assets/email-logo.png";
-  const portalUrl = "https://hexionx.github.io/ppb-web/";
-  const rowsHtml = params.rows
-    .map(
-      (r) => `
-      <tr>
-        <td style="padding: 7px 10px; font-size: 13.5px; color: #475569; font-weight: 600; border-bottom: 1px solid #E2E8F0; width: 38%;">${escapeHtml(r.label)}</td>
-        <td style="padding: 7px 10px; font-size: 14px; color: #0F2419; font-weight: 700; border-bottom: 1px solid #E2E8F0;">${escapeHtml(r.value)}</td>
-      </tr>`
-    )
-    .join("");
-
-  return `<!DOCTYPE html>
-<html>
-<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /></head>
-<body style="margin:0;padding:0;background:#F4FAF7;font-family:'Sarabun',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0F2419;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F4FAF7;padding:24px 12px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background:#FFFFFF;border:1.5px solid #B7E4C7;border-radius:18px;overflow:hidden;">
-          <tr><td height="5" style="height:5px;background:linear-gradient(90deg,#06B6D4 0%,#10B981 100%);">&nbsp;</td></tr>
-          <tr>
-            <td align="center" style="padding:20px 24px 16px;background:#F0FDFA;border-bottom:1px solid #D1FAE5;">
-              <div style="display:inline-block;background:#FFFFFF;border:1.5px solid #B7E4C7;border-radius:12px;padding:6px 14px;">
-                <img src="${logoUrl}" alt="Pattanabhumi Biology" width="200" style="display:block;width:200px;max-width:100%;height:auto;border:0;" />
-              </div>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:24px 26px;">
-              <div style="text-align:center;margin-bottom:10px;">
-                <span style="display:inline-block;padding:4px 12px;border-radius:9999px;font-size:12px;font-weight:700;background:${params.badgeBg};color:${params.badgeFg};">${escapeHtml(params.badgeLabel)}</span>
-              </div>
-              <h1 style="margin:0 0 14px;font-size:20px;font-weight:800;color:#1B4332;text-align:center;">${escapeHtml(params.title)}</h1>
-              <p style="margin:0 0 14px;font-size:14.5px;font-weight:600;">สวัสดี ${escapeHtml(params.greetingName)},</p>
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:12px;overflow:hidden;margin-bottom:18px;">
-                ${rowsHtml}
-              </table>
-              <p style="margin:0 0 20px;font-size:13.5px;line-height:1.6;color:#334155;">${escapeHtml(params.noteText)}</p>
-              <div style="text-align:center;">
-                <a href="${escapeHtml(params.ctaUrl || portalUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 26px;background:linear-gradient(90deg,#06B6D4 0%,#10B981 100%);color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;border-radius:9999px;">
-                  ${escapeHtml(params.ctaLabel)} &rarr;
-                </a>
-              </div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" style="padding:14px 24px;background:#F6FBF8;border-top:1px solid #D5E2DA;font-size:12px;color:#526E5F;">
-              Pattanabhumi Biology (พ.ภ.ช.) &mdash; <a href="${portalUrl}" style="color:#0F6E43;font-weight:700;text-decoration:none;">Open Portal</a>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+  const rowsHtml = params.rows.map((row, idx) => {
+    const border = idx < params.rows.length - 1 ? "border-bottom:1px solid #CBD5E1;" : "";
+    return `<tr>
+      <th scope="row" align="left" valign="top" class="pb-email-muted" style="width:38%;padding:8px 10px;color:#475569;${border}">${escapeHtml(row.label)}</th>
+      <td valign="top" style="padding:8px 10px;font-weight:600;word-break:break-word;overflow-wrap:anywhere;${border}">${escapeHtml(row.value)}</td>
+    </tr>`;
+  }).join("");
+  return renderNotification({
+    preheader: params.preheader,
+    fromEmail: params.fromEmail,
+    lang: params.greetingPrefix === "Hello" ? "en" : "th",
+    badge: { label: params.badgeLabel, bg: params.badgeBg, fg: params.badgeFg },
+    title: params.title,
+    greeting: `${params.greetingPrefix ?? "สวัสดี"} ${params.greetingName}`,
+    contentHtml: `
+      <table width="100%" cellspacing="0" cellpadding="0" class="pb-email-meta" style="table-layout:fixed;background-color:#F8FAFC;border-radius:12px;font-size:13px;text-align:left;">
+        ${rowsHtml}
+      </table>
+      <p style="margin:16px 0 20px;line-height:1.6;">${escapeHtml(params.noteText)}</p>`,
+    action: { url: params.ctaUrl, label: params.ctaLabel },
+  });
 }
 
 Deno.serve(async (req: Request) => {
@@ -246,7 +205,7 @@ async function handlePaymentNotification(req: Request): Promise<Response> {
       maximumFractionDigits: 2,
     }) + " THB";
     const invSummary = invRows.length > 0
-      ? invRows.map((iv) => `เลขที่ ${iv.invoice_no || "-"} / ${iv.invoice_year || 2569} (${iv.installment_label || iv.invoice_id})`).join(", ")
+      ? invRows.map((iv) => `เลขที่ ${iv.invoice_no || "-"} / ${iv.invoice_year || (new Date().getFullYear() + 543)} (${iv.installment_label || iv.invoice_id})`).join(", ")
       : invIds.join(", ");
     const studentLabel = String(invRows[0]?.student_display_name || usr.full_name || usr.username_display || pay.user_id);
     const slipUrl = String(body.slipDriveUrl || invRows[0]?.slip_drive_url || "").trim();
@@ -271,6 +230,9 @@ async function handlePaymentNotification(req: Request): Promise<Response> {
         badgeBg: "#FEF3C7",
         badgeFg: "#92400E",
         title: "Student Payment Overpaid — Refund / Adjustment Needed",
+        fromEmail: gasFromEmail,
+        preheader: `Overpayment of +${fmtThb(overThb)} detected for ${studentLabel}. Refund or credit adjustment required.`,
+        greetingPrefix: "Hello",
         greetingName: "Administrator",
         rows: [
           { label: "Student", value: studentLabel },
@@ -294,13 +256,14 @@ async function handlePaymentNotification(req: Request): Promise<Response> {
         badgeBg: "#FEF3C7",
         badgeFg: "#92400E",
         title: "มีรายการแจ้งชำระค่าเรียนรอตรวจสอบ",
+        fromEmail: gasFromEmail,
+        preheader: `${studentLabel} ส่งสลิปชำระค่าเรียนยอด ${totalThb} รอตรวจสอบในระบบ`,
         greetingName: "ผู้ดูแลระบบ พ.ภ.ช.",
         rows: [
           { label: "ชื่อ-โรงเรียน", value: studentLabel },
           { label: "ใบแจ้งเก็บค่าเรียน", value: invSummary },
           { label: "ยอดเงินที่แจ้งโอน", value: totalThb },
           { label: "รหัสรายการ (Ref)", value: paymentId },
-          ...(slipUrl ? [{ label: "ไฟล์สลิป (Drive)", value: slipUrl }] : []),
         ],
         ctaUrl: slipUrl || "https://hexionx.github.io/ppb-web/",
         ctaLabel: slipUrl ? "เปิดดูสลิปโอนเงิน" : "เปิดหน้าตรวจสอบการชำระเงิน",
@@ -318,6 +281,8 @@ async function handlePaymentNotification(req: Request): Promise<Response> {
         badgeBg: "#DCFCE7",
         badgeFg: "#166534",
         title: "ยืนยันการชำระค่าเรียนเรียบร้อยแล้ว",
+        fromEmail: gasFromEmail,
+        preheader: `ยืนยันการชำระค่าเรียนยอด ${totalThb} เรียบร้อยแล้ว สามารถดูใบแจ้งเก็บค่าเรียนพร้อมตรา PAID ได้ในระบบ`,
         greetingName: studentLabel,
         rows: [
           { label: "ชื่อ-โรงเรียน", value: studentLabel },

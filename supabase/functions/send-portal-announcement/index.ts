@@ -1,3 +1,4 @@
+import { escapeHtml, renderNotification } from "../_shared/email.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const ALLOWED_ORIGIN_EXACT = new Set<string>(["https://hexionx.github.io"]);
@@ -41,15 +42,6 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
   });
 }
 
-function escapeHtml(value: string): string {
-  return String(value || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function formatCategoryBadge(cat: string): { label: string; bg: string; fg: string; border: string } {
   const key = String(cat || "GENERAL").toUpperCase();
   if (key === "GRADES") return { label: "Scores & Grades Update", bg: "#E6F6EC", fg: "#0D6832", border: "#86EFAC" };
@@ -81,95 +73,19 @@ function buildAnnouncementEmailHtml(params: {
   fromEmail: string;
   schoolName: string;
 }): string {
-  const badge = formatCategoryBadge(params.category);
-  const safeBodyHtml = escapeHtml(params.bodyText).replace(/\r?\n/g, "<br />");
-  const portalUrl = "https://hexionx.github.io/ppb-web/";
-  const actionLink = resolveAnnouncementActionLink(params.linkUrl, params.linkLabel);
-  const logoUrl = "https://hexionx.github.io/ppb-web/assets/email-logo.png";
-  const pillSubtitle = params.schoolName && params.schoolName !== "Pattanabhumi Biology"
-    ? `${params.schoolName} — Student Portal`
-    : "Private Student & Examination Portal";
-
-  return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    </head>
-    <body style="margin: 0; padding: 0; background-color: #F4FAF7; font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0F2419;">
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #F4FAF7; padding: 28px 14px;">
-        <tr>
-          <td align="center">
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 580px; background-color: #FFFFFF; border: 1.5px solid #B7E4C7; border-radius: 20px; overflow: hidden; box-shadow: 0 16px 36px -14px rgba(15, 36, 25, 0.10);">
-              <!-- Website Signature Cyan-to-Emerald Top Accent Bar -->
-              <tr>
-                <td height="5" style="height: 5px; line-height: 5px; font-size: 0; background-color: #0891B2; background-image: linear-gradient(90deg, #06B6D4 0%, #10B981 100%);">&nbsp;</td>
-              </tr>
-
-              <!-- Brand Masthead Header (Crisp Official Wordmark on Opaque White Pill) -->
-              <tr>
-                <td align="center" style="padding: 24px 28px 18px 28px; background-color: #F0FDFA; background-image: linear-gradient(135deg, #F0FDFA 0%, #ECFDF5 100%); border-bottom: 1px solid #D1FAE5;">
-                  <div style="display: inline-block; background-color: #FFFFFF; border: 1.5px solid #B7E4C7; border-radius: 14px; padding: 6px 14px; box-shadow: 0 6px 16px -8px rgba(15, 110, 67, 0.16);">
-                    <img src="${logoUrl}" alt="${escapeHtml(params.schoolName)}" width="220" height="66" style="display: block; width: 220px; max-width: 100%; height: auto; border: 0;" />
-                  </div>
-                  <div style="margin-top: 12px;">
-                    <span style="display: inline-block; padding: 4px 12px; border-radius: 9999px; background-color: #FFFFFF; border: 1px solid #A5F3FC; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: #0E7490; text-transform: uppercase;">
-                      <span style="color: #10B981;">&#9679;&nbsp;</span>${escapeHtml(pillSubtitle)}
-                    </span>
-                  </div>
-                </td>
-              </tr>
-
-              <!-- Main Announcement Card Body -->
-              <tr>
-                <td style="padding: 28px 30px 26px 30px;">
-                  <div style="text-align: center; margin-bottom: 12px;">
-                    <span style="display: inline-block; padding: 5px 14px; border-radius: 9999px; font-size: 12px; font-weight: 700; background-color: ${badge.bg}; color: ${badge.fg}; border: 1px solid ${badge.border};">
-                      ${escapeHtml(badge.label)}
-                    </span>
-                  </div>
-
-                  <h1 style="margin: 0 0 18px 0; font-size: 22px; line-height: 1.35; font-weight: 800; color: #1B4332; text-align: center;">
-                    ${escapeHtml(params.title)}
-                  </h1>
-
-                  <p style="margin: 0 0 12px 0; font-size: 15px; font-weight: 600; line-height: 1.6; color: #0F2419;">
-                    Hello ${escapeHtml(params.recipientName || "Student")},
-                  </p>
-
-                  <div style="margin: 0 0 24px 0; padding: 18px 20px; background-color: #F7FCFA; border: 1.5px solid #B7E4C7; border-radius: 14px; font-size: 14.5px; line-height: 1.65; color: #1E3A2F; word-break: break-word; overflow-wrap: anywhere;">
-                    ${safeBodyHtml}
-                  </div>
-
-                  <div style="text-align: center; margin: 0 0 6px 0;">
-                    <a href="${escapeHtml(actionLink.url)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 13px 28px; background-color: #0891B2; background-image: linear-gradient(90deg, #06B6D4 0%, #10B981 100%); color: #FFFFFF; font-size: 14.5px; font-weight: 700; text-decoration: none; border-radius: 9999px; box-shadow: 0 10px 22px -8px rgba(6, 182, 212, 0.42);">
-                      ${escapeHtml(actionLink.label)} &nbsp;&rarr;
-                    </a>
-                  </div>
-                </td>
-              </tr>
-
-              <!-- Website-Matched Footer Strip -->
-              <tr>
-                <td align="center" style="padding: 18px 28px 20px 28px; background-color: #F6FBF8; border-top: 1px solid #D5E2DA;">
-                  <p style="margin: 0 0 6px 0; font-size: 12.5px; font-weight: 600; color: #355243; text-align: center;">
-                    ${escapeHtml(params.schoolName)} &mdash; Biology Tutoring &amp; Learning Portal
-                  </p>
-                  <p style="margin: 0; font-size: 12px; color: #526E5F; text-align: center;">
-                    <a href="${portalUrl}" style="color: #0F6E43; font-weight: 700; text-decoration: none;">Open Portal</a>
-                    &nbsp;&nbsp;&bull;&nbsp;&nbsp;
-                    <a href="mailto:${escapeHtml(params.fromEmail)}" style="color: #0E7490; font-weight: 600; text-decoration: none;">${escapeHtml(params.fromEmail)}</a>
-                  </p>
-                </td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-      </table>
-    </body>
-    </html>
-  `;
+  const summary = Array.from(params.bodyText.trim().replace(/\s+/g, " "));
+  const preheader = summary.length > 110 ? summary.slice(0, 109).join("") + "…" : summary.join("");
+  const message = escapeHtml(params.bodyText).replace(/\r?\n/g, "<br />");
+  return renderNotification({
+    preheader,
+    fromEmail: params.fromEmail,
+    logoAlt: params.schoolName,
+    badge: formatCategoryBadge(params.category),
+    title: params.title,
+    greeting: `Hello ${params.recipientName || "Student"}`,
+    contentHtml: `<div class="pb-email-meta" style="margin:0 0 20px;padding:14px 16px;background-color:#F8FAFC;border-radius:12px;line-height:1.65;overflow-wrap:anywhere;">${message}</div>`,
+    action: resolveAnnouncementActionLink(params.linkUrl, params.linkLabel),
+  });
 }
 
 Deno.serve(async (req: Request) => {

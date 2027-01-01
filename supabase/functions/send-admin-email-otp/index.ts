@@ -1,3 +1,4 @@
+import { escapeHtml, renderEmail } from "../_shared/email.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const ALLOWED_ORIGIN_EXACT = new Set<string>(["https://hexionx.github.io"]);
@@ -44,15 +45,6 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
       "Content-Type": "application/json",
     },
   });
-}
-
-function escapeHtml(value: string): string {
-  return String(value || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 function formatBangkokTimestamp(dateInput: Date): string {
@@ -128,8 +120,6 @@ function renderOtpEmail(
 
   const accent = reset ? "#9F1239" : "#047857";
   const tint = reset ? "#FFF1F2" : "#F0FDF4";
-  const darkAccent = reset ? "#FDA4AF" : "#34D399";
-  const sender = escapeHtml(gasFromEmail);
   const rows = [
     ["Requested by", actorUsername],
     ["Action / Target", target],
@@ -140,50 +130,9 @@ function renderOtpEmail(
       <td valign="top" style="padding:3px 0;word-break:break-word;overflow-wrap:anywhere;">${escapeHtml(value)}</td>
     </tr>`).join("");
 
-  const darkStyles = (prefix: string) => `
-    ${prefix}.pb-email-bg { background-color:#0B1120 !important; }
-    ${prefix}.pb-email-card, ${prefix}.pb-email-header { background-color:#111827 !important; }
-    ${prefix}.pb-email-text, ${prefix}.pb-email-meta { color:#F8FAFC !important; }
-    ${prefix}.pb-email-muted, ${prefix}.pb-email-footer { color:#CBD5E1 !important; }
-    ${prefix}.pb-email-meta, ${prefix}.pb-email-footer { background-color:#1E293B !important; }
-    ${prefix}.pb-email-title, ${prefix}.pb-otp-box, ${prefix}.pb-email-warning {
-      background-color:${reset ? "#401928" : "#07372C"} !important;
-      border-color:${darkAccent} !important;
-      color:${darkAccent} !important;
-    }
-    ${prefix}.pb-otp-code { color:${darkAccent} !important; }`;
-
-  const html = `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="color-scheme" content="light dark" />
-  <meta name="supported-color-schemes" content="light dark" />
-  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
-  <style>
-    a[x-apple-data-detectors] { color:inherit !important; text-decoration:none !important; font-size:inherit !important; font-family:inherit !important; font-weight:inherit !important; line-height:inherit !important; }
-    u + #body a { color:inherit !important; text-decoration:none !important; }
-    @media (prefers-color-scheme: dark) { ${darkStyles("")} }
-    ${darkStyles("[data-ogsc] ")}
-    @media only screen and (max-width: 480px) {
-      .pb-email-outer { padding:12px 8px !important; }
-      .pb-email-body { padding:20px 18px !important; }
-      .pb-otp-code { font-size:28px !important; letter-spacing:3px !important; }
-    }
-  </style>
-</head>
-<body id="body" class="pb-email-bg" style="margin:0;padding:0;background-color:#F1F5F9;font-family:Arial,sans-serif;">
-  <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">${escapeHtml(preheader)}</div>
-  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${"&zwnj;&nbsp;".repeat(64)}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="pb-email-bg" style="background-color:#F1F5F9;table-layout:fixed;">
-    <tr><td align="center" class="pb-email-outer" style="padding:28px 16px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="pb-email-card" style="max-width:520px;table-layout:fixed;background-color:#FFFFFF;border-radius:16px;overflow:hidden;">
-        <tr><td height="4" style="height:4px;font-size:0;line-height:0;background-color:${reset ? "#E11D48" : "#059669;background-image:linear-gradient(90deg,#06B6D4,#059669)"};"></td></tr>
-        <tr><td align="center" class="pb-email-header" style="padding:18px 24px 14px 24px;">
-          <img src="https://hexionx.github.io/ppb-web/assets/email-logo.png" alt="Pattanabhumi Biology" width="176" style="display:block;width:176px;max-width:100%;height:auto;border:0;" />
-        </td></tr>
-        <tr><td align="center" class="pb-email-body pb-email-text" style="padding:8px 26px 22px;color:#334155;font-size:14px;line-height:1.5;">
+  const html = renderEmail({
+    preheader, fromEmail: gasFromEmail, reset,
+    bodyHtml: `
           <span class="pb-email-title" style="display:inline-block;padding:5px 12px;border-radius:24px;background-color:${tint};color:${accent};font-size:13px;font-weight:700;">${title}</span>
           <p style="margin:12px 0 16px;">${intro}</p>
           <div class="pb-otp-box" style="padding:20px 18px;border-radius:14px;background-color:${tint};border:1px solid ${reset ? "#FECDD3" : "#A7F3D0"};text-align:center;">
@@ -194,18 +143,8 @@ function renderOtpEmail(
             ${rows}
           </table>
           ${reset ? `<div class="pb-email-warning" style="margin-top:12px;padding:12px 16px;border-radius:12px;text-align:left;background-color:#FFF1F2;color:#9F1239;font-size:13px;"><strong>Irreversible deletion.</strong> ${warning}</div>` : ""}
-          <p class="pb-email-muted" style="margin:16px 0 0;color:#475569;font-size:13px;">${notice}</p>
-        </td></tr>
-        <tr><td align="center" class="pb-email-footer" style="padding:16px;background-color:#F8FAFC;color:#475569;font-size:12px;line-height:1.6;overflow-wrap:anywhere;">
-          <a href="https://hexionx.github.io/ppb-web/" style="color:inherit;font-weight:700;">Open Portal</a> &middot;
-          <a href="mailto:${sender}" style="color:inherit;">${sender}</a><br />
-          &copy; 2026 Pattanabhumi Biology. All rights reserved.
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
+          <p class="pb-email-muted" style="margin:16px 0 0;color:#475569;font-size:13px;">${notice}</p>`,
+  });
   return { subject, text, html };
 }
 
