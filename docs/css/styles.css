@@ -26259,12 +26259,16 @@
     flex-shrink: 0;
   }
   .pb-row-more-btn {
-    width: 31px;
-    min-width: 31px;
-    height: 31px;
-    min-height: 31px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
     padding: 0 !important;
+    border-radius: 9999px !important;
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
+    flex-shrink: 0;
   }
   .pb-row-more-menu {
     position: absolute;
@@ -26393,8 +26397,16 @@
   }
 
   #pb-forms-builder-workspace .pb-fb-cmd-more {
-    width: 32px;
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
     padding: 0 !important;
+    border-radius: 9999px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
   }
 
   #pb-forms-builder-workspace .pb-forms-live-summary {
@@ -27509,10 +27521,18 @@
       display: none !important;
     }
     #pb-forms-builder-workspace .pb-fb-cmd-back,
-    #pb-forms-builder-workspace .pb-fb-cmd-outline,
-    #pb-forms-builder-workspace .pb-fb-cmd-more {
+    #pb-forms-builder-workspace .pb-fb-cmd-outline {
       width: 30px !important;
       padding: 0 !important;
+      justify-content: center;
+    }
+    #pb-forms-builder-workspace .pb-fb-cmd-more {
+      width: 32px !important;
+      min-width: 32px !important;
+      height: 32px !important;
+      min-height: 32px !important;
+      padding: 0 !important;
+      border-radius: 9999px !important;
       justify-content: center;
     }
     #pb-forms-builder-workspace .pb-forms-live-summary {
@@ -32598,6 +32618,9 @@
   .btn:disabled svg.pb-icon,
   button.btn[disabled] svg.pb-icon {
     color: #475569 !important;
+  }
+  .btn:disabled svg.pb-icon:not(.pb-icon-more-dots),
+  button.btn[disabled] svg.pb-icon:not(.pb-icon-more-dots) {
     stroke: #475569 !important;
   }
 
@@ -35344,15 +35367,15 @@ textarea.form-input:focus-visible,
     border-width: 1.5px;
   }
 
-  #admin-panel-users .pb-admin-users-actions-grid > .btn:not(.pb-icon-only-btn),
-  .pb-table-actions-grid .btn:not(.pb-icon-only-btn),
-  .pb-table-actions-grid .btn-sm:not(.pb-icon-only-btn),
-  table[aria-label="Native examination sets"] .pb-table-actions-grid .btn:not(.pb-icon-only-btn),
-  table[aria-label="Native examination sets"] .pb-table-actions-grid .btn-sm:not(.pb-icon-only-btn),
-  .pb-row-act-bar .btn:not(.pb-icon-only-btn),
-  .pb-row-act-bar .btn-sm:not(.pb-icon-only-btn),
-  .pb-lb-actions .btn:not(.pb-icon-only-btn),
-  .pb-lb-actions .btn-sm:not(.pb-icon-only-btn) {
+  #admin-panel-users .pb-admin-users-actions-grid > .btn:not(.pb-icon-only-btn):not(.pb-row-more-btn):not(.pb-fb-cmd-more),
+  .pb-table-actions-grid .btn:not(.pb-icon-only-btn):not(.pb-row-more-btn):not(.pb-fb-cmd-more),
+  .pb-table-actions-grid .btn-sm:not(.pb-icon-only-btn):not(.pb-row-more-btn):not(.pb-fb-cmd-more),
+  table[aria-label="Native examination sets"] .pb-table-actions-grid .btn:not(.pb-icon-only-btn):not(.pb-row-more-btn):not(.pb-fb-cmd-more),
+  table[aria-label="Native examination sets"] .pb-table-actions-grid .btn-sm:not(.pb-icon-only-btn):not(.pb-row-more-btn):not(.pb-fb-cmd-more),
+  .pb-row-act-bar .btn:not(.pb-icon-only-btn):not(.pb-row-more-btn):not(.pb-fb-cmd-more),
+  .pb-row-act-bar .btn-sm:not(.pb-icon-only-btn):not(.pb-row-more-btn):not(.pb-fb-cmd-more),
+  .pb-lb-actions .btn:not(.pb-icon-only-btn):not(.pb-row-more-btn):not(.pb-fb-cmd-more),
+  .pb-lb-actions .btn-sm:not(.pb-icon-only-btn):not(.pb-row-more-btn):not(.pb-fb-cmd-more) {
     border-radius: 999px !important;
     min-height: 28px !important;
     height: 28px !important;
@@ -35372,7 +35395,7 @@ textarea.form-input:focus-visible,
     .pb-row-act-bar .btn-sm,
     .pb-lb-actions .btn,
     .pb-lb-actions .btn-sm
-  ) svg.pb-icon {
+  ) svg.pb-icon:not(.pb-icon-more-dots) {
     width: 13px !important;
     height: 13px !important;
     min-width: 0 !important;
@@ -35585,7 +35608,7 @@ textarea.form-input:focus-visible,
     .pb-pdf-modal-header-actions,
     #exam-result-review-filter-bar,
     #exam-result-attempt-switcher-bar
-  ) :is(.btn, .btn-sm, .pb-eas-btn):not(.hidden):not(.pb-icon-only-btn):not(.modal-close-btn):not(.pb-eas-privacy-eye-btn) {
+  ) :is(.btn, .btn-sm, .pb-eas-btn):not(.hidden):not(.pb-icon-only-btn):not(.modal-close-btn):not(.pb-eas-privacy-eye-btn):not(.pb-fb-cmd-more):not(.pb-row-more-btn) {
     height: 34px !important;
     min-height: 34px !important;
     padding: 0 13px !important;
@@ -35605,12 +35628,56 @@ textarea.form-input:focus-visible,
 
   /* Keep narrow mobile sticky Exam Builder toolbar buttons compact without overflow */
   @media (max-width: 640px) {
-    #pb-forms-sticky-toolbar :is(.btn, .btn-sm):not(.hidden):not(.pb-icon-only-btn) {
+    #pb-forms-sticky-toolbar :is(.btn, .btn-sm):not(.hidden):not(.pb-icon-only-btn):not(.pb-fb-cmd-more):not(.pb-row-more-btn) {
       height: auto !important;
       min-height: 32px !important;
       padding: 5px 8px !important;
       font-size: 0.73rem !important;
       gap: 3px !important;
+    }
+  }
+
+  /* True 1:1 circular 3-dot more-actions triggers (desktop 34px, mobile <= 640px 32px) */
+  #pb-forms-builder-workspace .pb-forms-sticky-toolbar .btn.pb-fb-cmd-more,
+  #pb-forms-builder-workspace .pb-fb-cmd-more,
+  table[aria-label="Native examination sets"] .pb-table-actions-grid .btn.pb-row-more-btn,
+  .pb-table-actions-grid .btn.pb-row-more-btn,
+  .pb-row-act-bar .btn.pb-row-more-btn,
+  .pb-lb-actions .btn.pb-row-more-btn,
+  .pb-row-more-wrap > .btn.pb-row-more-btn,
+  button.btn.pb-row-more-btn,
+  .pb-row-more-btn {
+    width: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    padding: 0 !important;
+    border-radius: 9999px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  @media (max-width: 640px) {
+    #pb-forms-builder-workspace .pb-forms-sticky-toolbar .btn.pb-fb-cmd-more,
+    #pb-forms-builder-workspace .pb-fb-cmd-more,
+    table[aria-label="Native examination sets"] .pb-table-actions-grid .btn.pb-row-more-btn,
+    .pb-table-actions-grid .btn.pb-row-more-btn,
+    .pb-row-act-bar .btn.pb-row-more-btn,
+    .pb-lb-actions .btn.pb-row-more-btn,
+    .pb-row-more-wrap > .btn.pb-row-more-btn,
+    button.btn.pb-row-more-btn,
+    .pb-row-more-btn {
+      width: 32px !important;
+      min-width: 32px !important;
+      max-width: 32px !important;
+      height: 32px !important;
+      min-height: 32px !important;
+      max-height: 32px !important;
+      padding: 0 !important;
+      border-radius: 9999px !important;
     }
   }
 
@@ -35790,7 +35857,7 @@ textarea.form-input:focus-visible,
       .pb-pdf-modal-header-actions,
       #exam-result-review-filter-bar,
       #exam-result-attempt-switcher-bar
-    ) :is(.btn, .btn-sm, .pb-eas-btn):not(.hidden):not(.pb-icon-only-btn):not(.modal-close-btn):not(.pb-eas-privacy-eye-btn) {
+    ) :is(.btn, .btn-sm, .pb-eas-btn):not(.hidden):not(.pb-icon-only-btn):not(.modal-close-btn):not(.pb-eas-privacy-eye-btn):not(.pb-fb-cmd-more):not(.pb-row-more-btn) {
       height: auto !important;
       min-height: 34px !important;
       padding: 6px 12px !important;
@@ -36019,6 +36086,11 @@ textarea.form-input:focus-visible,
     html[data-theme="dark"] .btn:disabled:not([aria-busy="true"]) svg.pb-icon,
     html[data-theme="dark"] button.btn[disabled]:not([aria-busy="true"]) svg.pb-icon {
       color: #B7D5C6 !important;
+    }
+    html[data-theme="dark"] .btn:disabled svg.pb-icon:not(.pb-icon-more-dots),
+    html[data-theme="dark"] button.btn[disabled] svg.pb-icon:not(.pb-icon-more-dots),
+    html[data-theme="dark"] .btn:disabled:not([aria-busy="true"]) svg.pb-icon:not(.pb-icon-more-dots),
+    html[data-theme="dark"] button.btn[disabled]:not([aria-busy="true"]) svg.pb-icon:not(.pb-icon-more-dots) {
       stroke: #B7D5C6 !important;
     }
     html[data-theme="dark"] .pb-btn-danger-outline,
@@ -36500,6 +36572,22 @@ textarea.form-input:focus-visible,
     html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-pts-step-input {
       color: #ECFDF5 !important;
     }
+  }
+
+  /* Crisp centered solid 3-dot icon (beats @layer legacy svg.pb-icon & pb_icons_and_animations.css) */
+  .pb-icon-more-dots,
+  svg.pb-icon.pb-icon-more-dots,
+  .btn svg.pb-icon.pb-icon-more-dots,
+  .btn:disabled svg.pb-icon.pb-icon-more-dots,
+  button.btn[disabled] svg.pb-icon.pb-icon-more-dots {
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px !important;
+    min-height: 18px !important;
+    display: block;
+    fill: currentColor !important;
+    stroke: none !important;
+    flex-shrink: 0;
   }
 }
 

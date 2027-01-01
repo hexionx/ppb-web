@@ -17432,7 +17432,7 @@
         btn.setAttribute('aria-expanded', 'false');
         btn.setAttribute('aria-label', label || 'More actions');
         btn.title = label || 'More actions';
-        btn.innerHTML = '<svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.4"></circle><circle cx="12" cy="12" r="1.4"></circle><circle cx="12" cy="19" r="1.4"></circle></svg>';
+        btn.innerHTML = '<svg class="pb-icon pb-icon-more-dots" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg>';
         btn.addEventListener('click', function (ev) {
           ev.stopPropagation();
           toggle(btn, items);
