@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="d89e6575" />
+    <meta name="pb-build-version" content="f5b29d72" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -57,7 +57,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=29a88166" />
+    <link rel="stylesheet" href="css/styles.min.css?v=81b972f1" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=c8ddf63a" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=0015eee9" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=0015eee9" media="print" data-pb-async-css="1" />
@@ -1708,7 +1708,7 @@
     </div>
   </section>
 </section>
-<script src="js/boot-early.min.js?v=27fd33fe"></script>
+<script src="js/boot-early.min.js?v=31efb22f"></script>
 
 <!-- 5. Authenticated Student / User My Profile View (#view-profile) -->
 <section
@@ -7004,7 +7004,7 @@
               <th scope="col">Last Sign-In</th>
               <th scope="col">Privacy &amp; Billing</th>
               <th scope="col">Courses</th>
-              <th scope="col">Actions</th>
+              <th scope="col" class="pb-actions-heading">Actions</th>
             </tr>
           </thead>
           <tbody id="admin-users-table-tbody">
@@ -7534,7 +7534,7 @@
               <th>Content</th>
               <th>Students</th>
               <th>Updated</th>
-              <th>Actions</th>
+              <th scope="col" class="pb-actions-heading">Actions</th>
             </tr>
           </thead>
           <tbody id="admin-courses-table-tbody">
@@ -8447,7 +8447,7 @@
               <th>Status</th>
               <th>Linked Courses</th>
               <th>Updated</th>
-              <th>Actions</th>
+              <th scope="col" class="pb-actions-heading">Actions</th>
             </tr>
           </thead>
           <tbody id="admin-assessments-table-tbody">
@@ -8830,7 +8830,7 @@
               <th>Score &amp; Percentage</th>
               <th>Status</th>
               <th>Feedback &amp; Updated</th>
-              <th>Actions</th>
+              <th scope="col" class="pb-actions-heading">Actions</th>
             </tr>
           </thead>
           <tbody id="admin-scores-table-tbody">
@@ -8985,7 +8985,7 @@
               <th scope="col">Score</th>
               <th scope="col">Time Spent</th>
               <th scope="col">Status &amp; Submitted</th>
-              <th scope="col" style="min-width: 240px;">Actions</th>
+              <th scope="col" class="pb-actions-heading">Actions</th>
             </tr>
           </thead>
           <tbody id="admin-attempts-table-tbody">
@@ -10170,7 +10170,7 @@
               <th scope="col">Structure</th>
               <th scope="col">Timing</th>
               <th scope="col">Status</th>
-              <th scope="col">Actions</th>
+              <th scope="col" class="pb-actions-heading">Actions</th>
             </tr>
           </thead>
           <tbody id="admin-exams-table-tbody">
@@ -10862,7 +10862,7 @@
               <th scope="col">Topics &amp; Level</th>
               <th scope="col">Points &amp; Ver</th>
               <th scope="col">Status</th>
-              <th scope="col">Actions</th>
+              <th scope="col" class="pb-actions-heading">Actions</th>
             </tr>
           </thead>
           <tbody id="admin-qbank-table-tbody">
@@ -11346,7 +11346,7 @@
                 <th scope="col">Reviewed Baseline Offset</th>
                 <th scope="col">Effective Active Strikes</th>
                 <th scope="col">Lock Trigger</th>
-                <th scope="col">Actions</th>
+                <th scope="col" class="pb-actions-heading">Actions</th>
               </tr>
             </thead>
             <tbody id="admin-integrity-profiles-tbody">
@@ -11373,7 +11373,7 @@
                 <th scope="col">Policy &amp; Region</th>
                 <th scope="col">Warning / Outcome</th>
                 <th scope="col">Review Status</th>
-                <th scope="col">Actions</th>
+                <th scope="col" class="pb-actions-heading">Actions</th>
               </tr>
             </thead>
             <tbody id="admin-integrity-events-tbody">
@@ -11784,7 +11784,7 @@
               <th>Dates &amp; Course</th>
               <th class="pb-th-primary">Reason</th>
               <th>Email Status</th>
-              <th>Actions</th>
+              <th scope="col" class="pb-actions-heading">Actions</th>
             </tr>
           </thead>
           <tbody id="admin-unavailability-tbody">
@@ -15233,6 +15233,7 @@
         aria-autocomplete="list"
         aria-controls="pb-quick-search-results"
       />
+      <button type="button" id="pb-ai-boost" class="btn btn-outline btn-sm" hidden>AI Boost</button>
       <kbd class="pb-quick-search-kbd">Esc</kbd>
       <button
         type="button"
@@ -15244,6 +15245,7 @@
         <svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
       </button>
     </div>
+    <div id="pb-ai-status" role="status" hidden></div>
     <div class="pb-quick-search-body">
       <div
         id="pb-quick-search-results"
@@ -15416,15 +15418,15 @@
     </footer>
 
     <!-- Core boot scripts (deferred, exact execution order) + strict-CSP JSON lazy asset manifest -->
-    <div hidden id="pb-lazy-assets-manifest">{&quot;pdfExport&quot;:&quot;js/exam-pdf-export.min.js?v=428c162c&quot;,&quot;cmaModule&quot;:&quot;js/cma-exam-module.min.js?v=7b8571dc&quot;,&quot;tuitionInvoice&quot;:&quot;js/tuition-invoice.min.js?v=3e4e523f&quot;,&quot;examAnalyticsJs&quot;:&quot;js/exam-analytics-studio.min.js?v=131075cc&quot;,&quot;examAnalyticsCss&quot;:&quot;css/pb_exam_analytics.min.css?v=c3bdcb3c&quot;,&quot;supabaseExamsJs&quot;:&quot;js/supabase-exams.min.js?v=0ff99449&quot;,&quot;adminMediaCroppers&quot;:&quot;js/admin-media-croppers.min.js?v=7900ca86&quot;,&quot;adminRichEditors&quot;:&quot;js/admin-rich-editors.min.js?v=d9bf1a1b&quot;,&quot;adminToolsExtra&quot;:&quot;js/admin-tools-extra.min.js?v=081a1d25&quot;,&quot;qrCode&quot;:&quot;https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js&quot;,&quot;qrCodeIntegrity&quot;:&quot;sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k&quot;}</div>
+    <div hidden id="pb-lazy-assets-manifest">{&quot;pdfExport&quot;:&quot;js/exam-pdf-export.min.js?v=428c162c&quot;,&quot;cmaModule&quot;:&quot;js/cma-exam-module.min.js?v=7b8571dc&quot;,&quot;tuitionInvoice&quot;:&quot;js/tuition-invoice.min.js?v=3e4e523f&quot;,&quot;examAnalyticsJs&quot;:&quot;js/exam-analytics-studio.min.js?v=131075cc&quot;,&quot;examAnalyticsCss&quot;:&quot;css/pb_exam_analytics.min.css?v=c3bdcb3c&quot;,&quot;supabaseExamsJs&quot;:&quot;js/supabase-exams.min.js?v=0ff99449&quot;,&quot;qrCode&quot;:&quot;https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js&quot;,&quot;qrCodeIntegrity&quot;:&quot;sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k&quot;}</div>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
     <script defer src="js/pb-utils.min.js?v=5499da66"></script>
     <script defer src="js/icons.min.js?v=b63887f7"></script>
     <script defer src="js/pb_notifications.min.js?v=3afd0a47"></script>
     <script defer src="js/config.min.js?v=f56195e6"></script>
     <script defer src="js/drive-storage.min.js?v=540c3b97"></script>
-    <script defer src="js/supabase-backend.min.js?v=3b010c71"></script>
+    <script defer src="js/supabase-backend.min.js?v=3c85d77e"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=86bffd15"></script>
+    <script defer src="js/app.min.js?v=433382e1"></script>
   </body>
 </html>

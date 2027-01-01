@@ -177,7 +177,7 @@ $index = $index.Replace($tagCore, (@(
 # doGet() added these via HtmlOutput; add them as real tags.
 $index = $index.Replace('<meta charset="UTF-8" />', (@(
   '<meta charset="UTF-8" />',
-  '    <meta name="viewport" content="width=device-width, initial-scale=1" />',
+  '    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />',
   '    <link rel="icon" type="image/webp" href="assets/logo.webp" />'
 ) -join "`r`n"))
 if ($index -match '<\?') { throw 'index.html still contains unresolved Apps Script scriptlets.' }

@@ -4624,6 +4624,31 @@
     }
   }
 
+  async function smartSearch({ query, candidates, signal }) {
+    const cfg = getCfg();
+    const token = getActiveSessionToken();
+    if (!token) return { fallback: true };
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    const timer = setTimeout(abort, 5000);
+    try {
+      const res = await fetch(cfg.SUPABASE_URL.replace(/\/+$/, '') + '/functions/v1/smart-search', {
+        method: 'POST', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY, 'x-pb-session': token },
+        body: JSON.stringify({ query, candidates })
+      });
+      if (res.status === 404) return { fallback: true, reason: 'ai_unavailable' };
+      return res.ok ? await res.json() : { fallback: true };
+    } catch {
+      return { fallback: true };
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+    }
+  }
+
+  global.PBBackend = Object.assign(global.PBBackend || {}, { smartSearch });
   global.PBSupabaseBackend = {
     getSupabase: getSupabase,
     setActiveSessionToken: setActiveSessionToken,

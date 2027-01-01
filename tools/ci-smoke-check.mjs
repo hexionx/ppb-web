@@ -19,7 +19,7 @@
  *   - Uses Playwright (`import('playwright')`) if available, otherwise falls back cleanly to local
  *     system Chrome/Chromium over Chrome DevTools Protocol (CDP).
  *   - Mocks external Supabase/font requests cleanly so live network noise never causes false failures.
- *   - Tests 5 viewports: 390x844, 768x1024, 744x600, 951x600, 1440x900.
+ *   - Tests 7 viewports: 1024x768, 1280x800, 390x844, 768x1024, 744x600, 951x600, 1440x900.
  *   - Asserts 0 uncaught pageerror, 0 severe console errors, 0 horizontal overflow
  *     (document.documentElement.scrollWidth <= window.innerWidth + 1).
  *   - Verifies #pb-footer-theme-switch is visible and clicking Dark, Light, and System updates
@@ -31,6 +31,9 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -43,6 +46,29 @@ const jsDir = path.join(docsDir, 'js');
 const indexHtmlPath = path.join(docsDir, 'index.html');
 const swJsPath = path.join(docsDir, 'sw.js');
 
+// Exercise the production search manager with isolated caches and no portal credentials.
+const app = readFileSync(path.join(jsDir, 'app.js'), 'utf8');
+const fixture = {
+  document: { getElementById: () => null },
+  currentSessionMeta: null, currentActiveViewName: 'admin', inMemorySessionToken: 'fixture',
+  currentAdminUsersCache: [{userId:'sample', fullName:'Café Test', school:'Science'}],
+  currentAdminAssessmentsList: [], adminCachedInvoicesAllStep10: [], adminCachedPaymentsAllStep11: [],
+  currentAdminCoursesList: [], currentStudentAssignedCoursesCache: [{courseId:'bio',title:'Cell Biology'}],
+  currentStudentCourseDetailBundle: null, studentCourseDetailCacheById: {},
+  currentStudentCourseExamsCatalogPhase3: [], currentAdminExamsListPhase3: []
+};
+vm.runInNewContext(app.slice(app.indexOf('var PBQuickSearchManager ='), app.indexOf('var PBPortalEnhancements =')), fixture);
+const { search } = fixture.PBQuickSearchManager;
+assert.equal(search('biology').length, 0);
+fixture.currentSessionMeta = {user:{userId:'fixture',role:'ADMIN'}};
+assert.equal(search('cafe   science')[0].id, 'user:sample');
+assert.ok(search('นักเรียน').some(item => item.id === 'admin-nav:users'));
+fixture.currentSessionMeta.user.role = 'STUDENT';
+assert.equal(search('cafe').length, 0);
+assert.equal(search('คอร์ส biology')[0].id, 'course:bio');
+fixture.currentActiveViewName = 'examWorkspace';
+assert.equal(search('biology').length, 0);
+
 const staticOnly = process.argv.includes('--static-only');
 
 const VIEWPORTS = [
@@ -50,6 +76,8 @@ const VIEWPORTS = [
   { name: 'tablet-768x1024', width: 768, height: 1024 },
   { name: 'compact-744x600', width: 744, height: 600 },
   { name: 'desktop-951x600', width: 951, height: 600 },
+  { name: 'desktop-1024x768', width: 1024, height: 768 },
+  { name: 'desktop-1280x800', width: 1280, height: 800 },
   { name: 'desktop-1440x900', width: 1440, height: 900 }
 ];
 
@@ -549,6 +577,16 @@ const CHECK_OVERFLOW_AND_SWITCH_EXPR = `(() => {
     }
   }
   const sw = document.getElementById('pb-footer-theme-switch');
+  const heading = document.querySelector('#admin-panel-courses .data-table th:last-child');
+  const style = getComputedStyle(heading);
+  if (style.paddingRight !== '16px' || style.textAlign !== 'right') {
+    throw new Error('Courses Actions alignment failed');
+  }
+  const root = document.documentElement.dataset;
+  if (!localStorage.getItem('pb_theme_preference_v1') &&
+      (root.theme !== 'light' || root.themePreference !== 'light')) {
+    throw new Error('Fresh sessions must start in light mode');
+  }
   let switchVisible = false;
   let switchRect = null;
   if (sw) {

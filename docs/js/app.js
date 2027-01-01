@@ -4508,6 +4508,7 @@
     }
 
     function clearClientSessionCredential() {
+      if (PBQuickSearchManager) PBQuickSearchManager.resetSession();
       inMemorySessionToken = null;
       window.__PB_SESSION_TOKEN__ = null;
       if (window.PBSupabaseBackend && typeof window.PBSupabaseBackend.setActiveSessionToken === 'function') {
@@ -58113,7 +58114,7 @@ var qrcode = (function() {
       function normalizePreference(raw) {
         var val = String(raw || '').trim().toLowerCase();
         if (val === 'light' || val === 'dark' || val === 'system') return val;
-        return 'system';
+        return 'light';
       }
 
       function getPreference() {
@@ -58122,7 +58123,7 @@ var qrcode = (function() {
             return normalizePreference(window.localStorage.getItem(STORAGE_KEY));
           }
         } catch (_eReadTheme) {}
-        return 'system';
+        return 'light';
       }
 
       function resolveEffectiveTheme(pref) {
@@ -59840,6 +59841,7 @@ var qrcode = (function() {
 
         if (isAdmin) {
           var adminNavSpecs = [
+            { tab: 'invoices', icon: 'admin-users', title: 'Invoices & Payments', meta: 'Billing and receipts', kw: 'payment invoice billing' },
             { tab: 'overview', icon: 'admin-dashboard', title: 'Admin Overview', meta: 'School KPIs, build status, and quick actions', kw: 'admin dashboard overview summary', def: true },
             { tab: 'users', icon: 'admin-users', title: 'Admin: Users', meta: 'Manage student and administrator accounts', kw: 'admin users accounts students roles', def: true },
             { tab: 'courses', icon: 'admin-courses', title: 'Admin: Courses', meta: 'Course catalog, sections, recordings, and enrollments', kw: 'admin courses curriculum lessons enrollments', def: true },
@@ -59888,7 +59890,7 @@ var qrcode = (function() {
             title: title,
             meta: code + (c.subtitle ? (' \u00B7 ' + String(c.subtitle).trim()) : ''),
             badge: isPreviewOnly ? 'Preview' : 'Course',
-            keywords: 'course biology ' + code + ' ' + title + ' ' + String(c.subtitle || ''),
+            keywords: 'course biology ' + code + ' ' + title + ' ' + String(c.subtitle || '') + ' ' + (c.description || '') + ' archive',
             defaultVisible: Object.keys(seenCourseIds).length <= 5,
             run: function () {
               openStudentCourseDetailView(c.courseId, Boolean(isPreviewOnly));
@@ -59990,7 +59992,7 @@ var qrcode = (function() {
             title: exTitle,
             meta: exMeta,
             badge: fromAdminList ? 'Exam Studio' : 'Exam',
-            keywords: 'exam quiz test mock assessment ' + exTitle + ' ' + exMeta,
+            keywords: 'exam quiz test mock assessment ' + [exTitle,exMeta,ex.examType,ex.examCategory,ex.status,ex.examMode].join(' '),
             defaultVisible: false,
             run: function () {
               if (fromAdminList) {
@@ -60029,7 +60031,7 @@ var qrcode = (function() {
             ? (annCached.adminHistory || []).concat(annCached.studentFeed || [])
             : (annCached.studentFeed || []);
           var seenAnn = Object.create(null);
-          for (var an = 0; an < annList.length && an < 20; an++) {
+          for (var an = 0; an < annList.length; an++) {
             var ann = annList[an];
             if (!ann) continue;
             var annKey = String(ann.announcementId || ann.id || ann.title || an);
@@ -60060,7 +60062,7 @@ var qrcode = (function() {
           title: 'Switch Theme: Light',
           meta: 'Use crisp daylight botanical palette',
           badge: curThemePref === 'light' ? 'Active' : 'Theme',
-          keywords: 'theme dark mode light appearance bright color',
+          keywords: 'theme light appearance bright color',
           defaultVisible: true,
           run: function () { PBThemeManager.setPreference('light'); }
         });
@@ -60082,7 +60084,7 @@ var qrcode = (function() {
           title: 'Switch Theme: System',
           meta: 'Automatically match your device appearance',
           badge: curThemePref === 'system' ? 'Active' : 'Theme',
-          keywords: 'theme dark mode system auto appearance color',
+          keywords: 'theme system auto appearance color',
           defaultVisible: true,
           run: function () { PBThemeManager.setPreference('system'); }
         });
@@ -60100,48 +60102,153 @@ var qrcode = (function() {
           }
         });
 
+        if (isAdmin) addAdminRecords(items);
         return items;
       }
 
-      function filterItems(rawQuery) {
-        var all = buildAllItems();
-        var q = String(rawQuery || '').trim().toLowerCase();
-        if (!q) {
-          var curated = [];
-          for (var i = 0; i < all.length; i++) {
-            if (all[i].defaultVisible) curated.push(all[i]);
+
+      let directory = [], directoryPending = false, directoryLoaded = false;
+      let owner, aiTimer, directoryTimer, request, disabled = false, cooldown = 0;
+      let enhanced = null;
+      const synonyms = [
+        'student user นักเรียน ผู้ใช้', 'course คอร์ส วิชา', 'lesson บทเรียน',
+        'recording video วิดีโอ', 'exam assessment ข้อสอบ สอบ', 'score grading คะแนน',
+        'payment invoice billing receipt ค่าเรียน สลิป ใบเสร็จ', 'calendar ตารางเรียน',
+        'announcement notice ประกาศ', 'setting ตั้งค่า', 'theme ธีม', 'dark โหมดมืด',
+        'light สว่าง', 'system ระบบ', 'reset รีเซ็ต', 'otp รหัส', 'archive คลัง เก็บถาวร',
+        'profile โปรไฟล์', 'contact ติดต่อ', 'dashboard ภาพรวม', 'absence ลาเรียน',
+        'security integrity ความปลอดภัย', 'analytics วิเคราะห์', 'growth พัฒนาการ',
+        'update อัปเดต', 'admin ผู้ดูแล', 'resume เรียนต่อ'
+      ];
+      function normalize(value) {
+        return String(value || '').toLowerCase().normalize('NFD')
+          .replace(/[\u0300-\u036f\u0e48-\u0e4b]/g, '').replace(/\s+/g, ' ').trim();
+      }
+
+      function addAdminRecords(items) {
+        const users = new Map((owner === inMemorySessionToken ? directory : []).concat(currentAdminUsersCache || []).map(u => [u.userId, u]));
+        users.forEach(u => items.push({
+          id: 'user:' + u.userId, group: 'Users', icon: 'admin-users', badge: u.role,
+          title: u.fullName || u.username, meta: [u.username, u.email, u.status].filter(Boolean).join(' · '),
+          keywords: ['user',u.nickname,u.nickName,u.userId,u.studentId,u.school,u.schoolName,u.grade,u.gradeLevel,u.role].join(' '),
+          run() {
+            if (!isCurrentSessionAdminUser()) return;
+            setInputValue('input-users-search', u.email || u.fullName || u.username);
+            setInputValue('select-users-role-filter','ALL');
+            setInputValue('select-users-status-filter','ALL');
+            openAdminDestination('users');
+            loadAdminUsersStep6(null, true);
           }
-          return curated;
-        }
-        var tokens = q.split(/\s+/).filter(Boolean);
-        var scored = [];
-        for (var j = 0; j < all.length; j++) {
-          var item = all[j];
-          var titleLow = String(item.title || '').toLowerCase();
-          var metaLow = String(item.meta || '').toLowerCase();
-          var hay = titleLow + ' ' + metaLow + ' ' + String(item.group || '').toLowerCase() + ' ' + String(item.keywords || '').toLowerCase();
-          var matchedAll = true;
-          var score = 0;
-          for (var t = 0; t < tokens.length; t++) {
-            var tk = tokens[t];
-            if (hay.indexOf(tk) === -1) {
-              matchedAll = false;
-              break;
-            }
-            if (titleLow.indexOf(tk) === 0) score += 40;
-            else if (titleLow.indexOf(' ' + tk) !== -1) score += 28;
-            else if (titleLow.indexOf(tk) !== -1) score += 18;
-            else if (metaLow.indexOf(tk) !== -1) score += 8;
-            else score += 3;
-          }
-          if (matchedAll) {
-            scored.push({ item: item, score: score, order: j });
-          }
-        }
-        scored.sort(function (a, b) {
-          return b.score !== a.score ? (b.score - a.score) : (a.order - b.order);
+        }));
+        for (const a of currentAdminAssessmentsList || []) items.push({
+          id: 'assessment:' + a.assessmentId, group: 'Assessments', icon: 'inspect-grade',
+          title: a.title || a.assessmentTitle || a.assessmentId, badge: 'Assessment',
+          meta: [a.courseCode,a.assessmentType,a.status].filter(Boolean).join(' · '),
+          keywords: 'exam assessment archive score', run: () => openAdminDestination('assessments')
         });
-        return scored.slice(0, 30).map(function (s) { return s.item; });
+        function billing(rows, kind) {
+          (rows || []).forEach((r,i) => items.push({
+            id: kind + ':' + i, group: 'Billing', icon: 'admin-users', badge: kind,
+            title: r.studentFullName || r.studentDisplayName || r.studentName || r.studentUsername || kind,
+            meta: [r.receiptCode || r.receiptNo || r.invoiceCode || r.invoiceNo || r.paymentId || r.invoiceId,
+              r.courseCode || r.courseTitle, r.status || r.paymentStatus].filter(Boolean).join(' · '),
+            keywords: ['payment invoice',r.studentUsername,r.invoiceId,r.paymentId,r.receiptId,r.invoiceCode,
+              r.invoiceNo,r.courseTitle,r.courseCode,r.paymentStatus,r.invoiceStatus].join(' '),
+            run: () => openAdminDestination('invoices')
+          }));
+        }
+        billing(adminCachedInvoicesAllStep10, 'Invoice');
+        billing(adminCachedPaymentsAllStep11, 'Payment');
+      }
+
+      function filterItems(rawQuery) {
+        if (!isAuthenticated() || isExamLocked()) return [];
+        const all = buildAllItems();
+        const q = normalize(rawQuery);
+        if (!q) return all.filter(item => item.defaultVisible);
+        const tokens = q.split(' ');
+        const extra = (enhanced?.expandedKeywords || []).map(normalize).filter(Boolean);
+        const ranked = enhanced?.rankedIds || [];
+        const scored = [];
+        for (const item of all) {
+          const title = normalize(item.title);
+          const base = normalize([title,item.meta,item.badge,item.group,item.keywords].join(' '));
+          const hay = base + ' ' + synonyms.filter(line => line.split(' ').some(w => base.includes(w))).map(normalize).join(' ');
+          const rank = ranked.indexOf(item.id);
+          let score = rank >= 0 ? 200 - rank : 0;
+          if (!score && tokens.every(t => hay.includes(t))) {
+            score = title === q ? 10 : title.startsWith(q) ? 8 :
+              tokens.every(t => title.split(' ').includes(t)) ? 6 : title.includes(q) ? 5 : base.includes(q) ? 4 : 3;
+          }
+          if (score || extra.some(t => base.includes(t))) scored.push({item,score});
+        }
+        return scored.sort((a,b) => b.score - a.score).slice(0,30).map(x => x.item);
+      }
+
+      function permitted() {
+        return isOpen() && isAuthenticated() && !isExamLocked() && owner === inMemorySessionToken;
+      }
+      function status(message) {
+        const badge = document.getElementById('pb-ai-status');
+        badge.textContent = message;
+        badge.hidden = !message;
+        document.getElementById('pb-ai-boost').hidden = disabled || Date.now() < cooldown;
+      }
+      function cancelSearch() {
+        clearTimeout(aiTimer);
+        clearTimeout(directoryTimer);
+        request?.abort();
+        enhanced = null;
+      }
+      function search(raw, manual = false) {
+        cancelSearch();
+        if (!permitted()) return close();
+        const q = raw.trim().slice(0,160);
+        status('');
+        renderResults(q);
+        if (isCurrentSessionAdminUser() && !directoryLoaded && !directoryPending &&
+            (!currentAdminUsersCache.length || q.length >= 2)) {
+          const session = owner;
+          directoryTimer = setTimeout(async () => {
+            if (!permitted()) return;
+            directoryPending = true;
+            try {
+              const result = await rpcCallEnvelope('admin.listUsers', {limit:500}, {suppressErrorBanner:true});
+              if (session !== owner || !permitted() || !isCurrentSessionAdminUser()) return;
+              directory = result.data.items;
+              directoryLoaded = true;
+              renderResults(document.getElementById('input-pb-quick-search').value);
+            } catch { /* Keep cached rows available. */ }
+            finally { if (session === owner) directoryPending = false; }
+          },220);
+        }
+        if (!q || /@|\d{7,}/.test(q) || filteredItems.some(item => ['Users','Billing'].includes(item.group)) || disabled || Date.now() < cooldown ||
+            !(manual || filteredItems.length <= 2 || (q.length >= 6 && /[\sก-๙]/.test(q)))) return;
+        aiTimer = setTimeout(async () => {
+          if (!permitted()) return;
+          if (filteredItems.some(item => ['Users','Billing'].includes(item.group))) return;
+          const pool = new Map();
+          for (const item of filteredItems.concat(buildAllItems())) {
+            if (['Users','Billing'].includes(item.group)) continue;
+            const {id,group,title,meta,badge} = item;
+            pool.set(id,{id,group,title:String(title || '').slice(0,120),meta:String(meta || '').slice(0,120),badge});
+            if (pool.size === 80) break;
+          }
+          request = new AbortController();
+          const signal = request.signal;
+          status('Enhancing with AI...');
+          const result = await window.PBBackend.smartSearch({query:q,candidates:[...pool.values()],signal}).catch(() => null);
+          if (signal.aborted || !permitted()) return;
+          if (result?.ok && Array.isArray(result.rankedIds) && Array.isArray(result.expandedKeywords)) {
+            enhanced = result;
+            renderResults(q);
+            status(['AI Enhanced',result.summaryHint].filter(Boolean).join(' · '));
+          } else {
+            if (result?.reason === 'ai_unavailable') disabled = true;
+            else cooldown = Date.now() + 60000;
+            status('');
+          }
+        }, manual ? 0 : 550);
       }
 
       function syncActiveHighlight(opt_scrollIntoView) {
@@ -60172,6 +60279,7 @@ var qrcode = (function() {
       }
 
       function executeItemAt(index) {
+        if (!permitted()) return close();
         var item = filteredItems[index];
         if (!item || typeof item.run !== 'function') return;
         close();
@@ -60203,7 +60311,7 @@ var qrcode = (function() {
         var groupOrder = [];
         var groupMap = Object.create(null);
         for (var i = 0; i < filteredItems.length; i++) {
-          var gName = filteredItems[i].group || 'Results';
+          var gName = enhanced ? 'Results' : filteredItems[i].group || 'Results';
           if (!groupMap[gName]) {
             groupMap[gName] = [];
             groupOrder.push(gName);
@@ -60284,9 +60392,18 @@ var qrcode = (function() {
         if (!isAuthenticated() || isExamLocked()) return false;
         setMobileMenuOpen(false, false);
         var inputEl = document.getElementById('input-pb-quick-search');
-        if (inputEl) inputEl.value = '';
-        renderResults('');
+        if (owner !== inMemorySessionToken) {
+          owner = inMemorySessionToken;
+          directory = [];
+          directoryLoaded = directoryPending = disabled = false;
+          cooldown = 0;
+        }
+        inputEl.value = '';
+        inputEl.placeholder = isCurrentSessionAdminUser()
+          ? 'Search students, courses, exams, payments, or ask in Thai/English...'
+          : 'Search courses, lessons, exams, announcements, or ask in Thai/English...';
         openModalDialog('modal-pb-quick-search', 'input-pb-quick-search');
+        search('');
         if (inputEl && typeof inputEl.focus === 'function') {
           setTimeout(function () {
             try { inputEl.focus(); } catch (_eF) {}
@@ -60296,6 +60413,7 @@ var qrcode = (function() {
       }
 
       function close() {
+        cancelSearch();
         if (!isOpen()) return;
         closeModalDialog('modal-pb-quick-search');
       }
@@ -60359,8 +60477,9 @@ var qrcode = (function() {
           });
         }
         if (inputEl) {
+          document.getElementById('pb-ai-boost').addEventListener('click', () => search(inputEl.value, true));
           inputEl.addEventListener('input', function () {
-            renderResults(inputEl.value);
+            search(inputEl.value);
           });
         }
 
@@ -60392,6 +60511,13 @@ var qrcode = (function() {
         close: close,
         toggle: toggle,
         isOpen: isOpen,
+        resetSession: function () {
+          close();
+          owner = null;
+          directory = [];
+          filteredItems = [];
+          document.getElementById('pb-quick-search-results')?.replaceChildren();
+        },
         search: filterItems
       });
     })();

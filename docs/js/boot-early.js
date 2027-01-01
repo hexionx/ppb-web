@@ -23,7 +23,7 @@
     } catch (_eThemeLs) {
       rawPref = '';
     }
-    var pref = (rawPref === 'light' || rawPref === 'dark' || rawPref === 'system') ? rawPref : 'system';
+    var pref = (rawPref === 'light' || rawPref === 'dark' || rawPref === 'system') ? rawPref : 'light';
     var resolved = pref;
     if (pref === 'system') {
       resolved = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
