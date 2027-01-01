@@ -60192,7 +60192,6 @@ var qrcode = (function() {
         const badge = document.getElementById('pb-ai-status');
         badge.textContent = message;
         badge.hidden = !message;
-        document.getElementById('pb-ai-boost').hidden = disabled || Date.now() < cooldown;
       }
       function cancelSearch() {
         clearTimeout(aiTimer);
@@ -60200,7 +60199,7 @@ var qrcode = (function() {
         request?.abort();
         enhanced = null;
       }
-      function search(raw, manual = false) {
+      function search(raw) {
         cancelSearch();
         if (!permitted()) return close();
         const q = raw.trim().slice(0,160);
@@ -60223,7 +60222,7 @@ var qrcode = (function() {
           },220);
         }
         if (!q || /@|\d{7,}/.test(q) || filteredItems.some(item => ['Users','Billing'].includes(item.group)) || disabled || Date.now() < cooldown ||
-            !(manual || filteredItems.length <= 2 || (q.length >= 6 && /[\sก-๙]/.test(q)))) return;
+            !(filteredItems.length <= 2 || (q.length >= 6 && /[\sก-๙]/.test(q)))) return;
         aiTimer = setTimeout(async () => {
           if (!permitted()) return;
           if (filteredItems.some(item => ['Users','Billing'].includes(item.group))) return;
@@ -60248,7 +60247,7 @@ var qrcode = (function() {
             else cooldown = Date.now() + 60000;
             status('');
           }
-        }, manual ? 0 : 550);
+        }, 550);
       }
 
       function syncActiveHighlight(opt_scrollIntoView) {
@@ -60477,7 +60476,6 @@ var qrcode = (function() {
           });
         }
         if (inputEl) {
-          document.getElementById('pb-ai-boost').addEventListener('click', () => search(inputEl.value, true));
           inputEl.addEventListener('input', function () {
             search(inputEl.value);
           });

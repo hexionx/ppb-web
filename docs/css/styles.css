@@ -38314,9 +38314,8 @@ html[data-theme="dark"] .exam-pdf-sheet table {
     min-width: max-content;
   }
 }
-#pb-ai-boost { flex: none; min-height: 36px; white-space: nowrap; }
 @layer legacy {
-  #modal-pb-quick-search #pb-ai-boost[hidden], #pb-ai-status[hidden] { display: none !important; }
+  #pb-ai-status[hidden] { display: none !important; }
 }
 #pb-ai-status {
   margin: 6px 16px;
