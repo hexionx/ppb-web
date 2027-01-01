@@ -59538,38 +59538,130 @@ var qrcode = (function() {
 
     var PBHorizontalScrollCues = (function () {
       var SELECTOR = '.admin-subnav, #student-exam-mode-quick-tabs, .table-responsive, .pb-scores-table-wrap';
+      var CUE_CLASS_NAMES = {
+        'pb-can-scroll-left': true,
+        'pb-can-scroll-right': true,
+        'is-visible': true,
+        'pb-is-overflowing': true
+      };
       var initialized = false;
       var syncTimer = null;
 
-      function countHiddenTabsRight(el) {
-        if (!el || !el.querySelectorAll) return 0;
-        var items = el.querySelectorAll('button:not(.hidden)');
-        var viewRight = el.scrollLeft + el.clientWidth;
+      function rebuildTabRightsCache(el) {
+        var rights = [];
+        if (el && el.querySelectorAll) {
+          var items = el.querySelectorAll('button:not(.hidden)');
+          for (var i = 0; i < items.length; i++) {
+            var b = items[i];
+            if (b.offsetParent === null) continue;
+            rights.push(b.offsetLeft + b.offsetWidth);
+          }
+        }
+        el._pbCachedTabRights = rights;
+        return rights;
+      }
+
+      function countHiddenTabsRight(el, scrollLeft, clientWidth, opt_fromScroll) {
+        var rights = (opt_fromScroll && Array.isArray(el._pbCachedTabRights))
+          ? el._pbCachedTabRights
+          : rebuildTabRightsCache(el);
+        var viewRight = scrollLeft + clientWidth + 8;
         var count = 0;
-        for (var i = 0; i < items.length; i++) {
-          var b = items[i];
-          if (b.offsetParent === null) continue;
-          var bRight = b.offsetLeft + b.offsetWidth;
-          if (bRight > viewRight + 8) count++;
+        for (var i = 0; i < rights.length; i++) {
+          if (rights[i] > viewRight) count++;
         }
         return count;
       }
 
-      function updateOne(el) {
+      function updateOne(el, opt_fromScroll) {
         if (!el || !el.classList) return;
-        if (el.offsetParent === null || el.clientWidth <= 0) {
-          el.classList.remove('pb-can-scroll-left', 'pb-can-scroll-right');
-          if (el._pbScrollHintEl) el._pbScrollHintEl.classList.remove('is-visible');
+        var st = el._pbCueState;
+        if (!st) {
+          st = {
+            lastCanLeft: null,
+            lastCanRight: null,
+            lastHintVisible: null,
+            lastTableText: null,
+            lastHiddenRight: null,
+            lastLabelText: null,
+            lastMoreText: null,
+            lastMoreHidden: null,
+            lastTabIndexSet: false
+          };
+          el._pbCueState = st;
+        }
+
+        // Batch ALL DOM reads before any DOM writes to avoid forced synchronous layout
+        var isHidden = el.offsetParent === null;
+        var cw = isHidden ? 0 : el.clientWidth;
+        if (isHidden || cw <= 0) {
+          if (st.lastCanLeft !== false) {
+            el.classList.remove('pb-can-scroll-left');
+            st.lastCanLeft = false;
+          }
+          if (st.lastCanRight !== false) {
+            el.classList.remove('pb-can-scroll-right');
+            st.lastCanRight = false;
+          }
+          if (el._pbScrollHintEl && st.lastHintVisible !== false) {
+            el._pbScrollHintEl.classList.remove('is-visible');
+            st.lastHintVisible = false;
+          }
           return;
         }
-        var overflow = el.scrollWidth - el.clientWidth;
-        var canLeft = el.scrollLeft > 4;
-        var canRight = (overflow - el.scrollLeft) > 6;
-        el.classList.toggle('pb-can-scroll-left', canLeft);
-        el.classList.toggle('pb-can-scroll-right', canRight);
 
+        var sw = el.scrollWidth;
+        var sl = el.scrollLeft;
+        var overflow = sw - cw;
+        var canLeft = sl > 4;
+        var canRight = (overflow - sl) > 6;
         var isTableWrap = el.classList.contains('table-responsive') || el.classList.contains('pb-scores-table-wrap');
-        if (overflow > 8) {
+        var hasOverflow = overflow > 8;
+        var hintVisible = hasOverflow && (canLeft || canRight);
+        var hiddenRight = (hasOverflow && !isTableWrap)
+          ? countHiddenTabsRight(el, sl, cw, opt_fromScroll)
+          : 0;
+
+        var tableText = '';
+        var labelText = '';
+        var moreText = '';
+        var moreHidden = true;
+        if (hasOverflow) {
+          if (isTableWrap) {
+            tableText = canLeft && canRight
+              ? '\u2190 Swipe table for more & actions \u2192'
+              : canRight
+              ? 'Swipe to see more columns \u2192'
+              : '\u2190 Swipe table left to return';
+          } else {
+            labelText = canLeft && canRight
+              ? 'Swipe tabs'
+              : canRight
+              ? 'Swipe tabs for more'
+              : '\u2190 Swipe tabs left';
+            if (hiddenRight > 0) {
+              moreText = '+' + String(hiddenRight) + ' more \u2192';
+              moreHidden = false;
+            } else if (canLeft) {
+              moreText = '\u2190 Back';
+              moreHidden = false;
+            } else {
+              moreHidden = true;
+            }
+          }
+        }
+
+        // Apply DOM writes ONLY when computed state actually changed
+        if (st.lastCanLeft !== canLeft) {
+          el.classList.toggle('pb-can-scroll-left', canLeft);
+          st.lastCanLeft = canLeft;
+        }
+        if (st.lastCanRight !== canRight) {
+          el.classList.toggle('pb-can-scroll-right', canRight);
+          st.lastCanRight = canRight;
+        }
+
+        if (hasOverflow) {
           if (!el._pbScrollHintEl && el.parentNode) {
             var hint = document.createElement('div');
             hint.className = 'pb-hscroll-hint-bar is-mobile-only' + (isTableWrap ? '' : ' is-tab-strip-hint');
@@ -59598,40 +59690,43 @@ var qrcode = (function() {
             }
             el.parentNode.insertBefore(hint, el);
             el._pbScrollHintEl = hint;
+            st.lastHintVisible = false;
           }
           if (el._pbScrollHintEl) {
             if (isTableWrap) {
-              el.tabIndex = 0;
-              el._pbScrollHintEl.textContent = canLeft && canRight
-                ? '\u2190 Swipe table for more & actions \u2192'
-                : canRight
-                ? 'Swipe to see more columns \u2192'
-                : '\u2190 Swipe table left to return';
+              if (!st.lastTabIndexSet) {
+                el.tabIndex = 0;
+                st.lastTabIndexSet = true;
+              }
+              if (st.lastTableText !== tableText) {
+                el._pbScrollHintEl.textContent = tableText;
+                st.lastTableText = tableText;
+              }
             } else {
-              var hiddenRight = countHiddenTabsRight(el);
-              if (el._pbScrollLabelEl) {
-                el._pbScrollLabelEl.textContent = canLeft && canRight
-                  ? 'Swipe tabs'
-                  : canRight
-                  ? 'Swipe tabs for more'
-                  : '\u2190 Swipe tabs left';
+              st.lastHiddenRight = hiddenRight;
+              if (el._pbScrollLabelEl && st.lastLabelText !== labelText) {
+                el._pbScrollLabelEl.textContent = labelText;
+                st.lastLabelText = labelText;
               }
               if (el._pbScrollMoreBtn) {
-                if (hiddenRight > 0) {
-                  el._pbScrollMoreBtn.textContent = '+' + String(hiddenRight) + ' more \u2192';
-                  el._pbScrollMoreBtn.classList.remove('hidden');
-                } else if (canLeft) {
-                  el._pbScrollMoreBtn.textContent = '\u2190 Back';
-                  el._pbScrollMoreBtn.classList.remove('hidden');
-                } else {
-                  el._pbScrollMoreBtn.classList.add('hidden');
+                if (!moreHidden && st.lastMoreText !== moreText) {
+                  el._pbScrollMoreBtn.textContent = moreText;
+                  st.lastMoreText = moreText;
+                }
+                if (st.lastMoreHidden !== moreHidden) {
+                  el._pbScrollMoreBtn.classList.toggle('hidden', moreHidden);
+                  st.lastMoreHidden = moreHidden;
                 }
               }
             }
-            el._pbScrollHintEl.classList.toggle('is-visible', canLeft || canRight);
+            if (st.lastHintVisible !== hintVisible) {
+              el._pbScrollHintEl.classList.toggle('is-visible', hintVisible);
+              st.lastHintVisible = hintVisible;
+            }
           }
-        } else if (el._pbScrollHintEl) {
+        } else if (el._pbScrollHintEl && st.lastHintVisible !== false) {
           el._pbScrollHintEl.classList.remove('is-visible');
+          st.lastHintVisible = false;
         }
       }
 
@@ -59639,7 +59734,15 @@ var qrcode = (function() {
         if (!el || el.dataset.pbScrollCueBound === '1') return;
         el.dataset.pbScrollCueBound = '1';
         el.addEventListener('scroll', function () {
-          updateOne(el);
+          if (el._pbScrollRafId) return;
+          if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            el._pbScrollRafId = window.requestAnimationFrame(function () {
+              el._pbScrollRafId = 0;
+              updateOne(el, true);
+            });
+          } else {
+            updateOne(el, true);
+          }
         }, { passive: true });
       }
 
@@ -59647,7 +59750,7 @@ var qrcode = (function() {
         var nodes = document.querySelectorAll(SELECTOR);
         for (var i = 0; i < nodes.length; i++) {
           bindOne(nodes[i]);
-          updateOne(nodes[i]);
+          updateOne(nodes[i], false);
         }
       }
 
@@ -59657,6 +59760,63 @@ var qrcode = (function() {
           syncTimer = null;
           syncAll();
         }, 120);
+      }
+
+      function isHintCueNode(node) {
+        if (!node) return false;
+        var el = node.nodeType === 1 ? node : node.parentElement;
+        if (!el) return false;
+        if (el.classList && (el.classList.contains('pb-hscroll-hint-bar') || el.classList.contains('pb-hscroll-more-chip'))) {
+          return true;
+        }
+        return typeof el.closest === 'function' && Boolean(el.closest('.pb-hscroll-hint-bar, .pb-hscroll-more-chip'));
+      }
+
+      function isOnlyCueClassChange(mutation) {
+        if (!mutation || mutation.type !== 'attributes' || mutation.attributeName !== 'class') return false;
+        var target = mutation.target;
+        if (!target || typeof target.getAttribute !== 'function') return false;
+        var oldTokens = String(mutation.oldValue || '').trim().split(/\s+/).filter(Boolean);
+        var newTokens = String(target.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean);
+        var oldMap = Object.create(null);
+        var newMap = Object.create(null);
+        var i;
+        for (i = 0; i < oldTokens.length; i++) oldMap[oldTokens[i]] = true;
+        for (i = 0; i < newTokens.length; i++) newMap[newTokens[i]] = true;
+        for (i = 0; i < oldTokens.length; i++) {
+          if (!newMap[oldTokens[i]] && !CUE_CLASS_NAMES[oldTokens[i]]) return false;
+        }
+        for (i = 0; i < newTokens.length; i++) {
+          if (!oldMap[newTokens[i]] && !CUE_CLASS_NAMES[newTokens[i]]) return false;
+        }
+        return true;
+      }
+
+      function shouldIgnoreMutations(mutations) {
+        if (!mutations || !mutations.length) return true;
+        for (var i = 0; i < mutations.length; i++) {
+          var m = mutations[i];
+          if (!m) continue;
+          if (isHintCueNode(m.target)) continue;
+          if (m.type === 'attributes' && isOnlyCueClassChange(m)) continue;
+          if (m.type === 'childList') {
+            var allCueNodes = true;
+            var j;
+            if (m.addedNodes) {
+              for (j = 0; j < m.addedNodes.length; j++) {
+                if (!isHintCueNode(m.addedNodes[j])) { allCueNodes = false; break; }
+              }
+            }
+            if (allCueNodes && m.removedNodes) {
+              for (j = 0; j < m.removedNodes.length; j++) {
+                if (!isHintCueNode(m.removedNodes[j])) { allCueNodes = false; break; }
+              }
+            }
+            if (allCueNodes) continue;
+          }
+          return false;
+        }
+        return true;
       }
 
       function init() {
@@ -59669,8 +59829,17 @@ var qrcode = (function() {
         if (typeof MutationObserver === 'function') {
           var mainRoot = document.getElementById('main-content');
           if (mainRoot) {
-            var mo = new MutationObserver(scheduleSync);
-            mo.observe(mainRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+            var mo = new MutationObserver(function (mutations) {
+              if (shouldIgnoreMutations(mutations)) return;
+              scheduleSync();
+            });
+            mo.observe(mainRoot, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeOldValue: true,
+              attributeFilter: ['class']
+            });
           }
         }
         scheduleSync();
@@ -61304,8 +61473,17 @@ var qrcode = (function() {
         var prevH = 0;
         var hasPrev = false;
         var lastGeomKey = '';
+        var lastOverflowState = null;
         var stretchTimer = 0;
         var rafId = 0;
+
+        function syncOverflowClass(isOverflowing) {
+          var next = Boolean(isOverflowing);
+          if (next !== lastOverflowState) {
+            lastOverflowState = next;
+            trackEl.classList.toggle('pb-is-overflowing', next);
+          }
+        }
 
         var isDragging = false;
         var dragPointerId = null;
@@ -61439,6 +61617,7 @@ var qrcode = (function() {
           }
 
           var measured = measureTrackItems(items);
+          syncOverflowClass(measured.scrollWidth > measured.clientWidth + 4);
           if (measured.tabs.length > 1) {
             var baseTop = measured.tabs[0].top;
             for (var wt = 1; wt < measured.tabs.length; wt++) {
@@ -61556,6 +61735,7 @@ var qrcode = (function() {
         );
 
         trackEl.addEventListener('pointerdown', function (evt) {
+          if (evt.pointerType === 'touch' && trackEl.scrollWidth > trackEl.clientWidth + 4) return;
           if (dragPointerId !== null || evt.button !== 0) return;
           if (trackEl.getAttribute('data-has-measured-pill') !== '1') return;
           var items = getVisibleItems();
@@ -61700,6 +61880,7 @@ var qrcode = (function() {
 
         if (typeof ResizeObserver === 'function') {
           var trackRo = new ResizeObserver(function () {
+            syncOverflowClass(trackEl.scrollWidth > trackEl.clientWidth + 4);
             scheduleSync({ skipStretch: true, force: true });
           });
           trackRo.observe(trackEl);
@@ -62330,15 +62511,36 @@ var qrcode = (function() {
       addLens(pill, 'pb-pill-lens', true, 9);
 
       let nextId = 0;
+      const isTouchOrNarrowViewport = function () {
+        try {
+          return Boolean(
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(pointer: coarse), (max-width: 768px)').matches
+          );
+        } catch (_eMq) {
+          return false;
+        }
+      };
       addSubnavLens = function (bar, slider) {
         const id = 'pb-section-' + ++nextId;
         addLens(bar, id, true, 13);
         addLens(slider, id + '-pill', true, 9);
         bar.style.setProperty('--pb-rail-filter', 'url("#' + id + '")');
         slider.style.setProperty('--pb-slider-filter', 'url("#' + id + '-pill")');
-        // Anchor the optical layer to the visible portion of a scrollable rail.
+        // Anchor the optical layer to the visible portion of a scrollable rail (rAF-gated on desktop; skipped on coarse/mobile touch).
+        let lensScrollRafId = 0;
         bar.addEventListener('scroll', function () {
-          bar.style.setProperty('--pb-rail-offset', bar.scrollLeft + 'px');
+          if (isTouchOrNarrowViewport()) return;
+          if (lensScrollRafId) return;
+          if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            lensScrollRafId = window.requestAnimationFrame(function () {
+              lensScrollRafId = 0;
+              bar.style.setProperty('--pb-rail-offset', bar.scrollLeft + 'px');
+            });
+          } else {
+            bar.style.setProperty('--pb-rail-offset', bar.scrollLeft + 'px');
+          }
         }, { passive: true });
       };
     }
