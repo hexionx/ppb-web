@@ -3376,6 +3376,7 @@
         instructionsRichText: asRichDoc(exRow.instructions_richtext_json || ''),
         pdfConfig: (function () {
           var cfg = Object.assign({}, asJsonObj(exRow.pdf_config, {}));
+          var rawExpectedSet = String(cfg.expectedSetCode || '').trim();
           delete cfg.expectedSetCode;
           delete cfg.set2AnswerKey;
           delete cfg.excludedAttemptIds;
@@ -3385,7 +3386,11 @@
           delete cfg.answerKeyPdfFileId;
           delete cfg.solutionFileId;
           delete cfg.solution_pdf_file_id;
-          if (!cfg.q0Mode && cfg.enableSetCodeQ0 && att.assigned_set_code) cfg.q0Mode = 'SINGLE_STRICT';
+          if (!cfg.q0Mode && cfg.enableSetCodeQ0) {
+            cfg.q0Mode = rawExpectedSet === 'DUAL'
+              ? 'DUAL_ONET'
+              : (att.assigned_set_code || rawExpectedSet ? 'SINGLE_STRICT' : 'RECORD_ONLY');
+          }
           if (att.assigned_set_code === '2' && cfg.q0Mode === 'DUAL_ONET' && cfg.set2PdfAttachment) {
             cfg.paperPdfFileId = cfg.set2PdfAttachment.driveFileId;
             cfg.pdfQuestionStartPage = cfg.set2PdfAttachment.questionStartPage;
@@ -4863,6 +4868,12 @@
     var revNote = isScorePublished ? revs.filter(function (r) { return r.revision_type === 'ADMIN_REGRADE'; }).pop() : null;
     var exPdfCfgFull = asJsonObj(ex.pdf_config, {});
     var sanitizedPdfCfg = Object.assign({}, exPdfCfgFull);
+    var rawExpectedSet = String(sanitizedPdfCfg.expectedSetCode || '').trim();
+    if (!sanitizedPdfCfg.q0Mode && sanitizedPdfCfg.enableSetCodeQ0) {
+      sanitizedPdfCfg.q0Mode = rawExpectedSet === 'DUAL'
+        ? 'DUAL_ONET'
+        : (att.assigned_set_code || rawExpectedSet ? 'SINGLE_STRICT' : 'RECORD_ONLY');
+    }
     if (att.assigned_set_code === '2' && sanitizedPdfCfg.q0Mode === 'DUAL_ONET' && sanitizedPdfCfg.set2PdfAttachment) {
       sanitizedPdfCfg.paperPdfFileId = sanitizedPdfCfg.set2PdfAttachment.driveFileId;
       sanitizedPdfCfg.pdfQuestionStartPage = sanitizedPdfCfg.set2PdfAttachment.questionStartPage;

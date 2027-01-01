@@ -2349,7 +2349,7 @@
             esc(st.setCodeQ0 ? (tr('q0SetPrefix') + st.setCodeQ0) : tr('q0NotBubbled')) +
           '</strong></div>'
         : '';
-      var q0WarnHtml = (st.enableSetCodeQ0 && (!st.setCodeQ0 || st.assignedSetCode && st.assignedSetCode !== st.setCodeQ0))
+      var q0WarnHtml = (st.enableSetCodeQ0 && !st.setCodeQ0)
         ? '<p style="margin:0 0 8px 0;padding:8px 10px;border-radius:8px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-weight:700;font-size:0.84rem;">' + esc(st.assignedSetCode ? q0Hint() : tr('q0MissingWarn')) + '</p>'
         : '';
 
