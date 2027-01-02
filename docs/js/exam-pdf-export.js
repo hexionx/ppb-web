@@ -3097,7 +3097,7 @@
         if (built.pagesHtml.length > 0) {
           stage.innerHTML = built.pagesHtml.join('');
         } else {
-          stage.innerHTML = '<div class="pb-pdf-empty-preview-card" style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:14px;padding:28px;max-width:520px;margin:32px auto;text-align:center;color:#334155;"><strong style="display:block;font-size:1rem;color:#0F172A;margin-bottom:6px;">No Printable Pages Generated</strong><p style="margin:0;font-size:0.86rem;line-height:1.5;">Add at least one typed question or enable the OMR Answer Sheet option to preview printable A4 pages.</p></div>';
+          stage.innerHTML = '<div class="pb-pdf-empty-preview-card pb-inline-surface-box" style="border-radius:14px;padding:28px;max-width:520px;margin:32px auto;text-align:center;color:var(--pb-text-secondary, #334155);"><strong style="display:block;font-size:1rem;color:var(--pb-text-primary, #0F172A);margin-bottom:6px;">No Printable Pages Generated</strong><p style="margin:0;font-size:0.86rem;line-height:1.5;">Add at least one typed question or enable the OMR Answer Sheet option to preview printable A4 pages.</p></div>';
         }
       }
       if (countBadge) {
@@ -3118,7 +3118,7 @@
     } catch (err) {
       setFontStatusPill({ loadedCount: 0, totalCount: 0, family: 'Sarabun', displayLabel: 'Fallback font', usedFallback: true, errors: [String((err && err.message) || err || 'Preview error')] });
       if (stage) {
-        stage.innerHTML = '<div class="pb-pdf-empty-preview-card" style="background:#FFFFFF;border:1px solid #FECDD3;border-radius:14px;padding:24px;max-width:520px;margin:32px auto;text-align:center;color:#9F1239;"><strong style="display:block;font-size:0.98rem;margin-bottom:6px;">Unable to Render Live A4 Preview</strong><p style="margin:0;font-size:0.84rem;line-height:1.5;">' + escHtml((err && err.message) || 'Click Refresh Preview to try again.') + '</p></div>';
+        stage.innerHTML = '<div class="pb-pdf-empty-preview-card pb-inline-callout-danger" style="border-radius:14px;padding:24px;max-width:520px;margin:32px auto;text-align:center;"><strong style="display:block;font-size:0.98rem;margin-bottom:6px;color:inherit;">Unable to Render Live A4 Preview</strong><p style="margin:0;font-size:0.84rem;line-height:1.5;">' + escHtml((err && err.message) || 'Click Refresh Preview to try again.') + '</p></div>';
       }
       if (countBadge) countBadge.textContent = '0 A4 Pages';
       return { pagesHtml: [], totalPages: 0, contentPages: 0 };

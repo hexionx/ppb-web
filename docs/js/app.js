@@ -37983,7 +37983,7 @@ var qrcode = (function() {
       }
       if (studioMountEl && !activeAnalyticsExamSetId) {
         studioMountEl.innerHTML =
-          '<div style="padding:28px;text-align:center;color:#475569;font-size:0.88rem;border-radius:16px;background:#ffffff;border:1px dashed #cbd5e1;">Loading examination list...</div>';
+          '<div class="pb-inline-surface-box" style="padding:28px;text-align:center;color:var(--pb-text-secondary, #475569);font-size:0.88rem;border-radius:16px;border-style:dashed;">Loading examination list...</div>';
       }
       return ensureAdminExamsListForAnalytics(Boolean(opts.forceReload)).then(function (list) {
         var chosen = pickDefaultAnalyticsExam(list, opts.examSetId || '');
@@ -37992,8 +37992,8 @@ var qrcode = (function() {
           activeAnalyticsExamSetId = '';
           if (studioMountEl) {
             studioMountEl.innerHTML =
-              '<div style="padding:36px 24px;text-align:center;color:#475569;border-radius:16px;background:#ffffff;border:1px dashed #cbd5e1;">' +
-                '<div style="font-size:1.02rem;font-weight:800;color:#0f172a;margin-bottom:6px;">No Examinations Available Yet</div>' +
+              '<div class="pb-inline-surface-box" style="padding:36px 24px;text-align:center;color:var(--pb-text-secondary, #475569);border-radius:16px;border-style:dashed;">' +
+                '<div style="font-size:1.02rem;font-weight:800;color:var(--pb-text-primary, #0f172a);margin-bottom:6px;">No Examinations Available Yet</div>' +
                 '<div style="font-size:0.86rem;">Create an examination set in <strong>1. Exam &amp; Quiz Builder</strong> to view analytics and student growth trends.</div>' +
               '</div>';
           }
@@ -38007,7 +38007,8 @@ var qrcode = (function() {
         if (studioMountEl) {
           while (studioMountEl.firstChild) studioMountEl.removeChild(studioMountEl.firstChild);
           var errBox = document.createElement('div');
-          errBox.style.cssText = 'padding:20px;border-radius:14px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.86rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;';
+          errBox.className = 'pb-inline-callout-danger';
+          errBox.style.cssText = 'padding:20px;border-radius:14px;font-size:0.86rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;';
           var errTxt = document.createElement('div');
           errTxt.textContent = 'Could not load examination list for Analytics: ' + String((listErr && listErr.message) || 'Unknown error');
           errBox.appendChild(errTxt);
@@ -38272,7 +38273,7 @@ var qrcode = (function() {
       var hostEl = document.getElementById('pb-student-growth-workspace-host');
       if (!hostEl) return Promise.resolve(null);
       hostEl.innerHTML =
-        '<div style="padding:28px;text-align:center;color:#475569;font-size:0.88rem;border-radius:16px;background:#ffffff;border:1px dashed #cbd5e1;">Loading Student Growth &amp; Coaching workspace...</div>';
+        '<div class="pb-inline-surface-box" style="padding:28px;text-align:center;color:var(--pb-text-secondary, #475569);font-size:0.88rem;border-radius:16px;border-style:dashed;">Loading Student Growth &amp; Coaching workspace...</div>';
       var ensureStudio = (window.PBExamAnalyticsStudio && typeof window.PBExamAnalyticsStudio.mountStandaloneStudentGrowth === 'function')
         ? Promise.resolve()
         : (window.PBModuleLoader && typeof window.PBModuleLoader.ensureExamAnalytics === 'function'
@@ -38281,7 +38282,7 @@ var qrcode = (function() {
       return ensureStudio.then(function () {
         if (!window.PBExamAnalyticsStudio || typeof window.PBExamAnalyticsStudio.mountStandaloneStudentGrowth !== 'function') {
           hostEl.innerHTML =
-            '<div style="padding:18px 20px;border-radius:12px;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;font-size:0.86rem;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
+            '<div class="pb-inline-callout-danger" style="padding:18px 20px;border-radius:12px;font-size:0.86rem;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
               '<span>Could not load Student Growth module. Check your connection and try again.</span>' +
               '<button type="button" class="btn btn-outline btn-sm" id="btn-retry-load-student-growth" data-pb-icon="refresh-sync">Retry</button>' +
             '</div>';
@@ -48257,7 +48258,7 @@ var qrcode = (function() {
       var studioMountEl = document.getElementById('pb-exam-analytics-studio-root');
       if (studioMountEl) {
         studioMountEl.innerHTML =
-          '<div style="padding:28px;text-align:center;color:#475569;font-size:0.88rem;border-radius:16px;background:#ffffff;border:1px dashed #cbd5e1;">Loading Exam Analytics Studio...</div>';
+          '<div class="pb-inline-surface-box" style="padding:28px;text-align:center;color:var(--pb-text-secondary, #475569);font-size:0.88rem;border-radius:16px;border-style:dashed;">Loading Exam Analytics Studio...</div>';
       }
 
       if (typeof PBPortalRouter === 'object' && PBPortalRouter && isExamStudioModeActive && currentExamStudioTab === 'analytics') {
@@ -48268,7 +48269,8 @@ var qrcode = (function() {
         if (!studioMountEl) return;
         while (studioMountEl.firstChild) studioMountEl.removeChild(studioMountEl.firstChild);
         var errBox = document.createElement('div');
-        errBox.style.cssText = 'padding:20px;border-radius:14px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:0.86rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;';
+        errBox.className = 'pb-inline-callout-danger';
+        errBox.style.cssText = 'padding:20px;border-radius:14px;font-size:0.86rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;';
         var errTxt = document.createElement('div');
         errTxt.textContent = errMsg || 'Could not load Exam Analytics Studio.';
         errBox.appendChild(errTxt);
@@ -58485,7 +58487,7 @@ var qrcode = (function() {
     var PBThemeManager = (function () {
       var STORAGE_KEY = 'pb_theme_preference_v1';
       var LIGHT_THEME_COLOR = '#065F46';
-      var DARK_THEME_COLOR = '#0B1A14';
+      var DARK_THEME_COLOR = '#0B0B0D';
       var initialized = false;
       var mediaQuery = null;
 

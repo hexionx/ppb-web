@@ -34,7 +34,7 @@
       rootEl.setAttribute('data-theme-preference', pref);
       rootEl.style.colorScheme = resolved;
     }
-    var themeColor = resolved === 'dark' ? '#0B1A14' : '#065F46';
+    var themeColor = resolved === 'dark' ? '#0B0B0D' : '#065F46';
     var metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       metaTheme.setAttribute('content', themeColor);

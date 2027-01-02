@@ -1573,9 +1573,9 @@
         '<div class="pb-eas-choice-bars">' +
           topics.map(function (t) {
             return (
-              '<div style="display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;">' +
+              '<div class="pb-inline-callout-subtle" style="display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:10px;">' +
                 '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">' +
-                  '<strong style="font-size:0.84rem;color:#0f172a;">' + esc(t.topicName) + ' <span style="font-weight:600;color:#64748b;">(' + t.itemCount + ' item' + (t.itemCount === 1 ? '' : 's') + ')</span></strong>' +
+                  '<strong style="font-size:0.84rem;color:var(--pb-text-primary, #0f172a);">' + esc(t.topicName) + ' <span style="font-weight:600;color:var(--pb-text-muted, #64748b);">(' + t.itemCount + ' item' + (t.itemCount === 1 ? '' : 's') + ')</span></strong>' +
                   '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
                     '<span class="pb-eas-mpill is-warn">Suggested Reteach Focus: ' + fmtNum(t.suggestedReteachWeightPct, 1) + '%</span>' +
                     '<span class="pb-eas-mpill" style="background:' + bandColor(t.bandKey) + ';color:#ffffff;">' + fmtNum(t.avgCorrectPct, 1) + '%</span>' +

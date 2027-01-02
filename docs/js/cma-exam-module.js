@@ -651,9 +651,9 @@
               var errBox = body.querySelector('.cma-dialog-inline-error');
               if (!errBox) {
                 errBox = document.createElement('p');
-                errBox.className = 'cma-dialog-inline-error';
+                errBox.className = 'cma-dialog-inline-error pb-inline-callout-danger';
                 errBox.setAttribute('role', 'alert');
-                errBox.style.cssText = 'margin:10px 0 0;padding:8px 10px;border-radius:8px;background:#FFF1F2;border:1px solid #FECDD3;color:#9F1239;font-size:0.84rem;font-weight:600;';
+                errBox.style.cssText = 'margin:10px 0 0;padding:8px 10px;border-radius:8px;font-size:0.84rem;font-weight:600;';
                 body.appendChild(errBox);
               }
               errBox.textContent = (err && err.message) ? String(err.message) : 'Submission failed. Your attempt is still in progress — please try again.';
@@ -2350,13 +2350,13 @@
           '</strong></div>'
         : '';
       var q0WarnHtml = (st.enableSetCodeQ0 && !st.setCodeQ0)
-        ? '<p style="margin:0 0 8px 0;padding:8px 10px;border-radius:8px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-weight:700;font-size:0.84rem;">' + esc(st.assignedSetCode ? q0Hint() : tr('q0MissingWarn')) + '</p>'
+        ? '<p class="pb-inline-callout-warning" style="margin:0 0 8px 0;padding:8px 10px;border-radius:8px;font-weight:700;font-size:0.84rem;">' + esc(st.assignedSetCode ? q0Hint() : tr('q0MissingWarn')) + '</p>'
         : '';
 
       var summaryHtml =
-        '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-bottom:12px;">' +
-          '<div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>' + esc(tr('subAnswered')) + '</span><strong style="color:#059669;">' + answered + ' / ' + total + ' ' + esc(tr('subUnit')) + '</strong></div>' +
-          '<div style="display:flex;justify-content:space-between;"><span>' + esc(tr('subUnanswered')) + '</span><strong style="color:' + (unanswered > 0 ? '#dc2626' : '#475569') + ';">' + unanswered + ' ' + esc(tr('subUnit')) + '</strong></div>' +
+        '<div class="pb-inline-callout-subtle" style="border-radius:12px;padding:12px 14px;margin-bottom:12px;">' +
+          '<div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>' + esc(tr('subAnswered')) + '</span><strong style="color:var(--pb-status-success-fg, #059669);">' + answered + ' / ' + total + ' ' + esc(tr('subUnit')) + '</strong></div>' +
+          '<div style="display:flex;justify-content:space-between;"><span>' + esc(tr('subUnanswered')) + '</span><strong style="color:' + (unanswered > 0 ? 'var(--pb-status-danger-fg, #dc2626)' : 'var(--pb-text-secondary, #475569)') + ';">' + unanswered + ' ' + esc(tr('subUnit')) + '</strong></div>' +
           q0SummaryRow +
         '</div>' +
         q0WarnHtml +
