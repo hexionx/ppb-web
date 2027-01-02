@@ -12,7 +12,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <meta name="pb-build-version" content="e2707b5f" />
+    <meta name="pb-build-version" content="95f2b778" />
     <meta name="theme-color" content="#065F46" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -57,7 +57,7 @@
         href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap"
       />
     </noscript>
-    <link rel="stylesheet" href="css/styles.min.css?v=ab0834d1" />
+    <link rel="stylesheet" href="css/styles.min.css?v=c215e61c" />
     <link rel="stylesheet" href="css/pb_icons_and_animations.min.css?v=d9152ff3" />
     <link rel="preload" as="style" href="css/pb_notifications.min.css?v=ac2b6c09" />
     <link rel="stylesheet" href="css/pb_notifications.min.css?v=ac2b6c09" media="print" data-pb-async-css="1" />
@@ -278,8 +278,22 @@
           </button>
         </nav>
 
-        <!-- Mobile Controls: Contact Icon/Button Immediately Left of Hamburger Button -->
+        <!-- Mobile Controls -->
         <div class="mobile-controls">
+          <button
+            type="button"
+            class="mobile-quick-search-btn pb-icon-only-btn hidden"
+            id="btn-mobile-quick-search"
+            aria-label="Open Quick Search"
+            aria-controls="modal-pb-quick-search"
+            aria-haspopup="dialog"
+            title="Quick Search"
+          >
+            <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+          </button>
           <button
             type="button"
             class="mobile-contact-btn"
@@ -423,16 +437,6 @@
           >
             <svg class="pb-icon pb-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
             <span>My Profile</span>
-          </button>
-          <button
-            type="button"
-            class="mobile-nav-link pb-anim-pop hidden"
-            id="nav-mobile-quick-search"
-            aria-haspopup="dialog"
-            aria-controls="modal-pb-quick-search"
-          >
-            <svg class="pb-icon pb-icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <span>Quick Search</span>
           </button>
           <button
             type="button"
@@ -15469,6 +15473,6 @@
     <script defer src="js/drive-storage.min.js?v=540c3b97"></script>
     <script defer src="js/supabase-backend.min.js?v=4e508a42"></script>
     <script defer src="js/api.min.js?v=274523bb"></script>
-    <script defer src="js/app.min.js?v=af372df7"></script>
+    <script defer src="js/app.min.js?v=9ce86675"></script>
   </body>
 </html>

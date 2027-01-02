@@ -6405,7 +6405,7 @@
       toggleHidden('nav-desktop-calendar', !isSignedIn);
       toggleHidden('nav-mobile-calendar', !isSignedIn);
       toggleHidden('btn-header-quick-search', !isReadySignedIn);
-      toggleHidden('nav-mobile-quick-search', !isReadySignedIn);
+      toggleHidden('btn-mobile-quick-search', !isReadySignedIn);
       toggleHidden('btn-header-logout', !isSignedIn);
       toggleHidden('btn-mobile-logout', !isSignedIn);
 
@@ -61289,7 +61289,7 @@ var qrcode = (function() {
         initialized = true;
 
         var headerBtn = document.getElementById('btn-header-quick-search');
-        var mobileBtn = document.getElementById('nav-mobile-quick-search');
+        var mobileBtn = document.getElementById('btn-mobile-quick-search');
         var closeBtn = document.getElementById('btn-close-pb-quick-search');
         var backdropEl = document.getElementById('modal-pb-quick-search');
         var inputEl = document.getElementById('input-pb-quick-search');
@@ -61402,7 +61402,7 @@ var qrcode = (function() {
       function syncAuthNavigationExtras(user) {
         var signedIn = Boolean(user && user.userId && !user.requiresPrivacyAck);
         setNavElHidden('btn-header-quick-search', !signedIn);
-        setNavElHidden('nav-mobile-quick-search', !signedIn);
+        setNavElHidden('btn-mobile-quick-search', !signedIn);
         setNavElHidden('btn-header-announcements', !signedIn);
         setNavElHidden('nav-mobile-announcements', !signedIn);
         setNavElHidden('footer-release-notes-item', !signedIn);
