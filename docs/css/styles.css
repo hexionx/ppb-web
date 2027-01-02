@@ -36761,6 +36761,9 @@ textarea.form-input:focus-visible,
     html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-pts-step-input {
       color: var(--pb-text-primary) !important;
     }
+    html[data-theme="dark"] tr.pb-area-loading-busy > td {
+      background: linear-gradient(90deg, rgba(31, 31, 34, 0.85), rgba(44, 44, 48, 0.92), rgba(31, 31, 34, 0.85)) !important;
+    }
 
     /* Shared semantic inline utility overrides beating @layer legacy !important (.status-item/.card/.banner/.badge) */
     :is(.status-item, .card, .banner, .badge).pb-inline-surface-box {
@@ -38230,6 +38233,656 @@ textarea.form-input:focus-visible,
   }
 
   /* ========================================================================
+   * ADMIN PROFILE HUB TILES & FULL WHITE-CARD / LIGHT-SURFACE LEAK SWEEP
+   * Apple HIG Dark Mode tokens across all remaining portal cards, rows,
+   * pills, chips, modals, builders, and skeleton loaders.
+   * PromptPay QR quiet-zones & Print/PDF white-paper sheets stay white.
+   * ======================================================================== */
+
+  /* 1. Admin Profile Hub 9-Card Grid (.pb-admin-profile-tile) */
+  html[data-theme="dark"] .pb-admin-profile-tile {
+    background: var(--pb-bg-surface);
+    border: 1px solid var(--pb-border-default);
+    box-shadow: var(--pb-shadow-xs);
+    color: var(--pb-text-primary);
+  }
+  html[data-theme="dark"] .pb-admin-profile-tile:hover {
+    background: #1B1B1E;
+    border-color: rgba(48, 209, 88, 0.42);
+    box-shadow: var(--pb-shadow-md);
+  }
+  html[data-theme="dark"] .pb-admin-profile-tile-kicker {
+    color: var(--pb-accent-teal);
+  }
+  html[data-theme="dark"] .pb-admin-profile-tile-title {
+    color: var(--pb-text-primary);
+  }
+  html[data-theme="dark"] .pb-admin-profile-tile-desc {
+    color: var(--pb-text-secondary);
+  }
+  html[data-theme="dark"] .pb-admin-profile-tile .btn-secondary,
+  html[data-theme="dark"] .pb-admin-profile-tile .btn-outline {
+    background: #242428;
+    border-color: rgba(255, 255, 255, 0.13);
+    color: #F5F5F7;
+  }
+  html[data-theme="dark"] .pb-admin-profile-tile .btn-secondary:hover,
+  html[data-theme="dark"] .pb-admin-profile-tile .btn-outline:hover {
+    background: #2E2E33;
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+  }
+
+  /* 2. Remaining Portal Cards, Rows, Panels & Dialogs */
+  html[data-theme="dark"] .pb-benefit-card,
+  html[data-theme="dark"] .pb-instructor-award-item,
+  html[data-theme="dark"] .pb-lesson-doc-row,
+  html[data-theme="dark"] .pb-cal-agenda-card-item,
+  html[data-theme="dark"] .pb-factory-reset-step-box,
+  html[data-theme="dark"] .pb-exam-builder-q-checklist,
+  html[data-theme="dark"] .pb-rt-table-wrap,
+  html[data-theme="dark"] .pb-mcal-shell,
+  html[data-theme="dark"] .pb-mcal-insp-card,
+  html[data-theme="dark"] .pb-forms-header-card,
+  html[data-theme="dark"] .pb-forms-option-row,
+  html[data-theme="dark"] .pb-admin-preview-popup-item-card,
+  html[data-theme="dark"] .pb-admin-preview-popup-empty,
+  html[data-theme="dark"] .pb-assigned-assessment-desc,
+  html[data-theme="dark"] .pb-inst-kpi-card,
+  html[data-theme="dark"] .pb-inst-section-card,
+  html[data-theme="dark"] .pb-yt-stage-dock,
+  html[data-theme="dark"] .pb-yt-watch-desc-card,
+  html[data-theme="dark"] .pb-yt-docs-card,
+  html[data-theme="dark"] .pb-exam-inst-loading-card,
+  html[data-theme="dark"] .pb-reset-mode-option,
+  html[data-theme="dark"] .pb-exam-pdf-slot,
+  html[data-theme="dark"] .pb-course-nav-card-v2,
+  html[data-theme="dark"] .pb-dup-section-item,
+  html[data-theme="dark"] .pb-admin-security-alert-item,
+  html[data-theme="dark"] .pb-exam-proctoring-shield-card,
+  html[data-theme="dark"] .pb-student-bench-tile,
+  html[data-theme="dark"] .pb-bugshot-dialog,
+  html[data-theme="dark"] .pb-analytics-page-bar,
+  html[data-theme="dark"] #modal-session-login-challenge-dialog.pb-session-challenge-dialog,
+  html[data-theme="dark"] .pb-student-prereq-item,
+  html[data-theme="dark"] .pb-admin-modal-sticky-footer {
+    background: var(--pb-bg-surface);
+    border-color: var(--pb-border-subtle);
+    color: var(--pb-text-primary);
+  }
+  html[data-theme="dark"] .pb-rt-attachment-figure,
+  html[data-theme="dark"] .pb-rt-pdf-attachment-card,
+  html[data-theme="dark"] .course-section-box[data-category-tone="READING"] .pb-rt-pdf-attachment-card,
+  html[data-theme="dark"] .course-section-box[data-category-tone="READING"] .pb-rt-attachment-figure,
+  html[data-theme="dark"] .course-section-box[data-category-tone="ASSESSMENT"] .pb-rt-pdf-attachment-card,
+  html[data-theme="dark"] .course-section-box[data-category-tone="ASSESSMENT"] .pb-rt-attachment-figure,
+  html[data-theme="dark"] .course-section-box[data-category-tone="CUSTOM"] .pb-rt-pdf-attachment-card,
+  html[data-theme="dark"] .course-section-box[data-category-tone="CUSTOM"] .pb-rt-attachment-figure,
+  html[data-theme="dark"] #modal-recording-detail .pb-lesson-doc-row,
+  html[data-theme="dark"] .pb-exam-catalog-filter-bar,
+  html[data-theme="dark"] .pb-exam-stimulus-box,
+  html[data-theme="dark"] .pb-exam-nav-legend,
+  html[data-theme="dark"] .pb-exam-meta-box,
+  html[data-theme="dark"] .pb-exam-set-card.is-practice-quiz .pb-exam-meta-box,
+  html[data-theme="dark"] .pb-forms-import-item,
+  html[data-theme="dark"] .pb-admin-preview-popup-section,
+  html[data-theme="dark"] .pb-inst-section-card.is-instructions,
+  html[data-theme="dark"] .pb-inst-breakdown-table th,
+  html[data-theme="dark"] .pb-yt-strict-note,
+  html[data-theme="dark"] .pb-cmc-threshold-bar,
+  html[data-theme="dark"] .pb-complex-mc-toggle-group,
+  html[data-theme="dark"] .pb-pdf-viewer-frame,
+  html[data-theme="dark"] .pb-rt-pdf-embed-toolbar,
+  html[data-theme="dark"] .pb-rt-pdf-embed-frame-wrap,
+  html[data-theme="dark"] .pb-rt-pdf-embed-frame,
+  html[data-theme="dark"] .pb-q-media-block-card,
+  html[data-theme="dark"] .pb-table-import-panel,
+  html[data-theme="dark"] .pb-table-grid-editor th.pb-table-row-idx-col,
+  html[data-theme="dark"] .pb-table-grid-editor td.pb-table-row-idx-col,
+  html[data-theme="dark"] .pb-table-grid-input.is-header-cell,
+  html[data-theme="dark"] .pb-dup-sections-box,
+  html[data-theme="dark"] .pb-math-live-preview,
+  html[data-theme="dark"] .pb-lb-filter-bar,
+  html[data-theme="dark"] .pb-lb-row-excluded,
+  html[data-theme="dark"] .pb-lb-divider-row td,
+  html[data-theme="dark"] .pb-bugshot-toolbar,
+  html[data-theme="dark"] .pb-bugshot-footer,
+  html[data-theme="dark"] .pb-result-attempt-switcher,
+  html[data-theme="dark"] .pb-pwa-gate-steps li,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-mode-switcher,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-pdf-preview-frame,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-pdf-preview-iframe,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-bp-row,
+  html[data-theme="dark"] .pb-session-challenge-meta-card,
+  html[data-theme="dark"] .pb-integrity-advanced-ids,
+  html[data-theme="dark"] .pb-exam-form-group-card,
+  html[data-theme="dark"] .pb-prereq-pct-input-wrap,
+  html[data-theme="dark"] .pb-security-callout-card,
+  html[data-theme="dark"] .pb-upload-progress,
+  html[data-theme="dark"] .pb-blur-up-stage {
+    background: var(--pb-bg-subtle);
+    border-color: var(--pb-border-subtle);
+    color: var(--pb-text-primary);
+  }
+  html[data-theme="dark"] .pb-benefit-card:hover,
+  html[data-theme="dark"] .pb-benefit-card:focus-within,
+  html[data-theme="dark"] .pb-pillar-card:focus-within,
+  html[data-theme="dark"] .pb-lesson-doc-row:hover,
+  html[data-theme="dark"] #modal-recording-detail .pb-lesson-doc-row:hover,
+  html[data-theme="dark"] .pb-cal-agenda-card-item:hover,
+  html[data-theme="dark"] .pb-forms-import-item:hover,
+  html[data-theme="dark"] .pb-dup-section-item:hover,
+  html[data-theme="dark"] .section-selector-card:focus-visible,
+  html[data-theme="dark"] .pb-lockout-contact-card:focus-visible,
+  html[data-theme="dark"] .pb-prereq-pct-input-wrap:focus-within {
+    background: var(--pb-surface-hover);
+    border-color: var(--pb-border-strong);
+  }
+  html[data-theme="dark"] .pb-exam-ws-header-card,
+  html[data-theme="dark"] .pb-hero-floating-badge,
+  html[data-theme="dark"] .pb-auth-ref-corner-emblem,
+  html[data-theme="dark"] .pb-ig-gallery-bar,
+  html[data-theme="dark"] .pb-section-skeleton-card,
+  html[data-theme="dark"] .pb-admin-category-pills {
+    background: rgba(28, 28, 30, 0.92);
+    border-color: var(--pb-glass-border);
+    color: var(--pb-text-primary);
+  }
+  html[data-theme="dark"] .pb-area-loading-busy::after,
+  html[data-theme="dark"] .pb-exam-inst-loading-overlay {
+    background: rgba(11, 11, 13, 0.82);
+  }
+  html[data-theme="dark"] .pb-logout-spinner-ring::after,
+  html[data-theme="dark"] .pb-logout-spinner-core {
+    background: var(--pb-bg-surface);
+  }
+
+  /* 3. Exam Workspace, Forms Builder, Rich Text & Input Surfaces */
+  html[data-theme="dark"] .pb-forms-q-stem-input,
+  html[data-theme="dark"] .pb-word-inline-editor,
+  html[data-theme="dark"] .pb-writing-box,
+  html[data-theme="dark"] input[type="date"],
+  html[data-theme="dark"] input[type="time"],
+  html[data-theme="dark"] input[type="datetime-local"],
+  html[data-theme="dark"] .pb-exam-option-card input[type="radio"],
+  html[data-theme="dark"] .pb-exam-option-card input[type="checkbox"] {
+    background: #1C1C1E;
+    border-color: rgba(255, 255, 255, 0.12);
+    color: var(--pb-text-primary);
+  }
+  html[data-theme="dark"] .pb-forms-q-stem-input:focus,
+  html[data-theme="dark"] .pb-table-grid-input:focus,
+  html[data-theme="dark"] .pb-writing-box:focus-within {
+    background: var(--pb-surface-elevated);
+    border-color: var(--pb-brand-deep);
+    color: var(--pb-text-primary);
+  }
+  html[data-theme="dark"] .pb-locked-admin-email-input {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.08);
+    color: var(--pb-text-secondary);
+  }
+  html[data-theme="dark"] .pb-exam-nav-item-btn,
+  html[data-theme="dark"] .pb-result-attempt-tab,
+  html[data-theme="dark"] .pb-word-greek-btn,
+  html[data-theme="dark"] .pb-bugshot-tool-btn,
+  html[data-theme="dark"] .pb-admin-modal-close-btn,
+  html[data-theme="dark"] .pb-yt-close-btn,
+  html[data-theme="dark"] .pb-yt-ext-btn,
+  html[data-theme="dark"] .pb-admin-order-stepper,
+  html[data-theme="dark"] .pb-hamburger-btn,
+  html[data-theme="dark"] .hamburger-btn,
+  html[data-theme="dark"] #pb-forms-builder-workspace #pb-forms-word-toolbar-dock .pb-word-symbols-toggle,
+  html[data-theme="dark"] #pb-forms-builder-workspace #pb-forms-word-toolbar-dock .pb-word-active-target-pill,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-bp-add-btn,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-startpage-pill {
+    background: var(--pb-surface-elevated);
+    border-color: var(--pb-border-default);
+    color: var(--pb-text-primary);
+  }
+  html[data-theme="dark"] .pb-admin-modal-close-btn:hover,
+  html[data-theme="dark"] .pb-admin-modal-close-btn:focus-visible,
+  html[data-theme="dark"] .pb-yt-close-btn:hover,
+  html[data-theme="dark"] .pb-yt-ext-btn:hover,
+  html[data-theme="dark"] .pb-word-greek-btn:hover,
+  html[data-theme="dark"] .pb-bugshot-tool-btn:hover,
+  html[data-theme="dark"] .pb-result-attempt-tab:hover:not(:disabled),
+  html[data-theme="dark"] .pb-exam-nav-item-btn:hover,
+  html[data-theme="dark"] .pb-hero-shuffle-btn:hover,
+  html[data-theme="dark"] .pb-hero-shuffle-btn:focus-visible,
+  html[data-theme="dark"] .pb-auth-ref-circle-btn:focus-visible,
+  html[data-theme="dark"] .pb-auth-ref-pill-btn:focus-visible,
+  html[data-theme="dark"] .pb-desc-toggle-btn:focus-visible,
+  html[data-theme="dark"] .pb-wn-skip-btn:hover,
+  html[data-theme="dark"] .pb-wn-back-btn:hover,
+  html[data-theme="dark"] .pb-mcal-subtle-link:hover,
+  html[data-theme="dark"] .pb-row-more-item:focus-visible,
+  html[data-theme="dark"] .pb-session-challenge-close:focus-visible,
+  html[data-theme="dark"] .pb-math-preset-chip:hover,
+  html[data-theme="dark"] .pb-integrity-reason-chip:hover,
+  html[data-theme="dark"] .pb-integrity-reason-chip:focus-visible,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-popover-item:focus-visible,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-ghost-link:hover,
+  html[data-theme="dark"] #pb-forms-builder-workspace #pb-forms-word-toolbar-dock .pb-word-symbols-toggle:hover,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-pts-step-btn:hover:not(:disabled),
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-startpage-pill:hover {
+    background: var(--pb-surface-hover);
+    border-color: var(--pb-border-strong);
+    color: #FFFFFF;
+  }
+  html[data-theme="dark"] .btn-hero-login:hover:not(:disabled) {
+    background: var(--pb-brand-hover);
+    color: #FFFFFF;
+  }
+  html[data-theme="dark"] .pb-elastic-pill-indicator,
+  html[data-theme="dark"] .pb-prereq-mode-seg[data-pb-pill-track="1"] .pb-elastic-pill-indicator,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-seg-thumb,
+  html[data-theme="dark"] .pb-mcal-seg-slider {
+    background: #2C2C30;
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  }
+  html[data-theme="dark"] .pb-mcal-seg-track {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  /* 4. Pills, Chips, Semantic Callouts & Status Badges */
+  html[data-theme="dark"] .pb-cal-meta-chip,
+  html[data-theme="dark"] .pb-users-meta-chip,
+  html[data-theme="dark"] .pb-exam-save-pill,
+  html[data-theme="dark"] .pb-exam-flag-btn,
+  html[data-theme="dark"] .pb-exam-selection-instruction,
+  html[data-theme="dark"] .pb-exam-option-key-pill,
+  html[data-theme="dark"] .pb-forms-opt-key-pill,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-forms-q-code-badge,
+  html[data-theme="dark"] .pb-pay-subview-badge,
+  html[data-theme="dark"] .pb-inst-code-pill,
+  html[data-theme="dark"] .pb-fin-split-pill,
+  html[data-theme="dark"] .pb-yt-count-pill.is-muted,
+  html[data-theme="dark"] .pb-cmc-student-count-pill,
+  html[data-theme="dark"] .pb-pdf-lock-pill,
+  html[data-theme="dark"] .pb-table-media-pill,
+  html[data-theme="dark"] .pb-exam-kbd-hint kbd,
+  html[data-theme="dark"] .pb-math-preset-chip,
+  html[data-theme="dark"] .pb-lb-kpi-icon.is-slate,
+  html[data-theme="dark"] .pb-lb-excluded-pill.is-dup,
+  html[data-theme="dark"] .pb-stu-exam-filter-count,
+  html[data-theme="dark"] .pb-integrity-reason-chip,
+  html[data-theme="dark"] .pb-seasonal-header-badge,
+  html[data-theme="dark"] .pb-pay-empty-icon,
+  html[data-theme="dark"] .pb-mobile-device-icon,
+  html[data-theme="dark"] .pb-settings-rdcw-note code,
+  html[data-theme="dark"] .pb-pay-alert-timer {
+    background: var(--pb-bg-subtle);
+    border-color: var(--pb-border-subtle);
+    color: var(--pb-text-secondary);
+  }
+  html[data-theme="dark"] .pb-exam-meta-pill,
+  html[data-theme="dark"] .pb-exam-timer-pill,
+  html[data-theme="dark"] .pb-exam-save-pill.is-unsaved,
+  html[data-theme="dark"] .pb-exam-save-pill.is-saving,
+  html[data-theme="dark"] .pb-exam-nav-item-btn.is-browser-answered,
+  html[data-theme="dark"] .pb-forms-q-num-badge,
+  html[data-theme="dark"] .pb-contact-channel-icon,
+  html[data-theme="dark"] .pb-contact-channel-card.is-email .pb-contact-channel-icon,
+  html[data-theme="dark"] .pb-hero-shuffle-btn,
+  html[data-theme="dark"] .pb-pay-kpi-icon,
+  html[data-theme="dark"] .pb-pay-kpi-card.is-info .pb-pay-kpi-icon,
+  html[data-theme="dark"] .pb-logout-step-chip,
+  html[data-theme="dark"] .pb-asm-type-pill,
+  html[data-theme="dark"] .pb-asm-course-ref-pill,
+  html[data-theme="dark"] .pb-table-code-pill,
+  html[data-theme="dark"] .pb-word-active-target-pill,
+  html[data-theme="dark"] .pb-pw-quota-banner,
+  html[data-theme="dark"] .pb-mcal-day-chip,
+  html[data-theme="dark"] .pb-mcal-loading-bar,
+  html[data-theme="dark"] .pb-lb-score-pct,
+  html[data-theme="dark"] .pb-login-guard-expiry-badge,
+  html[data-theme="dark"] .pb-session-challenge-timer-pill,
+  html[data-theme="dark"] .pb-staged-upload-gif-note,
+  html[data-theme="dark"] .pb-prereq-type-badge.is-embed,
+  html[data-theme="dark"] .pb-admin-card-video-badge.is-ext,
+  html[data-theme="dark"] .pb-drive-org-action-pill.is-rename {
+    background: var(--pb-status-info-bg);
+    border-color: var(--pb-status-info-border);
+    color: var(--pb-status-info-fg);
+  }
+  html[data-theme="dark"] .pb-exam-save-pill.is-saved,
+  html[data-theme="dark"] .pb-exam-numeric-unit-badge,
+  html[data-theme="dark"] .pb-exam-nav-item-btn.is-server-saved,
+  html[data-theme="dark"] .pb-exam-integrity-policy-box.is-unrestricted,
+  html[data-theme="dark"] .pb-exam-option-card:hover .pb-exam-option-key-pill,
+  html[data-theme="dark"] .pb-exam-badge-practice,
+  html[data-theme="dark"] .pb-forms-live-summary,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-forms-live-summary,
+  html[data-theme="dark"] .pb-forms-option-row.is-correct-option,
+  html[data-theme="dark"] .pb-assessment-inline-score-banner,
+  html[data-theme="dark"] .pb-contact-channel-card.is-line .pb-contact-channel-icon,
+  html[data-theme="dark"] .pb-contact-copy-btn.is-copied,
+  html[data-theme="dark"] .pb-hero-vesicle-tag,
+  html[data-theme="dark"] .pb-stepper-brand-icon,
+  html[data-theme="dark"] .pb-stepper-brand-ring,
+  html[data-theme="dark"] .pb-stepper-status-pill.is-completed,
+  html[data-theme="dark"] .pb-stepper-status-pill.is-in-progress,
+  html[data-theme="dark"] .pb-bank-method-icon-badge,
+  html[data-theme="dark"] .pb-exam-q-check-thumb,
+  html[data-theme="dark"] .pb-pay-kpi-card.is-success .pb-pay-kpi-icon,
+  html[data-theme="dark"] .pb-inst-status-pill,
+  html[data-theme="dark"] tr.pb-pay-row-selected,
+  html[data-theme="dark"] .pb-cat-attempt-unlimited,
+  html[data-theme="dark"] .pb-complex-mc-num,
+  html[data-theme="dark"] .pb-cmc-student-rule-pill,
+  html[data-theme="dark"] .pb-lb-q0-pill,
+  html[data-theme="dark"] .pb-student-bench-tile.is-mine,
+  html[data-theme="dark"] .pb-verified-slip-chip,
+  html[data-theme="dark"] .pb-verified-slip-chip code,
+  html[data-theme="dark"] .pb-stu-exam-filter-pill.is-active .pb-stu-exam-filter-count,
+  html[data-theme="dark"] .pb-pwa-gate-pill,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-tab-count,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-topic-filter-bar,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-pdfkey-drop-icon,
+  html[data-theme="dark"] .pb-session-challenge-allow-btn,
+  html[data-theme="dark"] .pb-student-prereq-item.is-done,
+  html[data-theme="dark"] .pb-drive-org-action-pill.is-both,
+  html[data-theme="dark"] .pb-hscroll-more-chip,
+  html[data-theme="dark"] .pb-prereq-pill-remove:hover {
+    background: var(--pb-status-success-bg);
+    border-color: var(--pb-status-success-border);
+    color: var(--pb-status-success-fg);
+  }
+  html[data-theme="dark"] .pb-session-challenge-allow-btn:hover,
+  html[data-theme="dark"] .pb-session-challenge-allow-btn:focus-visible,
+  html[data-theme="dark"] .pb-hscroll-more-chip:hover {
+    background: rgba(48, 209, 88, 0.24);
+    border-color: rgba(48, 209, 88, 0.45);
+    color: #FFFFFF;
+  }
+  html[data-theme="dark"] .payment-countdown-pill,
+  html[data-theme="dark"] .pb-instructor-headline-pill,
+  html[data-theme="dark"] .pb-exam-flag-btn.is-flagged,
+  html[data-theme="dark"] .pb-exam-integrity-policy-box,
+  html[data-theme="dark"] .pb-exam-badge-assigned,
+  html[data-theme="dark"] .pb-pay-kpi-card.is-warning .pb-pay-kpi-icon,
+  html[data-theme="dark"] .pb-cat-attempt-single,
+  html[data-theme="dark"] .pb-reset-scope-summary,
+  html[data-theme="dark"] .pb-rt-pdf-embed-box.is-view-only .pb-rt-pdf-embed-toolbar,
+  html[data-theme="dark"] .pb-admin-email-otp-box,
+  html[data-theme="dark"] .pb-lb-excluded-pill.is-global,
+  html[data-theme="dark"] .pb-excl-chip,
+  html[data-theme="dark"] .pb-bugshot-note-bar,
+  html[data-theme="dark"] .pb-rdcw-overpaid-pill,
+  html[data-theme="dark"] .pb-overpaid-notice-icon,
+  html[data-theme="dark"] .pb-result-attempt-best-tag,
+  html[data-theme="dark"] .pb-pwa-gate-inapp-box,
+  html[data-theme="dark"][data-pb-season="newyear"] .pb-seasonal-header-badge,
+  html[data-theme="dark"] .pb-login-guard-unsaved,
+  html[data-theme="dark"] .pb-session-challenge-badge,
+  html[data-theme="dark"] .pb-staged-upload-hint,
+  html[data-theme="dark"] .pb-video-progress-skip-note,
+  html[data-theme="dark"] .pb-prereq-type-badge.is-external,
+  html[data-theme="dark"] .pb-student-prereq-panel,
+  html[data-theme="dark"] .pb-student-prereq-count-pill,
+  html[data-theme="dark"] .pb-drive-org-action-pill.is-move {
+    background: var(--pb-status-warning-bg);
+    border-color: var(--pb-status-warning-border);
+    color: var(--pb-status-warning-fg);
+  }
+  html[data-theme="dark"] .payment-countdown-pill.is-expired,
+  html[data-theme="dark"] .pb-score-pill-low,
+  html[data-theme="dark"] .pb-lockout-icon-circle,
+  html[data-theme="dark"] .pb-exam-timer-pill.is-critical,
+  html[data-theme="dark"] .pb-yt-source-pill,
+  html[data-theme="dark"] .pb-yt-caption-box,
+  html[data-theme="dark"] .pb-confirm-modal-icon,
+  html[data-theme="dark"] .pb-pw-quota-banner.is-limit-reached,
+  html[data-theme="dark"] .badge-danger,
+  html[data-theme="dark"] .pb-lb-excluded-pill,
+  html[data-theme="dark"] .pb-bugshot-trigger-btn,
+  html[data-theme="dark"] .pb-session-challenge-error,
+  html[data-theme="dark"] .pb-video-progress-icon-tile,
+  html[data-theme="dark"] .pb-video-progress-pct-pill,
+  html[data-theme="dark"] .pb-admin-card-video-badge.is-yt {
+    background: var(--pb-status-danger-bg);
+    border-color: var(--pb-status-danger-border);
+    color: var(--pb-status-danger-fg);
+  }
+  html[data-theme="dark"] .pb-bugshot-trigger-btn:hover {
+    background: rgba(255, 69, 58, 0.24);
+    border-color: rgba(255, 105, 97, 0.52);
+    color: #FFFFFF;
+  }
+  html[data-theme="dark"] .pb-exam-selection-instruction.is-multi-select,
+  html[data-theme="dark"] .pb-exam-badge-mock,
+  html[data-theme="dark"] .pb-cat-attempt-multi,
+  html[data-theme="dark"] .pb-forms-free-toggle-label {
+    background: rgba(129, 140, 248, 0.16);
+    border-color: rgba(129, 140, 248, 0.34);
+    color: #C7D2FE;
+  }
+  html[data-theme="dark"] .pb-login-guard-force-btn:disabled {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.07);
+    color: rgba(235, 235, 245, 0.32);
+  }
+  html[data-theme="dark"] .pb-upload-progress-track,
+  html[data-theme="dark"] .pb-login-skeleton-progress-track,
+  html[data-theme="dark"] .pb-stepper-progress-bar-track,
+  html[data-theme="dark"] .pb-logout-progress-track,
+  html[data-theme="dark"] .pb-fin-progress-track,
+  html[data-theme="dark"] .pb-student-bench-track,
+  html[data-theme="dark"] .pb-partial-progress-track,
+  html[data-theme="dark"] .pb-login-guard-bar-track,
+  html[data-theme="dark"] .pb-video-progress-track,
+  html[data-theme="dark"] .pb-student-prereq-progress-track,
+  html[data-theme="dark"] .pb-fb-del-sep,
+  html[data-theme="dark"] .pb-word-toolbar-sep,
+  html[data-theme="dark"] .pb-toolbar-divider {
+    background: rgba(255, 255, 255, 0.12);
+  }
+  html[data-theme="dark"] .pb-switch-track {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  html[data-theme="dark"] .pb-wn-dot,
+  html[data-theme="dark"] .pb-ig-dot,
+  html[data-theme="dark"] .pb-login-anim-step-dot {
+    background: rgba(255, 255, 255, 0.22);
+  }
+  html[data-theme="dark"] .pb-course-overview-panel-icon {
+    background: var(--pb-status-info-bg);
+    border-color: var(--pb-status-info-border);
+    color: var(--pb-status-info-fg);
+  }
+  html[data-theme="dark"] .pb-student-bench-range {
+    background: rgba(48, 209, 88, 0.28);
+  }
+  html[data-theme="dark"] .pb-prereq-pct-slider {
+    background: linear-gradient(
+      90deg,
+      #10B981 0%,
+      #30D158 var(--pb-pct-fill, 100%),
+      rgba(255, 255, 255, 0.12) var(--pb-pct-fill, 100%),
+      rgba(255, 255, 255, 0.12) 100%
+    );
+  }
+
+  /* 5. Skeleton Loader Cards & Neutral Dark Shimmer */
+  html[data-theme="dark"] .pb-skel-kpi-card,
+  html[data-theme="dark"] .pb-skel-course-card,
+  html[data-theme="dark"] .pb-skel-section-tile,
+  html[data-theme="dark"] .pb-skel-yt-card,
+  html[data-theme="dark"] .pb-mcal-skel-day-cell,
+  html[data-theme="dark"] .pb-pay-skel-sidebar,
+  html[data-theme="dark"] .pb-pay-skel-panel,
+  html[data-theme="dark"] .pb-result-skeleton-section,
+  html[data-theme="dark"] .pb-result-skeleton-card {
+    background: var(--pb-bg-surface);
+    border-color: var(--pb-border-subtle);
+  }
+  html[data-theme="dark"] .pb-mcal-skel-inspector,
+  html[data-theme="dark"] .pb-result-skeleton-tile {
+    background: var(--pb-bg-subtle);
+    border-color: var(--pb-border-subtle);
+  }
+  html[data-theme="dark"] .pb-skel,
+  html[data-theme="dark"] .pb-skeleton,
+  html[data-theme="dark"] .pb-skeleton-line,
+  html[data-theme="dark"] .pb-skeleton-avatar,
+  html[data-theme="dark"] .pb-skeleton-pill,
+  html[data-theme="dark"] .pb-skeleton-block,
+  html[data-theme="dark"] .pb-skel-bar {
+    background-image: linear-gradient(90deg, #1F1F22 25%, #2C2C30 50%, #1F1F22 75%);
+  }
+
+  /* 6. Child Typography Overrides on Darkened Components (Zero Dark-on-Dark Text) */
+  html[data-theme="dark"] .pb-lesson-doc-title,
+  html[data-theme="dark"] .pb-exam-option-body,
+  html[data-theme="dark"] .pb-exam-option-card.is-selected .pb-exam-option-body,
+  html[data-theme="dark"] .pb-exam-meta-val,
+  html[data-theme="dark"] .pb-admin-preview-popup-kpi-val,
+  html[data-theme="dark"] .pb-assigned-assessment-title,
+  html[data-theme="dark"] .pb-inst-kpi-val,
+  html[data-theme="dark"] .pb-inst-kv-val,
+  html[data-theme="dark"] .pb-inst-richtext-prose,
+  html[data-theme="dark"] .pb-inst-rule-prefix,
+  html[data-theme="dark"] .pb-fin-split-pill .val,
+  html[data-theme="dark"] .pb-yt-modal-title,
+  html[data-theme="dark"] .pb-yt-channel-name,
+  html[data-theme="dark"] .pb-yt-caption-text,
+  html[data-theme="dark"] .pb-yt-sidebar-heading,
+  html[data-theme="dark"] .pb-yt-playlist-item-title,
+  html[data-theme="dark"] .pb-complex-mc-stmt-body,
+  html[data-theme="dark"] .pb-reset-cat-title,
+  html[data-theme="dark"] .pb-lb-score-main,
+  html[data-theme="dark"] .pb-lb-time-cell,
+  html[data-theme="dark"] .pb-student-bench-val,
+  html[data-theme="dark"] .pb-pwa-gate-title,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-pdfkey-drop-title,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-settings-title,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-check-row,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-drawer-title,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-drawer-section-head,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-bp-title,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-pdf-startpage-label,
+  html[data-theme="dark"] .pb-login-guard-title,
+  html[data-theme="dark"] .pb-session-challenge-title,
+  html[data-theme="dark"] .pb-session-challenge-meta-value,
+  html[data-theme="dark"] .pb-integrity-advanced-ids[open] > summary,
+  html[data-theme="dark"] .pb-video-progress-primary,
+  html[data-theme="dark"] .pb-video-progress-label,
+  html[data-theme="dark"] .pb-student-prereq-item-title,
+  html[data-theme="dark"] .pb-lb-rank-pill.is-set-rank,
+  html[data-theme="dark"] .pb-lb-rank-pill.is-rank-2,
+  html[data-theme="dark"] .pb-lb-rank-pill.is-set-rank.is-rank-2 {
+    color: var(--pb-text-primary);
+  }
+  html[data-theme="dark"] .pb-lesson-doc-meta,
+  html[data-theme="dark"] .pb-exam-meta-label,
+  html[data-theme="dark"] .pb-admin-preview-popup-empty,
+  html[data-theme="dark"] .pb-inst-kpi-label,
+  html[data-theme="dark"] .pb-inst-kv-key,
+  html[data-theme="dark"] .pb-inst-rule-item,
+  html[data-theme="dark"] .pb-fin-split-pill .lbl,
+  html[data-theme="dark"] .pb-yt-date-meta,
+  html[data-theme="dark"] .pb-yt-date-cal-icon,
+  html[data-theme="dark"] .pb-yt-modal-subtitle,
+  html[data-theme="dark"] .pb-yt-channel-sub,
+  html[data-theme="dark"] .pb-yt-empty-docs-note,
+  html[data-theme="dark"] .pb-yt-playlist-item-meta,
+  html[data-theme="dark"] .pb-yt-playlist-item-pct,
+  html[data-theme="dark"] .pb-yt-strict-note,
+  html[data-theme="dark"] .pb-word-shortcut-hint,
+  html[data-theme="dark"] .pb-cmc-count-jump label,
+  html[data-theme="dark"] .pb-cmc-threshold-field label,
+  html[data-theme="dark"] .pb-complex-mc-toggle-pill,
+  html[data-theme="dark"] .pb-reset-mode-option span,
+  html[data-theme="dark"] .pb-lb-kpi-label,
+  html[data-theme="dark"] .pb-lb-kpi-th,
+  html[data-theme="dark"] .pb-lb-kpi-sub,
+  html[data-theme="dark"] .pb-lb-stu-meta,
+  html[data-theme="dark"] .pb-student-benchmark-sub,
+  html[data-theme="dark"] .pb-student-bench-lbl,
+  html[data-theme="dark"] .pb-student-bench-th,
+  html[data-theme="dark"] .pb-student-bench-legend,
+  html[data-theme="dark"] .pb-result-attempt-switcher-label,
+  html[data-theme="dark"] .pb-pwa-gate-subtitle,
+  html[data-theme="dark"] .pb-pwa-gate-other-guides,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-forms-desc-input,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-summary-chips,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-sum-sep,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-seg-btn,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-pts-step-btn,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-pts-step-unit,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-pdfkey-drop-status,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-settings-sub,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-drawer-sub,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-drawer-note,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-bp-meta,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-pdf-startpage-hint,
+  html[data-theme="dark"] .pb-login-guard-subtitle,
+  html[data-theme="dark"] .pb-login-guard-chip-sep,
+  html[data-theme="dark"] .pb-login-guard-status-row,
+  html[data-theme="dark"] .pb-session-challenge-subtitle,
+  html[data-theme="dark"] .pb-session-challenge-meta-label,
+  html[data-theme="dark"] .pb-integrity-advanced-ids > summary,
+  html[data-theme="dark"] .pb-video-progress-secondary,
+  html[data-theme="dark"] .pb-student-prereq-progress-text,
+  html[data-theme="dark"] .pb-student-prereq-sub-note {
+    color: var(--pb-text-secondary);
+  }
+  html[data-theme="dark"] .pb-admin-preview-popup-kpi-label,
+  html[data-theme="dark"] .pb-inst-section-heading,
+  html[data-theme="dark"] .pb-student-benchmark-th,
+  html[data-theme="dark"] .pb-student-bench-pct,
+  html[data-theme="dark"] .pb-result-attempt-loading,
+  html[data-theme="dark"] .pb-pwa-gate-other-guides a,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-jump-pill.is-type-complex,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-jump-pill.is-type-multi,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-autosave-pill.is-saving {
+    color: var(--pb-status-info-fg);
+  }
+  html[data-theme="dark"] .pb-student-bench-tile.is-mine .pb-student-bench-val,
+  html[data-theme="dark"] .pb-yt-playlist-item-pct.is-done,
+  html[data-theme="dark"] .pb-word-fmt-btn.is-math-btn,
+  html[data-theme="dark"] .pb-word-fmt-btn.is-math-btn:hover,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-autosave-pill.is-saved,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-ghost-link,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-drawer-hint,
+  html[data-theme="dark"] .pb-video-progress-bar-card.is-completed .pb-video-progress-primary,
+  html[data-theme="dark"] .pb-video-progress-bar-card.is-completed .pb-video-progress-label,
+  html[data-theme="dark"] .pb-video-progress-bar-card.is-completed .pb-video-progress-pos-cue,
+  html[data-theme="dark"] .pb-student-prereq-item.is-done .pb-student-prereq-item-title,
+  html[data-theme="dark"][data-pb-season="christmas"] .pb-seasonal-header-badge {
+    color: var(--pb-status-success-fg);
+  }
+  html[data-theme="dark"] .pb-exam-nav-item-flag,
+  html[data-theme="dark"] .pb-lb-rank-pill.is-rank-1,
+  html[data-theme="dark"] .pb-lb-rank-pill.is-set-rank.is-rank-1,
+  html[data-theme="dark"] .pb-lb-rank-pill.is-rank-3,
+  html[data-theme="dark"] .pb-lb-rank-pill.is-set-rank.is-rank-3,
+  html[data-theme="dark"] .pb-excl-chip-rm,
+  html[data-theme="dark"] .pb-pwa-gate-inapp-head,
+  html[data-theme="dark"] #pb-forms-builder-workspace .pb-fb-autosave-pill.is-dirty,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-jump-pill.is-type-tf,
+  html[data-theme="dark"] .pb-login-guard-unsaved-icon,
+  html[data-theme="dark"] .pb-login-guard-unsaved-copy strong,
+  html[data-theme="dark"] .pb-student-prereq-lock-badge {
+    color: var(--pb-status-warning-fg);
+  }
+  html[data-theme="dark"] .pb-yt-caption-label,
+  html[data-theme="dark"] .pb-yt-docs-icon,
+  html[data-theme="dark"] .pb-yt-playlist-item.is-playing .pb-yt-playlist-item-pct:not(.is-done),
+  html[data-theme="dark"] .pb-reset-mode-option strong,
+  html[data-theme="dark"] .pb-video-progress-pos-cue {
+    color: var(--pb-status-danger-fg);
+  }
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-jump-pill.is-type-numeric,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-jump-pill.is-type-short,
+  html[data-theme="dark"] #pb-forms-outline-drawer .pb-fb-jump-pill.is-type-written {
+    color: #C7D2FE;
+  }
+
+  /* ========================================================================
    * SHARED SEMANTIC INLINE UTILITY CLASSES (Light Mode + Apple Dark Mode)
    * Replaces hardcoded inline light-mode background/border/color styles cleanly
    * while keeping Light Mode visually identical and Print/PDF sheets exempt.
@@ -38921,3 +39574,10 @@ html[data-theme="dark"] .exam-pdf-sheet table {
 #q0-track[data-pb-pill-track="1"] :is(.is-active,.is-drag-target) { background:transparent !important; border-color:transparent !important; box-shadow:none !important }
 #q0-validation,.q0-alert { color:#9f1239; font-weight:600 }
 .q0-alert { background:#fff1f2; padding:12px; border-radius:10px; margin-bottom:12px }
+html[data-theme="dark"] #q0-track { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); }
+html[data-theme="dark"] #q0-track button { color: var(--pb-text-secondary); }
+html[data-theme="dark"] #q0-track button.is-active { color: #FFFFFF; }
+html[data-theme="dark"] #q0-pill { background: #2C2C30; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.09); }
+html[data-theme="dark"] #q0-validation,
+html[data-theme="dark"] .q0-alert { color: var(--pb-status-danger-fg); }
+html[data-theme="dark"] .q0-alert { background: var(--pb-status-danger-bg); border: 1px solid var(--pb-status-danger-border); }
