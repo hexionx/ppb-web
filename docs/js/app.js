@@ -7047,7 +7047,89 @@
         .catch(function () {});
     }
 
+    function hydratePrivacyNoticeDocumentDom() {
+      var docTextEl = document.getElementById('privacy-gate-document-text');
+      var staticFallbackEl = document.getElementById('privacy-gate-static-fallback');
+      if (!docTextEl) return;
+      var customDoc =
+        currentBootstrapData &&
+        typeof currentBootstrapData.privacyNoticeDocumentText === 'string'
+          ? currentBootstrapData.privacyNoticeDocumentText.trim()
+          : '';
+      if (customDoc) {
+        docTextEl.textContent = customDoc;
+        docTextEl.classList.remove('hidden');
+        if (staticFallbackEl) staticFallbackEl.classList.add('hidden');
+      } else {
+        docTextEl.classList.add('hidden');
+        if (staticFallbackEl) staticFallbackEl.classList.remove('hidden');
+      }
+    }
+
+    function openPrivacyNoticeReadOnly() {
+      var modalEl = document.getElementById('modal-privacy-gate');
+      if (!modalEl) return;
+      // Never override an active mandatory first-login / update Privacy Gate with read-only mode
+      if (!modalEl.classList.contains('hidden') && modalEl.getAttribute('data-readonly') !== 'true') {
+        return;
+      }
+      var ver =
+        (currentBootstrapData && currentBootstrapData.privacyNoticeVersion) ||
+        '2026-10-v1';
+      var badgeEl = document.getElementById('privacy-gate-version-badge');
+      if (badgeEl) {
+        badgeEl.classList.remove('badge-incomplete');
+        badgeEl.classList.add('badge-ok');
+        badgeEl.textContent = 'Privacy Notice Version: ' + ver;
+      }
+      setText('privacy-gate-heading', 'Privacy Notice (PDPA)');
+      setText(
+        'privacy-gate-subtitle',
+        'How Pattanabhumi Biology collects, stores, and protects student and portal information.'
+      );
+      hydratePrivacyNoticeDocumentDom();
+      setPrivacyGateInlineAlert('hidden');
+
+      modalEl.setAttribute('data-readonly', 'true');
+      var formEl = document.getElementById('form-privacy-gate');
+      if (formEl) formEl.classList.add('hidden');
+      var roFooter = document.getElementById('privacy-gate-readonly-footer');
+      if (roFooter) roFooter.classList.remove('hidden');
+
+      openModalDialog('modal-privacy-gate', 'btn-privacy-readonly-close');
+    }
+
+    function closePrivacyNoticeReadOnly() {
+      var modalEl = document.getElementById('modal-privacy-gate');
+      if (!modalEl || modalEl.getAttribute('data-readonly') !== 'true') return;
+      modalEl.removeAttribute('data-readonly');
+      var roFooter = document.getElementById('privacy-gate-readonly-footer');
+      if (roFooter) roFooter.classList.add('hidden');
+      var formEl = document.getElementById('form-privacy-gate');
+      if (formEl) formEl.classList.remove('hidden');
+      setText('privacy-gate-heading', 'Privacy Notice & Communication Preferences');
+      var badgeEl = document.getElementById('privacy-gate-version-badge');
+      if (badgeEl) {
+        badgeEl.classList.remove('badge-ok');
+        badgeEl.classList.add('badge-incomplete');
+      }
+      closeModalDialog('modal-privacy-gate');
+    }
+
     function openPrivacyNoticeGateForUser(userSummary) {
+      var modalEl = document.getElementById('modal-privacy-gate');
+      if (modalEl) modalEl.removeAttribute('data-readonly');
+      var formEl = document.getElementById('form-privacy-gate');
+      if (formEl) formEl.classList.remove('hidden');
+      var roFooter = document.getElementById('privacy-gate-readonly-footer');
+      if (roFooter) roFooter.classList.add('hidden');
+      var badgeEl = document.getElementById('privacy-gate-version-badge');
+      if (badgeEl) {
+        badgeEl.classList.remove('badge-ok');
+        badgeEl.classList.add('badge-incomplete');
+      }
+      setText('privacy-gate-heading', 'Privacy Notice & Communication Preferences');
+
       var reqVer =
         (userSummary && userSummary.requiredPrivacyNoticeVersion) ||
         (currentBootstrapData && currentBootstrapData.privacyNoticeVersion) ||
@@ -7077,23 +7159,7 @@
       );
       setText('privacy-gate-ack-version-label', reqVer);
 
-      var docTextEl = document.getElementById('privacy-gate-document-text');
-      var staticFallbackEl = document.getElementById('privacy-gate-static-fallback');
-      if (docTextEl) {
-        var customDoc =
-          currentBootstrapData &&
-          typeof currentBootstrapData.privacyNoticeDocumentText === 'string'
-            ? currentBootstrapData.privacyNoticeDocumentText.trim()
-            : '';
-        if (customDoc) {
-          docTextEl.textContent = customDoc;
-          docTextEl.classList.remove('hidden');
-          if (staticFallbackEl) staticFallbackEl.classList.add('hidden');
-        } else {
-          docTextEl.classList.add('hidden');
-          if (staticFallbackEl) staticFallbackEl.classList.remove('hidden');
-        }
-      }
+      hydratePrivacyNoticeDocumentDom();
 
       var ackInput = document.getElementById('input-privacy-ack-required');
       if (ackInput) {
@@ -8217,8 +8283,141 @@
      * "Forgot username or password?" link (`#link-forgot-password`) based on whether
      * each contact channel has been configured by the administrator.
      */
+    function sanitizeFooterUrl(rawUrl, allowMailTel) {
+      if (typeof rawUrl !== 'string') return '';
+      var trimmed = rawUrl.trim();
+      if (!trimmed || trimmed.length > 500 || /[\s\u0000-\u001F\u007F]/.test(trimmed)) return '';
+      var lower = trimmed.toLowerCase();
+      if (lower.indexOf('https://') === 0 || lower.indexOf('http://') === 0) {
+        return trimmed;
+      }
+      if (allowMailTel && (lower.indexOf('mailto:') === 0 || lower.indexOf('tel:') === 0)) {
+        return trimmed;
+      }
+      return '';
+    }
+
+    function formatFooterPhoneDisplay(rawPhone) {
+      var trimmed = typeof rawPhone === 'string' ? rawPhone.trim() : '';
+      var digitsOnly = trimmed.replace(/[^0-9]/g, '');
+      if (digitsOnly.length === 10 && digitsOnly.charAt(0) === '0') {
+        return digitsOnly.slice(0, 3) + '-' + digitsOnly.slice(3, 6) + '-' + digitsOnly.slice(6);
+      }
+      if (digitsOnly.length === 9 && digitsOnly.charAt(0) === '0') {
+        return digitsOnly.slice(0, 2) + '-' + digitsOnly.slice(2, 5) + '-' + digitsOnly.slice(5);
+      }
+      return trimmed || '096-682-1528';
+    }
+
+    function deriveFooterLineLabel(lineUrl, explicitLineId) {
+      var explicit = typeof explicitLineId === 'string' ? explicitLineId.trim() : '';
+      if (explicit && !/^https?:\/\//i.test(explicit)) return explicit;
+      var urlStr = String(lineUrl || '').trim();
+      var atMatch = urlStr.match(/\/@([A-Za-z0-9._-]{2,40})(?:[/?#]|$)/);
+      if (atMatch && atMatch[1]) return '@' + atMatch[1];
+      if (urlStr.toLowerCase().indexOf('jpdoxl9lyv') !== -1) return 'poowadatch';
+      return 'LINE Official';
+    }
+
+    function deriveFooterFacebookLabel(fbUrl) {
+      try {
+        var parsed = new URL(fbUrl);
+        var segments = String(parsed.pathname || '').split('/').filter(Boolean);
+        if (segments.length === 1) {
+          var handle = decodeURIComponent(segments[0]).trim();
+          var lower = handle.toLowerCase();
+          if (
+            handle.length >= 2 &&
+            handle.length <= 36 &&
+            /^[A-Za-z0-9._-]+$/.test(handle) &&
+            !/^\d+$/.test(handle) &&
+            lower !== 'profile.php' &&
+            lower !== 'pages' &&
+            lower !== 'groups' &&
+            lower !== 'share' &&
+            lower !== 'people' &&
+            lower !== 'sharer.php'
+          ) {
+            return handle;
+          }
+        }
+      } catch (_eFbUrl) {}
+      return 'Pattanabhumi Biology';
+    }
+
+    function syncFooterContactFromCms(pub) {
+      var src = pub && typeof pub === 'object' ? pub : {};
+      var defaultPhoneDigits = '0966821528';
+      var defaultEmail = 'phuwadet.khu@student.mahidol.edu';
+      var defaultLineUrl = 'https://line.me/ti/p/JpDoXL9lYv';
+
+      // Phone
+      var rawPhone = String(src.contactPhone || src.phone || '').trim();
+      var phoneDigits = rawPhone.replace(/[^0-9+]/g, '') || defaultPhoneDigits;
+      var safeTelHref = sanitizeFooterUrl('tel:' + phoneDigits, true) || ('tel:' + defaultPhoneDigits);
+      var phoneLinkEl = document.getElementById('footer-contact-phone-link');
+      if (phoneLinkEl) {
+        phoneLinkEl.setAttribute('href', safeTelHref);
+        phoneLinkEl.textContent = formatFooterPhoneDisplay(rawPhone || defaultPhoneDigits);
+      }
+
+      // Email
+      var rawEmail = String(src.contactEmail !== undefined ? src.contactEmail : (src.email || '')).trim();
+      var emailValid =
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) &&
+        rawEmail.toLowerCase().indexOf('placeholder') === -1 &&
+        rawEmail.toLowerCase().indexOf('example.com') === -1;
+      var effectiveEmail = emailValid ? rawEmail : defaultEmail;
+      var safeMailHref = sanitizeFooterUrl('mailto:' + effectiveEmail, true);
+      var emailLinkEl = document.getElementById('footer-contact-email-link');
+      if (emailLinkEl && safeMailHref) {
+        emailLinkEl.setAttribute('href', safeMailHref);
+        emailLinkEl.textContent = effectiveEmail;
+      }
+
+      // LINE Official
+      var rawLine = String(src.contactLineUrl !== undefined ? src.contactLineUrl : (src.lineUrl || '')).trim();
+      var safeLine = sanitizeFooterUrl(rawLine, false);
+      var lineValid =
+        Boolean(safeLine) &&
+        /^https:\/\//i.test(safeLine) &&
+        safeLine.toLowerCase().indexOf('placeholder') === -1 &&
+        safeLine.toLowerCase() !== 'https://line.me' &&
+        safeLine.toLowerCase() !== 'https://line.me/';
+      var effectiveLineUrl = lineValid ? safeLine : defaultLineUrl;
+      var lineLinkEl = document.getElementById('footer-contact-line-link');
+      var lineTextEl = document.getElementById('footer-contact-line-text');
+      if (lineLinkEl) {
+        lineLinkEl.setAttribute('href', effectiveLineUrl);
+      }
+      if (lineTextEl) {
+        lineTextEl.textContent = deriveFooterLineLabel(effectiveLineUrl, src.lineId || '');
+      }
+
+      // Facebook (optional; hidden when empty/invalid)
+      var rawFb = String(src.contactFacebookUrl !== undefined ? src.contactFacebookUrl : (src.facebookUrl || '')).trim();
+      var safeFb = sanitizeFooterUrl(rawFb, false);
+      var fbValid =
+        Boolean(safeFb) &&
+        /^https:\/\//i.test(safeFb) &&
+        safeFb.toLowerCase().indexOf('placeholder') === -1;
+      var fbItemEl = document.getElementById('footer-contact-facebook-item');
+      var fbLinkEl = document.getElementById('footer-contact-facebook-link');
+      var fbTextEl = document.getElementById('footer-contact-facebook-text');
+      if (fbItemEl) {
+        fbItemEl.classList.toggle('hidden', !fbValid);
+      }
+      if (fbLinkEl) {
+        fbLinkEl.setAttribute('href', fbValid ? safeFb : '#');
+      }
+      if (fbTextEl) {
+        fbTextEl.textContent = fbValid ? deriveFooterFacebookLabel(safeFb) : 'Pattanabhumi Biology';
+      }
+    }
+
     function updateContactChannelsUi(contactObj) {
       var contact = contactObj && typeof contactObj === 'object' ? contactObj : {};
+      syncFooterContactFromCms(contact);
       var defaultLineUrl = 'https://line.me/ti/p/JpDoXL9lYv';
       var defaultLineId = 'poowadatch';
       var defaultPhone = '0966821528';
@@ -12022,6 +12221,7 @@
           setInputValue('input-admin-facebook-url', pub.contactFacebookUrl || '');
           setInputValue('input-admin-privacy-version', pub.privacyNoticeVersion || '2026-10-v1');
           setInputValue('input-admin-privacy-document', pub.privacyNoticeDocumentText || '');
+          syncFooterContactFromCms(pub);
 
           setInputValue('input-admin-notification-email', priv.notificationRecipientEmail || '');
           setInputValue('input-admin-promptpay-target', priv.promptPayTarget || '');
@@ -13300,6 +13500,7 @@
             resData
           );
           writeCachedLogoState(null);
+          syncFooterContactFromCms(payload);
           return initializeShell({ silentRefresh: true });
         })
         .catch(function (err) {
@@ -50717,16 +50918,21 @@ var qrcode = (function() {
             }
           } else if (activeModalId === 'modal-privacy-gate') {
             evt.preventDefault();
-            setPrivacyGateInlineAlert(
-              'warning',
-              'Privacy Acknowledgment Required',
-              'To protect your account privacy choices, please either acknowledge the Privacy Notice or click "Decline & Log Out".'
-            );
-            var declineBtn = document.getElementById(
-              'btn-privacy-decline-logout'
-            );
-            if (declineBtn) {
-              declineBtn.focus();
+            var privGateModalEl = document.getElementById('modal-privacy-gate');
+            if (privGateModalEl && privGateModalEl.getAttribute('data-readonly') === 'true') {
+              closePrivacyNoticeReadOnly();
+            } else {
+              setPrivacyGateInlineAlert(
+                'warning',
+                'Privacy Acknowledgment Required',
+                'To protect your account privacy choices, please either acknowledge the Privacy Notice or click "Decline & Log Out".'
+              );
+              var declineBtn = document.getElementById(
+                'btn-privacy-decline-logout'
+              );
+              if (declineBtn) {
+                declineBtn.focus();
+              }
             }
           } else if (typeof PBAdminActionModal === 'object' && PBAdminActionModal && PBAdminActionModal.getActiveId()) {
             var projOv = document.getElementById('pb-eas-projector-overlay');
@@ -61260,6 +61466,80 @@ var qrcode = (function() {
         }
       }
 
+      function initFooterEnhancements() {
+        var yearEl = document.getElementById('footer-copyright-year');
+        if (yearEl) {
+          yearEl.textContent = String(Math.max(2027, new Date().getFullYear()));
+        }
+
+        var declaredBuild = typeof getDeclaredBuildVersion === 'function' ? getDeclaredBuildVersion() : '';
+        var buildLabelEl = document.getElementById('footer-build-version-label');
+        if (buildLabelEl) {
+          buildLabelEl.textContent = declaredBuild ? ('Build ' + declaredBuild) : 'Build latest';
+        }
+
+        var buildBtn = document.getElementById('btn-footer-build-version');
+        if (buildBtn && !buildBtn.dataset.pbFooterBuildBound) {
+          buildBtn.dataset.pbFooterBuildBound = '1';
+          buildBtn.addEventListener('click', function () {
+            var user = currentSessionMeta && currentSessionMeta.user;
+            var signedIn = Boolean(user && user.userId && !user.requiresPrivacyAck);
+            var hasReleaseModal = Boolean(
+              document.getElementById('modal-release-notes') &&
+              typeof PBReleaseNotesManager === 'object' &&
+              PBReleaseNotesManager &&
+              typeof PBReleaseNotesManager.openModal === 'function'
+            );
+            if (signedIn && hasReleaseModal) {
+              PBReleaseNotesManager.openModal(user.role || 'STUDENT', true);
+              return;
+            }
+            var verHash = (typeof getDeclaredBuildVersion === 'function' && getDeclaredBuildVersion()) || 'latest';
+            var msg = 'Pattanabhumi Biology LMS \u00B7 Build ' + verHash;
+            if (typeof PBNotify === 'object' && PBNotify && typeof PBNotify.toast === 'function') {
+              PBNotify.toast('info', 'Portal Build Info', msg);
+            } else {
+              var toastRegion = document.getElementById('pb-toast-region');
+              if (toastRegion) {
+                var fallbackToast = document.createElement('div');
+                fallbackToast.className = 'pb-toast pb-toast-info';
+                fallbackToast.textContent = msg;
+                toastRegion.appendChild(fallbackToast);
+                setTimeout(function () {
+                  if (fallbackToast.parentNode) fallbackToast.parentNode.removeChild(fallbackToast);
+                }, 3200);
+              }
+            }
+          });
+        }
+
+        var privacyFooterBtn = document.getElementById('btn-footer-privacy-notice');
+        if (privacyFooterBtn && !privacyFooterBtn.dataset.pbPrivacyRoBound) {
+          privacyFooterBtn.dataset.pbPrivacyRoBound = '1';
+          privacyFooterBtn.addEventListener('click', function () {
+            openPrivacyNoticeReadOnly();
+          });
+        }
+
+        var privacyRoCloseBtn = document.getElementById('btn-privacy-readonly-close');
+        if (privacyRoCloseBtn && !privacyRoCloseBtn.dataset.pbPrivacyRoCloseBound) {
+          privacyRoCloseBtn.dataset.pbPrivacyRoCloseBound = '1';
+          privacyRoCloseBtn.addEventListener('click', function () {
+            closePrivacyNoticeReadOnly();
+          });
+        }
+
+        var privacyBackdrop = document.getElementById('modal-privacy-gate');
+        if (privacyBackdrop && !privacyBackdrop.dataset.pbPrivacyRoBackdropBound) {
+          privacyBackdrop.dataset.pbPrivacyRoBackdropBound = '1';
+          privacyBackdrop.addEventListener('click', function (evt) {
+            if (evt.target === privacyBackdrop && privacyBackdrop.getAttribute('data-readonly') === 'true') {
+              closePrivacyNoticeReadOnly();
+            }
+          });
+        }
+      }
+
       function init() {
         PBDeviceAdvisor.bind();
         PBReleaseNotesManager.bind();
@@ -61270,6 +61550,7 @@ var qrcode = (function() {
         PBQuickSearchManager.init();
         PBStudentResumeLessonCard.init();
         PBDateTimePicker.init();
+        initFooterEnhancements();
         if (typeof PBHorizontalScrollCues === 'object' && PBHorizontalScrollCues && typeof PBHorizontalScrollCues.init === 'function') {
           PBHorizontalScrollCues.init();
         }
