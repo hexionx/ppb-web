@@ -35427,6 +35427,12 @@ var qrcode = (function() {
     var currentStudentExamTodoFilterPhase3 = 'ALL';
     var lastStudentCourseExamsBundlePhase3 = null;
 
+    // Availability determines sort order only. A published assessment row alone
+    // cannot establish that a student submitted this exam.
+    function hasCompletedStudentExam(exam) {
+      return Boolean(exam && (exam.completionState === 'COMPLETED' || Number(exam.submittedAttemptCount) > 0));
+    }
+
     function classifyStudentExamPriorityTier(exam) {
       if (!exam) return 3;
       var inProgress = Boolean(
@@ -35436,16 +35442,13 @@ var qrcode = (function() {
       );
       if (inProgress) return 0; // Tier 1 (Top): In Progress / Resumable
 
-      var subCnt = Number(exam.submittedAttemptCount || 0);
-      var pubCnt = Number(exam.publishedAttemptCount || (exam.publishedScoreSummary ? 1 : 0));
-      var hasCompleted = subCnt > 0 || pubCnt > 0 || Boolean(exam.publishedScoreSummary) || exam.completionState === 'COMPLETED';
       var isExhaustedOrClosed =
         exam.availabilityState === 'ATTEMPTS_EXHAUSTED' ||
         exam.availabilityState === 'CLOSED' ||
         (!exam.canStartNewAttempt && !exam.canResumeAttempt && exam.availabilityState !== 'UPCOMING');
 
       if (isExhaustedOrClosed) return 3; // Tier 4 (Very Bottom): Attempts Exhausted / Closed
-      if (hasCompleted) return 2; // Tier 3 (Bottom): Completed / Scored (Retakes Available)
+      if (hasCompletedStudentExam(exam)) return 2; // Tier 3 (Bottom): Completed / Scored (Retakes Available)
       return 1; // Tier 2: Ready to Take (Not Started)
     }
 
@@ -35474,7 +35477,7 @@ var qrcode = (function() {
 
       // Strict 4-Tier Priority Sort (In Progress -> Not Started -> Completed w/ Retakes -> Exhausted/Closed)
       var indexed = rawExams.map(function (ex, idx) {
-        return { exam: ex, idx: idx, tier: classifyStudentExamPriorityTier(ex) };
+        return { exam: ex, idx: idx, tier: classifyStudentExamPriorityTier(ex), completed: hasCompletedStudentExam(ex) };
       });
       indexed.sort(function (a, b) {
         if (a.tier !== b.tier) return a.tier - b.tier;
@@ -35482,11 +35485,11 @@ var qrcode = (function() {
       });
 
       var todoCount = 0;
-      var completedTierCount = 0;
+      var completedCount = 0;
       var pracCount = 0;
       for (var c = 0; c < indexed.length; c++) {
-        if (indexed[c].tier <= 1) todoCount++;
-        else completedTierCount++;
+        if (!indexed[c].completed) todoCount++;
+        else completedCount++;
         if (indexed[c].exam && indexed[c].exam.examMode === 'PRACTICE') pracCount++;
       }
 
@@ -35521,7 +35524,7 @@ var qrcode = (function() {
       }
       setText('stu-exam-filter-count-all', String(rawExams.length));
       setText('stu-exam-filter-count-todo', String(todoCount));
-      setText('stu-exam-filter-count-completed', String(completedTierCount));
+      setText('stu-exam-filter-count-completed', String(completedCount));
 
       var todoBarEl = document.getElementById('student-exam-todo-filter-bar');
       if (todoBarEl) {
@@ -35535,8 +35538,8 @@ var qrcode = (function() {
       }
 
       var filtered = indexed.filter(function (row) {
-        if (currentStudentExamTodoFilterPhase3 === 'TODO') return row.tier <= 1;
-        if (currentStudentExamTodoFilterPhase3 === 'COMPLETED') return row.tier >= 2;
+        if (currentStudentExamTodoFilterPhase3 === 'TODO') return !row.completed;
+        if (currentStudentExamTodoFilterPhase3 === 'COMPLETED') return row.completed;
         return true;
       });
       var exams = filtered.map(function (r) { return r.exam; });
@@ -35667,12 +35670,12 @@ var qrcode = (function() {
           availBadge.appendChild(availTxt);
           rightBadges.appendChild(availBadge);
 
-          var isDoneComp = exam.completionState === 'COMPLETED';
+          var isDoneComp = rowObj.completed;
           var compBadge = document.createElement('span');
           compBadge.className = 'pb-exam-status-pill ' + (isDoneComp ? 'is-completed' : 'is-incomplete');
           compBadge.appendChild(PBIcons.create(isDoneComp ? 'badge-completed' : 'badge-incomplete', 'pb-icon-xs'));
           var compTxt = document.createElement('span');
-          compTxt.textContent = formatFriendlyExamBadgeText(exam.completionState);
+          compTxt.textContent = formatFriendlyExamBadgeText(isDoneComp ? 'COMPLETED' : exam.completionState);
           compBadge.appendChild(compTxt);
           rightBadges.appendChild(compBadge);
 
